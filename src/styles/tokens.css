@@ -1,0 +1,26 @@
+/* Tokens de tema. Valores finais saem do protótipo aprovado; aqui só a estrutura claro/escuro. */
+:root,
+:root[data-theme='light'] {
+  --color-bg: #ffffff;
+  --color-surface: #f6f6f7;
+  --color-text: #111113;
+  --color-muted: #5c5f66;
+  --color-accent: #111113;
+  --radius: 10px;
+  --transition: 160ms ease;
+}
+
+:root[data-theme='dark'] {
+  --color-bg: #0e0e10;
+  --color-surface: #18181b;
+  --color-text: #f4f4f5;
+  --color-muted: #a1a1aa;
+  --color-accent: #f4f4f5;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  transition: background var(--transition), color var(--transition);
+}
