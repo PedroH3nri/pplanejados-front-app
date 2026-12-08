@@ -9,6 +9,7 @@ export const MENU = [
     rotulo: 'Vendas',
     filhos: [
       { chave: 'negociacoes', rotulo: 'Negociação', rota: '/negociacoes', acao: 'negociar', secao: 'Comercial' },
+      { chave: 'orcamentos', rotulo: 'Orçamentos', rota: '/orcamentos', acao: 'ver_orcamentos', secao: 'Comercial' },
     ],
   },
 ]

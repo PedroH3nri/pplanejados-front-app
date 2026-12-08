@@ -44,6 +44,23 @@
   --etapa-proposta: #bf3989;
   --etapa-ganho: #1a7f37;
   --etapa-perdido: #818b98;
+  --montador-espaco: 12px;
+  --montador-peca: #d4d4d8;
+  --montador-aresta: #52525b;
+  --montador-grade: #e4e4e7;
+  --montador-grade-forte: #a1a1aa;
+  --montador-selecao: #8cb4f0;
+  --montador-guia: #f08c2e;
+  --montador-destaque: var(--botao);
+  --montador-destaque-hover: var(--botao-hover);
+  --montador-sombra: var(--sombra-flutuante);
+  --montador-vidro: #a8d4e6;
+  --montador-parede: #e8e4dc;
+  --montador-piso: #d9d3c7;
+  --montador-ok: var(--ok);
+  --montador-alerta: var(--alerta);
+  --montador-erro: var(--erro);
+  --montador-linha: var(--linha);
   color-scheme: light;
 }
 
@@ -77,5 +94,14 @@
   --etapa-proposta: #db61a2;
   --etapa-ganho: #3fb950;
   --etapa-perdido: #8b949e;
+  --montador-peca: #71717a;
+  --montador-aresta: #18181b;
+  --montador-grade: #27272a;
+  --montador-grade-forte: #3f3f46;
+  --montador-selecao: #3b6fc4;
+  --montador-guia: #f5a04a;
+  --montador-vidro: #4f8ca3;
+  --montador-parede: #3a3a3e;
+  --montador-piso: #2c2b2e;
   color-scheme: dark;
 }

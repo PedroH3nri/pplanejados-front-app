@@ -10,6 +10,9 @@ import { vendedoresAtivos } from '@/modules/usuarios/services/usuarios'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { diaRelativo, linkWhatsApp, moeda, quando } from '@/services/formatos'
 import { useAvisosStore } from '@/stores/avisos'
+import NovoOrcamentoModal from '@/modules/orcamentos/components/NovoOrcamentoModal.vue'
+import { criarOrcamento, listarOrcamentos } from '@/modules/orcamentos/services/orcamentos'
+import { SITUACAO } from '@/modules/orcamentos/services/rotulos'
 import EditarClienteModal from '../components/EditarClienteModal.vue'
 import NovaNegociacaoModal from '../components/NovaNegociacaoModal.vue'
 import { historicoCliente, obterCliente } from '../services/clientes'
@@ -26,6 +29,9 @@ const erro = ref('')
 const editando = ref(false)
 const negociando = ref(false)
 const vendedores = ref([])
+const orcamentos = ref([])
+const escolhendoEndereco = ref(false)
+const abrindoOrcamento = ref(false)
 
 const ETAPAS_ABERTAS = ['possivel_cliente', 'medicao', 'projeto_3d', 'proposta_enviada']
 const abertas = computed(() => (cliente.value?.negociacoes ?? []).filter((n) => ETAPAS_ABERTAS.includes(n.etapa)))
@@ -45,6 +51,9 @@ async function carregar() {
   erro.value = ''
   try {
     ;[cliente.value, eventos.value] = await Promise.all([obterCliente(props.id), historicoCliente(props.id)])
+    if (sessao.pode('ver_orcamentos')) {
+      orcamentos.value = (await listarOrcamentos({ cliente_id: props.id, limite: 10 })).itens
+    }
   } catch (e) {
     erro.value = e.status === 404 ? 'Cliente não encontrado ou fora da sua carteira.' : e.message
   }
@@ -54,6 +63,24 @@ function salvo() {
   editando.value = false
   avisos.mostrar('Cliente atualizado.')
   carregar()
+}
+
+// O orçamento nasce como rascunho para o endereço escolhido e abre direto na tela de cômodos.
+async function novoOrcamento(enderecoId) {
+  abrindoOrcamento.value = true
+  try {
+    const orcamento = await criarOrcamento({ cliente_id: cliente.value.id, endereco_id: enderecoId })
+    router.push({ name: 'orcamento', params: { id: orcamento.id } })
+  } catch (e) {
+    avisos.erro(e.message)
+  } finally {
+    abrindoOrcamento.value = false
+  }
+}
+
+function enderecoNovo() {
+  escolhendoEndereco.value = false
+  editando.value = true
 }
 
 function negociacaoCriada(negociacao) {
@@ -87,7 +114,8 @@ onMounted(() => {
         <div class="cab-acoes">
           <a class="btn bg" :href="linkWhatsApp(cliente.telefone)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           <button v-if="sessao.pode('editar_clientes')" class="btn bg" type="button" @click="editando = true">Editar</button>
-          <button v-if="sessao.pode('negociar')" class="btn bp" type="button" @click="negociando = true">Nova negociação</button>
+          <button v-if="sessao.pode('negociar')" class="btn bg" type="button" @click="negociando = true">Nova negociação</button>
+          <button v-if="sessao.pode('salvar_orcamento')" class="btn bp" type="button" @click="escolhendoEndereco = true">Novo orçamento</button>
         </div>
       </div>
 
@@ -136,6 +164,24 @@ onMounted(() => {
               </table>
             </div>
           </CartaoFaixa>
+
+          <CartaoFaixa v-if="sessao.pode('ver_orcamentos')" titulo="Orçamentos" sem-padding>
+            <p v-if="!orcamentos.length" class="nota corpo-nota">Nenhum orçamento ainda. Abra pelo endereço, em "Novo orçamento aqui".</p>
+            <div v-else class="rolagem-x">
+              <table class="tbl tbl-clicavel">
+                <thead><tr><th>Número</th><th>Endereço</th><th>Cômodos</th><th>Situação</th><th>Atualizado</th></tr></thead>
+                <tbody>
+                  <tr v-for="o in orcamentos" :key="o.id" tabindex="0" @click="router.push({ name: 'orcamento', params: { id: o.id } })" @keydown.enter="router.push({ name: 'orcamento', params: { id: o.id } })">
+                    <td class="num"><strong>{{ o.codigo }}</strong></td>
+                    <td>{{ o.endereco.apelido || o.endereco.bairro }}</td>
+                    <td class="sub-linha">{{ o.comodos.length ? o.comodos.join(', ') : '–' }}</td>
+                    <td><span :class="SITUACAO[o.situacao].classe">{{ SITUACAO[o.situacao].rotulo }}</span></td>
+                    <td class="sub-linha">{{ diaRelativo(o.atualizado_em) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </CartaoFaixa>
         </div>
 
         <div class="pilha-lateral">
@@ -148,6 +194,7 @@ onMounted(() => {
               <div class="cresce">
                 <strong>{{ e.apelido || 'Endereço' }}</strong>
                 <span class="sub-linha bloco">{{ enderecoEmLinha(e) }}</span>
+                <button v-if="sessao.pode('salvar_orcamento')" class="btn bg bs orc-aqui" type="button" :disabled="abrindoOrcamento" @click="novoOrcamento(e.id)">Novo orçamento aqui</button>
               </div>
             </div>
           </CartaoFaixa>
@@ -165,6 +212,7 @@ onMounted(() => {
     </template>
 
     <EditarClienteModal v-if="editando && cliente" :cliente="cliente" :vendedores="vendedores" @fechar="editando = false" @salvo="salvo" @enderecos="carregar" />
+    <NovoOrcamentoModal v-if="escolhendoEndereco && cliente" :cliente="cliente" :enviando="abrindoOrcamento" @fechar="escolhendoEndereco = false" @escolhido="novoOrcamento" @novo-endereco="enderecoNovo" />
     <NovaNegociacaoModal v-if="negociando && cliente" :cliente="cliente" @fechar="negociando = false" @criada="negociacaoCriada" />
   </section>
 </template>
