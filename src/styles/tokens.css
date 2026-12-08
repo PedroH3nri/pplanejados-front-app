@@ -8,6 +8,11 @@
   --color-accent: #111113;
   --radius: 10px;
   --transition: 160ms ease;
+  --montador-espaco: 12px;
+  --montador-peca: #d4d4d8;
+  --montador-aresta: #52525b;
+  --montador-grade: #e4e4e7;
+  --montador-grade-forte: #a1a1aa;
 }
 
 :root[data-theme='dark'] {
@@ -16,6 +21,10 @@
   --color-text: #f4f4f5;
   --color-muted: #a1a1aa;
   --color-accent: #f4f4f5;
+  --montador-peca: #71717a;
+  --montador-aresta: #18181b;
+  --montador-grade: #27272a;
+  --montador-grade-forte: #3f3f46;
 }
 
 body {
