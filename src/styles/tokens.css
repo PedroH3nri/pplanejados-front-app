@@ -1,72 +1,49 @@
-/* Tokens de tema. Valores finais saem do protótipo aprovado; aqui só a estrutura claro/escuro. */
-:root,
-:root[data-theme='light'] {
-  --color-bg: #ffffff;
-  --color-surface: #f6f6f7;
-  --color-text: #111113;
-  --color-muted: #5c5f66;
-  --color-accent: #111113;
-  --radius: 10px;
-  --transition: 160ms ease;
-}
-
-:root[data-theme='dark'] {
-  --color-bg: #0e0e10;
-  --color-surface: #18181b;
-  --color-text: #f4f4f5;
-  --color-muted: #a1a1aa;
-  --color-accent: #f4f4f5;
-}
-
-body {
-  margin: 0;
-  background: var(--color-bg);
-  color: var(--color-text);
-  transition: background var(--transition), color var(--transition);
-}
-
 /*
- * Tokens do app interno, tirados do protótipo aprovado (Main.dc.html, prints 32 e 33):
- * claro em papel quente com azul forte #0b3a8c; escuro em cinza neutro com botão #1c56cf e texto #86adff.
+ * Tokens do app interno, do protótipo aprovado em 08/12 (Main.dc.html 1796762927-7ce9):
+ * visual próximo do GitHub (Primer), fonte do sistema, bordas finas e azul só nas ações.
+ * Claro com fundo #f3f5f8 e cartão branco; escuro neutro (#0e0e10, #18181b), sem tom azul.
  * Tema: data-theme="light" | "dark" no <html> (store tema, chave real-tema).
  */
 :root,
 :root[data-theme='light'] {
-  --fundo: #f6f4f0;
-  --cartao: #fffdfa;
-  --superficie: #ece8e1;
-  --texto: #0c121b;
-  --texto-suave: #545c68;
-  --linha: #e0dad0;
-  --destaque: #0b3a8c;
+  --fundo: #f3f5f8;
+  --cartao: #ffffff;
+  --superficie: #eef1f5;
+  --texto: #1f2328;
+  --texto-suave: #59636e;
+  --linha: #d1d9e0;
+  --destaque: #0969da;
   --sobre-destaque: #ffffff;
-  --destaque-suave: rgb(11 58 140 / 9%);
-  --destaque-suave-forte: rgb(11 58 140 / 22%);
-  --botao: #0b3a8c;
-  --botao-hover: #082c6c;
+  --destaque-suave: #ddf4ff;
+  --destaque-suave-forte: rgb(9 105 218 / 30%);
+  --botao: #0969da;
+  --botao-hover: #0860ca;
   --sobre-botao: #ffffff;
-  --sombra-destaque: rgb(11 58 140 / 60%);
-  --ok: #2b6a43;
-  --ok-suave: rgb(43 106 67 / 11%);
-  --alerta: #8a4f00;
-  --alerta-suave: rgb(176 108 10 / 13%);
-  --erro: #b3261e;
-  --erro-suave: rgb(179 38 30 / 11%);
-  --veu: rgb(12 18 27 / 42%);
-  --fonte: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
-  --raio: 10px;
-  --raio-cartao: 14px;
-  --raio-pequeno: 8px;
+  --sombra-cartao: 0 1px 0 rgb(31 35 40 / 4%);
+  --sombra-flutuante: 0 8px 24px rgb(140 149 159 / 20%);
+  --ok: #1a7f37;
+  --ok-suave: #dafbe1;
+  --alerta: #9a6700;
+  --alerta-suave: #fff8c5;
+  --erro: #d1242f;
+  --erro-suave: #ffebe9;
+  --veu: rgb(31 35 40 / 45%);
+  --trilho: #ffffff;
+  --fonte: -apple-system, blinkmacsystemfont, 'Segoe UI', 'Noto Sans', helvetica, arial, sans-serif;
+  --fonte-mono: ui-monospace, sfmono-regular, 'SF Mono', menlo, consolas, monospace;
+  --raio: 6px;
+  --raio-cartao: 8px;
+  --raio-pequeno: 6px;
   --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --tempo: 200ms;
-  --largura-trilho: 96px;
+  --tempo: 170ms;
+  --largura-trilho: 72px;
   --largura-painel: 248px;
-  --etapa-possivel: #8b6fd6;
-  --etapa-medicao: #3b82c4;
-  --etapa-projeto: #c98a1b;
-  --etapa-proposta: #d0607e;
-  --etapa-ganho: #2e9b62;
-  --etapa-perdido: #8a8f98;
+  --etapa-possivel: #8250df;
+  --etapa-medicao: #0969da;
+  --etapa-projeto: #bf8700;
+  --etapa-proposta: #bf3989;
+  --etapa-ganho: #1a7f37;
+  --etapa-perdido: #818b98;
   color-scheme: light;
 }
 
@@ -77,20 +54,28 @@ body {
   --texto: #f4f4f5;
   --texto-suave: #a1a1aa;
   --linha: #2e2e33;
-  --destaque: #86adff;
-  --sobre-destaque: #0e0e10;
-  --destaque-suave: rgb(134 173 255 / 14%);
-  --destaque-suave-forte: rgb(134 173 255 / 28%);
-  --botao: #1c56cf;
-  --botao-hover: #2563dd;
+  --destaque: #4493f8;
+  --sobre-destaque: #ffffff;
+  --destaque-suave: rgb(56 139 253 / 10%);
+  --destaque-suave-forte: rgb(56 139 253 / 40%);
+  --botao: #1f6feb;
+  --botao-hover: #388bfd;
   --sobre-botao: #ffffff;
-  --sombra-destaque: rgb(0 0 0 / 60%);
-  --ok: #86cfa2;
-  --ok-suave: rgb(134 207 162 / 14%);
-  --alerta: #f2b56b;
-  --alerta-suave: rgb(242 181 107 / 14%);
-  --erro: #f28b82;
-  --erro-suave: rgb(242 139 130 / 14%);
+  --sombra-cartao: none;
+  --sombra-flutuante: 0 8px 24px rgb(0 0 0 / 50%);
+  --ok: #3fb950;
+  --ok-suave: rgb(46 160 67 / 15%);
+  --alerta: #d29922;
+  --alerta-suave: rgb(187 128 9 / 15%);
+  --erro: #f85149;
+  --erro-suave: rgb(248 81 73 / 10%);
   --veu: rgb(0 0 0 / 66%);
+  --trilho: #18181b;
+  --etapa-possivel: #a371f7;
+  --etapa-medicao: #4493f8;
+  --etapa-projeto: #d29922;
+  --etapa-proposta: #db61a2;
+  --etapa-ganho: #3fb950;
+  --etapa-perdido: #8b949e;
   color-scheme: dark;
 }

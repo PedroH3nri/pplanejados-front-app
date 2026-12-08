@@ -59,7 +59,7 @@ defineExpose({ carregar })
       </section>
 
       <section class="bloco-ficha" aria-labelledby="ficha-enderecos">
-        <h3 id="ficha-enderecos">Endereços de obra</h3>
+        <h3 id="ficha-enderecos">Endereços</h3>
         <p v-if="!cliente.enderecos.length" class="nota">Nenhum endereço ainda. Inclua pelo botão Editar.</p>
         <div v-for="e in cliente.enderecos" :key="e.id">
           <strong>{{ e.apelido || 'Endereço' }}</strong>

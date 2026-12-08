@@ -27,4 +27,11 @@ describe('guarda de rota', () => {
     entrarComo(['listar_usuarios'])
     expect(await guardaDeRota({ meta: { publica: true }, name: 'entrar', fullPath: '/entrar' })).toBe(paginaInicial())
   })
+
+  it('com senha dada pelo gerente, só abre o login até criar a sua', async () => {
+    entrarComo(['ver_clientes'])
+    useSessaoStore().usuario.deve_trocar_senha = true
+    expect(await guardaDeRota({ meta: {}, fullPath: '/clientes' })).toEqual({ name: 'entrar', query: { voltar: '/clientes' } })
+    expect(await guardaDeRota({ meta: { publica: true }, name: 'entrar', fullPath: '/entrar' })).toBe(true)
+  })
 })

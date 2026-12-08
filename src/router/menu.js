@@ -1,14 +1,14 @@
 // Itens da barra lateral, na ordem do protótipo aprovado (sidebar agrupada):
 // Painel, Clientes, Vendas, Montagens, Fábrica, Inventário, Relatórios, Ajustes.
 // Cada tela entra aqui na fase em que é implementada, com a ação que o back exige.
-// Grupo sem nenhum filho liberado some.
+// Grupo sem nenhum filho liberado some. Filho com `secao` abre uma seção no painel (separada por linha).
 export const MENU = [
   { chave: 'clientes', rotulo: 'Clientes', rota: '/clientes', acao: 'ver_clientes' },
   {
     chave: 'vendas',
     rotulo: 'Vendas',
     filhos: [
-      { chave: 'negociacoes', rotulo: 'Negociação', rota: '/negociacoes', acao: 'negociar' },
+      { chave: 'negociacoes', rotulo: 'Negociação', rota: '/negociacoes', acao: 'negociar', secao: 'Comercial' },
     ],
   },
 ]
@@ -25,3 +25,17 @@ export function menuDasAcoes(itens, acoes) {
 
 // Todas as telas do menu, com os filhos dos grupos no lugar do grupo.
 export const telasDasAcoes = (itens, acoes) => menuDasAcoes(itens, acoes).flatMap((item) => item.filhos ?? [item])
+
+// Painel de um grupo com os títulos de seção no lugar: [{ secao, primeira }, filho, ...].
+export function itensDoPainel(filhos) {
+  const itens = []
+  let atual = null
+  for (const filho of filhos) {
+    if (filho.secao && filho.secao !== atual) {
+      itens.push({ secao: filho.secao, primeira: atual === null, chave: `secao-${filho.secao}` })
+      atual = filho.secao
+    }
+    itens.push(filho)
+  }
+  return itens
+}

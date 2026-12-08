@@ -1,9 +1,10 @@
 <script setup>
-// Editar cliente (protótipo aprovado): dados, contato autorizado e endereços de obra.
+// Editar cliente (protótipo aprovado): dados, contato autorizado e endereços.
 // Endereços gravam na hora (incluir, editar, remover); os dados gravam no "Salvar alterações".
 import { computed, reactive, ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
+import { confirmar } from '@/components/global/feedback/confirmar'
 import { adicionarEndereco, atualizarCliente, atualizarEndereco, removerEndereco } from '../services/clientes'
 import { ORIGENS, dataCompleta, enderecoEmLinha } from '../services/rotulos'
 
@@ -33,7 +34,6 @@ const VAZIO = { apelido: '', cep: '', logradouro: '', numero: '', complemento: '
 const editando = ref(null) // null, 'novo' ou id do endereço
 const rascunho = reactive({ ...VAZIO })
 const errosEndereco = ref({})
-const removendo = ref(null)
 
 const pj = computed(() => form.tipo === 'PJ')
 const mudou = (campo, original) => String(form[campo] ?? '').trim() !== String(original ?? '')
@@ -85,11 +85,17 @@ async function gravarEndereco() {
   }
 }
 
-async function confirmarRemocao(id) {
+async function remover(endereco) {
+  const sim = await confirmar({
+    titulo: 'Remover este endereço?',
+    texto: `${endereco.apelido || 'Endereço'}: ${enderecoEmLinha(endereco)}. Orçamentos já feitos para ele continuam guardados.`,
+    botao: 'Remover endereço',
+    perigo: true,
+  })
+  if (!sim) return
   try {
-    await removerEndereco(props.cliente.id, id)
-    enderecos.value = enderecos.value.filter((e) => e.id !== id)
-    removendo.value = null
+    await removerEndereco(props.cliente.id, endereco.id)
+    enderecos.value = enderecos.value.filter((e) => e.id !== endereco.id)
     emit('enderecos')
   } catch (e) {
     errosEndereco.value = { _: e.message }
@@ -152,7 +158,7 @@ async function confirmarRemocao(id) {
 
     <section class="secao" aria-labelledby="ed-enderecos">
       <div class="linha-acoes">
-        <h3 id="ed-enderecos">Endereços de obra</h3>
+        <h3 id="ed-enderecos">Endereços</h3>
         <span class="tag">{{ enderecos.length }}</span>
         <button v-if="editando !== 'novo'" class="btn bg bs empurra" type="button" @click="abrirEndereco(null)">Adicionar endereço</button>
       </div>
@@ -163,15 +169,8 @@ async function confirmarRemocao(id) {
             <strong>{{ e.apelido || 'Endereço' }}</strong>
             <span class="sub-linha bloco">{{ enderecoEmLinha(e) }}</span>
           </div>
-          <template v-if="removendo === e.id">
-            <span class="nota">Remover este endereço?</span>
-            <button class="btn bg bs" type="button" @click="removendo = null">Cancelar</button>
-            <button class="btn bp bs" type="button" @click="confirmarRemocao(e.id)">Remover</button>
-          </template>
-          <template v-else>
-            <button class="lk" type="button" @click="abrirEndereco(e)">Editar</button>
-            <button class="lk lk-suave" type="button" @click="removendo = e.id">Remover</button>
-          </template>
+          <button class="lk" type="button" @click="abrirEndereco(e)">Editar</button>
+          <button class="lk lk-suave" type="button" @click="remover(e)">Remover</button>
         </div>
       </template>
       <div v-if="editando" class="form-endereco" role="group" :aria-label="editando === 'novo' ? 'Novo endereço' : 'Editar endereço'">
