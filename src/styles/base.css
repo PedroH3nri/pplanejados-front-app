@@ -882,3 +882,9 @@ details.secao summary { cursor: pointer; font-size: 14px; font-weight: 700; }
   .medida .campo:first-child { grid-column: 1 / -1; }
   .resumo-orc { position: static; }
 }
+.movel { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border: 1px solid var(--linha); border-radius: var(--raio); padding: 10px 12px; font-size: 14px; }
+.movel-foto { flex: none; width: 56px; height: 56px; border-radius: var(--raio-pequeno); object-fit: cover; background: var(--superficie); border: 1px solid var(--linha); }
+.movel .tag { margin-top: 4px; }
+.movel-valor { text-align: right; }
+.movel-acoes { display: flex; gap: 6px; }
+a.btn.tracejado { text-decoration: none; }

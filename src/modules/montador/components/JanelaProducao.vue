@@ -1,6 +1,7 @@
 <script setup>
 // Janela "Produção e preço": plano de corte com estoque e custo com margem (protótipo v14).
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { useProjetoStore } from '../stores/projeto.js'
 import { GRUPOS, nomeGrupo, NOME_MATERIAL } from '../nucleo/custo.js'
 import { TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
@@ -9,6 +10,10 @@ import BotaoMontador from './BotaoMontador.vue'
 import AbaMarcenaria from './AbaMarcenaria.vue'
 
 const store = useProjetoStore()
+// Custo e margem só para quem vê custos (vendas vê o preço no orçamento).
+const veCustos = useSessaoStore().pode('ver_custos')
+const abas = veCustos ? [['corte', 'Plano de corte'], ['custo', 'Custo e preço'], ['marcenaria', 'Marcenaria']] : [['corte', 'Plano de corte'], ['marcenaria', 'Marcenaria']]
+if (!veCustos && store.producao.aba === 'custo') store.producao.aba = 'corte'
 const fechar = ref(null)
 const grupoSel = ref(null)
 const textos = ref({})
@@ -86,7 +91,7 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
           <b id="producao-titulo">Produção e preço</b>
           <span class="producao__nota">Calculado a partir do móvel desenhado, do estoque e do cadastro de preços.</span>
         </div>
-        <OpcoesBotoes v-model="store.producao.aba" rotulo="Ver" :opcoes="[['corte', 'Plano de corte'], ['custo', 'Custo e preço'], ['marcenaria', 'Marcenaria']]" />
+        <OpcoesBotoes v-model="store.producao.aba" rotulo="Ver" :opcoes="abas" />
         <label class="producao__chave">
           <span>Usar estoque</span>
           <input v-model="store.producao.usarEstoque" type="checkbox" role="switch" />
@@ -153,7 +158,7 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
         </section>
       </template>
 
-      <template v-else>
+      <template v-else-if="veCustos">
         <div class="producao__resumo">
           <div v-for="[l, v, on] in totais" :key="l" class="producao__cartao" :class="{ 'producao__cartao--on': on }"><b>{{ v }}</b><span>{{ l }}</span></div>
         </div>

@@ -1,22 +1,28 @@
 <script setup>
 // Janela "Salvar no orçamento" (protótipo v18): foto da vista, preço, custo e margem, item do
-// orçamento (nome, ambiente, quantidade) e a lista de materiais que fica congelada. Depois de salvar,
-// mostra o item como aparece no orçamento, o histórico de versões e "Recalcular com preços atuais".
-import { computed, nextTick, onMounted, ref } from 'vue'
+// item (nome e quantidade) no cômodo de onde o montador foi aberto e a lista de materiais que fica
+// congelada. Depois de salvar, mostra o item como aparece no orçamento, as versões e "Recalcular com
+// preços atuais". Custo e margem só para quem vê custos; o preço que vale é o calculado no back.
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
+import { recalcularVersao, versoesDoMovel } from '@/modules/orcamentos/services/orcamentos'
 import { useProjetoStore } from '../stores/projeto.js'
-import { AMBIENTES, CODIGO_ORCAMENTO, materiais, medidasTotais } from '../nucleo/orcamento.js'
-import { recalcular, versoes } from '../services/orcamento.js'
-import OpcoesBotoes from './OpcoesBotoes.vue'
+import { materiais, medidasTotais } from '../nucleo/orcamento.js'
 import BotaoMontador from './BotaoMontador.vue'
 
 const store = useProjetoStore()
+const sessao = useSessaoStore()
+const router = useRouter()
+const veCustos = sessao.pode('ver_custos')
 const fechar = ref(null)
-const orcamento = ref(store.vinculo?.orcamento || '')
-const nome = ref(store.vinculo?.nome || store.projeto.nome || '')
-const ambiente = ref(store.vinculo?.ambiente || 'Cozinha')
-const quantidade = ref(store.vinculo?.quantidade || 1)
+const destino = computed(() => store.destino)
+const nome = ref(store.destino?.nome || store.projeto.nome || '')
+const quantidade = ref(store.destino?.quantidade || 1)
 const novaVersao = ref(true)
 const diferenca = ref(null)
+const historico = ref([])
+const salvando = ref(false)
 
 const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const num = (v, c = 0) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: c })
@@ -24,25 +30,39 @@ const calc = computed(() => store.calculo)
 const r = computed(() => store.salvar.retrato)
 const totais = computed(() => {
   const p = calc.value.preco, q = quantidade.value
-  return [['Preço de venda', brl(p.preco * q), true], ['Custo', brl(p.custo * q)], ['Margem', `${num(p.margem_final, 1)}%`]]
+  const preco = [['Preço de venda', brl(p.preco * q), true]]
+  return veCustos ? [...preco, ['Custo', brl(p.custo * q)], ['Margem', `${num(p.margem_final, 1)}%`]] : preco
 })
 const lista = computed(() => materiais(calc.value, quantidade.value))
-const codigoOk = computed(() => CODIGO_ORCAMENTO.test(orcamento.value))
 const nomeOk = computed(() => nome.value.trim().length > 0 && nome.value.length <= 80 && !/[<>]/.test(nome.value))
-const vinculado = computed(() => store.vinculo && store.vinculo.orcamento === orcamento.value)
-const historico = computed(() => (r.value ? versoes(r.value.orcamento, r.value.item) : []))
+const vinculado = computed(() => Boolean(destino.value?.item))
 const data = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-/** Salva quando o código e o nome estão certos. */
-function salvar() {
-  if (!codigoOk.value || !nomeOk.value) return
-  store.confirmarSalvar({ orcamento: orcamento.value, nome: nome.value.trim(), ambiente: ambiente.value, quantidade: quantidade.value, novaVersao: novaVersao.value })
+/** Salva no cômodo do orçamento quando o nome está certo. */
+async function salvar() {
+  if (!destino.value || !nomeOk.value || salvando.value) return
+  salvando.value = true
+  await store.confirmarSalvar({ nome: nome.value.trim(), quantidade: quantidade.value, novaVersao: novaVersao.value })
+  salvando.value = false
   diferenca.value = null
 }
 /** Mostra quanto a versão custaria hoje (o orçamento não muda). */
-function verDiferenca(id) {
-  diferenca.value = recalcular(id)
+async function verDiferenca(id) {
+  try {
+    diferenca.value = await recalcularVersao(destino.value.orcamentoId, id)
+  } catch (e) {
+    store.salvar = { ...store.salvar, erro: e.message }
+  }
 }
+/** Volta para o rascunho do orçamento (o móvel já está salvo nele). */
+function voltarAoOrcamento() {
+  store.fecharSalvar()
+  router.push({ name: 'orcamento', params: { id: destino.value.orcamentoId } })
+}
+
+watch(r, async (novo) => {
+  historico.value = novo ? await versoesDoMovel(destino.value.orcamentoId, novo.item).catch(() => []) : []
+})
 
 onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
 </script>
@@ -65,22 +85,18 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
           <div class="sv__cartoes">
             <div v-for="[l, v, on] in totais" :key="l" class="sv__cartao" :class="{ 'sv__cartao--on': on }"><b>{{ v }}</b><span>{{ l }}</span></div>
           </div>
-          <p v-if="calc.preco.abaixo_minima" class="sv__alerta" role="note">Margem de {{ num(calc.preco.margem_final, 1) }}% abaixo da mínima ({{ store.producao.parametros.minima }}%). O orçamento só sai com aprovação do gerente.</p>
+          <p v-if="calc.preco.abaixo_minima" class="sv__alerta" role="note">{{ veCustos ? `Margem de ${num(calc.preco.margem_final, 1)}% abaixo da mínima (25%).` : 'Margem abaixo da mínima.' }} O orçamento só sai com aprovação do gerente.</p>
+          <span class="sv__nota">O preço que vale é o calculado pelo sistema ao salvar, com os valores da empresa.</span>
         </section>
         <section class="sv__coluna">
           <span class="sv__rotulo">Item do orçamento</span>
-          <div class="sv__campo">
-            <label for="sv-orc">Orçamento</label>
-            <input id="sv-orc" v-model.trim="orcamento" type="text" placeholder="ORC-2026-061" autocomplete="off" :aria-invalid="orcamento !== '' && !codigoOk" aria-describedby="sv-orc-h" />
-            <span id="sv-orc-h" class="sv__nota" :class="{ 'sv__erro': orcamento !== '' && !codigoOk }">Código do orçamento, como ORC-2026-061.</span>
-          </div>
+          <div v-if="destino" class="sv__linha"><span>Orçamento</span><span>{{ destino.codigo }} · {{ destino.comodoNome }}</span></div>
+          <p v-else class="sv__alerta" role="note">Este móvel não está ligado a um orçamento. Abra o montador pelo cômodo, em Orçamentos, para salvar nele.</p>
           <div class="sv__campo">
             <label for="sv-nome">Nome</label>
             <input id="sv-nome" v-model="nome" type="text" maxlength="80" :aria-invalid="!nomeOk" />
           </div>
           <div class="sv__linha"><span>Medidas totais</span><span>{{ medidasTotais(store.projeto) }}</span></div>
-          <span class="sv__rotulo sv__rotulo--fino">Ambiente</span>
-          <OpcoesBotoes v-model="ambiente" rotulo="Ambiente" :opcoes="AMBIENTES.map((a) => [a, a])" />
           <div class="sv__linha">
             <span>Quantidade</span>
             <div class="sv__passo">
@@ -91,7 +107,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
           </div>
           <label v-if="vinculado" class="sv__chave">
             <input v-model="novaVersao" type="checkbox" />
-            <span>Salvar como versão seguinte do item {{ store.vinculo.item }} (desmarque para criar outro item)</span>
+            <span>Salvar como versão seguinte do item {{ destino.item }} (desmarque para criar outro item)</span>
           </label>
           <span class="sv__rotulo">Lista de materiais que fica congelada</span>
           <div class="sv__lista">
@@ -103,7 +119,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
           <p v-if="store.salvar.erro" class="sv__alerta" role="alert">{{ store.salvar.erro }}</p>
           <div class="sv__acoes">
             <BotaoMontador @click="store.fecharSalvar()">Cancelar</BotaoMontador>
-            <BotaoMontador primario :disabled="!codigoOk || !nomeOk" @click="salvar">Salvar{{ codigoOk ? ` no ${orcamento}` : '' }}</BotaoMontador>
+            <BotaoMontador primario :disabled="!destino || !nomeOk || salvando" @click="salvar">{{ salvando ? 'Salvando…' : destino ? `Salvar no ${destino.codigo}` : 'Salvar' }}</BotaoMontador>
           </div>
         </section>
       </div>
@@ -117,7 +133,8 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
             <span>{{ r.ambiente }} · {{ r.medidas }} · {{ r.quantidade }} un</span>
             <span class="sv__selo">Versão {{ r.versao }} · congelada em {{ data(r.criado_em) }}</span>
             <div class="sv__acoes sv__acoes--esq">
-              <BotaoMontador @click="store.fecharSalvar()">Voltar ao montador</BotaoMontador>
+              <BotaoMontador primario @click="voltarAoOrcamento">Voltar ao orçamento</BotaoMontador>
+              <BotaoMontador @click="store.fecharSalvar()">Continuar no montador</BotaoMontador>
               <BotaoMontador @click="store.fecharSalvar(); store.mostrarProducao()">Ver lista e plano de corte</BotaoMontador>
             </div>
           </div>
@@ -133,7 +150,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
         </div>
         <div v-if="diferenca" class="sv__dif" role="status">
           <b>Versão {{ diferenca.versao }}: {{ diferenca.diferenca === 0 ? 'sem diferença com os preços de hoje' : `${diferenca.diferenca > 0 ? 'subiu' : 'baixou'} ${brl(Math.abs(diferenca.diferenca))} (hoje ${brl(diferenca.preco_atual)})` }}</b>
-          <div v-for="l in diferenca.linhas" :key="l.grupo + l.nome" class="sv__item"><span>{{ l.nome }}</span><span class="sv__nota">{{ brl(l.antes) }} → {{ brl(l.agora) }}</span></div>
+          <div v-for="l in diferenca.linhas ?? []" :key="l.grupo + l.nome" class="sv__item"><span>{{ l.nome }}</span><span class="sv__nota">{{ brl(l.antes) }} → {{ brl(l.agora) }}</span></div>
           <span class="sv__nota">O orçamento continua com o preço congelado. Para usar o preço de hoje, salve de novo: vira a versão seguinte.</span>
         </div>
         <span class="sv__nota">Editar o móvel depois e salvar de novo cria a versão seguinte. As anteriores ficam no histórico com o preço e a lista do dia em que foram salvas.</span>

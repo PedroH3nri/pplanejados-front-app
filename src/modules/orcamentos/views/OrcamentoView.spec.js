@@ -18,12 +18,14 @@ vi.mock('../services/orcamentos', () => ({
   fotoDoOrcamento: vi.fn().mockResolvedValue(new Blob()),
   removerFoto: vi.fn(),
   enviarFoto: vi.fn(),
+  listarMoveis: vi.fn().mockResolvedValue([]),
+  removerMovel: vi.fn(),
 }))
 vi.mock('@/modules/clientes/services/clientes', () => ({ obterCliente: vi.fn(), historicoCliente: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/components/global/feedback/confirmar', () => ({ confirmar: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/modules/usuarios/services/usuarios', () => ({ vendedoresAtivos: vi.fn().mockResolvedValue([]) }))
 import { obterCliente } from '@/modules/clientes/services/clientes'
-import { adicionarComodo, atualizarComodo, criarOrcamento, listarOrcamentos, obterOrcamento, opcoesOrcamento, removerComodo } from '../services/orcamentos'
+import { adicionarComodo, atualizarComodo, criarOrcamento, listarMoveis, listarOrcamentos, obterOrcamento, opcoesOrcamento, removerComodo, removerMovel } from '../services/orcamentos'
 
 enableAutoUnmount(afterEach)
 
@@ -53,6 +55,7 @@ async function montar(caminho, acoes = ['ver_orcamentos', 'salvar_orcamento', 'v
       { path: '/negociacoes', name: 'negociacoes', component: { template: '<div />' } },
       { path: '/orcamentos', name: 'orcamentos', component: OrcamentosView },
       { path: '/orcamentos/:id', name: 'orcamento', component: OrcamentoView, props: true },
+      { path: '/montador', name: 'montador', component: { template: '<div />' } },
     ],
   })
   router.push(caminho)
@@ -62,7 +65,10 @@ async function montar(caminho, acoes = ['ver_orcamentos', 'salvar_orcamento', 'v
   return { w, router }
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  listarMoveis.mockResolvedValue([])
+})
 
 describe('OrcamentosView', () => {
   it('lista os orçamentos com cômodos e situação, e Novo orçamento leva a Clientes', async () => {
@@ -124,6 +130,26 @@ describe('OrcamentoView', () => {
       medidas: [{ onde: 'Parede da pia', largura: 3200, altura: 2700, profundidade: null }],
     }))
     expect(w.findAll('button').some((b) => b.text() === 'Rascunho salvo')).toBe(true)
+  })
+
+  it('mostra os móveis do cômodo com total; vendas não vê custo', async () => {
+    obterOrcamento.mockResolvedValue(orcamento([comodo('c1', { tipo: 'Cozinha', nome: 'Cozinha' })]))
+    const movel = { id: 9, item: 1, versao: 2, comodo_id: 'c1', nome: 'Aéreo da pia', quantidade: 1, medidas: '1.200 × 700 × 350 mm', preco_total: 4200, custo_total: null, margem_final: null, abaixo_minima: true, foto: null }
+    listarMoveis.mockResolvedValue([movel])
+    removerMovel.mockResolvedValue(null)
+    const { w } = await montar('/orcamentos/o1')
+    const cartao = w.find('.comodo')
+    expect(cartao.find('.movel').text()).toContain('Aéreo da pia')
+    expect(cartao.find('.movel').text()).toContain('versão 2')
+    expect(cartao.find('.movel').text()).not.toContain('custo')
+    expect(w.find('.resumo-orc').text()).toContain('Total dos móveis')
+    expect(w.find('.resumo-orc').text()).not.toContain('Margem')
+    expect(w.find('.resumo-orc').text()).toContain('precisar do gerente')
+    expect(cartao.find('a.tracejado').attributes('href')).toContain('/montador?orcamento=o1&comodo=c1')
+    await cartao.find('[aria-label="Tirar Aéreo da pia do orçamento"]').trigger('click')
+    await flushPromises()
+    expect(removerMovel).toHaveBeenCalledWith('o1', 1)
+    expect(w.findAll('.movel')).toHaveLength(0)
   })
 
   it('remove cômodo depois de confirmar', async () => {

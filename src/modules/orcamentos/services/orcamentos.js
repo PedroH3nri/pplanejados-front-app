@@ -17,3 +17,13 @@ export function enviarFoto(id, comodoId, arquivo) {
   corpo.append('foto', arquivo)
   return api.post(`${base(id)}/comodos/${comodoId}/fotos`, corpo)
 }
+
+// Móveis do montador no orçamento (cada salvar congela uma versão no back).
+export const listarMoveis = (id) => api.get(`${base(id)}/moveis`)
+export const salvarMovel = (id, comodoId, dados) => api.post(`${base(id)}/comodos/${comodoId}/moveis`, dados)
+export const versoesDoMovel = (id, item) => api.get(`${base(id)}/moveis/${item}/versoes`)
+export const projetoDaVersao = (id, retratoId) => api.get(`${base(id)}/versoes/${retratoId}/projeto`)
+export const recalcularVersao = (id, retratoId) => api.post(`${base(id)}/versoes/${retratoId}/recalcular`)
+export const removerMovel = (id, item) => api.delete(`${base(id)}/moveis/${item}`)
+export const fotosDaObra = (id, item) => api.get(`${base(id)}/moveis/${item}/fotos-obra`)
+export const guardarFotoDaObra = (id, item, dados) => api.post(`${base(id)}/moveis/${item}/fotos-obra`, dados)
