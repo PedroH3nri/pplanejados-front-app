@@ -1,7 +1,9 @@
 <script setup>
 // Montador em tela cheia: 3D, menu flutuante do elemento, adicionar, arrastar, teclado e menu do botão direito.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useProjetoStore } from '../stores/projeto.js'
+import { useRoute, useRouter } from 'vue-router'
+import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
+import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
 import { criarCena } from '../nucleo/cena.js'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from '../nucleo/camera.js'
 import { arrastarComIma, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
@@ -244,7 +246,35 @@ watch(() => store.aviso, (texto) => {
   if (texto) apagaAviso = setTimeout(() => { store.aviso = ''; store.guia = null }, 2500)
 })
 
+const route = useRoute()
+const router = useRouter()
+
+// Aberto pelo cômodo do orçamento (?orcamento=&comodo=, e &versao= para editar um móvel salvo):
+// o móvel salvo vai para aquele cômodo. Sem isso, o montador abre solto e não salva no orçamento.
+async function carregarDestino() {
+  const { orcamento, comodo, versao } = route.query
+  if (!orcamento || !comodo) return store.definirDestino(null)
+  try {
+    const [orc, salvo] = await Promise.all([obterOrcamento(String(orcamento)), versao ? projetoDaVersao(String(orcamento), String(versao)) : null])
+    const c = orc.comodos.find((x) => x.id === comodo)
+    if (!c) throw new Error('Cômodo não encontrado neste orçamento.')
+    store.abrir(salvo ? salvo.projeto : { ...projetoVazio(), nome: c.nome })
+    store.definirDestino({ orcamentoId: orc.id, codigo: orc.codigo, comodoId: c.id, comodoNome: c.nome, item: salvo?.item ?? null, nome: salvo?.nome ?? null, quantidade: salvo?.quantidade ?? 1 })
+    redesenhar()
+    cam.value = enquadrar(cam.value, pecasVista())
+    render()
+  } catch (e) {
+    store.definirDestino(null)
+    store.avisar(e.status === 404 ? 'Orçamento ou móvel não encontrado.' : e.message)
+  }
+}
+
+function voltarAoOrcamento() {
+  router.push({ name: 'orcamento', params: { id: store.destino.orcamentoId } })
+}
+
 onMounted(() => {
+  carregarDestino()
   cena = criarCena(canvas.value)
   cena.paredes(store.modoAmbiente ? store.ambiente : null)
   redesenhar()
@@ -277,6 +307,7 @@ onBeforeUnmount(() => {
       @dblclick="aoDuploClique"
     />
     <div class="montador__barra">
+      <BotaoMontador v-if="store.destino" :title="`Voltar ao ${store.destino.codigo}`" @click="voltarAoOrcamento">← {{ store.destino.codigo }} · {{ store.destino.comodoNome }}</BotaoMontador>
       <MenuAdicionar @adicionar="store.adicionar" />
       <MenuMoveisSalvos />
       <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>

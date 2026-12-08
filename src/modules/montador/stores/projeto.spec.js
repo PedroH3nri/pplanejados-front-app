@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useProjetoStore } from './projeto.js'
+
+vi.mock('@/modules/orcamentos/services/orcamentos', () => ({ salvarMovel: vi.fn(), guardarFotoDaObra: vi.fn() }))
+import { guardarFotoDaObra, salvarMovel } from '@/modules/orcamentos/services/orcamentos'
 
 const chapa = { id: 'e1', tipo: 'painel', orient: 'horizontal', L: 800, A: 18, P: 550, e: 18, x: 0, y: 0, z: 0 }
 
@@ -127,15 +130,36 @@ describe('ações de edição', () => {
     expect(s.abertas).toEqual({})
   })
 
-  it('AR na obra: a foto da obra só vai para o item salvo no orçamento', () => {
-    localStorage.clear()
+  it('salvar no orçamento vai para o cômodo de onde o montador foi aberto', async () => {
+    const s = useProjetoStore()
+    s.adicionar('caixa')
+    s.abrirSalvar('data:image/png;base64,AAAA')
+    await s.confirmarSalvar({ nome: 'Aéreo', quantidade: 1, novaVersao: true })
+    expect(s.salvar.erro).toMatch('Abra o montador pelo cômodo')
+    expect(salvarMovel).not.toHaveBeenCalled()
+
+    s.definirDestino({ orcamentoId: 'o1', codigo: 'ORC-2026-061', comodoId: 'c1', comodoNome: 'Cozinha', item: null, nome: null, quantidade: 1 })
+    salvarMovel.mockResolvedValueOnce({ id: 7, item: 1, versao: 1, nome: 'Aéreo', quantidade: 2, preco_total: 1000 })
+    await s.confirmarSalvar({ nome: 'Aéreo', quantidade: 2, novaVersao: true })
+    expect(salvarMovel).toHaveBeenCalledWith('o1', 'c1', expect.objectContaining({ item: null, nome: 'Aéreo', quantidade: 2, foto: 'data:image/png;base64,AAAA' }))
+    expect(s.destino.item).toBe(1)
+    expect(s.salvar.retrato.orcamento).toBe('ORC-2026-061')
+
+    salvarMovel.mockResolvedValueOnce({ id: 8, item: 1, versao: 2, nome: 'Aéreo', quantidade: 2 })
+    await s.confirmarSalvar({ nome: 'Aéreo', quantidade: 2, novaVersao: true })
+    expect(salvarMovel).toHaveBeenLastCalledWith('o1', 'c1', expect.objectContaining({ item: 1 }))
+  })
+
+  it('AR na obra: a foto da obra só vai para o item salvo no orçamento', async () => {
     const s = useProjetoStore()
     s.adicionar('caixa')
     s.abrirAR('data:image/jpeg;base64,AAAA')
     expect(s.ar.aberta).toBe(true)
-    expect(() => s.guardarFotoObra('data:image/jpeg;base64,AAAA')).toThrow('Salve o móvel')
-    s.confirmarSalvar({ orcamento: 'ORC-2026-061', nome: 'Aéreo', ambiente: 'Cozinha', quantidade: 1, novaVersao: true })
-    const f = s.guardarFotoObra('data:image/jpeg;base64,AAAA', 'Parede da pia')
+    await expect(s.guardarFotoObra('data:image/jpeg;base64,AAAA')).rejects.toThrow('Salve o móvel')
+    s.definirDestino({ orcamentoId: 'o1', codigo: 'ORC-2026-061', comodoId: 'c1', comodoNome: 'Cozinha', item: 1, nome: 'Aéreo', quantidade: 1 })
+    guardarFotoDaObra.mockResolvedValueOnce({ orcamento: 'ORC-2026-061', item: 1, legenda: 'Parede da pia' })
+    const f = await s.guardarFotoObra('data:image/jpeg;base64,AAAA', 'Parede da pia')
+    expect(guardarFotoDaObra).toHaveBeenCalledWith('o1', 1, { foto: 'data:image/jpeg;base64,AAAA', legenda: 'Parede da pia' })
     expect([f.orcamento, f.item, f.legenda]).toEqual(['ORC-2026-061', 1, 'Parede da pia'])
     s.fecharAR()
     expect(s.ar).toEqual({ aberta: false, foto: null })
