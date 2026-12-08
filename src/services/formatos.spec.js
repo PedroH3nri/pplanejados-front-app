@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { diaMes, diaRelativo, hojeIso, linkWhatsApp, mil, moeda } from './formatos'
+import { diaMes, diaRelativo, hojeIso, linkWhatsApp, moeda } from './formatos'
 
 describe('formatos', () => {
-  it('moeda sem centavos e resumo em mil', () => {
+  it('moeda sem centavos', () => {
     expect(moeda('22400.00')).toBe('R$ 22.400')
     expect(moeda(null)).toBe('')
-    expect(mil(32200)).toBe('R$ 32,2 mil')
-    expect(mil(0)).toBe('–')
   })
 
   it('datas no dia de Brasília', () => {

@@ -1,16 +1,19 @@
 <script setup>
-// Funil de negociação em quadro (protótipo, print 21): arrastar ou setas do teclado mudam a etapa.
+// Funil de negociação: vistas Em andamento (quadro das 4 etapas abertas), Ganhas e Perdidas (tabela).
+// Arrastar ou setas do teclado mudam a etapa; Ganho e Perdido aparecem embaixo enquanto arrasta.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { vendedoresAtivos } from '@/modules/usuarios/services/usuarios'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
-import { diaMes, iniciais, mil, moeda } from '@/services/formatos'
+import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
+import { diaMes, hojeIso, iniciais, moeda } from '@/services/formatos'
 import { useAvisosStore } from '@/stores/avisos'
 import FichaNegociacao from '../components/FichaNegociacao.vue'
 import NovoPossivelClienteModal from '../components/NovoPossivelClienteModal.vue'
 import PerdidoModal from '../components/PerdidoModal.vue'
 import { listarFunil, mudarEtapa, obterNegociacao } from '../services/negociacoes'
-import { ETAPA, ETAPAS, etiqueta } from '../services/rotulos'
+import { ABERTAS, ETAPA, ETAPAS, MOTIVO, etiqueta } from '../services/rotulos'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,7 +21,16 @@ const sessao = useSessaoStore()
 const avisos = useAvisosStore()
 const veTodos = computed(() => sessao.pode('ver_todas_carteiras'))
 
-const cartoes = ref([])
+const POR_PAGINA = 10
+const VISTAS = [
+  { valor: 'andamento', rotulo: 'Em andamento' },
+  { valor: 'ganhas', rotulo: 'Ganhas' },
+  { valor: 'perdidas', rotulo: 'Perdidas' },
+]
+
+const listas = ref({ andamento: [], ganhas: [], perdidas: [] })
+const vista = ref('andamento')
+const pagina = ref(0)
 const estado = ref('carregando')
 const busca = ref('')
 const vendedorId = ref('')
@@ -32,8 +44,10 @@ const quadro = ref(null)
 let espera = null
 
 async function carregar() {
+  const filtros = { busca: busca.value, vendedor_id: vendedorId.value }
   try {
-    cartoes.value = await listarFunil({ busca: busca.value, vendedor_id: vendedorId.value })
+    const [andamento, ganhas, perdidas] = await Promise.all(VISTAS.map((v) => listarFunil({ ...filtros, vista: v.valor })))
+    listas.value = { andamento, ganhas, perdidas }
     estado.value = 'pronto'
   } catch {
     estado.value = 'erro'
@@ -45,14 +59,32 @@ watch(busca, () => {
   espera = setTimeout(carregar, 300)
 })
 watch(vendedorId, carregar)
+watch(vista, () => (pagina.value = 0))
 
+const somar = (lista) => lista.reduce((t, c) => t + Number(c.valor ?? 0), 0)
+const cartoes = computed(() => [...listas.value.andamento, ...listas.value.ganhas, ...listas.value.perdidas])
 const colunas = computed(() =>
-  ETAPAS.map((e) => {
-    const lista = cartoes.value.filter((c) => c.etapa === e.valor)
-    const soma = lista.reduce((t, c) => t + Number(c.valor ?? 0), 0)
-    return { ...e, cartoes: lista, soma, qtd: lista.length === 1 ? '1 card' : `${lista.length} cards` }
+  ETAPAS.filter((e) => ABERTAS.includes(e.valor)).map((e) => {
+    const lista = listas.value.andamento.filter((c) => c.etapa === e.valor)
+    return { ...e, cartoes: lista, soma: somar(lista) }
   }),
 )
+const resumo = computed(() => {
+  const n = listas.value.andamento.length
+  const total = somar(listas.value.andamento)
+  return `${n} ${n === 1 ? 'negociação' : 'negociações'} em andamento${total ? ` · ${moeda(total)}` : ''}`
+})
+const fechadas = computed(() => listas.value[vista.value] ?? [])
+const paginaFechadas = computed(() => fechadas.value.slice(pagina.value * POR_PAGINA, (pagina.value + 1) * POR_PAGINA))
+const opcoesVendedor = computed(() => [{ valor: '', rotulo: 'Todos os vendedores' }, ...vendedores.value.map((v) => ({ valor: v.id, rotulo: v.nome }))])
+
+// "há 3 dias na etapa" pelo dia de Brasília; sem data, nada.
+function diasNaEtapa(cartao) {
+  if (!cartao.etapa_desde) return ''
+  const dias = Math.round((Date.parse(hojeIso()) - Date.parse(hojeIso(new Date(cartao.etapa_desde)))) / 864e5)
+  if (dias <= 0) return 'Entrou hoje'
+  return `há ${dias} ${dias === 1 ? 'dia' : 'dias'} na etapa`
+}
 
 async function abrir(id) {
   try {
@@ -169,7 +201,7 @@ onMounted(() => {
     <div class="cab">
       <div>
         <h1>Funil de negociação</h1>
-        <p>Arraste o card ou use as setas do teclado para mudar a etapa. Perdido pede o motivo.</p>
+        <p aria-live="polite">{{ estado === 'pronto' ? resumo : '' }}</p>
       </div>
       <div class="cab-acoes">
         <button class="btn bp" type="button" @click="novo = 'direto'">
@@ -180,28 +212,22 @@ onMounted(() => {
     </div>
 
     <div class="filtros">
+      <div class="seg" role="group" aria-label="Quais negociações">
+        <button v-for="v in VISTAS" :key="v.valor" type="button" :aria-pressed="vista === v.valor" @click="vista = v.valor">
+          {{ v.rotulo }} <span class="seg-n">{{ listas[v.valor].length }}</span>
+        </button>
+      </div>
       <label class="busca campo-filtro">
         <span class="sr-only">Buscar no funil</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-        <input v-model="busca" class="in" type="search" placeholder="Buscar no funil" maxlength="100" />
+        <input v-model="busca" class="in" type="search" placeholder="Buscar cliente" maxlength="100" />
       </label>
-      <select v-if="veTodos" v-model="vendedorId" class="in auto" aria-label="Vendedor">
-        <option value="">Todos os vendedores</option>
-        <option v-for="v in vendedores" :key="v.id" :value="v.id">{{ v.nome }}</option>
-      </select>
+      <SelectBusca v-if="veTodos" id="filtro-vendedor" v-model="vendedorId" class="sel-filtro" :opcoes="opcoesVendedor" rotulo="Vendedor" />
     </div>
 
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar o funil. Recarregue a página.</p>
 
-    <div class="fbar" aria-label="Resumo do funil">
-      <div v-for="c in colunas" :key="c.valor" :class="{ on: c.valor === 'proposta_enviada' || c.valor === 'ganho' }">
-        <span>{{ c.rotulo }}</span>
-        <b>{{ mil(c.soma) }}</b>
-        <span>{{ c.qtd }}</span>
-      </div>
-    </div>
-
-    <div class="kb-rolagem">
+    <template v-if="vista === 'andamento'">
       <div ref="quadro" class="kb" :aria-busy="estado === 'carregando'">
         <div
           v-for="c in colunas"
@@ -213,7 +239,10 @@ onMounted(() => {
           @dragleave="alvo === c.valor && (alvo = null)"
           @drop.prevent="soltar(c.valor)"
         >
-          <div class="kh" :style="{ '--cor-etapa': `var(${c.cor})` }"><i />{{ c.rotulo }} <span class="n">{{ c.cartoes.length }}</span></div>
+          <div class="kh" :style="{ '--cor-etapa': `var(${c.cor})` }">
+            <i /><span class="kh-nome">{{ c.rotulo }}</span><span class="n">{{ c.cartoes.length }}</span>
+            <span class="kh-v">{{ c.soma ? moeda(c.soma) : '–' }}</span>
+          </div>
           <div
             v-for="d in c.cartoes"
             :key="d.id"
@@ -233,19 +262,51 @@ onMounted(() => {
               <span v-if="d.valor">{{ moeda(d.valor) }}</span>
               <span v-else class="sem-valor">A definir</span>
             </div>
-            <small>Sem orçamento ainda</small>
             <small>{{ d.ambientes }}</small>
+            <small class="orc">Sem orçamento ainda</small>
             <div class="mt">
-              <span v-if="etiqueta(d)" :class="etiqueta(d).classe">{{ etiqueta(d).texto }}</span>
-              <span v-else />
-              <span class="chips">
-                <small v-if="d.proximo_retorno">{{ diaMes(d.proximo_retorno) }}</small>
-                <span class="who" :title="d.vendedor.nome">{{ iniciais(d.vendedor.nome) }}</span>
-              </span>
+              <span v-if="etiqueta(d)" :class="etiqueta(d).classe">{{ etiqueta(d).texto }}<template v-if="d.proximo_retorno"> · {{ diaMes(d.proximo_retorno) }}</template></span>
+              <small v-else>{{ diasNaEtapa(d) }}</small>
+              <span class="who" :title="d.vendedor.nome">{{ iniciais(d.vendedor.nome) }}</span>
             </div>
           </div>
-          <div v-if="estado === 'pronto' && !c.cartoes.length" class="kfoot">Solte um card aqui</div>
+          <div v-if="estado === 'pronto' && !c.cartoes.length" class="kfoot">Nenhuma negociação nesta etapa</div>
         </div>
+      </div>
+      <p class="nota">Arraste o card para outra etapa ou selecione e use as setas do teclado. Para fechar ou perder, arraste até as áreas que aparecem embaixo.</p>
+    </template>
+
+    <div v-else class="card rolagem-x">
+      <table class="tbl tbl-clicavel" :aria-busy="estado === 'carregando'">
+        <thead>
+          <tr><th>Cliente</th><th>Cômodos</th><th>Valor</th><th>Situação</th><th>Desde</th><th>Vendedor</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="d in paginaFechadas" :key="d.id" tabindex="0" @click="abrir(d.id)" @keydown.enter="abrir(d.id)">
+            <td><strong>{{ d.cliente_nome }}</strong></td>
+            <td class="sub-linha">{{ d.ambientes }}</td>
+            <td class="num"><strong>{{ d.valor ? moeda(d.valor) : '–' }}</strong></td>
+            <td>
+              <span v-if="d.etapa === 'ganho'" class="tag ok">Ganho</span>
+              <span v-else class="tag">{{ MOTIVO[d.motivo_perda] ?? 'Perdido' }}</span>
+            </td>
+            <td class="num sub-linha">{{ diaMes((d.etapa_desde ?? d.atualizado_em).slice(0, 10)) }}</td>
+            <td>{{ d.vendedor.nome }}</td>
+          </tr>
+          <tr v-if="estado === 'pronto' && !fechadas.length">
+            <td colspan="6" class="sub-linha">Nada por aqui com esses filtros.</td>
+          </tr>
+        </tbody>
+      </table>
+      <Paginacao v-model:pagina="pagina" :total="fechadas.length" />
+    </div>
+
+    <div v-if="arrastando" class="drop-fim" role="group" aria-label="Fechar negociação">
+      <div class="dz ok" :class="{ on: alvo === 'ganho' }" @dragover.prevent="alvo = 'ganho'" @dragleave="alvo = null" @drop.prevent="soltar('ganho')">
+        <strong>Ganho</strong><span>Solte aqui para fechar a venda</span>
+      </div>
+      <div class="dz er" :class="{ on: alvo === 'perdido' }" @dragover.prevent="alvo = 'perdido'" @dragleave="alvo = null" @drop.prevent="soltar('perdido')">
+        <strong>Perdido</strong><span>Solte aqui e informe o motivo</span>
       </div>
     </div>
 

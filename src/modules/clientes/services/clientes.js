@@ -7,3 +7,4 @@ export const atualizarCliente = (id, dados) => api.patch(`/clientes/${id}`, dado
 export const adicionarEndereco = (id, dados) => api.post(`/clientes/${id}/enderecos`, dados)
 export const atualizarEndereco = (id, enderecoId, dados) => api.patch(`/clientes/${id}/enderecos/${enderecoId}`, dados)
 export const removerEndereco = (id, enderecoId) => api.delete(`/clientes/${id}/enderecos/${enderecoId}`)
+export const criarCliente = (dados) => api.post('/clientes', dados)

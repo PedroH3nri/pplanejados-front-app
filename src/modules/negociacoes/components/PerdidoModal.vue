@@ -2,6 +2,7 @@
 // Marca a negociação como perdida; o motivo entra no relatório de perdas (protótipo: "Marcar como perdido").
 import { ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { MOTIVOS_PERDA } from '../services/rotulos'
 
 defineProps({ subtitulo: { type: String, required: true } })
@@ -16,12 +17,10 @@ function confirmar() {
 
 <template>
   <JanelaModal titulo="Marcar como perdido" :subtitulo="subtitulo" @fechar="emit('fechar')">
-    <label class="campo">
-      Motivo
-      <select v-model="motivo" class="in">
-        <option v-for="m in MOTIVOS_PERDA" :key="m.valor" :value="m.valor">{{ m.rotulo }}</option>
-      </select>
-    </label>
+    <div class="campo">
+      <label for="perdido-motivo">Motivo</label>
+      <SelectBusca id="perdido-motivo" v-model="motivo" :opcoes="MOTIVOS_PERDA" />
+    </div>
     <label class="campo">
       Observação (opcional)
       <textarea v-model="detalhe" class="in" rows="3" maxlength="500" placeholder="Ex.: achou caro o tampo de pedra" />
