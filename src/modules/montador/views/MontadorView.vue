@@ -12,6 +12,8 @@ import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
 import PainelAmbiente from '../components/PainelAmbiente.vue'
 import JanelaProducao from '../components/JanelaProducao.vue'
+import PainelMontagem from '../components/PainelMontagem.vue'
+import ImpressaoProducao from '../components/ImpressaoProducao.vue'
 
 const store = useProjetoStore()
 const canvas = ref(null)
@@ -34,8 +36,9 @@ const render = () => cena?.aplicarCamera(cam.value)
 
 /** Redesenha as peças com a seleção atual. */
 function redesenhar() {
-  cena?.selecionar(store.selecao)
-  cena?.desenhar(store.pecas, (p) => store.estaAberta(p))
+  const vm = store.vistaMontagem
+  cena?.selecionar(vm ? [] : store.selecao)
+  cena?.desenhar(vm ? store.pecas.filter(vm.visivel) : store.pecas, (p) => store.estaAberta(p), vm?.destaque)
   render()
 }
 
@@ -50,6 +53,11 @@ function aoApertar(ev) {
   if (ev.button !== 0) return
   ev.currentTarget.setPointerCapture(ev.pointerId)
   const hit = cena.pegar(ev.clientX, ev.clientY)
+  if (store.montagem.aberta) {
+    if (hit && store.vistaMontagem?.destaque(hit)) store.focarPeca(hit.id)
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    return
+  }
   if (!hit) {
     if (store.modoAmbiente) store.selecionarMovel(null)
     else if (!ev.shiftKey) store.selecionar(null)
@@ -122,6 +130,7 @@ function enquadrarAgora() {
 /** Botão direito: seleciona a peça (se preciso) e abre o menu compacto de ações. */
 function aoMenu(ev) {
   ev.preventDefault()
+  if (store.montagem.aberta) return
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (hit && !store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const tem = store.selecao.length > 0
@@ -148,6 +157,16 @@ function aoTeclar(ev) {
     if (ev.key === 'Escape') store.mostrarProducao(false)
     return
   }
+  if (store.montagem.aberta) {
+    if (ev.target.closest?.('input, select, textarea')) return
+    const passo = { arrowright: 1, arrowdown: 1, arrowleft: -1, arrowup: -1 }[ev.key.toLowerCase()]
+    if (ev.key === 'Escape') store.sairMontagem()
+    else if (passo) {
+      ev.preventDefault()
+      store.irPasso(store.passoAtual + passo)
+    }
+    return
+  }
   if (ev.target.closest?.('input, select, textarea')) return
   const ctrl = ev.ctrlKey || ev.metaKey
   const k = ev.key.toLowerCase()
@@ -171,7 +190,7 @@ function aoTeclar(ev) {
   store.moverSelecao(eixo, eixo === 'z' ? -seta[1] : seta[1], ev.shiftKey ? PASSO_FINO : PASSO)
 }
 
-watch(() => [store.pecas, store.selecao, store.abertas], () => {
+watch(() => [store.pecas, store.selecao, store.abertas, store.vistaMontagem], () => {
   redesenhar()
   if (!gesto && precisaEnquadrar(cam.value, pecasVista())) {
     cam.value = enquadrar(cam.value, pecasVista())
@@ -232,15 +251,18 @@ onBeforeUnmount(() => {
       <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
       <BotaoMontador :aria-pressed="store.modoAmbiente" @click="store.modoAmbiente ? store.sairAmbiente() : store.entrarAmbiente()">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" @click="store.mostrarProducao()">Produção e preço</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" @click="store.montagem.aberta ? store.sairMontagem() : store.abrirMontagem()">Plano de montagem</BotaoMontador>
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
     </div>
-    <PainelAmbiente v-if="store.modoAmbiente" />
+    <PainelMontagem v-if="store.montagem.aberta" />
+    <PainelAmbiente v-else-if="store.modoAmbiente" />
     <PainelElemento v-else />
     <PainelTexturas />
     <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
     <p class="montador__dica">Arraste a peça para mover · fundo gira · setas 10 mm (Shift 1 mm, Alt profundidade; sem seleção giram a vista) · 2 cliques abre porta/gaveta · botão direito: ações</p>
     <MenuContexto v-if="menu" v-bind="menu" @fechar="menu = null" />
     <JanelaProducao v-if="store.producao.aberta" />
+    <ImpressaoProducao v-if="store.impressao" />
   </main>
 </template>
 

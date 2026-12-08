@@ -6,6 +6,7 @@ import { GRUPOS, nomeGrupo, NOME_MATERIAL } from '../nucleo/custo.js'
 import { TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 import BotaoMontador from './BotaoMontador.vue'
+import AbaMarcenaria from './AbaMarcenaria.vue'
 
 const store = useProjetoStore()
 const fechar = ref(null)
@@ -85,7 +86,7 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
           <b id="producao-titulo">Produção e preço</b>
           <span class="producao__nota">Calculado a partir do móvel desenhado, do estoque e do cadastro de preços.</span>
         </div>
-        <OpcoesBotoes v-model="store.producao.aba" rotulo="Ver" :opcoes="[['corte', 'Plano de corte'], ['custo', 'Custo e preço']]" />
+        <OpcoesBotoes v-model="store.producao.aba" rotulo="Ver" :opcoes="[['corte', 'Plano de corte'], ['custo', 'Custo e preço'], ['marcenaria', 'Marcenaria']]" />
         <label class="producao__chave">
           <span>Usar estoque</span>
           <input v-model="store.producao.usarEstoque" type="checkbox" role="switch" />
@@ -96,6 +97,8 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
       <template v-if="!calc.pecas.length && !calc.linhas.length">
         <p class="producao__vazio">Adicione elementos ao móvel para ver o plano de corte e o preço.</p>
       </template>
+
+      <AbaMarcenaria v-else-if="store.producao.aba === 'marcenaria'" />
 
       <template v-else-if="store.producao.aba === 'corte'">
         <div class="producao__resumo">

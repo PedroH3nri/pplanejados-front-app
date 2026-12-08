@@ -11,6 +11,7 @@ import EXEMPLOS from '../nucleo/exemplos.json'
 import { corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
+import { producao } from '../nucleo/producao.js'
 
 const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
@@ -34,7 +35,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
@@ -57,7 +58,28 @@ export const useProjetoStore = defineStore('montador-projeto', {
       return s.modoAmbiente ? conferir({ ...s.projeto, amb: this.ambiente, moveis: this.moveis }) : null
     },
     /** Plano de corte, ferragens, custo e preço (só com a janela Produção e preço aberta). */
-    calculo: (s) => (s.producao.aberta ? calcular(s.projeto, { estoque: s.estoque, usarEstoque: s.producao.usarEstoque, parametros: s.producao.parametros }) : null),
+    calculo: (s) => (s.producao.aberta || s.montagem.aberta ? calcular(s.projeto, { estoque: s.estoque, usarEstoque: s.producao.usarEstoque, parametros: s.producao.parametros }) : null),
+    /** Ordem de produção, etiquetas, marmoraria e passos de montagem (só quando alguém usa). */
+    saida() {
+      return this.calculo ? producao(this.projeto, this.calculo) : null
+    },
+    /** Passo atual do plano de montagem (limitado aos passos que existem). */
+    passoAtual() {
+      const passos = this.saida?.montagem || []
+      return passos.length ? Math.min(this.montagem.passo, passos.length - 1) : -1
+    },
+    /** Peças que o 3D mostra no plano de montagem (até o passo atual) e as destacadas (o passo atual). */
+    vistaMontagem() {
+      if (!this.montagem.aberta || this.passoAtual < 0) return null
+      const passos = this.saida.montagem, visiveis = new Set(), destaque = new Set()
+      passos.forEach((ps, i) => {
+        if (i > this.passoAtual) return
+        for (const id of ps.ids) visiveis.add(`${ps.el}/${id}`)
+        if (i === this.passoAtual) for (const id of ps.ids) if (!this.montagem.foco || this.montagem.foco === id) destaque.add(`${ps.el}/${id}`)
+      })
+      const ultimo = this.passoAtual === passos.length - 1
+      return { visivel: (p) => visiveis.has(`${p.el}/${p.id}`) || (ultimo && !passos.some((ps) => ps.el === p.el)), destaque: (p) => destaque.has(`${p.el}/${p.id}`) }
+    },
   },
   actions: {
     /** Abre um projeto, limpando o histórico e a seleção. */
@@ -357,7 +379,35 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Abre ou fecha a janela Produção e preço. */
     mostrarProducao(aberta = true) {
+      if (aberta && this.montagem.aberta) this.sairMontagem()
       this.producao.aberta = aberta
+    },
+    /** Abre o plano de montagem no primeiro passo, com tudo fechado. */
+    abrirMontagem() {
+      this.producao.aberta = false
+      this.selecao = []
+      this.montagem = { aberta: true, passo: 0, foco: null }
+      this.abertas = {}
+    },
+    /** Sai do plano de montagem. */
+    sairMontagem() {
+      this.montagem = { aberta: false, passo: 0, foco: null }
+      this.abertas = {}
+    },
+    /** Vai para o passo i; no passo das portas de giro, as portas do elemento aparecem abertas. */
+    irPasso(i) {
+      const passos = this.saida?.montagem || []
+      if (!passos.length) return
+      const passo = Math.max(0, Math.min(i, passos.length - 1)), ps = passos[passo]
+      const el = this.projeto.elementos.find((o) => o.id === ps.el)
+      const giro = ps.k === 'portas' && el && el.abertura !== 'correr'
+      const portas = giro ? [...new Set(this.pecas.filter((p) => p.el === el.id && p.porta && p.g === 'porta').map((p) => `p${p.porta}`))] : []
+      this.montagem = { aberta: true, passo, foco: null }
+      this.abertas = portas.length ? { [el.id]: portas } : {}
+    },
+    /** Isola (ou solta) uma peça do passo atual no 3D. */
+    focarPeca(id) {
+      this.montagem = { ...this.montagem, foco: this.montagem.foco === id ? null : id }
     },
     /** Muda um parâmetro do custo (fita, hora, frete, margem, indicação...). */
     mudarParametro(chave, valor) {

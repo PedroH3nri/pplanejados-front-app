@@ -104,4 +104,26 @@ describe('ações de edição', () => {
     s.producao.usarEstoque = false
     expect(s.calculo.plano[0].chapas[0].origem).toBe('comprar')
   })
+
+  it('plano de montagem: mostra até o passo atual, destaca o passo e abre as portas no passo das portas', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push({ id: 'e1', tipo: 'caixa', L: 800, A: 700, P: 500, e: 18, N: 1, n: 2, cfgPortas: [{ dob: 2 }, { dob: 2 }], x: 0, y: 0, z: 0 }))
+    s.abrirMontagem()
+    const passos = s.saida.montagem
+    expect(passos.map((ps) => ps.k)).toEqual(['estrutura', 'prateleiras', 'fundo', 'portas', 'acabamento'])
+    const vm = s.vistaMontagem
+    expect(s.pecas.filter(vm.visivel).every((p) => passos[0].ids.includes(p.id))).toBe(true)
+    expect(s.pecas.filter(vm.destaque)).toHaveLength(passos[0].ids.length)
+    s.irPasso(3)
+    expect(s.abertas).toEqual({ e1: ['p1', 'p2'] })
+    s.focarPeca('porta-1')
+    expect(s.pecas.filter(s.vistaMontagem.destaque).map((p) => p.id)).toEqual(['porta-1'])
+    s.irPasso(99)
+    expect(s.passoAtual).toBe(4)
+    expect(s.abertas).toEqual({})
+    expect(s.pecas.filter(s.vistaMontagem.visivel)).toHaveLength(s.pecas.length)
+    s.mostrarProducao()
+    expect(s.montagem.aberta).toBe(false)
+    expect(s.abertas).toEqual({})
+  })
 })

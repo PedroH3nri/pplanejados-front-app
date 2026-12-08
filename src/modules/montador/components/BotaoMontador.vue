@@ -45,6 +45,16 @@ defineProps({ primario: { type: Boolean, default: false }, perigo: { type: Boole
   color: var(--montador-guia);
   border-color: var(--montador-guia);
 }
+.botao:disabled,
+.botao:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.botao--primario:disabled:hover {
+  background: var(--montador-destaque);
+}
 @media (prefers-reduced-motion: reduce) {
   .botao {
     transition: none;

@@ -34,8 +34,8 @@ export function criarCena(canvas) {
   let animando = false
   const semMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-  /** Troca as peças desenhadas pelas informadas (em mm, no ambiente); abertas diz se a porta/gaveta está aberta. */
-  function desenhar(pecas, abertas = () => false) {
+  /** Troca as peças desenhadas pelas informadas (em mm, no ambiente); abertas diz se a porta/gaveta está aberta e destaque pinta a peça com a cor de seleção. */
+  function desenhar(pecas, abertas = () => false, destaque = () => false) {
     limparGrupo(pecasGrupo)
     const mat = new THREE.MeshStandardMaterial({ color: token('--montador-peca'), roughness: 0.8, side: THREE.DoubleSide })
     const matSel = new THREE.MeshStandardMaterial({ color: token('--montador-selecao'), roughness: 0.6, side: THREE.DoubleSide })
@@ -47,7 +47,7 @@ export function criarCena(canvas) {
       const centro = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2]
       const geo = p.solidos ? geometriaSolida(p.solidos, centro) : new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
       const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro'
-      const malha = new THREE.Mesh(geo, selecionados.has(p.el) ? matSel : vidro ? matVidro : p.cor ? matCor(p.cor) : mat)
+      const malha = new THREE.Mesh(geo, selecionados.has(p.el) || destaque(p) ? matSel : vidro ? matVidro : p.cor ? matCor(p.cor) : mat)
       malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
       malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
       if (p.abre) {
