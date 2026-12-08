@@ -1,3 +1,6 @@
+import { alturaPuxador, cantoCurvo, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
+import { modeloPuxador } from './catalogo.js'
+
 // Geometria do montador para a prévia no navegador: elemento -> peças (caixas em mm).
 // A fonte oficial é o back (app/modules/montador/services/geometria.py); os dois lados passam
 // pelos mesmos casos de teste (casos/geometria.json). Código puro, sem Vue nem three.js.
@@ -10,23 +13,24 @@ function acumulador() {
     contagem[g] = (contagem[g] || 0) + 1
     lista.push({ id: `${g}-${contagem[g]}`, g, x0, x1, y0, y1, z0, z1, ...meta })
   }
-  return { lista, add }
+  const solido = (g, solidos, meta) => add(g, ...envolvente(solidos), { ...meta, solidos })
+  return { lista, add, solido }
 }
 
 /** Devolve as peças do elemento sem giro. */
-export function pecasDoElemento(el) {
+export function pecasDoElemento(el, catalogo) {
   if (el.tipo === 'painel') return pecasPainel(el)
-  if (el.tipo === 'caixa' || el.tipo === 'nicho') return pecasCaixa(el)
+  if (el.tipo === 'caixa' || el.tipo === 'nicho') return pecasCaixa(el, el.tipo === 'nicho' ? SEM_PUX : modeloPuxador(el, catalogo))
   if (el.tipo === 'metalon') return el.suspenso ? pecasMetalonSuspenso(el) : pecasMetalon(el)
-  if (el.tipo === 'porta') return pecasPorta(el)
-  if (el.tipo === 'gaveteiro') return pecasGaveteiro(el)
-  if (el.tipo === 'gavetas') return pecasGavetas(el)
+  if (el.tipo === 'porta') return pecasPorta(el, modeloPuxador(el, catalogo))
+  if (el.tipo === 'gaveteiro') return pecasGaveteiro(el, modeloPuxador(el, catalogo))
+  if (el.tipo === 'gavetas') return pecasGavetas(el, modeloPuxador(el, catalogo))
   throw new Error(`tipo de elemento sem geometria: ${el.tipo}`)
 }
 
 /** Devolve as peças já giradas em torno do eixo vertical (0, 90, 180 ou 270). */
-export function pecasGiradas(el) {
-  const pecas = pecasDoElemento(el)
+export function pecasGiradas(el, catalogo) {
+  const pecas = pecasDoElemento(el, catalogo)
   const rot = el.rot || 0
   if (!rot) return pecas
   const [largura, prof] = dimsBase(el)
@@ -34,9 +38,9 @@ export function pecasGiradas(el) {
 }
 
 /** Devolve as peças giradas e deslocadas para a posição do elemento no ambiente. */
-export function pecasNoAmbiente(el) {
+export function pecasNoAmbiente(el, catalogo) {
   const { x = 0, y = 0, z = 0 } = el
-  return pecasGiradas(el).map((p) => deslocar(p, x, y, z))
+  return pecasGiradas(el, catalogo).map((p) => deslocar(p, x, y, z))
 }
 
 /** Largura e profundidade da pegada do elemento antes do giro. */
@@ -86,14 +90,23 @@ function girar(p, rot, largura, prof) {
   const b = girarPonto(p.x1, p.z1, rot, largura, prof)
   const o = { ...p, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]) }
   if (p.abre) o.abre = girarAbre(p.abre, rot, largura, prof)
+  if (p.solidos) o.solidos = mapearSolidos(p.solidos, (q) => { const w = girarPonto(q[0], q[2], rot, largura, prof); return [w[0], q[1], w[1]] })
   return o
 }
 
-/** Chapa lateral, deitada ou de frente; a de frente pode ser ripada. */
+const SEM_PUX = { forma: 'toque' }
+
+/** Chapa lateral, deitada ou de frente; a de frente pode ser ripada; cantos podem ser curvos. */
 function pecasPainel(el) {
-  const { lista, add } = acumulador()
+  const { lista, add, solido } = acumulador()
   if (el.orient === 'lateral') add('painel', 0, el.e, 0, el.A, 0, el.P)
-  else if (el.orient === 'horizontal') add('painel', 0, el.L, 0, el.e, 0, el.P)
+  else if (el.raio > 0) {
+    const deitada = el.orient === 'horizontal'
+    const r = Math.min(el.raio, Math.min(el.L, deitada ? el.P : el.A) / 2 - 1)
+    const pol = retArred(0, el.L, 0, deitada ? el.P : el.A, r, 8, el.cantos === 'frente' ? ['tr', 'tl'] : null)
+    const sol = extZ(pol, 0, el.e)
+    solido('painel', [deitada ? sol.map((f) => f.map((q) => [q[0], q[2], q[1]])) : sol])
+  } else if (el.orient === 'horizontal') add('painel', 0, el.L, 0, el.e, 0, el.P)
   else if (el.ripado) {
     const rl = el.ripaL ?? 40, rv = el.ripaV ?? 20, rp = el.ripaP ?? 25
     const n = Math.max(1, Math.floor((el.L + rv) / (rl + rv)))
@@ -107,32 +120,43 @@ function pecasPainel(el) {
   return lista
 }
 
-/** Corpo da caixa e, na caixa com portas, as portas de giro ou de correr. */
-function pecasCaixa(el) {
+/** Raio dos cantos que cabe na caixa. */
+const raioDe = (el) => Math.max(0, Math.min(el.raio || 0, (el.A - (el.R || 0)) / 2 - 1, el.L / 2 - 1))
+
+/** Corpo da caixa, as portas de giro ou de correr e o LED. */
+function pecasCaixa(el, pux) {
   const ac = acumulador()
-  corpoCaixa(ac.add, el, el.D || 0, el.N || 0)
+  corpoCaixa(ac, el, el.D || 0, el.N || 0)
   const n = el.tipo === 'caixa' ? el.n || 0 : 0
-  if (n > 0 && el.abertura === 'correr') portasCorrer(ac.add, el)
-  else if (n > 0) portasGiro(ac.add, el.L, el.A, el.P, el.e, el.R || 0, configs(el.cfgPortas, n))
+  if (n > 0 && el.abertura === 'correr') portasCorrer(ac, el, pux)
+  else if (n > 0) portasGiro(ac, { L: el.L, A: el.A, P: el.P, e: el.e, R: el.R || 0, y: el.y || 0 }, configs(el.cfgPortas, n), el, pux, raioDe(el))
+  led(ac, el, el.D || 0)
   return ac.lista
 }
 
-/** Laterais, base, tampo, divisórias, prateleiras (recuo 20), rodapé (recuo 50) e fundo. */
-function corpoCaixa(add, el, D, N) {
+/** Laterais, base, tampo (ou cantos curvos), divisórias, prateleiras, rodapé e fundo. */
+function corpoCaixa({ add, solido }, el, D, N) {
   const { L, A, P, e } = el
-  const R = el.R || 0
-  const vaos = D + 1
-  const lv = (L - 2 * e - D * e) / vaos
-  add('lateral', 0, e, 0, A, 0, P)
-  add('lateral', L - e, L, 0, A, 0, P)
-  add('basetampo', e, L - e, R, R + e, 0, P)
-  add('basetampo', e, L - e, A - e, A, 0, P)
+  const R = el.R || 0, r = raioDe(el)
+  const lv = (L - 2 * e - D * e) / (D + 1)
+  if (r > 0) {
+    add('lateral', 0, e, R + r, A - r, 0, P)
+    add('lateral', L - e, L, R + r, A - r, 0, P)
+    add('basetampo', r, L - r, R, R + e, 0, P)
+    add('basetampo', r, L - r, A - e, A, 0, P)
+    for (const [cx, cy, a0] of [[r, R + r, 180], [L - r, R + r, 270], [L - r, A - r, 0], [r, A - r, 90]]) solido('canto', cantoCurvo(cx, cy, a0, r, e, P))
+  } else {
+    add('lateral', 0, e, 0, A, 0, P)
+    add('lateral', L - e, L, 0, A, 0, P)
+    add('basetampo', e, L - e, R, R + e, 0, P)
+    add('basetampo', e, L - e, A - e, A, 0, P)
+  }
   for (let i = 0; i < D; i++) {
     const x = e + (i + 1) * lv + i * e
     add('divisoria', x, x + e, R + e, A - e, 0, P)
   }
   const gap = (A - R - 2 * e - N * e) / (N + 1)
-  for (let v = 0; v < vaos; v++) {
+  for (let v = 0; v <= D; v++) {
     const x = e + v * (lv + e)
     for (let k = 0; k < N; k++) {
       const y = R + e + (k + 1) * gap + k * e
@@ -140,7 +164,27 @@ function corpoCaixa(add, el, D, N) {
     }
   }
   if (R > 0) add('rodape', e, L - e, 0, R, P - 50 - e, P - 50)
-  if (el.fundo ?? true) add('fundo', 2, L - 2, R + 2, A - 2, -3, 0)
+  if ((el.fundo ?? true) && r > 0) solido('fundo', [extZ(retArred(2, L - 2, R + 2, A - 2, Math.max(1, r - 2), 6), -3, 0)])
+  else if (el.fundo ?? true) add('fundo', 2, L - 2, R + 2, A - 2, -3, 0)
+}
+
+/** Fita de LED 12 V em perfil: embaixo do móvel, sob as prateleiras ou nas laterais. */
+function led({ add, lista }, el, D) {
+  if (!el.led || el.led === 'nenhum') return
+  const { L, A, P, e } = el, R = el.R || 0, lv = (L - 2 * e - D * e) / (D + 1)
+  for (let v = 0; v <= D; v++) {
+    const xv = e + v * (lv + e)
+    if (el.led === 'embaixo') add('led', xv + 10, xv + lv - 10, -8, 0, P - 60, P - 42)
+    else if (el.led === 'prateleiras') {
+      add('led', xv + 10, xv + lv - 10, A - e - 7, A - e, P - 45, P - 28)
+      for (const p of lista.filter((q) => q.g === 'prateleira' && q.x0 >= xv - 1 && q.x1 <= xv + lv + 1)) add('led', p.x0 + 10, p.x1 - 10, p.y0 - 7, p.y0, p.z1 - 45, p.z1 - 28)
+    } else {
+      for (const [x, ponta] of [[xv, v === 0], [xv + lv - 7, v === D]]) {
+        const rec = ponta && el.raio > 0 ? el.raio : 0
+        add('led', x, x + 7, R + e + 10 + rec, A - e - 10 - rec, P - 45, P - 28)
+      }
+    }
+  }
 }
 
 /** Configuração de cada porta; o lado padrão abre para fora a partir do meio. */
@@ -161,19 +205,35 @@ function giroPorta(lado, x, wd, py1, frenteZ) {
   return { tipo: 'giro', eixo: [0, 1, 0], p: [x + wd, 0, frenteZ], ang: 90 }
 }
 
-/** Portas sobrepostas (folga 2 mm, 3 mm entre elas), folha de vidro em perfil e dobradiças. */
-function portasGiro(add, L, A, P, e, R, cfgs) {
-  const n = cfgs.length
-  const wd = (L - 4 - 3 * (n - 1)) / n, py0 = R + 2, py1 = A - 2
+/** Comprimento do puxador ao longo da porta, para a posição automática. */
+const compPux = (m) => (m.forma === 'sobreposto' && m.furos > 0 ? m.C : m.H)
+
+/** Portas sobrepostas (folga 2, 3 mm entre elas): folha, moldura, dobradiças e puxador. */
+function portasGiro({ add, solido }, c0, cfgs, ac, pux, r) {
+  const { L, A, P, e, R } = c0, n = cfgs.length
+  const wd = (L - 4 - 3 * (n - 1)) / n, py0 = R + 2, py1 = A - 2, hD = py1 - py0
+  const ext = (pol, t0, t1) => extZ(pol, P + t0, P + t1)
   cfgs.forEach((c, i) => {
     const x = 2 + i * (wd + 3)
     const meta = { porta: i + 1, semDob: c.dob === 0, abre: giroPorta(c.lado, x, wd, py1, P + e) }
-    if (c.folha === 'vidro' || c.folha === 'espelho') {
+    const ponta = r > 0 && (i === 0 || i === n - 1)
+    const cantos = n === 1 ? null : i === 0 ? ['tl', 'bl'] : i === n - 1 ? ['tr', 'br'] : []
+    if ((c.folha === 'vidro' || c.folha === 'espelho') && !ponta) {
       const f = 22
       add('porta', x + f, x + wd - f, py0 + f, py1 - f, P + e / 2 - 2, P + e / 2 + 2, { ...meta, folha: c.folha })
       add('perfil-porta', x, x + wd, py0, py1, P, P + e, meta)
-    } else add('porta', x, x + wd, py0, py1, P, P + e, meta)
+    } else if (r > 0 && (cantos === null || cantos.length)) solido('porta', [ext(retArred(x, x + wd, py0, py1, Math.max(1, r - 2), 8, cantos), 0, e)], { ...meta, folha: c.folha })
+    else if (ac.frente === 'shaker' && c.folha === 'chapa' && ac.molMiolo && ac.molMiolo !== 'chapa') {
+      const q = quadroMiolo(x, x + wd, py0, py1, e, ac, ext)
+      solido('porta', q.miolo, { ...meta, miolo: ac.molMiolo })
+      for (const rg of q.reguas) solido('quadro-porta', rg.solidos, { ...meta, regua: rg.regua })
+    } else if (ac.frente === 'shaker' && c.folha === 'chapa') solido('porta', molduraSolidos(x, x + wd, py0, py1, e, ac, ext), { ...meta, moldura: true })
+    else add('porta', x, x + wd, py0, py1, P, P + e, meta)
     for (let k = 0; k < c.dob; k++) add('dobradica', ...dobradica(c, k, x, wd, py0, py1, P, e), { porta: i + 1 })
+    if (pux.forma === 'toque') return
+    const cima = c.lado === 'cima', borda = cima ? 'baixo' : c.lado === 'esquerda' ? 'dir' : 'esq'
+    const sc = cima ? wd / 2 : alturaPuxador(c0.y, A, py0, hD, compPux(pux))
+    for (const pc of puxadorPecas(pux, wd, hD, borda, sc, false)) solido(pc.g, mapearSolidos(pc.solidos, (q) => [x + q[0], py0 + q[1], P + e + q[2]]), meta)
   })
 }
 
@@ -201,37 +261,42 @@ function dobradica(c, k, x, wd, py0, py1, P, e) {
 }
 
 /** Trilhos de alumínio em cima e embaixo e folhas alternando trilho de trás e da frente. */
-function portasCorrer(add, el) {
+function portasCorrer({ add, solido }, el, pux) {
   const { L, A, P, e, n } = el, R = el.R || 0, ov = 40
   const wd = (L - 4 + (n - 1) * ov) / n, py0 = R + 14, py1 = A - 24, prof = 2 * e + 14
   add('trilho-correr', 0, L, A - 22, A, P, P + prof)
   add('trilho-correr', 0, L, R, R + 12, P, P + prof)
   for (let i = 0; i < n; i++) {
     const z0 = P + 3 + (i % 2 === 1 ? e + 5 : 0), x = 2 + i * (wd - ov)
-    const dx = (i < n - 1 ? 1 : -1) * (wd - ov)
-    add('porta', x, x + wd, py0, py1, z0, z0 + e, { porta: i + 1, correr: i % 2 === 1 ? 'frente' : 'tras', abre: { tipo: 'desliza', d: [dx, 0, 0] } })
+    const meta = { porta: i + 1, correr: i % 2 === 1 ? 'frente' : 'tras', abre: { tipo: 'desliza', d: [(i < n - 1 ? 1 : -1) * (wd - ov), 0, 0] } }
+    add('porta', x, x + wd, py0, py1, z0, z0 + e, meta)
+    if (pux.forma === 'toque') continue
+    const sc = alturaPuxador(el.y || 0, A, py0, py1 - py0, compPux(pux))
+    for (const pc of puxadorPecas(pux, wd, py1 - py0, i === n - 1 && n > 1 ? 'dir' : 'esq', sc, false)) solido(pc.g, mapearSolidos(pc.solidos, (q) => [x + q[0], py0 + q[1], z0 + e + q[2]]), meta)
   }
 }
 
-/** Move a peça (e o pivô da abertura). */
+/** Move a peça (e o pivô da abertura e os sólidos). */
 function deslocar(p, dx, dy, dz) {
   const o = { ...p, x0: p.x0 + dx, x1: p.x1 + dx, y0: p.y0 + dy, y1: p.y1 + dy, z0: p.z0 + dz, z1: p.z1 + dz }
   if (p.abre) o.abre = moverAbre(p.abre, dx, dy, dz)
+  if (p.solidos) o.solidos = mapearSolidos(p.solidos, (q) => [q[0] + dx, q[1] + dy, q[2] + dz])
   return o
 }
 
 /** Porta avulsa: a mesma porta sobreposta de uma caixa, sem a caixa. */
-function pecasPorta(el) {
+function pecasPorta(el, pux) {
   const ac = acumulador()
-  portasGiro(ac.add, el.L + 4, el.A + 4, 0, el.e ?? 18, 0, configs(el.cfgPortas, 1))
+  portasGiro(ac, { L: el.L + 4, A: el.A + 4, P: 0, e: el.e ?? 18, R: 0, y: el.y || 0 }, configs(el.cfgPortas, 1), el, pux, 0)
   return ac.lista.map((p) => deslocar(p, -2, -2, 0))
 }
 
-/** Caixa sem divisórias nem prateleiras e as gavetas no padrão de mercado. */
-function pecasGaveteiro(el) {
+/** Caixa sem divisórias nem prateleiras, o LED e as gavetas no padrão de mercado. */
+function pecasGaveteiro(el, pux) {
   const ac = acumulador()
-  corpoCaixa(ac.add, el, 0, 0)
-  gavetas(ac.add, el.L, el.A, el.P, el.e, el.R || 0, el.G, el.trilho)
+  corpoCaixa(ac, el, 0, 0)
+  led(ac, el, 0)
+  gavetas(ac, el, el.L, el.A, el.e, el.R || 0, pux)
   return ac.lista
 }
 
@@ -244,10 +309,19 @@ export function medidasGavetas(A, P, R, G, trilho) {
 }
 
 /** Frentes com 3 mm entre si, caixa da gaveta em 15 mm e trilho a 37 mm da base da frente. */
-function gavetas(add, L, A, P, e, R, G, trilho) {
+function gavetas({ add, solido }, el, L, A, e, R, pux) {
+  const { P, G, trilho } = el
+  const ext = (pol, t0, t1) => extZ(pol, P + t0, P + t1)
   for (const gv of medidasGavetas(A, P, R, G, trilho)) {
     const sai = { gaveta: gv.k, abre: { tipo: 'desliza', d: [0, 0, Math.max(0, gv.tl - 30)] } }
-    add('frente', 2, L - 2, gv.y0, gv.y0 + gv.hf, P, P + e, sai)
+    const y1f = gv.y0 + gv.hf
+    if (el.frente === 'shaker' && el.molMiolo && el.molMiolo !== 'chapa') {
+      const q = quadroMiolo(2, L - 2, gv.y0, y1f, e, el, ext)
+      solido('frente', q.miolo, { ...sai, miolo: el.molMiolo })
+      for (const rg of q.reguas) solido('quadro-frente', rg.solidos, { ...sai, regua: rg.regua })
+    } else if (el.frente === 'shaker') solido('frente', molduraSolidos(2, L - 2, gv.y0, y1f, e, el, ext), { ...sai, moldura: true })
+    else add('frente', 2, L - 2, gv.y0, y1f, P, P + e, sai)
+    if (pux.forma !== 'toque') for (const pc of puxadorPecas(pux, L - 4, gv.hf, 'cima', (L - 4) / 2, pux.onde === 'centro')) solido(pc.g, mapearSolidos(pc.solidos, (q) => [2 + q[0], gv.y0 + q[1], P + e + q[2]]), sai)
     if (gv.tl <= 0) continue
     const xb0 = e + gv.folga, xb1 = L - e - gv.folga, yb = gv.y0 + 12, z0 = P - 2 - gv.tl, t = 15
     const y1 = yb + Math.max(60, gv.hf - 40), zf = P - 2
@@ -261,11 +335,11 @@ function gavetas(add, L, A, P, e, R, G, trilho) {
   }
 }
 
-/** Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente sobreposta ao vão. */
-function pecasGavetas(el) {
+/** Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente lisa sobreposta ao vão. */
+function pecasGavetas(el, pux) {
   const ac = acumulador()
-  gavetas(ac.add, el.L + 36, el.fy1 - el.fy0 + 4, el.P, 18, 0, el.G, el.trilho)
-  return ac.lista.map((p) => deslocar(p, -18, el.fy0 - 2, 0)).map((p) => (p.g === 'frente' ? { ...p, x0: el.fx0, x1: el.fx1 } : p))
+  gavetas(ac, el, el.L + 36, el.fy1 - el.fy0 + 4, 18, 0, pux)
+  return ac.lista.map((p) => deslocar(p, -18, el.fy0 - 2, 0)).map((p) => (p.g === 'frente' && !p.solidos ? { ...p, x0: el.fx0, x1: el.fx1 } : p))
 }
 
 /** Alturas das travessas (do chão) e espessura da prateleira da estrutura de piso. */

@@ -9,6 +9,7 @@ import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
+import PainelTexturas from '../components/PainelTexturas.vue'
 
 const store = useProjetoStore()
 const canvas = ref(null)
@@ -211,6 +212,7 @@ onBeforeUnmount(() => {
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
     </div>
     <PainelElemento />
+    <PainelTexturas />
     <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
     <p class="montador__dica">Arraste a peça para mover · fundo gira · setas 10 mm (Shift 1 mm, Alt profundidade; sem seleção giram a vista) · 2 cliques abre porta/gaveta · botão direito: ações</p>
     <MenuContexto v-if="menu" v-bind="menu" @fechar="menu = null" />

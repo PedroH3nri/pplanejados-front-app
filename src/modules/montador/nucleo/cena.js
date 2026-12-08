@@ -35,16 +35,19 @@ export function criarCena(canvas) {
   /** Troca as peças desenhadas pelas informadas (em mm, no ambiente); abertas diz se a porta/gaveta está aberta. */
   function desenhar(pecas, abertas = () => false) {
     limparGrupo(pecasGrupo)
-    const mat = new THREE.MeshStandardMaterial({ color: token('--montador-peca'), roughness: 0.8 })
-    const matSel = new THREE.MeshStandardMaterial({ color: token('--montador-selecao'), roughness: 0.6 })
-    const matVidro = new THREE.MeshStandardMaterial({ color: token('--montador-vidro'), roughness: 0.1, transparent: true, opacity: 0.35 })
+    const mat = new THREE.MeshStandardMaterial({ color: token('--montador-peca'), roughness: 0.8, side: THREE.DoubleSide })
+    const matSel = new THREE.MeshStandardMaterial({ color: token('--montador-selecao'), roughness: 0.6, side: THREE.DoubleSide })
+    const matVidro = new THREE.MeshStandardMaterial({ color: token('--montador-vidro'), roughness: 0.1, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
     const linha = new THREE.LineBasicMaterial({ color: token('--montador-aresta') })
+    const porCor = new Map()
+    const matCor = (cor) => porCor.get(cor) || porCor.set(cor, new THREE.MeshStandardMaterial({ color: cor, roughness: 0.75, side: THREE.DoubleSide })).get(cor)
     for (const p of pecas) {
-      const geo = new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
-      const vidro = p.folha === 'vidro' || p.folha === 'espelho'
-      const malha = new THREE.Mesh(geo, selecionados.has(p.el) ? matSel : vidro ? matVidro : mat)
-      malha.userData = { id: p.id, el: p.el, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro: [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2] }
-      malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
+      const centro = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2]
+      const geo = p.solidos ? geometriaSolida(p.solidos, centro) : new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
+      const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro'
+      const malha = new THREE.Mesh(geo, selecionados.has(p.el) ? matSel : vidro ? matVidro : p.cor ? matCor(p.cor) : mat)
+      malha.userData = { id: p.id, el: p.el, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
+      malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
       if (p.abre) {
         const chave = `${p.el}/${p.id}`, alvo = abertas(p) ? 1 : 0
         const atual = abertura.get(chave) ?? { t: alvo, alvo }
@@ -143,6 +146,18 @@ export function criarCena(canvas) {
   }
 
   return { desenhar, aplicarCamera, destruir, selecionar, pegar, eixosTela, guia }
+}
+
+/** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */
+function geometriaSolida(solidos, centro) {
+  const v = []
+  for (const sol of solidos) for (const f of sol) {
+    for (let k = 1; k < f.length - 1; k++) for (const q of [f[0], f[k], f[k + 1]]) v.push(q[0] - centro[0], q[1] - centro[1], q[2] - centro[2])
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
+  geo.computeVertexNormals()
+  return geo
 }
 
 /** Remove os filhos de um grupo liberando a memória da placa de vídeo. */

@@ -7,6 +7,7 @@ import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import PainelVao from './PainelVao.vue'
 import PainelFrentes from './PainelFrentes.vue'
+import OpcoesBotoes from './OpcoesBotoes.vue'
 
 const store = useProjetoStore()
 const aberto = ref(true)
@@ -28,6 +29,9 @@ const medidas = computed(() => {
   const sem = { lateral: 'L', horizontal: 'A', vertical: 'P' }[el.value.orient]
   return [...MEDIDAS.filter(([k]) => k !== sem), ['e', 'Espessura']]
 })
+
+const temRaio = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo) || (el.value?.tipo === 'painel' && el.value.orient !== 'lateral'))
+const temLed = computed(() => ['caixa', 'nicho', 'gaveteiro'].includes(el.value?.tipo))
 
 /** Muda uma medida aceitando só valor positivo. */
 const medir = (k, v) => v > 0 && store.atualizar(el.value.id, { [k]: v })
@@ -68,6 +72,21 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
             <BotaoMontador @click="store.girarSelecao()">Girar 90° <kbd>R</kbd></BotaoMontador>
             <BotaoMontador v-if="el.tipo === 'painel'" @click="store.deitarSelecao()">{{ el.orient === 'horizontal' ? 'Levantar' : 'Deitar' }} <kbd>D</kbd></BotaoMontador>
           </div>
+        </section>
+        <section v-if="temRaio" class="painel__grupo">
+          <h3>Cantos</h3>
+          <OpcoesBotoes rotulo="Raio dos cantos" :opcoes="[[0, 'Retos'], [50, '50 mm'], [100, '100 mm'], [150, '150 mm']]" :model-value="el.raio || 0" @update:model-value="store.atualizar(el.id, { raio: $event })" />
+          <OpcoesBotoes v-if="el.tipo === 'painel' && el.raio" rotulo="Quais cantos" :opcoes="[['todos', 'Todos'], ['frente', el.orient === 'horizontal' ? 'Só os da frente' : 'Só os de cima']]" :model-value="el.cantos || 'todos'" @update:model-value="store.atualizar(el.id, { cantos: $event })" />
+          <p v-if="el.raio && el.tipo !== 'painel'" class="painel__desc">Laterais, base e tampo viram curva em MDF flexível; o fundo acompanha.</p>
+        </section>
+        <section v-if="temLed" class="painel__grupo">
+          <h3>Iluminação LED</h3>
+          <OpcoesBotoes rotulo="Onde vai o LED" :opcoes="[['nenhum', 'Sem LED'], ['prateleiras', 'Sob as prateleiras'], ['laterais', 'Nas laterais'], ['embaixo', 'Embaixo do móvel']]" :model-value="el.led || 'nenhum'" @update:model-value="store.atualizar(el.id, { led: $event })" />
+          <template v-if="el.led && el.led !== 'nenhum'">
+            <OpcoesBotoes rotulo="Cor da luz" :opcoes="[[3000, '3000 K quente'], [4000, '4000 K neutra']]" :model-value="el.ledCor || 3000" @update:model-value="store.atualizar(el.id, { ledCor: $event })" />
+            <OpcoesBotoes rotulo="Acionamento" :opcoes="[['interruptor', 'Interruptor'], ['sensor', 'Sensor de porta'], ['toque', 'Toque']]" :model-value="el.ledAcion || 'interruptor'" @update:model-value="store.atualizar(el.id, { ledAcion: $event })" />
+            <p class="painel__desc">Fita 12 V em perfil com difusor; fonte atrás do fundo.</p>
+          </template>
         </section>
         <PainelFrentes />
         <PainelVao v-if="el.tipo === 'painel'" />

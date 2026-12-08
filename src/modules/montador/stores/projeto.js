@@ -4,6 +4,9 @@ import { toRaw } from 'vue'
 import { pecasNoAmbiente } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
+import { SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+
+const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
 const LIMITE_HISTORICO = 100
 const BORDAS = { y: ['a base', 'o topo'], x: ['o lado esquerdo', 'o lado direito'], z: ['o fundo', 'a frente'] }
@@ -28,7 +31,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
   state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {} }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
-    pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => ({ ...p, el: el.id }))),
+    pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
+      const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
+      return { ...p, el: el.id, tex, cor: tex && tex !== 'padrao' ? COR_TEXTURA[tex] : undefined }
+    })),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
     ativo() {
       return this.selecionados.length === 1 ? this.selecionados[0] : null
@@ -166,6 +172,19 @@ export const useProjetoStore = defineStore('montador-projeto', {
         cfgs[i] = { ...cfgs[i], ...patch }
         el.cfgPortas = cfgs.slice(0, el.n || 1)
       })
+    },
+    /** Aplica a textura em todas as peças dos elementos selecionados (menos ferragens). */
+    aplicarTextura(tex) {
+      const alvo = this.pecas.filter((p) => this.selecao.includes(p.el) && !SEM_TEXTURA.has(p.g))
+      if (!alvo.length) return
+      this.mudar((p) => {
+        p.ov = { ...(p.ov || {}) }
+        for (const pc of alvo) {
+          if (tex === 'padrao') delete p.ov[`${pc.el}/${pc.id}`]
+          else p.ov[`${pc.el}/${pc.id}`] = { tex }
+        }
+      })
+      this.avisar(`Textura aplicada em ${alvo.length} peças`)
     },
     /** Copia a seleção (Ctrl+C). */
     copiarSelecao() {

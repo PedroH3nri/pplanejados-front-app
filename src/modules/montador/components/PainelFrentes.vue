@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { configs, dobRecomendadas, medidasGavetas } from '../nucleo/geometria.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
+import { PUXADOR_PADRAO, PUXADORES_PADRAO } from '../nucleo/catalogo.js'
 
 const store = useProjetoStore()
 const el = computed(() => store.ativo)
@@ -31,11 +32,50 @@ function mudarAbertura(abertura) {
   store.atualizar(el.value.id, { abertura, n: abertura === 'correr' ? Math.min(4, Math.max(2, n)) : n })
 }
 
+const MIOLOS = [['chapa', 'Mesma chapa'], ['palhinha', 'Palhinha'], ['vidro', 'Vidro'], ['perfurado', 'Chapa perfurada']]
+const FUROS = { palhinha: { d: [4, 6, 8], passo: [8, 10, 13, 16], padrao: [6, 10] }, perfurado: { d: [3, 5, 8, 10], passo: [8, 12, 16, 20], padrao: [5, 12] } }
+const temFrentes = computed(() => temPortas.value || temGavetas.value)
+const furos = computed(() => FUROS[el.value?.molMiolo])
+
+/** Parte vazada da malha de furos (círculos de diâmetro d a cada passo). */
+const vazado = computed(() => {
+  if (!furos.value) return 0
+  const d = el.value.furoD || furos.value.padrao[0], p = el.value.furoPasso || furos.value.padrao[1]
+  return Math.round(((Math.PI * d * d) / 4 / (p * p)) * 100)
+})
+
 /** Altura (ou largura no basculante) que define as dobradiças recomendadas. */
 const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.value.length) : el.value.A)
 </script>
 
 <template>
+  <section v-if="temFrentes" class="frentes">
+    <h3>Frente e puxador</h3>
+    <label class="frentes__linha">
+      Puxador
+      <select :value="el.puxModelo || PUXADOR_PADRAO" @change="store.atualizar(el.id, { puxModelo: $event.target.value })">
+        <option v-for="m in PUXADORES_PADRAO" :key="m.id" :value="m.id">{{ m.nome }}</option>
+      </select>
+    </label>
+    <p class="frentes__info">Posição automática: lado que abre; aéreo perto da base, balcão perto do topo, torre a 1 m do chão.</p>
+    <OpcoesBotoes rotulo="Frente" :opcoes="[['lisa', 'Lisa'], ['shaker', 'Com moldura (shaker)']]" :model-value="el.frente || 'lisa'" @update:model-value="store.atualizar(el.id, { frente: $event })" />
+    <template v-if="el.frente === 'shaker'">
+      <span class="frentes__info">Largura da moldura</span>
+      <OpcoesBotoes rotulo="Largura da moldura" :opcoes="[50, 65, 80].map((n) => [n, `${n} mm`])" :model-value="el.molLarg || 65" @update:model-value="store.atualizar(el.id, { molLarg: $event })" />
+      <span class="frentes__info">Dentro da moldura</span>
+      <OpcoesBotoes rotulo="Dentro da moldura" :opcoes="MIOLOS" :model-value="el.molMiolo || 'chapa'" @update:model-value="store.atualizar(el.id, { molMiolo: $event, furoD: undefined, furoPasso: undefined })" />
+      <template v-if="(el.molMiolo || 'chapa') === 'chapa'">
+        <span class="frentes__info">Rebaixo e perfil da borda</span>
+        <OpcoesBotoes rotulo="Rebaixo" :opcoes="[3, 4, 6].map((n) => [n, `${n} mm`])" :model-value="el.molProf || 4" @update:model-value="store.atualizar(el.id, { molProf: $event })" />
+        <OpcoesBotoes rotulo="Perfil" :opcoes="[['reto', 'Reto'], ['chanfrado', 'Chanfrado'], ['boleado', 'Boleado']]" :model-value="el.molPerfil || 'reto'" @update:model-value="store.atualizar(el.id, { molPerfil: $event })" />
+      </template>
+      <template v-if="furos">
+        <span class="frentes__info">Tamanho do furo e distância entre furos ({{ vazado }}% vazado)</span>
+        <OpcoesBotoes rotulo="Tamanho do furo" :opcoes="furos.d.map((n) => [n, `${n} mm`])" :model-value="el.furoD || furos.padrao[0]" @update:model-value="store.atualizar(el.id, { furoD: $event })" />
+        <OpcoesBotoes rotulo="Distância entre furos" :opcoes="furos.passo.map((n) => [n, `${n} mm`])" :model-value="el.furoPasso || furos.padrao[1]" @update:model-value="store.atualizar(el.id, { furoPasso: $event })" />
+      </template>
+    </template>
+  </section>
   <section v-if="temPortas" class="frentes">
     <h3>Portas e dobradiças</h3>
     <template v-if="el.tipo === 'caixa'">
