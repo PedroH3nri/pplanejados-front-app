@@ -1,14 +1,14 @@
 // Itens da barra lateral, na ordem do protótipo aprovado (sidebar agrupada):
-// Painel, Vendas, Montagens, Fábrica, Inventário, Relatórios, Ajustes.
+// Painel, Clientes, Vendas, Montagens, Fábrica, Inventário, Relatórios, Ajustes.
 // Cada tela entra aqui na fase em que é implementada, com a ação que o back exige.
 // Grupo sem nenhum filho liberado some.
 export const MENU = [
+  { chave: 'clientes', rotulo: 'Clientes', rota: '/clientes', acao: 'ver_clientes' },
   {
     chave: 'vendas',
     rotulo: 'Vendas',
     filhos: [
       { chave: 'negociacoes', rotulo: 'Negociação', rota: '/negociacoes', acao: 'negociar' },
-      { chave: 'clientes', rotulo: 'Clientes', rota: '/clientes', acao: 'ver_clientes' },
     ],
   },
 ]
