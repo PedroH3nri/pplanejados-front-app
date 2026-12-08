@@ -24,3 +24,67 @@ body {
   color: var(--color-text);
   transition: background var(--transition), color var(--transition);
 }
+
+/*
+ * Tokens do app interno, tirados do protótipo aprovado (Main.dc.html, prints 32 e 33):
+ * claro em papel quente com azul forte #0b3a8c; escuro em cinza neutro com botão #1c56cf e texto #86adff.
+ * Tema: data-theme="light" | "dark" no <html> (store tema, chave real-tema).
+ */
+:root,
+:root[data-theme='light'] {
+  --fundo: #f6f4f0;
+  --cartao: #fffdfa;
+  --superficie: #ece8e1;
+  --texto: #0c121b;
+  --texto-suave: #545c68;
+  --linha: #e0dad0;
+  --destaque: #0b3a8c;
+  --sobre-destaque: #ffffff;
+  --destaque-suave: rgb(11 58 140 / 9%);
+  --destaque-suave-forte: rgb(11 58 140 / 22%);
+  --botao: #0b3a8c;
+  --botao-hover: #082c6c;
+  --sobre-botao: #ffffff;
+  --sombra-destaque: rgb(11 58 140 / 60%);
+  --ok: #2b6a43;
+  --ok-suave: rgb(43 106 67 / 11%);
+  --alerta: #8a4f00;
+  --alerta-suave: rgb(176 108 10 / 13%);
+  --erro: #b3261e;
+  --erro-suave: rgb(179 38 30 / 11%);
+  --veu: rgb(12 18 27 / 42%);
+  --fonte: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+  --raio: 10px;
+  --raio-cartao: 14px;
+  --raio-pequeno: 8px;
+  --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tempo: 200ms;
+  --largura-trilho: 96px;
+  --largura-painel: 248px;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --fundo: #0e0e10;
+  --cartao: #18181b;
+  --superficie: #232327;
+  --texto: #f4f4f5;
+  --texto-suave: #a1a1aa;
+  --linha: #2e2e33;
+  --destaque: #86adff;
+  --sobre-destaque: #0e0e10;
+  --destaque-suave: rgb(134 173 255 / 14%);
+  --destaque-suave-forte: rgb(134 173 255 / 28%);
+  --botao: #1c56cf;
+  --botao-hover: #2563dd;
+  --sobre-botao: #ffffff;
+  --sombra-destaque: rgb(0 0 0 / 60%);
+  --ok: #86cfa2;
+  --ok-suave: rgb(134 207 162 / 14%);
+  --alerta: #f2b56b;
+  --alerta-suave: rgb(242 181 107 / 14%);
+  --erro: #f28b82;
+  --erro-suave: rgb(242 139 130 / 14%);
+  --veu: rgb(0 0 0 / 66%);
+  color-scheme: dark;
+}
