@@ -28,20 +28,63 @@ export function criarCena(canvas) {
   let selecionados = new Set()
   let ultimaCam = null
 
-  /** Troca as peças desenhadas pelas peças informadas (em mm, já no ambiente). */
-  function desenhar(pecas) {
+  const abertura = new Map()
+  let animando = false
+  const semMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  /** Troca as peças desenhadas pelas informadas (em mm, no ambiente); abertas diz se a porta/gaveta está aberta. */
+  function desenhar(pecas, abertas = () => false) {
     limparGrupo(pecasGrupo)
     const mat = new THREE.MeshStandardMaterial({ color: token('--montador-peca'), roughness: 0.8 })
     const matSel = new THREE.MeshStandardMaterial({ color: token('--montador-selecao'), roughness: 0.6 })
+    const matVidro = new THREE.MeshStandardMaterial({ color: token('--montador-vidro'), roughness: 0.1, transparent: true, opacity: 0.35 })
     const linha = new THREE.LineBasicMaterial({ color: token('--montador-aresta') })
     for (const p of pecas) {
       const geo = new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
-      const malha = new THREE.Mesh(geo, selecionados.has(p.el) ? matSel : mat)
-      malha.position.set((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2)
-      malha.userData = { id: p.id, el: p.el }
+      const vidro = p.folha === 'vidro' || p.folha === 'espelho'
+      const malha = new THREE.Mesh(geo, selecionados.has(p.el) ? matSel : vidro ? matVidro : mat)
+      malha.userData = { id: p.id, el: p.el, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro: [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2] }
       malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
+      if (p.abre) {
+        const chave = `${p.el}/${p.id}`, alvo = abertas(p) ? 1 : 0
+        const atual = abertura.get(chave) ?? { t: alvo, alvo }
+        abertura.set(chave, { t: semMovimento ? alvo : atual.t, alvo })
+      }
+      posicionar(malha)
       pecasGrupo.add(malha)
     }
+    if (!animando && [...abertura.values()].some((a) => a.t !== a.alvo)) animar(performance.now())
+  }
+
+  /** Coloca a peça no lugar, girando no pivô ou deslizando conforme a abertura atual. */
+  function posicionar(malha) {
+    const { centro, abre, el, id } = malha.userData
+    const c = new THREE.Vector3(...centro)
+    const t = abre ? abertura.get(`${el}/${id}`)?.t ?? 0 : 0
+    if (!abre || !t) return malha.position.copy(c)
+    if (abre.tipo === 'desliza') return malha.position.copy(c.add(new THREE.Vector3(...abre.d).multiplyScalar(t)))
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...abre.eixo).normalize(), THREE.MathUtils.degToRad(abre.ang * t))
+    const pivo = new THREE.Vector3(...abre.p)
+    malha.quaternion.copy(q)
+    malha.position.copy(c.sub(pivo).applyQuaternion(q).add(pivo))
+  }
+
+  /** Anima portas e gavetas até o estado pedido (~180 ms). */
+  function animar(antes) {
+    animando = true
+    requestAnimationFrame((agora) => {
+      const passo = (agora - antes) / 180
+      let falta = false
+      for (const a of abertura.values()) {
+        if (a.t === a.alvo) continue
+        a.t = a.alvo > a.t ? Math.min(a.alvo, a.t + passo) : Math.max(a.alvo, a.t - passo)
+        falta ||= a.t !== a.alvo
+      }
+      pecasGrupo.children.forEach(posicionar)
+      if (ultimaCam) aplicarCamera(ultimaCam)
+      if (falta) animar(agora)
+      else animando = false
+    })
   }
 
   /** Marca os elementos selecionados (cor de seleção dos tokens). */

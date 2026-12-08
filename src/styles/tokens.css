@@ -18,6 +18,7 @@
   --montador-destaque: #0b3a8c;
   --montador-destaque-hover: #082c6c;
   --montador-sombra: 0 8px 24px rgb(0 0 0 / 14%);
+  --montador-vidro: #a8d4e6;
 }
 
 :root[data-theme='dark'] {
@@ -35,6 +36,7 @@
   --montador-destaque: #1c56cf;
   --montador-destaque-hover: #2a64dd;
   --montador-sombra: 0 8px 24px rgb(0 0 0 / 45%);
+  --montador-vidro: #4f8ca3;
 }
 
 body {

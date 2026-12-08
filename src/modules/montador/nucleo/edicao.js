@@ -15,6 +15,9 @@ export const TIPOS = {
   painel: { nome: 'Chapa', desc: 'Uma chapa solta para montar o móvel peça por peça: lateral, base, prateleira, tampo, fundo ou painel', novo: { L: 600, A: 700, P: 350, e: 18, orient: 'lateral', mat: 'mdf', raio: 0, cantos: 'todos' } },
   caixa: { nome: 'Caixa em chapa', desc: 'Laterais, base, tampo e fundo; recebe prateleiras e divisórias', novo: { L: 600, A: 700, P: 350, e: 18, D: 0, N: 1, n: 0, R: 0, fundo: true, matCaixa: 'mdf' } },
   nicho: { nome: 'Nicho', desc: 'Caixa aberta, sem portas; pode ficar na parede', novo: { L: 600, A: 300, P: 250, y: 1300, e: 18, D: 0, N: 0, n: 0, R: 0, raio: 0, fundo: true, matCaixa: 'mdf' } },
+  gaveteiro: { nome: 'Gaveteiro', desc: 'Caixa com gavetas no padrão de mercado (3 mm entre frentes, trilho telescópico ou oculto)', novo: { L: 600, A: 880, P: 560, e: 18, D: 0, N: 0, R: 100, G: 4, trilho: 'telescopico', fundo: true, matCaixa: 'mdf', matFrentes: 'mdf', frente: 'lisa' } },
+  porta: { nome: 'Porta', desc: 'Porta de giro com dobradiças de caneco, colocada na frente de um vão', novo: { L: 400, A: 700, e: 18, n: 1, R: 0 } },
+  gavetas: { nome: 'Gavetas', desc: 'Gavetas com trilhos dentro de um vão de chapas, sem caixa externa', novo: { L: 564, A: 400, P: 500, G: 2, trilho: 'telescopico' } },
   metalon: { nome: 'Estrutura em metalon', desc: 'Pés e travessas em tubo quadrado, com tampo, base e prateleiras', novo: { L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' } },
 }
 
@@ -23,7 +26,9 @@ const EIXO = { x: 0, y: 1, z: 2 }
 /** Largura, altura e profundidade da pegada do elemento, já considerando o giro. */
 export function dimsEl(el) {
   let d = [el.L, el.A, el.P]
-  if (el.tipo === 'painel') d = el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
+  if (el.tipo === 'porta') d = [el.L, el.A, el.e ?? 18]
+  else if (el.tipo === 'gavetas') d = [el.L, el.A, el.P + 18]
+  else if (el.tipo === 'painel') d = el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
   return (el.rot || 0) % 180 ? [d[2], d[1], d[0]] : d
 }
 

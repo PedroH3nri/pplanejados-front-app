@@ -25,8 +25,14 @@ const render = () => cena?.aplicarCamera(cam.value)
 /** Redesenha as peças com a seleção atual. */
 function redesenhar() {
   cena?.selecionar(store.selecao)
-  cena?.desenhar(store.pecas)
+  cena?.desenhar(store.pecas, (p) => store.estaAberta(p))
   render()
+}
+
+/** Duplo clique na porta ou gaveta: abre ou fecha. */
+function aoDuploClique(ev) {
+  const hit = cena.pegar(ev.clientX, ev.clientY)
+  if (hit) store.alternarAbertura(hit)
 }
 
 /** Botão esquerdo: na peça seleciona e prepara o arraste; no fundo vazio gira a vista. */
@@ -108,11 +114,13 @@ function aoMenu(ev) {
   if (hit && !store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const tem = store.selecao.length > 0
   const chapa = store.ativo?.tipo === 'painel'
+  const frente = hit && (hit.porta || hit.gaveta) ? hit : null
   menu.value = {
     x: ev.clientX,
     y: ev.clientY,
     acoes: [
-      { rotulo: 'Girar 90°', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
+      ...(frente ? [{ rotulo: `${store.estaAberta(frente) ? 'Fechar' : 'Abrir'} ${frente.porta ? 'porta' : 'gaveta'}`, atalho: '2 cliques', fazer: () => store.alternarAbertura(frente) }] : []),
+      { rotulo: 'Girar 90°', separar: !!frente, atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
       ...(chapa ? [{ rotulo: store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
       { rotulo: 'Copiar', atalho: 'Ctrl+C', separar: true, desabilitado: !tem, fazer: store.copiarSelecao },
       { rotulo: 'Colar ao lado', atalho: 'Ctrl+V', desabilitado: !store.clip, fazer: store.colarClip },
@@ -147,7 +155,7 @@ function aoTeclar(ev) {
   store.moverSelecao(eixo, eixo === 'z' ? -seta[1] : seta[1], ev.shiftKey ? PASSO_FINO : PASSO)
 }
 
-watch(() => [store.pecas, store.selecao], ([pecas]) => {
+watch(() => [store.pecas, store.selecao, store.abertas], ([pecas]) => {
   redesenhar()
   if (!gesto && precisaEnquadrar(cam.value, pecas)) {
     cam.value = enquadrar(cam.value, pecas)
@@ -194,6 +202,7 @@ onBeforeUnmount(() => {
       @pointercancel="aoSoltar"
       @wheel="aoRolar"
       @contextmenu="aoMenu"
+      @dblclick="aoDuploClique"
     />
     <div class="montador__barra">
       <MenuAdicionar @adicionar="store.adicionar" />
@@ -203,7 +212,7 @@ onBeforeUnmount(() => {
     </div>
     <PainelElemento />
     <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
-    <p class="montador__dica">Arraste a peça para mover · fundo gira · setas 10 mm (Shift 1 mm, Alt profundidade; sem seleção giram a vista) · botão direito: ações</p>
+    <p class="montador__dica">Arraste a peça para mover · fundo gira · setas 10 mm (Shift 1 mm, Alt profundidade; sem seleção giram a vista) · 2 cliques abre porta/gaveta · botão direito: ações</p>
     <MenuContexto v-if="menu" v-bind="menu" @fechar="menu = null" />
   </main>
 </template>

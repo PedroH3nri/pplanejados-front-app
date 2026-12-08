@@ -5,6 +5,8 @@ import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { TIPOS } from '../nucleo/edicao.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
+import PainelVao from './PainelVao.vue'
+import PainelFrentes from './PainelFrentes.vue'
 
 const store = useProjetoStore()
 const aberto = ref(true)
@@ -21,6 +23,7 @@ const ORIENT = [['lateral', 'Lateral'], ['horizontal', 'Deitada'], ['vertical', 
 
 /** Campos de medida que valem para o elemento (chapa usa espessura no lugar de um deles). */
 const medidas = computed(() => {
+  if (el.value?.tipo === 'porta') return [['L', 'Largura'], ['A', 'Altura'], ['e', 'Espessura']]
   if (el.value?.tipo !== 'painel') return MEDIDAS
   const sem = { lateral: 'L', horizontal: 'A', vertical: 'P' }[el.value.orient]
   return [...MEDIDAS.filter(([k]) => k !== sem), ['e', 'Espessura']]
@@ -66,6 +69,8 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
             <BotaoMontador v-if="el.tipo === 'painel'" @click="store.deitarSelecao()">{{ el.orient === 'horizontal' ? 'Levantar' : 'Deitar' }} <kbd>D</kbd></BotaoMontador>
           </div>
         </section>
+        <PainelFrentes />
+        <PainelVao v-if="el.tipo === 'painel'" />
         <section v-if="outros.length" class="painel__grupo">
           <h3>Encostar em</h3>
           <select v-model="alvo" class="painel__select" aria-label="Elemento para encostar">

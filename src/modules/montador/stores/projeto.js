@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { pecasNoAmbiente } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
+import { montarVao } from '../nucleo/vaos.js'
 
 const LIMITE_HISTORICO = 100
 const BORDAS = { y: ['a base', 'o topo'], x: ['o lado esquerdo', 'o lado direito'], z: ['o fundo', 'a frente'] }
@@ -24,7 +25,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {} }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => ({ ...p, el: el.id }))),
@@ -129,6 +130,42 @@ export const useProjetoStore = defineStore('montador-projeto', {
         return
       }
       this.mudar((p) => { p.elementos = p.elementos.map((o) => (o.id === el.id ? novo : o)) })
+    },
+    /** Abre ou fecha a porta/gaveta da peça (duplo clique); porta sem dobradiça não abre. */
+    alternarAbertura(peca) {
+      const chave = peca.porta ? `p${peca.porta}` : peca.gaveta ? `g${peca.gaveta}` : null
+      if (!chave) return
+      if (peca.semDob) return this.avisar('Porta sem dobradiça não abre: coloque as dobradiças no painel')
+      const lista = this.abertas[peca.el] || []
+      const abre = !lista.includes(chave)
+      this.abertas = { ...this.abertas, [peca.el]: abre ? [...lista, chave] : lista.filter((c) => c !== chave) }
+      this.avisar(`${abre ? 'Abriu' : 'Fechou'}: ${peca.porta ? 'porta' : 'gaveta'} ${peca.porta || peca.gaveta}`)
+    },
+    /** A peça está aberta? (porta ou gaveta) */
+    estaAberta(peca) {
+      const chave = peca.porta ? `p${peca.porta}` : `g${peca.gaveta}`
+      return (this.abertas[peca.el] || []).includes(chave)
+    },
+    /** "Montar no vão" da chapa ativa: divisórias, prateleiras, portas, fundo ou conteúdo das células. */
+    montarNoVao(oque, n, celulas) {
+      const el = this.ativo
+      if (!el) return
+      const r = montarVao(this.projeto, el, oque, n, celulas)
+      if (r.erro) return this.avisar(r.erro)
+      this.guardar()
+      this.projeto = r.projeto
+      this.selecao = [r.ficou]
+      this.avisar(r.msg)
+    },
+    /** Muda a configuração de uma porta do elemento (lado, dobradiças, folha, pistão). */
+    configurarPorta(id, i, patch) {
+      this.mudar((p) => {
+        const el = p.elementos.find((o) => o.id === id)
+        const cfgs = [...(el.cfgPortas || [])]
+        while (cfgs.length <= i) cfgs.push({})
+        cfgs[i] = { ...cfgs[i], ...patch }
+        el.cfgPortas = cfgs.slice(0, el.n || 1)
+      })
     },
     /** Copia a seleção (Ctrl+C). */
     copiarSelecao() {
