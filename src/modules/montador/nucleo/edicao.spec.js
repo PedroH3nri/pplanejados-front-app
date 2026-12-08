@@ -80,3 +80,13 @@ describe('pontosGuia', () => {
     expect(pontosGuia({ eixo: 'y', t: 700, outro: 'e1' }, [a, b], ['e2'])).toEqual([[-60, 700, 352], [1160, 700, 352]])
   })
 })
+
+describe('dimsEl confere com a geometria', () => {
+  it.each(['lateral', 'horizontal', 'vertical'])('chapa %s ocupa a mesma caixa das peças', async (orient) => {
+    const { pecasNoAmbiente } = await import('./geometria.js')
+    const el = { ...lat('e1', 100), orient, rot: 90 }
+    const pecas = pecasNoAmbiente(el)
+    const [L, A, P] = dimsEl(el)
+    expect([Math.max(...pecas.map((p) => p.x1)) - 100, Math.max(...pecas.map((p) => p.y1)), Math.max(...pecas.map((p) => p.z1))]).toEqual([L, A, P])
+  })
+})

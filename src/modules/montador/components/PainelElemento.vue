@@ -17,12 +17,12 @@ const LADOS = [
 ]
 const MEDIDAS = [['L', 'Largura'], ['A', 'Altura'], ['P', 'Profundidade']]
 const POSICAO = [['x', 'Da esquerda', 'x'], ['y', 'Do chão', 'y'], ['z', 'Da parede (fundo)', 'z']]
-const ORIENT = [['lateral', 'Lateral'], ['horizontal', 'Deitada'], ['frente', 'De frente']]
+const ORIENT = [['lateral', 'Lateral'], ['horizontal', 'Deitada'], ['vertical', 'De frente']]
 
 /** Campos de medida que valem para o elemento (chapa usa espessura no lugar de um deles). */
 const medidas = computed(() => {
   if (el.value?.tipo !== 'painel') return MEDIDAS
-  const sem = { lateral: 'L', horizontal: 'A', frente: 'P' }[el.value.orient]
+  const sem = { lateral: 'L', horizontal: 'A', vertical: 'P' }[el.value.orient]
   return [...MEDIDAS.filter(([k]) => k !== sem), ['e', 'Espessura']]
 })
 
