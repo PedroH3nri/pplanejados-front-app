@@ -9,6 +9,8 @@ import { gerarLinha } from '../nucleo/cozinha.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import EXEMPLOS from '../nucleo/exemplos.json'
 import { corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
+import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 
 const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
@@ -32,7 +34,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
@@ -54,6 +56,8 @@ export const useProjetoStore = defineStore('montador-projeto', {
     conferencia(s) {
       return s.modoAmbiente ? conferir({ ...s.projeto, amb: this.ambiente, moveis: this.moveis }) : null
     },
+    /** Plano de corte, ferragens, custo e preço (só com a janela Produção e preço aberta). */
+    calculo: (s) => (s.producao.aberta ? calcular(s.projeto, { estoque: s.estoque, usarEstoque: s.producao.usarEstoque, parametros: s.producao.parametros }) : null),
   },
   actions: {
     /** Abre um projeto, limpando o histórico e a seleção. */
@@ -350,6 +354,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.mudar((p) => ed.apagar(p, ids))
       this.selecao = []
       this.avisar(ids.length === 1 ? 'Elemento apagado' : `${ids.length} elementos apagados`)
+    },
+    /** Abre ou fecha a janela Produção e preço. */
+    mostrarProducao(aberta = true) {
+      this.producao.aberta = aberta
+    },
+    /** Muda um parâmetro do custo (fita, hora, frete, margem, indicação...). */
+    mudarParametro(chave, valor) {
+      this.producao.parametros = { ...this.producao.parametros, [chave]: valor }
     },
   },
 })

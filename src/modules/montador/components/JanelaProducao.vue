@@ -1,0 +1,521 @@
+<script setup>
+// Janela "Produção e preço": plano de corte com estoque e custo com margem (protótipo v14).
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useProjetoStore } from '../stores/projeto.js'
+import { GRUPOS, nomeGrupo, NOME_MATERIAL } from '../nucleo/custo.js'
+import { TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import OpcoesBotoes from './OpcoesBotoes.vue'
+import BotaoMontador from './BotaoMontador.vue'
+
+const store = useProjetoStore()
+const fechar = ref(null)
+const grupoSel = ref(null)
+const textos = ref({})
+
+const calc = computed(() => store.calculo)
+const fmt = (v, casas = 0) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })
+const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const cod = (n) => `P${String(n).padStart(2, '0')}`
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
+
+const chapas = computed(() => calc.value.plano.flatMap((g) => g.chapas))
+const resumo = computed(() => {
+  const todas = chapas.value, pecas = calc.value.pecas
+  const areaP = pecas.reduce((a, p) => a + p.c * p.l, 0), areaC = todas.reduce((a, c) => a + c.L * c.A, 0)
+  const fita = 1.1 * pecas.reduce((a, p) => a + p.fita, 0) / 1000
+  const n = (o) => todas.filter((c) => c.origem === o).length
+  return [
+    [String(n('comprar')), n('comprar') === 1 ? 'chapa para comprar' : 'chapas para comprar'],
+    [String(n('chapa')), n('chapa') === 1 ? 'chapa do estoque' : 'chapas do estoque'],
+    [String(n('retalho')), n('retalho') === 1 ? 'retalho usado' : 'retalhos usados'],
+    [`${areaC ? Math.round(100 * areaP / areaC) : 0}%`, 'aproveitamento'],
+    [`${fmt(fita, 1)} m`, 'fita de borda (+10%)'],
+  ]
+})
+const grupo = computed(() => calc.value.plano.find((g) => g.k === grupoSel.value) || calc.value.plano[0])
+const pecasDe = (g) => calc.value.pecas.filter((p) => g.pecas.includes(p.n))
+const porNumero = computed(() => Object.fromEntries(calc.value.pecas.map((p) => [p.n, p])))
+const chapasDoGrupo = computed(() => (grupo.value ? grupo.value.chapas.slice().sort((a, b) => b.L * b.A - a.L * a.A) : []))
+const titulo = (c, i) => `Chapa ${i + 1}: ${c.origem === 'comprar' ? 'nova, comprar' : c.origem === 'retalho' ? 'retalho do estoque' : 'inteira do estoque'}`
+const estilo = (c, q) => ({ left: `${100 * q.x / c.L}%`, top: `${100 * q.y / c.A}%`, width: `${100 * q.w / c.L}%`, height: `${100 * q.h / c.A}%` })
+const nomeTex = (t) => (t === 'padrao' ? 'branco' : TEXTURAS_PADRAO.find((x) => x.id === t)?.nome || t)
+const estoque = computed(() => store.estoque.map((s) => {
+  const usados = chapas.value.filter((c) => c.sid === s.id).length
+  return { id: s.id, nome: `${s.tipo === 'chapa' ? 'Chapa' : 'Retalho'} ${NOME_MATERIAL[s.mat]} ${s.esp} mm ${nomeTex(s.tex)}`, info: `${fmt(s.L)} × ${fmt(s.A)} mm · ${s.qtd} em estoque · ${s.local}`, uso: usados ? `Usa ${usados}` : 'Não usa', usa: usados > 0 }
+}))
+
+const secoes = computed(() => GRUPOS.map((g) => {
+  const ls = calc.value.linhas.filter((l) => l.grupo === g)
+  return { nome: g, total: ls.reduce((a, l) => a + l.total, 0), linhas: ls }
+}).filter((s) => s.linhas.length))
+const totais = computed(() => {
+  const p = calc.value.preco
+  return [['Custo total', brl(p.custo)], ['Preço de venda', brl(p.preco), true], ['Indicação', brl(p.indicacao)], ['Lucro', brl(p.lucro)], ['Margem final', `${fmt(p.margem_final, 1)}%`]]
+})
+const CAMPOS_PRECO = [['margem', 'Margem desejada', '%'], ['indicacao', 'Indicação (sai do lucro)', '%']]
+const CAMPOS_MAO = [['valorHora', 'Valor da hora', 'R$'], ['instalacaoH', 'Horas de instalação', 'h'], ['frete', 'Frete e entrega', 'R$'], ['outros', 'Outros adicionais', 'R$']]
+const LIMITES = { margem: 90, indicacao: 50 }
+
+/** Texto do campo: o que a pessoa digitou ou o valor atual com vírgula. */
+const texto = (k) => textos.value[k] ?? String(store.producao.parametros[k]).replace('.', ',')
+/** Número válido do campo (≥ 0 e dentro do limite) ou null. */
+function numero(k, bruto) {
+  const v = Number(String(bruto).trim().replace(',', '.'))
+  return String(bruto).trim() !== '' && Number.isFinite(v) && v >= 0 && v <= (LIMITES[k] ?? 1e7) ? v : null
+}
+/** Guarda o texto e aplica o valor quando é um número válido. */
+function digitar(k, ev) {
+  textos.value = { ...textos.value, [k]: ev.target.value }
+  const v = numero(k, ev.target.value)
+  if (v !== null) store.mudarParametro(k, v)
+}
+const erro = (k) => numero(k, texto(k)) === null
+
+onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
+watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
+  if (!calc.value?.plano.some((g) => g.k === grupoSel.value)) grupoSel.value = null
+})
+</script>
+
+<template>
+  <div class="producao">
+    <div class="producao__janela" role="dialog" aria-modal="true" aria-labelledby="producao-titulo">
+      <header class="producao__topo">
+        <div class="producao__titulo">
+          <b id="producao-titulo">Produção e preço</b>
+          <span class="producao__nota">Calculado a partir do móvel desenhado, do estoque e do cadastro de preços.</span>
+        </div>
+        <OpcoesBotoes v-model="store.producao.aba" rotulo="Ver" :opcoes="[['corte', 'Plano de corte'], ['custo', 'Custo e preço']]" />
+        <label class="producao__chave">
+          <span>Usar estoque</span>
+          <input v-model="store.producao.usarEstoque" type="checkbox" role="switch" />
+        </label>
+        <BotaoMontador ref="fechar" @click="store.mostrarProducao(false)">Fechar</BotaoMontador>
+      </header>
+
+      <template v-if="!calc.pecas.length && !calc.linhas.length">
+        <p class="producao__vazio">Adicione elementos ao móvel para ver o plano de corte e o preço.</p>
+      </template>
+
+      <template v-else-if="store.producao.aba === 'corte'">
+        <div class="producao__resumo">
+          <div v-for="[v, l] in resumo" :key="l" class="producao__cartao"><b>{{ v }}</b><span>{{ l }}</span></div>
+        </div>
+        <aside class="producao__lado">
+          <span class="producao__rotulo">Material</span>
+          <button v-for="g in calc.plano" :key="g.k" type="button" class="producao__grupo" :aria-pressed="g === grupo" @click="grupoSel = g.k">
+            {{ nomeGrupo(g) }} · {{ g.pecas.length }} peças
+          </button>
+          <span class="producao__rotulo producao__rotulo--espaco">Estoque</span>
+          <span class="producao__nota">Vem do módulo de estoque. Sobras acima de 300 × 200 mm voltam como retalho.</span>
+          <div v-for="s in estoque" :key="s.id" class="producao__estoque" :class="{ 'producao__estoque--usa': s.usa }">
+            <div><b>{{ s.nome }}</b><span>{{ s.info }}</span></div>
+            <em>{{ s.uso }}</em>
+          </div>
+        </aside>
+        <section class="producao__principal" aria-label="Chapas do material">
+          <p v-if="grupo?.nao_cabe.length" class="producao__alerta producao__alerta--erro" role="note">
+            <template v-for="n in grupo.nao_cabe" :key="n">Peça {{ cod(n) }} ({{ porNumero[n].nome }}, {{ porNumero[n].c }} × {{ porNumero[n].l }} mm) é maior que a chapa. Vai precisar de emenda ou chapa especial. </template>
+          </p>
+          <div v-for="(c, i) in chapasDoGrupo" :key="i" class="producao__chapa" :class="{ 'producao__chapa--comprar': c.origem === 'comprar' }">
+            <div class="producao__linha-titulo">
+              <b>{{ titulo(c, i) }}</b>
+              <span class="producao__nota">{{ fmt(c.L) }} × {{ fmt(c.A) }} mm{{ c.local ? ` · ${c.local}` : '' }} · {{ Math.round(c.aprov * 100) }}% aproveitado</span>
+            </div>
+            <div class="producao__desenho" :style="{ aspectRatio: `${c.L} / ${c.A}`, width: `${Math.min(100, 100 * c.L / 2750)}%` }">
+              <div v-for="q in c.pos" :key="q.n" class="producao__peca" :style="estilo(c, q)" :title="`${porNumero[q.n].nome} · ${q.w} × ${q.h} mm`">{{ cod(q.n) }}</div>
+            </div>
+            <span v-if="c.sobras.length" class="producao__nota">Sobra que volta ao estoque como retalho: {{ c.sobras.map(([w, h]) => `${fmt(w)} × ${fmt(h)}`).join(', ') }} mm.</span>
+          </div>
+          <span class="producao__rotulo">Peças deste material</span>
+          <div class="producao__tabela">
+            <div v-for="p in grupo ? pecasDe(grupo) : []" :key="p.n" class="producao__tr">
+              <span class="producao__cod">{{ cod(p.n) }}</span>
+              <span class="producao__nome">{{ p.nome }} <em>· {{ p.el_nome }}</em></span>
+              <span>{{ fmt(p.c) }} × {{ fmt(p.l) }} mm</span>
+              <span class="producao__nota producao__col">{{ p.fita_txt }}{{ p.girar ? '' : ' · veio no comprimento' }}</span>
+            </div>
+          </div>
+          <template v-if="calc.ferragens.length">
+            <span class="producao__rotulo">Ferragens e parafusos do móvel</span>
+            <span class="producao__nota">Não passam pela serra, mas saem junto com as chapas para a marcenaria. Parafusos em quantidade estimada.</span>
+            <div class="producao__tabela">
+              <div v-for="f in calc.ferragens" :key="f.nome" class="producao__tr">
+                <span class="producao__nome">{{ f.nome }}</span>
+                <span>{{ fmt(f.qtd) }} {{ f.un }}</span>
+                <span class="producao__nota producao__col">{{ f.obs }}</span>
+              </div>
+            </div>
+          </template>
+        </section>
+      </template>
+
+      <template v-else>
+        <div class="producao__resumo">
+          <div v-for="[l, v, on] in totais" :key="l" class="producao__cartao" :class="{ 'producao__cartao--on': on }"><b>{{ v }}</b><span>{{ l }}</span></div>
+        </div>
+        <aside class="producao__lado">
+          <span class="producao__rotulo">Preço</span>
+          <div v-for="[k, rot, un] in CAMPOS_PRECO" :key="k" class="producao__campo">
+            <label :for="`pp-${k}`">{{ rot }}</label>
+            <input :id="`pp-${k}`" :value="texto(k)" type="text" inputmode="decimal" :aria-invalid="erro(k)" :aria-describedby="erro(k) ? `pp-${k}-h` : undefined" @input="digitar(k, $event)" />
+            <span class="producao__un">{{ un }}</span>
+            <span v-if="erro(k)" :id="`pp-${k}-h`" class="producao__erro">Digite um número de 0 a {{ LIMITES[k] }}.</span>
+          </div>
+          <p v-if="calc.preco.abaixo_minima" class="producao__alerta" role="note">Margem final abaixo da mínima de {{ store.producao.parametros.minima }}% do orçamento. Precisa de aprovação do gerente.</p>
+          <span class="producao__rotulo producao__rotulo--espaco">Fita de borda</span>
+          <OpcoesBotoes :model-value="store.producao.parametros.fita" rotulo="Espessura da fita" :opcoes="[['045', '0,45 mm'], ['1', '1 mm']]" @update:model-value="store.mudarParametro('fita', $event)" />
+          <span class="producao__rotulo producao__rotulo--espaco">Mão de obra e adicionais</span>
+          <div v-for="[k, rot, un] in CAMPOS_MAO" :key="k" class="producao__campo">
+            <label :for="`pp-${k}`">{{ rot }}</label>
+            <input :id="`pp-${k}`" :value="texto(k)" type="text" inputmode="decimal" :aria-invalid="erro(k)" :aria-describedby="erro(k) ? `pp-${k}-h` : undefined" @input="digitar(k, $event)" />
+            <span class="producao__un">{{ un }}</span>
+            <span v-if="erro(k)" :id="`pp-${k}-h`" class="producao__erro">Digite um número.</span>
+          </div>
+          <span class="producao__nota">Horas da marcenaria estimadas: 6 min por peça, 30 min por elemento, 15 min por porta e 18 min por gaveta ({{ fmt(calc.preco.horas_marcenaria, 1) }} h).</span>
+          <span class="producao__nota">Preços de chapas e ferragens vêm do cadastro. Só gerente e marceneiro editam.</span>
+        </aside>
+        <section class="producao__principal" aria-label="Custo por grupo">
+          <div v-for="s in secoes" :key="s.nome" class="producao__tabela">
+            <div class="producao__tr producao__tr--cabeca"><b class="producao__nome">{{ s.nome }}</b><b>{{ brl(s.total) }}</b></div>
+            <div v-for="l in s.linhas" :key="l.nome + l.unit" class="producao__tr">
+              <span class="producao__nome">{{ l.nome }}</span>
+              <span class="producao__nota producao__num">{{ l.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) }} {{ l.un }}</span>
+              <span class="producao__nota producao__num">{{ brl(l.unit) }}</span>
+              <span class="producao__num producao__total">{{ brl(l.total) }}</span>
+            </div>
+          </div>
+        </section>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.producao {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--montador-espaco) * 2);
+  background: color-mix(in srgb, var(--color-text) 30%, transparent);
+}
+.producao__janela {
+  width: min(1180px, 100%);
+  height: min(820px, 100%);
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--montador-linha);
+  border-radius: calc(var(--radius) * 1.6);
+  box-shadow: var(--montador-sombra);
+}
+.producao__topo {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--montador-linha);
+}
+.producao__titulo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: auto;
+}
+.producao__titulo b {
+  font-size: 17px;
+}
+.producao__nota {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.producao__chave {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.producao__chave input {
+  accent-color: var(--montador-destaque);
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+.producao__vazio {
+  grid-column: 1 / -1;
+  padding: 40px;
+  color: var(--color-muted);
+}
+.producao__resumo {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--montador-linha);
+}
+.producao__cartao {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+}
+.producao__cartao b {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.producao__cartao span {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.producao__cartao--on {
+  background: color-mix(in srgb, var(--montador-destaque) 14%, var(--color-bg));
+}
+.producao__lado {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 12px;
+  border-right: 1px solid var(--montador-linha);
+}
+.producao__rotulo {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+}
+.producao__rotulo--espaco {
+  margin-top: 14px;
+}
+.producao__grupo {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--montador-linha);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+}
+.producao__grupo:hover {
+  border-color: var(--montador-destaque);
+  transform: translateY(-1px);
+}
+.producao__grupo:active {
+  transform: scale(0.98);
+}
+.producao__grupo:focus-visible,
+.producao__campo input:focus-visible {
+  outline: 2px solid var(--montador-destaque);
+  outline-offset: 2px;
+}
+.producao__grupo[aria-pressed='true'] {
+  border-color: var(--montador-destaque);
+  background: color-mix(in srgb, var(--montador-destaque) 10%, var(--color-bg));
+}
+.producao__estoque {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  border: 1px solid var(--montador-linha);
+  border-radius: var(--radius);
+}
+.producao__estoque div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.producao__estoque span {
+  color: var(--color-muted);
+}
+.producao__estoque em {
+  margin-left: auto;
+  font-style: normal;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+.producao__estoque--usa em {
+  color: var(--montador-ok);
+  font-weight: 600;
+}
+.producao__principal {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 22px 24px;
+}
+.producao__alerta {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: var(--radius);
+  border: 1px solid var(--montador-alerta);
+  color: var(--montador-alerta);
+  background: color-mix(in srgb, var(--montador-alerta) 10%, var(--color-bg));
+}
+.producao__alerta--erro {
+  border-color: var(--montador-erro);
+  color: var(--montador-erro);
+  background: color-mix(in srgb, var(--montador-erro) 10%, var(--color-bg));
+}
+.producao__chapa {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--montador-linha);
+  border-radius: calc(var(--radius) * 1.2);
+}
+.producao__chapa--comprar {
+  border-color: var(--montador-destaque);
+}
+.producao__linha-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+}
+.producao__desenho {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--montador-linha);
+  border-radius: 3px;
+}
+.producao__peca {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--montador-selecao) 45%, var(--color-bg));
+  border: 1px solid var(--montador-destaque);
+  border-radius: 2px;
+  transition: background var(--transition), color var(--transition);
+}
+.producao__peca:hover {
+  background: var(--montador-destaque);
+  color: var(--color-bg);
+}
+.producao__tabela {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--montador-linha);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.producao__tr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-top: 1px solid var(--montador-linha);
+}
+.producao__tr:first-child {
+  border-top: 0;
+}
+.producao__tr--cabeca {
+  background: var(--color-surface);
+}
+.producao__nome {
+  flex: 1;
+  min-width: 0;
+}
+.producao__nome em {
+  font-style: normal;
+  color: var(--color-muted);
+}
+.producao__col {
+  width: 170px;
+  text-align: right;
+}
+.producao__num {
+  width: 100px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.producao__total {
+  font-weight: 600;
+}
+.producao__cod {
+  flex: none;
+  width: 32px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--montador-selecao) 35%, var(--color-bg));
+}
+.producao__campo {
+  display: grid;
+  grid-template-columns: 1fr 90px 24px;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+}
+.producao__campo input {
+  font: inherit;
+  font-size: 14px;
+  text-align: right;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius);
+  padding: 5px 8px;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.producao__campo input:hover {
+  border-color: var(--montador-destaque);
+}
+.producao__campo input[aria-invalid='true'] {
+  border-color: var(--montador-erro);
+}
+.producao__un {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.producao__erro {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--montador-erro);
+}
+@media (prefers-reduced-motion: reduce) {
+  .producao__grupo,
+  .producao__peca,
+  .producao__campo input {
+    transition: none;
+  }
+  .producao__grupo:hover,
+  .producao__grupo:active {
+    transform: none;
+  }
+}
+</style>

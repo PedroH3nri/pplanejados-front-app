@@ -11,6 +11,7 @@ import MenuAdicionar from '../components/MenuAdicionar.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
 import PainelAmbiente from '../components/PainelAmbiente.vue'
+import JanelaProducao from '../components/JanelaProducao.vue'
 
 const store = useProjetoStore()
 const canvas = ref(null)
@@ -143,6 +144,10 @@ function aoMenu(ev) {
 
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
+  if (store.producao.aberta) {
+    if (ev.key === 'Escape') store.mostrarProducao(false)
+    return
+  }
   if (ev.target.closest?.('input, select, textarea')) return
   const ctrl = ev.ctrlKey || ev.metaKey
   const k = ev.key.toLowerCase()
@@ -226,6 +231,7 @@ onBeforeUnmount(() => {
       <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>
       <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
       <BotaoMontador :aria-pressed="store.modoAmbiente" @click="store.modoAmbiente ? store.sairAmbiente() : store.entrarAmbiente()">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length" @click="store.mostrarProducao()">Produção e preço</BotaoMontador>
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
     </div>
     <PainelAmbiente v-if="store.modoAmbiente" />
@@ -234,6 +240,7 @@ onBeforeUnmount(() => {
     <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
     <p class="montador__dica">Arraste a peça para mover · fundo gira · setas 10 mm (Shift 1 mm, Alt profundidade; sem seleção giram a vista) · 2 cliques abre porta/gaveta · botão direito: ações</p>
     <MenuContexto v-if="menu" v-bind="menu" @fechar="menu = null" />
+    <JanelaProducao v-if="store.producao.aberta" />
   </main>
 </template>
 

@@ -88,4 +88,20 @@ describe('ações de edição', () => {
     expect(s.moveis.map((m) => m.nome)).toEqual(['Balcões', 'Geladeira', 'Aéreos'])
     expect(s.conferencia.conexoes.some((c) => c.tipo === 'erro')).toBe(false)
   })
+
+  it('calcula produção e preço só com a janela aberta e reage aos parâmetros', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push(chapa))
+    expect(s.calculo).toBeNull()
+    s.mostrarProducao()
+    expect(s.calculo.pecas).toHaveLength(1)
+    const antes = s.calculo.preco.preco
+    s.mudarParametro('margem', 50)
+    expect(s.calculo.preco.preco).toBeCloseTo(s.calculo.preco.custo / 0.5)
+    expect(s.calculo.preco.preco).toBeGreaterThan(antes)
+    s.mudarParametro('margem', 10)
+    expect(s.calculo.preco.abaixo_minima).toBe(true)
+    s.producao.usarEstoque = false
+    expect(s.calculo.plano[0].chapas[0].origem).toBe('comprar')
+  })
 })

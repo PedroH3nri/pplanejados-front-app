@@ -24,6 +24,7 @@
   --montador-ok: #2e7d4f;
   --montador-alerta: #b26a00;
   --montador-erro: #b3261e;
+  --montador-linha: #e4e4e7;
 }
 
 :root[data-theme='dark'] {
@@ -47,6 +48,7 @@
   --montador-ok: #6fcf97;
   --montador-alerta: #f2b84b;
   --montador-erro: #f28b82;
+  --montador-linha: #2f2f35;
 }
 
 body {
