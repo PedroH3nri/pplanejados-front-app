@@ -4,10 +4,16 @@ let renovacaoEmAndamento = null
 let aoExpirarSessao = () => {}
 
 export class ErroApi extends Error {
-  constructor(status, mensagem, campos = {}) {
+  constructor(status, mensagem, campos = {}, cabecalhos = null) {
     super(mensagem)
     this.status = status
     this.campos = campos
+    this.cabecalhos = cabecalhos
+  }
+
+  // Lê um cabeçalho da resposta de erro (ex.: Retry-After), ou null.
+  cabecalho(nome) {
+    return this.cabecalhos?.get?.(nome) ?? null
   }
 }
 
@@ -68,7 +74,7 @@ export async function erroDaResposta(resposta) {
   } catch {
     // corpo vazio ou não-JSON
   }
-  if (typeof detalhe === 'string') return new ErroApi(resposta.status, detalhe)
+  if (typeof detalhe === 'string') return new ErroApi(resposta.status, detalhe, {}, resposta.headers)
   if (Array.isArray(detalhe)) {
     const campos = {}
     for (const item of detalhe) {

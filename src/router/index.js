@@ -29,8 +29,10 @@ export function paginaInicial() {
 export async function guardaDeRota(destino) {
   const sessao = useSessaoStore()
   await sessao.restaurar()
-  if (destino.meta.publica) return sessao.usuario && destino.name === 'entrar' ? paginaInicial() : true
+  const deveTrocar = Boolean(sessao.usuario?.deve_trocar_senha)
+  if (destino.meta.publica) return sessao.usuario && destino.name === 'entrar' && !deveTrocar ? paginaInicial() : true
   if (!sessao.usuario) return { name: 'entrar', query: destino.fullPath === '/' ? {} : { voltar: destino.fullPath } }
+  if (deveTrocar) return { name: 'entrar', query: { voltar: destino.fullPath } }
   if (destino.meta.acao && !sessao.pode(destino.meta.acao)) return paginaInicial()
   return true
 }

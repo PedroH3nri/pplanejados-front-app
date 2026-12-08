@@ -8,6 +8,8 @@ export const PERFIS = {
 
 export const entrar = (email, senha) => api.post('/auth/login', { email, senha })
 export const sair = () => api.post('/auth/logout')
+export const trocarSenha = (senhaAtual, novaSenha) =>
+  api.post('/auth/senha', { senha_atual: senhaAtual, nova_senha: novaSenha })
 
 export const listarUsuarios = () => api.get('/usuarios')
 
