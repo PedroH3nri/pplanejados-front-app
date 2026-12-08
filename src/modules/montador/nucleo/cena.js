@@ -22,15 +22,21 @@ export function criarCena(canvas) {
   cena.add(chao)
   const pecasGrupo = new THREE.Group()
   cena.add(pecasGrupo)
+  const guiaGrupo = new THREE.Group()
+  cena.add(guiaGrupo)
+  const raio = new THREE.Raycaster()
+  let selecionados = new Set()
+  let ultimaCam = null
 
   /** Troca as peças desenhadas pelas peças informadas (em mm, já no ambiente). */
   function desenhar(pecas) {
     limparGrupo(pecasGrupo)
     const mat = new THREE.MeshStandardMaterial({ color: token('--montador-peca'), roughness: 0.8 })
+    const matSel = new THREE.MeshStandardMaterial({ color: token('--montador-selecao'), roughness: 0.6 })
     const linha = new THREE.LineBasicMaterial({ color: token('--montador-aresta') })
     for (const p of pecas) {
-      const geo = new THREE.BoxGeometry(p.x1 - p.x0, p.y1 - p.y0, p.z1 - p.z0)
-      const malha = new THREE.Mesh(geo, mat)
+      const geo = new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
+      const malha = new THREE.Mesh(geo, selecionados.has(p.el) ? matSel : mat)
       malha.position.set((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2)
       malha.userData = { id: p.id, el: p.el }
       malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
@@ -38,8 +44,44 @@ export function criarCena(canvas) {
     }
   }
 
+  /** Marca os elementos selecionados (cor de seleção dos tokens). */
+  function selecionar(ids) {
+    selecionados = new Set(ids)
+  }
+
+  /** Elemento e peça sob o ponteiro, ou null no fundo vazio. */
+  function pegar(clientX, clientY) {
+    const r = canvas.getBoundingClientRect()
+    raio.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera)
+    const hit = raio.intersectObjects(pecasGrupo.children, false)[0]
+    return hit ? hit.object.userData : null
+  }
+
+  /** Quantos pixels da tela anda 1 mm em cada eixo (x, y, z), para arrastar na guia. */
+  function eixosTela() {
+    const r = canvas.getBoundingClientRect()
+    const base = new THREE.Vector3(0, 0, 0).project(camera)
+    return ['x', 'y', 'z'].map((k) => {
+      const v = new THREE.Vector3(k === 'x' ? 1000 : 0, k === 'y' ? 1000 : 0, k === 'z' ? 1000 : 0).project(camera)
+      return [((v.x - base.x) * r.width) / 2 / 1000, (-(v.y - base.y) * r.height) / 2 / 1000]
+    })
+  }
+
+  /** Mostra uma linha-guia tracejada entre dois pontos (ou nenhuma, com null). */
+  function guia(a, b) {
+    limparGrupo(guiaGrupo)
+    if (a && b) {
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)])
+      const l = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: token('--montador-guia'), dashSize: 30, gapSize: 20 }))
+      l.computeLineDistances()
+      guiaGrupo.add(l)
+    }
+    if (ultimaCam) aplicarCamera(ultimaCam)
+  }
+
   /** Posiciona a câmera ortográfica pela órbita e pelo zoom e redesenha. */
   function aplicarCamera(cam) {
+    ultimaCam = cam
     const { width, height } = canvas.getBoundingClientRect()
     renderer.setSize(width, height, false)
     const meia = cam.raio / cam.zoom, asp = width / Math.max(1, height)
@@ -57,7 +99,7 @@ export function criarCena(canvas) {
     renderer.dispose()
   }
 
-  return { desenhar, aplicarCamera, destruir }
+  return { desenhar, aplicarCamera, destruir, selecionar, pegar, eixosTela, guia }
 }
 
 /** Remove os filhos de um grupo liberando a memória da placa de vídeo. */

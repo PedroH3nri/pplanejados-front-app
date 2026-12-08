@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { apagar, arrastarComIma, colar, copiar, deitar, dimsEl, encostar, girar, moverComTrava, novoElemento, pontosGuia, travado } from './edicao.js'
+
+const lat = (id, x) => ({ id, tipo: 'painel', orient: 'lateral', x, y: 0, z: 0, rot: 0, L: 600, A: 700, P: 350, e: 18 })
+const proj = (elementos, ov = {}) => ({ versao_esquema: 1, nome: 't', moveis: [], elementos, ov, ocultas: {} })
+
+describe('edição do montador', () => {
+  it('cria o elemento à direita do que existe, com o próximo id', () => {
+    const el = novoElemento(proj([lat('e1', 0), lat('e7', 500)]), 'painel', { orient: 'horizontal' })
+    expect(el).toMatchObject({ id: 'e8', x: 518, orient: 'horizontal', L: 600 })
+  })
+
+  it('girar troca largura e profundidade da pegada; deitar troca a orientação da chapa', () => {
+    const cx = novoElemento(proj([]), 'caixa')
+    expect(dimsEl(girar(cx))).toEqual([350, 700, 600])
+    expect(deitar(lat('e1', 0)).orient).toBe('horizontal')
+    expect(deitar(deitar(lat('e1', 0))).orient).toBe('lateral')
+  })
+
+  it('a seta anda 10 mm e trava exatamente no alinhamento com outro elemento', () => {
+    const els = [lat('e1', 0), lat('e2', 25)]
+    const a = moverComTrava(els, ['e1'], 'x', 1)
+    expect(a.elementos[0].x).toBe(7)
+    expect(a.alinhou).toMatchObject({ outro: 'e2', borda: 1, ponta: 0 })
+    const b = moverComTrava(a.elementos, ['e1'], 'x', 1)
+    expect(b.elementos[0].x).toBe(17)
+  })
+
+  it('não desce abaixo do chão e para no chão', () => {
+    const r = moverComTrava([{ ...lat('e1', 0), y: 4 }], ['e1'], 'y', -1)
+    expect(r.elementos[0].y).toBe(0)
+    expect(r.alinhou).toMatchObject({ outro: null, t: 0 })
+  })
+
+  it('travadinha segura a mesma tecla por ~0,45 s', () => {
+    const t = { eixo: 'x', dir: 1, chave: 'e1', t: 1000 }
+    expect(travado(t, 'x', 1, 'e1', 1300)).toBe(true)
+    expect(travado(t, 'x', 1, 'e1', 1500)).toBe(false)
+    expect(travado(t, 'x', -1, 'e1', 1300)).toBe(false)
+  })
+
+  it('arrastar gruda a 12 mm das bordas e nunca fica abaixo do chão', () => {
+    const els = [lat('e1', 0), lat('e2', 1000)]
+    expect(arrastarComIma(els, 'e1', 'x', 990)).toBe(982)
+    expect(arrastarComIma(els, 'e1', 'x', 1010)).toBe(1018)
+    expect(arrastarComIma(els, 'e1', 'x', 500)).toBe(500)
+    expect(arrastarComIma(els, 'e1', 'y', -40)).toBe(0)
+  })
+
+  it('encosta em cima, ao lado e encaixa a chapa deitada entre duas laterais', () => {
+    const a = lat('e1', 0), b = lat('e2', 782), c = { ...lat('e3', 2000), orient: 'horizontal' }
+    expect(encostar(c, a, 'cima')).toMatchObject({ x: 0, y: 700 })
+    expect(encostar(c, a, 'dir')).toMatchObject({ x: 18, y: 0 })
+    expect(encostar(c, a, 'dentroB', [a, b, c])).toMatchObject({ x: 18, y: 0, L: 764, P: 350, orient: 'horizontal' })
+    expect(encostar(c, a, 'dentroT', [a, b, c])).toMatchObject({ y: 682 })
+    expect(encostar(c, b, 'dentroB', [a, b, c])).toBeNull()
+  })
+
+  it('copiar e colar leva as texturas e cola ao lado com ids novos', () => {
+    const p = proj([lat('e1', 0)], { 'e1/painel-1': { tex: 'freijo' } })
+    const { projeto, ids } = colar(p, copiar(p, ['e1']))
+    expect(ids).toEqual(['e2'])
+    expect(projeto.elementos[1].x).toBe(18)
+    expect(projeto.ov['e2/painel-1']).toEqual({ tex: 'freijo' })
+  })
+
+  it('apagar leva junto as texturas e as peças ocultas', () => {
+    const p = { ...proj([lat('e1', 0), lat('e2', 100)], { 'e1/painel-1': { tex: 'x' }, 'e2/painel-1': { tex: 'y' } }), ocultas: { 'e1/painel-1': true } }
+    const r = apagar(p, ['e1'])
+    expect(r.elementos.map((e) => e.id)).toEqual(['e2'])
+    expect(Object.keys(r.ov)).toEqual(['e2/painel-1'])
+    expect(r.ocultas).toEqual({})
+  })
+})
+
+describe('pontosGuia', () => {
+  it('traça a guia horizontal na altura alinhada, cobrindo os dois elementos', () => {
+    const a = { id: 'e1', tipo: 'caixa', L: 600, A: 700, P: 350, x: 0, y: 0, z: 0 }
+    const b = { id: 'e2', tipo: 'caixa', L: 400, A: 300, P: 300, x: 700, y: 700, z: 0 }
+    expect(pontosGuia({ eixo: 'y', t: 700, outro: 'e1' }, [a, b], ['e2'])).toEqual([[-60, 700, 352], [1160, 700, 352]])
+  })
+})

@@ -1,32 +1,92 @@
 <script setup>
-// Montador em tela cheia: só o 3D; menus e painéis entram nas próximas fases (protótipo aprovado).
+// Montador em tela cheia: 3D, menu flutuante do elemento, adicionar, arrastar, teclado e menu do botão direito.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { criarCena } from '../nucleo/cena.js'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from '../nucleo/camera.js'
+import { arrastarComIma, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
+import PainelElemento from '../components/PainelElemento.vue'
+import MenuContexto from '../components/MenuContexto.vue'
+import MenuAdicionar from '../components/MenuAdicionar.vue'
+import BotaoMontador from '../components/BotaoMontador.vue'
 
 const store = useProjetoStore()
 const canvas = ref(null)
 const cam = ref(cameraInicial())
+const menu = ref(null)
 let cena = null
-let arraste = null
+let gesto = null
+let apagaAviso = null
+const SETAS = { ArrowUp: ['y', 1], ArrowDown: ['y', -1], ArrowLeft: ['x', -1], ArrowRight: ['x', 1] }
 
 /** Redesenha com a câmera atual. */
 const render = () => cena?.aplicarCamera(cam.value)
 
-/** Começa a girar a vista ao apertar o botão esquerdo no fundo. */
-function aoApertar(ev) {
-  if (ev.button !== 0) return
-  arraste = { x: ev.clientX, y: ev.clientY, cam: cam.value }
-  ev.currentTarget.setPointerCapture(ev.pointerId)
-}
-
-/** Gira enquanto arrasta. */
-function aoMover(ev) {
-  if (!arraste) return
-  cam.value = girar(arraste.cam, ev.clientX - arraste.x, ev.clientY - arraste.y)
+/** Redesenha as peças com a seleção atual. */
+function redesenhar() {
+  cena?.selecionar(store.selecao)
+  cena?.desenhar(store.pecas)
   render()
 }
+
+/** Botão esquerdo: na peça seleciona e prepara o arraste; no fundo vazio gira a vista. */
+function aoApertar(ev) {
+  if (ev.button !== 0) return
+  ev.currentTarget.setPointerCapture(ev.pointerId)
+  const hit = cena.pegar(ev.clientX, ev.clientY)
+  if (!hit) {
+    if (!ev.shiftKey) store.selecionar(null)
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    return
+  }
+  if (ev.shiftKey) store.selecionar(hit.el, true)
+  else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
+  const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
+  gesto = { modo: 'mover', id: hit.el, x: ev.clientX, y: ev.clientY, origem, eixo: null, fundo: ev.shiftKey }
+}
+
+/** Eixo do ambiente mais próximo do movimento do mouse na tela (com Shift, inclui a profundidade). */
+function eixoDoMovimento(dx, dy, comZ) {
+  const telas = cena.eixosTela()
+  const nomes = comZ ? ['x', 'y', 'z'] : ['x', 'y']
+  let melhor = null
+  for (const [i, nome] of ['x', 'y', 'z'].entries()) {
+    if (!nomes.includes(nome)) continue
+    const [ax, ay] = telas[i]
+    const tam = Math.hypot(ax, ay) || 1
+    const proj = Math.abs((dx * ax + dy * ay) / tam)
+    if (!melhor || proj > melhor.proj) melhor = { nome, ax, ay, proj }
+  }
+  return melhor
+}
+
+/** Gira a vista ou move a peça no eixo mais próximo, com ímã nas bordas. */
+function aoMover(ev) {
+  if (!gesto) return
+  const dx = ev.clientX - gesto.x, dy = ev.clientY - gesto.y
+  if (gesto.modo === 'girar') {
+    cam.value = girar(gesto.cam, dx, dy)
+    render()
+    return
+  }
+  if (!gesto.eixo) {
+    if (Math.hypot(dx, dy) < 4) return
+    gesto.eixo = eixoDoMovimento(dx, dy, gesto.fundo || ev.shiftKey)
+    store.guardar()
+  }
+  const { nome, ax, ay } = gesto.eixo
+  const mm = (dx * ax + dy * ay) / (ax * ax + ay * ay)
+  const base = gesto.origem[gesto.id][nome]
+  const alvo = arrastarComIma(store.projeto.elementos, gesto.id, nome, base + mm)
+  const delta = alvo - base
+  store.aplicar((p) => {
+    for (const el of p.elementos) if (gesto.origem[el.id]) el[nome] = Math.max(nome === 'y' ? 0 : -50000, gesto.origem[el.id][nome] + delta)
+  })
+  store.avisar(`${{ x: 'Da esquerda', y: 'Do chão', z: 'Da parede' }[nome]}: ${alvo} mm`)
+}
+
+/** Termina o gesto. */
+const aoSoltar = () => (gesto = null)
 
 /** Zoom pela roda: um clique por evento de roda, proporcional no trackpad. */
 function aoRolar(ev) {
@@ -41,22 +101,83 @@ function enquadrarAgora() {
   render()
 }
 
-watch(() => store.pecas, (pecas) => {
-  cena?.desenhar(pecas)
-  if (precisaEnquadrar(cam.value, pecas)) cam.value = enquadrar(cam.value, pecas)
-  render()
+/** Botão direito: seleciona a peça (se preciso) e abre o menu compacto de ações. */
+function aoMenu(ev) {
+  ev.preventDefault()
+  const hit = cena.pegar(ev.clientX, ev.clientY)
+  if (hit && !store.selecao.includes(hit.el)) store.selecionar(hit.el)
+  const tem = store.selecao.length > 0
+  const chapa = store.ativo?.tipo === 'painel'
+  menu.value = {
+    x: ev.clientX,
+    y: ev.clientY,
+    acoes: [
+      { rotulo: 'Girar 90°', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
+      ...(chapa ? [{ rotulo: store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
+      { rotulo: 'Copiar', atalho: 'Ctrl+C', separar: true, desabilitado: !tem, fazer: store.copiarSelecao },
+      { rotulo: 'Colar ao lado', atalho: 'Ctrl+V', desabilitado: !store.clip, fazer: store.colarClip },
+      { rotulo: 'Duplicar', atalho: 'Ctrl+D', desabilitado: !tem, fazer: store.duplicarSelecao },
+      { rotulo: 'Apagar elemento', atalho: 'Del', separar: true, desabilitado: !tem, fazer: store.apagarSelecao, dica: 'Apaga o(s) elemento(s) selecionado(s)' },
+    ],
+  }
+}
+
+/** Atalhos do teclado (ignorados quando o foco está num campo). */
+function aoTeclar(ev) {
+  if (ev.target.closest?.('input, select, textarea')) return
+  const ctrl = ev.ctrlKey || ev.metaKey
+  const k = ev.key.toLowerCase()
+  const acao = ctrl
+    ? { c: store.copiarSelecao, v: store.colarClip, d: store.duplicarSelecao, z: ev.shiftKey ? store.refazer : store.desfazer, y: store.refazer }[k]
+    : { r: store.girarSelecao, d: store.deitarSelecao, delete: store.apagarSelecao, backspace: store.apagarSelecao, escape: () => store.selecionar(null) }[k]
+  if (acao) {
+    ev.preventDefault()
+    acao()
+    return
+  }
+  const seta = SETAS[ev.key]
+  if (!seta) return
+  ev.preventDefault()
+  if (!store.selecao.length) {
+    cam.value = girar(cam.value, seta[0] === 'x' ? -seta[1] * 20 : 0, seta[0] === 'y' ? seta[1] * 20 : 0)
+    render()
+    return
+  }
+  const eixo = ev.altKey && seta[0] === 'y' ? 'z' : seta[0]
+  store.moverSelecao(eixo, eixo === 'z' ? -seta[1] : seta[1], ev.shiftKey ? PASSO_FINO : PASSO)
+}
+
+watch(() => [store.pecas, store.selecao], ([pecas]) => {
+  redesenhar()
+  if (!gesto && precisaEnquadrar(cam.value, pecas)) {
+    cam.value = enquadrar(cam.value, pecas)
+    render()
+  }
+})
+
+watch(() => store.guia, (al) => {
+  const pts = al && pontosGuia(al, store.projeto.elementos, store.selecao)
+  cena?.guia(...(pts || [null, null]))
+})
+
+watch(() => store.aviso, (texto) => {
+  clearTimeout(apagaAviso)
+  if (texto) apagaAviso = setTimeout(() => { store.aviso = ''; store.guia = null }, 2500)
 })
 
 onMounted(() => {
   cena = criarCena(canvas.value)
-  cena.desenhar(store.pecas)
+  redesenhar()
   cam.value = enquadrar(cam.value, store.pecas)
   render()
   window.addEventListener('resize', render)
+  window.addEventListener('keydown', aoTeclar)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', render)
+  window.removeEventListener('keydown', aoTeclar)
+  clearTimeout(apagaAviso)
   cena?.destruir()
 })
 </script>
@@ -69,14 +190,21 @@ onBeforeUnmount(() => {
       aria-label="Vista 3D do móvel"
       @pointerdown="aoApertar"
       @pointermove="aoMover"
-      @pointerup="arraste = null"
+      @pointerup="aoSoltar"
+      @pointercancel="aoSoltar"
       @wheel="aoRolar"
+      @contextmenu="aoMenu"
     />
     <div class="montador__barra">
-      <button type="button" class="montador__botao" @click="enquadrarAgora">
-        Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar
-      </button>
+      <MenuAdicionar @adicionar="store.adicionar" />
+      <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>
+      <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
+      <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
     </div>
+    <PainelElemento />
+    <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
+    <p class="montador__dica">Arraste a peça para mover · fundo gira · setas 10 mm (Shift 1 mm, Alt profundidade; sem seleção giram a vista) · botão direito: ações</p>
+    <MenuContexto v-if="menu" v-bind="menu" @fechar="menu = null" />
   </main>
 </template>
 
@@ -102,36 +230,37 @@ onBeforeUnmount(() => {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: var(--montador-espaco);
+  gap: calc(var(--montador-espaco) / 2);
   padding: calc(var(--montador-espaco) / 2);
   background: var(--color-surface);
   border-radius: var(--radius);
+  box-shadow: var(--montador-sombra);
 }
-.montador__botao {
-  font: inherit;
+.montador__aviso {
+  position: absolute;
+  bottom: calc(var(--montador-espaco) * 3);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 13px;
   color: var(--color-text);
-  background: transparent;
-  border: 1px solid var(--color-muted);
+  background: var(--color-surface);
+  border-left: 3px solid var(--montador-guia);
   border-radius: var(--radius);
   padding: 6px 12px;
-  cursor: pointer;
-  transition: background var(--transition), transform var(--transition), border-color var(--transition);
+  box-shadow: var(--montador-sombra);
 }
-.montador__botao:hover {
-  background: var(--color-bg);
-  border-color: var(--color-text);
-  transform: translateY(-1px);
+.montador__aviso:empty {
+  display: none;
 }
-.montador__botao:active {
-  transform: scale(0.97);
-}
-.montador__botao:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .montador__botao {
-    transition: none;
-  }
+.montador__dica {
+  position: absolute;
+  bottom: calc(var(--montador-espaco) / 2);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 11px;
+  color: var(--color-muted);
+  white-space: nowrap;
 }
 </style>

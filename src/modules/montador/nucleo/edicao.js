@@ -1,0 +1,179 @@
+// Edição do projeto no montador: criar, mover com travadinha, encostar, girar, copiar e apagar.
+// Funções puras sobre o JSON do projeto (devolvem cópias), usadas pela store e testadas em vitest.
+
+
+/** Copia profunda de dados JSON do projeto (funciona também com proxies reativos). */
+const clonar = (o) => JSON.parse(JSON.stringify(o))
+
+export const PASSO = 10
+export const PASSO_FINO = 1
+export const TRAVA_MS = 450
+export const IMA_MM = 12
+
+/** Tipos que se adicionam nesta fase, com nome, descrição e valores iniciais do protótipo. */
+export const TIPOS = {
+  painel: { nome: 'Chapa', desc: 'Uma chapa solta para montar o móvel peça por peça: lateral, base, prateleira, tampo, fundo ou painel', novo: { L: 600, A: 700, P: 350, e: 18, orient: 'lateral', mat: 'mdf', raio: 0, cantos: 'todos' } },
+  caixa: { nome: 'Caixa em chapa', desc: 'Laterais, base, tampo e fundo; recebe prateleiras e divisórias', novo: { L: 600, A: 700, P: 350, e: 18, D: 0, N: 1, n: 0, R: 0, fundo: true, matCaixa: 'mdf' } },
+  nicho: { nome: 'Nicho', desc: 'Caixa aberta, sem portas; pode ficar na parede', novo: { L: 600, A: 300, P: 250, y: 1300, e: 18, D: 0, N: 0, n: 0, R: 0, raio: 0, fundo: true, matCaixa: 'mdf' } },
+  metalon: { nome: 'Estrutura em metalon', desc: 'Pés e travessas em tubo quadrado, com tampo, base e prateleiras', novo: { L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' } },
+}
+
+const EIXO = { x: 0, y: 1, z: 2 }
+
+/** Largura, altura e profundidade da pegada do elemento, já considerando o giro. */
+export function dimsEl(el) {
+  let d = [el.L, el.A, el.P]
+  if (el.tipo === 'painel') d = el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
+  return (el.rot || 0) % 180 ? [d[2], d[1], d[0]] : d
+}
+
+/** Caixa que o elemento ocupa no ambiente. */
+export function caixaDe(el) {
+  const d = dimsEl(el)
+  return { x0: el.x, x1: el.x + d[0], y0: el.y, y1: el.y + d[1], z0: el.z, z1: el.z + d[2] }
+}
+
+/** Próximo id livre (e1, e2...) do projeto. */
+export function proximoId(projeto) {
+  const n = projeto.elementos.reduce((m, el) => Math.max(m, Number(/^e(\d+)$/.exec(el.id)?.[1] || 0)), 0)
+  return `e${n + 1}`
+}
+
+/** Novo elemento do tipo pedido, colocado à direita do que já existe (chapa pode vir com orientação). */
+export function novoElemento(projeto, tipo, extra = {}) {
+  const def = TIPOS[tipo]
+  if (!def) throw new Error(`tipo desconhecido: ${tipo}`)
+  const x = projeto.elementos.reduce((m, el) => Math.max(m, caixaDe(el).x1), 0)
+  return { id: proximoId(projeto), tipo, x, y: 0, z: 0, rot: 0, ...def.novo, ...extra }
+}
+
+/** Gira o elemento 90° em torno do eixo vertical. */
+export const girar = (el) => ({ ...el, rot: ((el.rot || 0) + 90) % 360 })
+
+/** Deita a chapa em pé, ou levanta a chapa deitada. */
+export function deitar(el) {
+  if (el.tipo !== 'painel') return el
+  return { ...el, orient: el.orient === 'horizontal' ? 'lateral' : 'horizontal' }
+}
+
+/**
+ * Move os elementos selecionados um passo no eixo, parando exatamente onde uma borda
+ * alinha com a de outro elemento, com o chão ou com as paredes (travadinha).
+ * Devolve os elementos movidos e o alinhamento encontrado (ou null).
+ */
+export function moverComTrava(elementos, ids, eixo, dir, passo = PASSO) {
+  const sel = elementos.filter((el) => ids.includes(el.id))
+  if (!sel.length) return { elementos, alinhou: null }
+  const i = EIXO[eixo]
+  const a0 = Math.min(...sel.map((el) => el[eixo]))
+  const a1 = Math.max(...sel.map((el) => el[eixo] + dimsEl(el)[i]))
+  const alvos = [{ t: 0, outro: null }]
+  for (const o of elementos.filter((el) => !ids.includes(el.id))) {
+    alvos.push({ t: o[eixo], outro: o.id, ponta: 0 }, { t: o[eixo] + dimsEl(o)[i], outro: o.id, ponta: 1 })
+  }
+  let melhor = null
+  for (const [borda, base] of [[0, a0], [1, a1]]) {
+    for (const al of alvos) {
+      const dd = al.t - base
+      if (dd !== 0 && Math.sign(dd) === dir && Math.abs(dd) <= passo && (!melhor || Math.abs(dd) < Math.abs(melhor.dd))) melhor = { ...al, dd, borda }
+    }
+  }
+  let delta = melhor ? melhor.dd : dir * passo
+  if (eixo === 'y' && a0 + delta < 0) delta = -a0
+  const movidos = elementos.map((el) => (ids.includes(el.id) ? { ...el, [eixo]: Math.round(el[eixo] + delta) } : el))
+  return { elementos: movidos, alinhou: melhor && { eixo, t: melhor.t, outro: melhor.outro, borda: melhor.borda, ponta: melhor.ponta } }
+}
+
+/** Decide se a tecla repetida ainda deve ficar parada na travadinha (~0,45 s). */
+export function travado(trava, eixo, dir, chave, agora) {
+  return !!trava && trava.eixo === eixo && trava.dir === dir && trava.chave === chave && agora - trava.t < TRAVA_MS
+}
+
+/** Posição de arraste com ímã: gruda a ~12 mm das bordas dos outros elementos e do chão. */
+export function arrastarComIma(elementos, id, eixo, valor) {
+  const el = elementos.find((o) => o.id === id)
+  const tam = dimsEl(el)[EIXO[eixo]]
+  let melhor = null
+  const alvos = [0]
+  for (const o of elementos) if (o.id !== id) alvos.push(o[eixo], o[eixo] + dimsEl(o)[EIXO[eixo]])
+  for (const t of alvos) {
+    for (const borda of [0, tam]) {
+      const dd = t - (valor + borda)
+      if (Math.abs(dd) <= IMA_MM && (!melhor || Math.abs(dd) < Math.abs(melhor))) melhor = dd
+    }
+  }
+  let v = Math.round(valor + (melhor ?? 0))
+  if (eixo === 'y') v = Math.max(0, v)
+  return v
+}
+
+/** Posição para encostar o elemento num lado do alvo (ou dentro, entre duas laterais). */
+export function encostar(el, alvo, lado, elementos = []) {
+  const d = dimsEl(el), T = caixaDe(alvo)
+  const pos = {
+    esq: { x: T.x0 - d[0], y: T.y0, z: T.z0 },
+    dir: { x: T.x1, y: T.y0, z: T.z0 },
+    cima: { x: T.x0, y: T.y1, z: T.z0 },
+    baixo: { x: T.x0, y: Math.max(0, T.y0 - d[1]), z: T.z0 },
+    frente: { x: T.x0, y: T.y0, z: T.z1 },
+    tras: { x: T.x0, y: T.y0, z: T.z0 - d[2] },
+  }[lado]
+  if (pos) return { ...el, x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) }
+  if (lado !== 'dentroB' && lado !== 'dentroT') throw new Error(`lado desconhecido: ${lado}`)
+  const viz = elementos
+    .filter((o) => o.id !== alvo.id && o.id !== el.id && o.tipo === 'painel' && o.orient === 'lateral' && o.x > T.x0)
+    .sort((a, b) => a.x - b.x)[0]
+  if (alvo.tipo !== 'painel' || alvo.orient !== 'lateral' || !viz) return null
+  const deitada = { ...el, orient: 'horizontal', rot: 0, L: Math.round(viz.x - T.x1), P: alvo.P }
+  const y = lado === 'dentroB' ? T.y0 : T.y1 - deitada.e
+  return { ...deitada, x: Math.round(T.x1), y: Math.round(y), z: Math.round(T.z0) }
+}
+
+/** Copia elementos com as texturas das peças deles, para colar depois. */
+export function copiar(projeto, ids) {
+  return ids.map((id) => {
+    const el = projeto.elementos.find((o) => o.id === id)
+    const ov = {}
+    for (const [k, v] of Object.entries(projeto.ov || {})) if (k.startsWith(`${id}/`)) ov[k.slice(id.length)] = v
+    return { el: clonar(el), ov }
+  })
+}
+
+/** Cola os itens copiados ao lado (à direita), com ids novos; devolve o projeto e os ids colados. */
+export function colar(projeto, itens) {
+  if (!itens?.length) return { projeto, ids: [] }
+  const x0 = Math.min(...itens.map((c) => c.el.x))
+  const x1 = Math.max(...itens.map((c) => c.el.x + dimsEl(c.el)[0]))
+  const novo = clonar(projeto)
+  const ids = []
+  for (const c of itens) {
+    const id = proximoId(novo)
+    novo.elementos.push({ ...clonar(c.el), id, x: c.el.x + (x1 - x0) })
+    for (const [suf, v] of Object.entries(c.ov)) novo.ov[id + suf] = v
+    ids.push(id)
+  }
+  return { projeto: novo, ids }
+}
+
+/** Apaga os elementos e as texturas e peças ocultas deles. */
+export function apagar(projeto, ids) {
+  const fica = (k) => !ids.includes(k.split('/')[0])
+  return {
+    ...projeto,
+    elementos: projeto.elementos.filter((el) => !ids.includes(el.id)),
+    ov: Object.fromEntries(Object.entries(projeto.ov || {}).filter(([k]) => fica(k))),
+    ocultas: Object.fromEntries(Object.entries(projeto.ocultas || {}).filter(([k]) => fica(k))),
+  }
+}
+
+/** Pontos da linha-guia laranja de um alinhamento: corre pela borda alinhada, cobrindo os dois elementos. */
+export function pontosGuia(al, elementos, ids) {
+  const caixas = elementos.filter((el) => ids.includes(el.id) || el.id === al.outro).map(caixaDe)
+  if (!caixas.length) return null
+  const min = (k) => Math.min(...caixas.map((c) => c[k]))
+  const max = (k) => Math.max(...caixas.map((c) => c[k]))
+  const frente = max('z1') + 2
+  if (al.eixo === 'y') return [[min('x0') - 60, al.t, frente], [max('x1') + 60, al.t, frente]]
+  if (al.eixo === 'x') return [[al.t, min('y0') - 60, frente], [al.t, max('y1') + 60, frente]]
+  return [[min('x0') - 60, min('y0'), al.t], [max('x1') + 60, min('y0'), al.t]]
+}
