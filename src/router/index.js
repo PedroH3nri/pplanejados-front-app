@@ -1,18 +1,23 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LayoutSistema from '@/layouts/LayoutSistema.vue'
 import clientes from '@/modules/clientes/routes'
+import montador from '@/modules/montador/routes'
 import negociacoes from '@/modules/negociacoes/routes'
+import orcamentos from '@/modules/orcamentos/routes'
 import usuarios, { rotaInicio } from '@/modules/usuarios/routes'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { MENU, telasDasAcoes } from './menu'
 
 // Cada módulo exporta suas rotas em src/modules/<modulo>/routes.js e é registrado aqui.
-const modulos = [...usuarios, ...negociacoes, ...clientes]
+// Tela cheia (montador) fica fora do layout, mas continua exigindo login e a ação da rota.
+const modulos = [...usuarios, ...negociacoes, ...orcamentos, ...clientes, ...montador]
 const publicas = modulos.filter((r) => r.meta?.publica)
-const internas = modulos.filter((r) => !r.meta?.publica)
+const telaCheia = modulos.filter((r) => r.meta?.telaCheia)
+const internas = modulos.filter((r) => !r.meta?.publica && !r.meta?.telaCheia)
 
 export const routes = [
   ...publicas,
+  ...telaCheia,
   {
     path: '/',
     component: LayoutSistema,
