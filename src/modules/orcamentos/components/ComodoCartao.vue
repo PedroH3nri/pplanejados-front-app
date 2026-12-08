@@ -2,6 +2,7 @@
 // Cartão de um cômodo do rascunho: tipo, identificação, fotos, medidas, materiais e o que o cliente pediu.
 import { computed, ref } from 'vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
+import { moeda } from '@/services/formatos'
 import FotoProtegida from './FotoProtegida.vue'
 import { PARTES, resumoMateriais } from '../services/rotulos'
 
@@ -12,8 +13,11 @@ const props = defineProps({
   opcoes: { type: Object, required: true }, // { tipos_comodo, materiais }
   unidade: { type: String, default: 'mm' },
   enviando: { type: Boolean, default: false },
+  moveis: { type: Array, default: () => [] },
+  editavel: { type: Boolean, default: true },
 })
-const emit = defineEmits(['remover', 'fotos', 'remover-foto'])
+const emit = defineEmits(['remover', 'fotos', 'remover-foto', 'remover-movel'])
+const montador = (extra = {}) => ({ name: 'montador', query: { orcamento: props.orcamentoId, comodo: comodo.value.id, ...extra } })
 
 const entradaFotos = ref(null)
 const prefixo = computed(() => `comodo-${comodo.value.id}`)
@@ -121,6 +125,34 @@ function escolherFotos(evento) {
           <input v-model="comodo.combinacao" class="in" maxlength="300" placeholder="Ex.: quer ver Freijó com Off-white e com Grafite antes de decidir" />
         </label>
         <span class="nota">As opções vêm dos cadastros da empresa.</span>
+      </section>
+
+      <section class="comodo-secao campo-largo" :aria-labelledby="`${prefixo}-moveis`">
+        <div class="secao-titulo">
+          <h3 :id="`${prefixo}-moveis`">Móveis</h3>
+          <span class="nota">{{ moveis.length ? `${moveis.length} ${moveis.length > 1 ? 'móveis' : 'móvel'} · ${moeda(moveis.reduce((t, m) => t + m.preco_total, 0))}` : 'Feitos no montador, com preço e lista de materiais' }}</span>
+        </div>
+        <div v-for="m in moveis" :key="m.item" class="movel">
+          <img v-if="m.foto" :src="m.foto" class="movel-foto" alt="" />
+          <span v-else class="movel-foto" aria-hidden="true" />
+          <div class="cresce">
+            <strong>{{ m.nome }}</strong>
+            <span class="sub-linha bloco">{{ m.medidas }} · {{ m.quantidade }} un · versão {{ m.versao }}</span>
+            <span v-if="m.abaixo_minima" class="tag wn">Margem abaixo da mínima: precisa do gerente</span>
+          </div>
+          <div class="movel-valor">
+            <strong class="num">{{ moeda(m.preco_total) }}</strong>
+            <span v-if="m.margem_final !== null" class="sub-linha bloco num">custo {{ moeda(m.custo_total) }} · {{ m.margem_final.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }}%</span>
+          </div>
+          <div v-if="editavel" class="movel-acoes">
+            <RouterLink class="btn bg bs" :to="montador({ versao: m.id })">Editar no montador</RouterLink>
+            <button class="btn bg bs bi" type="button" :aria-label="`Tirar ${m.nome} do orçamento`" @click="emit('remover-movel', m)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </div>
+        </div>
+        <RouterLink v-if="editavel && comodo.tipo" class="btn bg bs tracejado" :to="montador()">+ Móvel no montador</RouterLink>
+        <span v-else-if="editavel" class="nota">Escolha o cômodo para montar os móveis dele.</span>
       </section>
 
       <label class="campo campo-largo">

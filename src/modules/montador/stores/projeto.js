@@ -13,6 +13,7 @@ import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
 import * as orc from '../services/orcamento.js'
+import { guardarFotoDaObra, salvarMovel } from '@/modules/orcamentos/services/orcamentos'
 
 const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
@@ -36,7 +37,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, bibliotecaAberta: false, ar: { aberta: false, foto: null } }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null } }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
@@ -396,16 +397,26 @@ export const useProjetoStore = defineStore('montador-projeto', {
     fecharSalvar() {
       this.salvar = { aberta: false, retrato: null, foto: null, erro: '' }
     },
-    /** Congela o móvel no orçamento; com vínculo ao item, vira a versão seguinte dele. */
-    confirmarSalvar({ orcamento, nome, ambiente, quantidade, novaVersao }) {
-      const mesmo = novaVersao && this.vinculo?.orcamento === orcamento
+    /** Liga o montador ao cômodo do orçamento de onde ele foi aberto (e ao item, se for edição). */
+    definirDestino(destino) {
+      this.destino = destino
+      this.vinculo = destino?.item ? { orcamento: destino.codigo, item: destino.item, nome: destino.nome, ambiente: destino.comodoNome, quantidade: destino.quantidade } : null
+    },
+    /** Congela o móvel no cômodo do orçamento (o preço sai do back); com item, vira a versão seguinte. */
+    async confirmarSalvar({ nome, quantidade, novaVersao }) {
+      const d = this.destino
+      if (!d) {
+        this.salvar = { ...this.salvar, erro: 'Abra o montador pelo cômodo do orçamento para salvar o móvel nele.' }
+        return
+      }
+      const item = novaVersao && d.item ? d.item : null
       try {
-        const r = orc.salvarNoOrcamento({ orcamento, item: mesmo ? this.vinculo.item : null, nome, ambiente, quantidade, foto: this.salvar.foto, projeto: this.projeto, estoque: this.estoque, usarEstoque: this.producao.usarEstoque, parametros: this.producao.parametros })
-        this.vinculo = { orcamento: r.orcamento, item: r.item, nome: r.nome, ambiente: r.ambiente, quantidade: r.quantidade }
-        this.salvar = { ...this.salvar, retrato: r, erro: '' }
-        this.avisar(`${r.nome} salvo no ${r.orcamento} como versão ${r.versao}`)
+        const r = await salvarMovel(d.orcamentoId, d.comodoId, { item, nome, quantidade, foto: this.salvar.foto, projeto: copia(this.projeto), estoque: copia(this.estoque), usarEstoque: this.producao.usarEstoque, parametros: { ...this.producao.parametros } })
+        this.definirDestino({ ...d, item: r.item, nome: r.nome, quantidade: r.quantidade })
+        this.salvar = { ...this.salvar, retrato: { ...r, orcamento: d.codigo, ambiente: d.comodoNome }, erro: '' }
+        this.avisar(`${r.nome} salvo no ${d.codigo} como versão ${r.versao}`)
       } catch (e) {
-        this.salvar = { ...this.salvar, erro: e.message }
+        this.salvar = { ...this.salvar, erro: e.status === 409 ? 'Este orçamento já foi enviado e não muda mais.' : e.message }
       }
     },
     /** Abre a janela AR na obra com a foto da vista atual. */
@@ -421,9 +432,9 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.ar = { aberta: false, foto: null }
     },
     /** Guarda a foto da obra no item do orçamento ligado ao móvel. */
-    guardarFotoObra(foto, legenda = '') {
-      if (!this.vinculo) throw new Error('Salve o móvel num orçamento antes da foto da obra.')
-      const f = orc.salvarFotoObra({ orcamento: this.vinculo.orcamento, item: this.vinculo.item, foto, legenda })
+    async guardarFotoObra(foto, legenda = '') {
+      if (!this.vinculo || !this.destino) throw new Error('Salve o móvel num orçamento antes da foto da obra.')
+      const f = await guardarFotoDaObra(this.destino.orcamentoId, this.vinculo.item, { foto, legenda })
       this.avisar(`Foto da obra guardada no ${f.orcamento}, item ${f.item}`)
       return f
     },

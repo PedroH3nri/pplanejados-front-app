@@ -11,11 +11,14 @@ import {
   adicionarComodo,
   atualizarComodo,
   enviarFoto,
+  listarMoveis,
   obterOrcamento,
   opcoesOrcamento,
   removerComodo,
   removerFoto,
+  removerMovel,
 } from '../services/orcamentos'
+import { moeda } from '@/services/formatos'
 import { PARTES, SITUACAO, falta, guardarMedida, mostrarMedida } from '../services/rotulos'
 
 const props = defineProps({ id: { type: String, required: true } })
@@ -30,6 +33,14 @@ const originais = ref({})
 const erro = ref('')
 const salvando = ref(false)
 const enviandoEm = ref(null)
+const moveis = ref([])
+const veCustos = sessao.pode('ver_custos')
+const moveisDo = (comodoId) => moveis.value.filter((m) => m.comodo_id === comodoId)
+const totais = computed(() => {
+  const soma = (campo) => moveis.value.reduce((t, m) => t + (m[campo] ?? 0), 0)
+  const preco = soma('preco_total'), custo = soma('custo_total')
+  return { preco, custo, margem: preco ? ((preco - custo) / preco) * 100 : 0, abaixo: moveis.value.some((m) => m.abaixo_minima) }
+})
 
 const editavel = computed(() => orcamento.value?.situacao === 'rascunho' && sessao.pode('salvar_orcamento'))
 const mudados = computed(() => comodos.value.filter((c) => JSON.stringify(paraEnvio(c)) !== originais.value[c.id]))
@@ -83,9 +94,10 @@ function aceitar(c) {
 async function carregar() {
   erro.value = ''
   try {
-    const [o, op] = await Promise.all([obterOrcamento(props.id), opcoes.value ?? opcoesOrcamento()])
+    const [o, op, mv] = await Promise.all([obterOrcamento(props.id), opcoes.value ?? opcoesOrcamento(), listarMoveis(props.id)])
     orcamento.value = o
     opcoes.value = op
+    moveis.value = mv
     comodos.value = o.comodos.map(aceitar)
   } catch (e) {
     erro.value = e.status === 404 ? 'Orçamento não encontrado ou fora da sua carteira.' : e.message
@@ -111,6 +123,18 @@ async function tirarComodo(c) {
   try {
     await removerComodo(props.id, c.id)
     comodos.value = comodos.value.filter((x) => x.id !== c.id)
+    moveis.value = moveis.value.filter((m) => m.comodo_id !== c.id)
+  } catch (e) {
+    avisos.erro(e.message)
+  }
+}
+
+async function tirarMovel(m) {
+  const ok = await confirmar({ titulo: `Tirar ${m.nome} do orçamento?`, texto: 'As versões ficam guardadas no histórico, mas o móvel sai da proposta.', botao: 'Sim, tirar', perigo: true })
+  if (!ok) return
+  try {
+    await removerMovel(props.id, m.item)
+    moveis.value = moveis.value.filter((x) => x.item !== m.item)
   } catch (e) {
     avisos.erro(e.message)
   }
@@ -192,8 +216,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
       </div>
 
       <ol class="passos" aria-label="Passos do orçamento">
-        <li class="tag ac" aria-current="step">1 · Cômodos, fotos e medidas</li>
-        <li class="tag">2 · Móveis no montador</li>
+        <li class="tag" :class="{ ac: !moveis.length }" :aria-current="moveis.length ? null : 'step'">1 · Cômodos, fotos e medidas</li>
+        <li class="tag" :class="{ ac: moveis.length }" :aria-current="moveis.length ? 'step' : null">2 · Móveis no montador</li>
         <li class="tag">3 · Proposta</li>
       </ol>
 
@@ -208,10 +232,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
             :opcoes="opcoes"
             :unidade="UNIDADE"
             :enviando="enviandoEm === c.id"
+            :moveis="moveisDo(c.id)"
+            :editavel="editavel"
             :class="{ 'so-leitura': !editavel }"
             @remover="tirarComodo(c)"
             @fotos="adicionarFotos(c, $event)"
             @remover-foto="tirarFoto(c, $event)"
+            @remover-movel="tirarMovel"
           />
           <p v-if="!comodos.length" class="nota">Nenhum cômodo ainda. Comece pelo cômodo que o cliente mais quer resolver.</p>
           <button v-if="editavel" class="btn bg tracejado" type="button" @click="novoComodo">+ Adicionar cômodo</button>
@@ -229,9 +256,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
             <div><dt>Fotos</dt><dd>{{ contagem.fotos }}</dd></div>
             <div><dt>Medidas</dt><dd>{{ contagem.medidas }}</dd></div>
             <div><dt>Materiais escolhidos</dt><dd>{{ contagem.materiais }} de {{ comodos.length * PARTES.length }}</dd></div>
+            <div><dt>Móveis</dt><dd>{{ moveis.length }}</dd></div>
           </dl>
+          <dl v-if="moveis.length" class="linhas-resumo">
+            <div><dt>Total dos móveis</dt><dd class="num">{{ moeda(totais.preco) }}</dd></div>
+            <template v-if="veCustos">
+              <div><dt>Custo</dt><dd class="num">{{ moeda(totais.custo) }}</dd></div>
+              <div><dt>Margem</dt><dd class="num">{{ totais.margem.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }}%</dd></div>
+            </template>
+          </dl>
+          <span v-if="totais.abaixo" class="tag wn quebra">Tem móvel com margem abaixo da mínima: a proposta vai precisar do gerente.</span>
           <span v-if="aviso" class="tag wn quebra">{{ aviso }}</span>
-          <p class="nota">Depois dos cômodos, cada um recebe os móveis feitos no montador, com preço e lista de materiais.</p>
+          <p class="nota">Cada cômodo recebe os móveis feitos no montador, com preço e lista de materiais congelados. A proposta (desconto, indicação e pagamento) vem depois.</p>
           <button v-if="editavel" class="btn bp" type="button" :disabled="salvando" @click="salvar">
             {{ salvando ? 'Salvando…' : mudados.length ? 'Salvar rascunho' : 'Rascunho salvo' }}
           </button>

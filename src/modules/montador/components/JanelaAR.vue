@@ -2,12 +2,12 @@
 // Janela "AR na obra" (protótipo v19): ver o móvel em escala 1:1 no lugar, pelo celular, sem IA.
 // Android com WebXR abre direto aqui; iPhone abre o Quick Look com o USDZ; no computador, baixar
 // o modelo (GLB ou USDZ). A foto da obra vai para o item do orçamento ligado ao móvel.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { glb, malhas } from '../nucleo/exportacao.js'
 import { medidasTotais } from '../nucleo/orcamento.js'
 import { abrirWebXR, reduzirFoto, temQuickLook, temWebXR, usdzAR } from '../nucleo/ar.js'
-import { fotosObra } from '../services/orcamento.js'
+import { fotosDaObra } from '@/modules/orcamentos/services/orcamentos'
 import BotaoMontador from './BotaoMontador.vue'
 
 const POR_PAGINA = 10
@@ -28,7 +28,11 @@ const versaoFotos = ref(0)
 const ms = computed(() => malhas(store.projeto))
 const pecas = computed(() => ms.value.reduce((n, m) => n + m.caixas.length, 0))
 const vinculo = computed(() => store.vinculo)
-const fotos = computed(() => (versaoFotos.value, vinculo.value ? fotosObra(vinculo.value.orcamento, vinculo.value.item).reverse() : []))
+const fotos = ref([])
+// Fotos da obra do item, mais novas primeiro (recarrega depois de cada foto guardada).
+watch([vinculo, versaoFotos], async () => {
+  fotos.value = vinculo.value && store.destino ? (await fotosDaObra(store.destino.orcamentoId, vinculo.value.item).catch(() => [])).reverse() : []
+}, { immediate: true })
 const paginas = computed(() => Math.max(1, Math.ceil(fotos.value.length / POR_PAGINA)))
 const visiveis = computed(() => fotos.value.slice(pagina.value * POR_PAGINA, (pagina.value + 1) * POR_PAGINA))
 const legendaOk = computed(() => legenda.value.length <= 120 && !/[<>]/.test(legenda.value))
@@ -72,7 +76,7 @@ async function aoEscolherFoto(ev) {
   erro.value = ''
   enviando.value = true
   try {
-    store.guardarFotoObra(await reduzirFoto(arquivo), legenda.value.trim())
+    await store.guardarFotoObra(await reduzirFoto(arquivo), legenda.value.trim())
     legenda.value = ''
     pagina.value = 0
     versaoFotos.value++
