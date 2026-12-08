@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { menuDasAcoes, telasDasAcoes } from './menu'
+import { itensDoPainel, menuDasAcoes, telasDasAcoes } from './menu'
 
 const ITENS = [
   { chave: 'painel', rotulo: 'Painel', rota: '/painel' },
@@ -23,5 +23,21 @@ describe('menu', () => {
 
   it('lista as telas com os filhos no lugar do grupo', () => {
     expect(telasDasAcoes(ITENS, ['ver_producao']).map((t) => t.rota)).toEqual(['/painel', '/producao'])
+  })
+
+  it('abre uma seção a cada troca e só a primeira fica sem linha', () => {
+    const itens = itensDoPainel([
+      { chave: 'negociacoes', secao: 'Comercial' },
+      { chave: 'orcamentos', secao: 'Comercial' },
+      { chave: 'pagamentos', secao: 'Financeiro' },
+    ])
+    const rotulo = (i) => (i.chave.startsWith('secao-') ? `${i.secao}:${i.primeira}` : i.chave)
+    expect(itens.map(rotulo)).toEqual([
+      'Comercial:true',
+      'negociacoes',
+      'orcamentos',
+      'Financeiro:false',
+      'pagamentos',
+    ])
   })
 })

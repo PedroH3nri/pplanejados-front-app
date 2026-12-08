@@ -14,7 +14,9 @@ vi.mock('../services/clientes', () => ({
   atualizarEndereco: vi.fn(),
   removerEndereco: vi.fn(),
 }))
+vi.mock('@/components/global/feedback/confirmar', () => ({ confirmar: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/modules/usuarios/services/usuarios', () => ({ vendedoresAtivos: vi.fn().mockResolvedValue([]) }))
+import { confirmar } from '@/components/global/feedback/confirmar'
 import { atualizarCliente, listarClientes, obterCliente, historicoCliente, removerEndereco } from '../services/clientes'
 
 enableAutoUnmount(afterEach)
@@ -107,8 +109,7 @@ describe('ClientesView', () => {
     email.dispatchEvent(new Event('input'))
     botao('Remover').click()
     await flushPromises()
-    botao('Remover').click()
-    await flushPromises()
+    expect(confirmar).toHaveBeenCalledWith(expect.objectContaining({ perigo: true }))
     expect(removerEndereco).toHaveBeenCalledWith('1', 'e1')
     botao('Salvar alterações').click()
     await flushPromises()

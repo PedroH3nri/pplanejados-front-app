@@ -1,6 +1,5 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import '@fontsource-variable/manrope'
 import './styles/tokens.css'
 import './styles/base.css'
 import App from './App.vue'
@@ -16,7 +15,7 @@ app.use(router)
 quandoSessaoExpirar(() => {
   useSessaoStore().encerrarLocal()
   const atual = router.currentRoute.value
-  if (!atual.meta.publica) router.replace({ name: 'entrar', query: { voltar: atual.fullPath } })
+  if (!atual.meta.publica) router.replace({ name: 'entrar', query: { voltar: atual.fullPath, expirou: '1' } })
 })
 
 app.mount('#app')
