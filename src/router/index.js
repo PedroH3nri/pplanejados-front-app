@@ -1,11 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LayoutSistema from '@/layouts/LayoutSistema.vue'
+import clientes from '@/modules/clientes/routes'
+import negociacoes from '@/modules/negociacoes/routes'
 import usuarios, { rotaInicio } from '@/modules/usuarios/routes'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { MENU, telasDasAcoes } from './menu'
 
 // Cada módulo exporta suas rotas em src/modules/<modulo>/routes.js e é registrado aqui.
-const modulos = [...usuarios]
+const modulos = [...usuarios, ...negociacoes, ...clientes]
 const publicas = modulos.filter((r) => r.meta?.publica)
 const internas = modulos.filter((r) => !r.meta?.publica)
 

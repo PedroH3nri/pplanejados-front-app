@@ -61,6 +61,12 @@ body {
   --tempo: 200ms;
   --largura-trilho: 96px;
   --largura-painel: 248px;
+  --etapa-possivel: #8b6fd6;
+  --etapa-medicao: #3b82c4;
+  --etapa-projeto: #c98a1b;
+  --etapa-proposta: #d0607e;
+  --etapa-ganho: #2e9b62;
+  --etapa-perdido: #8a8f98;
   color-scheme: light;
 }
 
