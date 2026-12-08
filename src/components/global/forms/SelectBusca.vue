@@ -7,6 +7,7 @@ const props = defineProps({
   id: { type: String, required: true },
   opcoes: { type: Array, required: true }, // [{ valor, rotulo }]
   vazio: { type: String, default: 'Escolha…' },
+  rotulo: { type: String, default: undefined }, // quando não há <label for> visível
 })
 
 const aberto = ref(false)
@@ -69,6 +70,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', fora))
       class="in sel-botao"
       type="button"
       aria-haspopup="listbox"
+      :aria-label="rotulo ? `${rotulo}: ${escolhida?.rotulo ?? vazio}` : undefined"
       :aria-expanded="aberto"
       @click="aberto ? fechar() : abrir()"
       @keydown.down.prevent="abrir"

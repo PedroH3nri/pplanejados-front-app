@@ -3,6 +3,7 @@
 // O site não envia nada para o sistema: ele só monta a mensagem; aqui a equipe confere e cria.
 import { computed, ref, watch } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { ORIGENS } from '@/modules/clientes/services/rotulos'
 import { importarConfigurador, criarNegociacao, lerConfigurador } from '../services/negociacoes'
 
@@ -11,6 +12,7 @@ const props = defineProps({
   vendedores: { type: Array, default: () => [] },
   escolheVendedor: { type: Boolean, default: false },
 })
+const opcoesVendedor = computed(() => [{ valor: '', rotulo: 'Eu mesmo' }, ...props.vendedores.map((v) => ({ valor: v.id, rotulo: v.nome }))])
 const emit = defineEmits(['fechar', 'criada', 'abrir'])
 
 const modo = ref(props.modoInicial)
@@ -122,20 +124,15 @@ const erroDe = (...chaves) => chaves.map((c) => campos.value[c]).find(Boolean)
         <input v-model="telefone" class="in" inputmode="tel" maxlength="20" placeholder="(45) 99999-9999" autocomplete="off" />
         <span v-if="erroDe('telefone', 'cliente.telefone')" class="erro-campo">{{ erroDe('telefone', 'cliente.telefone') }}</span>
       </label>
-      <label v-if="escolheVendedor" class="campo">
-        Responsável
-        <select v-model="vendedorId" class="in">
-          <option value="">Eu mesmo</option>
-          <option v-for="v in vendedores" :key="v.id" :value="v.id">{{ v.nome }}</option>
-        </select>
-      </label>
+      <div v-if="escolheVendedor" class="campo">
+        <label for="possivel-vendedor">Responsável</label>
+        <SelectBusca id="possivel-vendedor" v-model="vendedorId" :opcoes="opcoesVendedor" />
+      </div>
       <template v-if="modo === 'direto'">
-        <label class="campo">
-          Origem
-          <select v-model="origem" class="in">
-            <option v-for="o in ORIGENS" :key="o.valor" :value="o.valor">{{ o.rotulo }}</option>
-          </select>
-        </label>
+        <div class="campo">
+          <label for="possivel-origem">Origem</label>
+          <SelectBusca id="possivel-origem" v-model="origem" :opcoes="ORIGENS" />
+        </div>
         <label class="campo">
           Ambientes
           <input v-model="ambientes" class="in" maxlength="200" placeholder="Ex.: Cozinha + lavanderia" />
