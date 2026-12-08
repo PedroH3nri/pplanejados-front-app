@@ -7,6 +7,8 @@ import { CODIGO_ORCAMENTO, linhasMudadas, materiais, medidasTotais } from '../nu
 
 const CHAVE_RETRATOS = 'pplanejados-montador-retratos-v1'
 const CHAVE_MOVEIS = 'pplanejados-montador-moveis-v1'
+const CHAVE_FOTOS = 'pplanejados-montador-fotos-obra-v1'
+const LEGENDA = /^[^<>\u0000-\u001f]{0,120}$/
 const FOTO = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/
 const NOME = /^[^<>\u0000-\u001f]{1,80}$/
 
@@ -116,4 +118,21 @@ export function listarMoveis(busca = '') {
 export function abrirMovel(id) {
   const m = ler(CHAVE_MOVEIS).find((x) => x.id === id)
   return m ? JSON.parse(JSON.stringify(m.dados)) : null
+}
+
+/** Guarda a foto da obra no item do orçamento (foto da câmera, sem edição por IA). */
+export function salvarFotoObra({ orcamento, item, foto, legenda = '' }, autor = 'eu') {
+  if (!CODIGO_ORCAMENTO.test(orcamento || '') || !Number.isInteger(item) || item < 1) throw new Error('Salve o móvel num orçamento antes da foto da obra.')
+  if (!foto || !FOTO.test(foto) || foto.length > 2_000_000) throw new Error('Foto inválida ou grande demais.')
+  if (!LEGENDA.test(legenda)) throw new Error('Legenda até 120 letras, sem < ou >.')
+  if (!ler(CHAVE_RETRATOS).some((r) => r.orcamento === orcamento && r.item === item)) throw new Error(`Item ${item} do ${orcamento} não encontrado.`)
+  const lista = ler(CHAVE_FOTOS)
+  const f = { id: lista.reduce((n, x) => Math.max(n, x.id), 0) + 1, orcamento, item, legenda, foto, autor, criado_em: new Date().toISOString() }
+  gravar(CHAVE_FOTOS, [...lista, f])
+  return f
+}
+
+/** Fotos da obra do item, da mais antiga à mais nova. */
+export function fotosObra(orcamento, item) {
+  return ler(CHAVE_FOTOS).filter((f) => f.orcamento === orcamento && f.item === item).sort((a, b) => a.id - b.id)
 }

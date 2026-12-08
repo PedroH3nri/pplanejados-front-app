@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { abrirMovel, listarMoveis, recalcular, salvarMovel, salvarNoOrcamento, versoes } from './orcamento.js'
+import { abrirMovel, fotosObra, listarMoveis, recalcular, salvarFotoObra, salvarMovel, salvarNoOrcamento, versoes } from './orcamento.js'
 import { juntarMovel } from '../nucleo/edicao.js'
 import { medidasTotais } from '../nucleo/orcamento.js'
 
@@ -45,5 +45,25 @@ describe('biblioteca de móveis', () => {
     expect(projeto.ov['e2/porta-1']).toEqual({ tex: 'freijo' })
     expect(medidasTotais(projeto)).toBe('1.600 × 700 × 350 mm')
     expect(atual.elementos).toHaveLength(1)
+  })
+})
+
+describe('foto da obra', () => {
+  beforeEach(() => localStorage.clear())
+  const foto = 'data:image/jpeg;base64,AAAA'
+
+  it('só guarda no item que existe no orçamento', () => {
+    expect(() => salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto })).toThrow('não encontrado')
+    salvarNoOrcamento(pedido())
+    const f = salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto, legenda: 'Parede da pia' })
+    expect(f).toMatchObject({ id: 1, item: 1, legenda: 'Parede da pia' })
+    expect(fotosObra('ORC-2026-061', 1)).toHaveLength(1)
+    expect(fotosObra('ORC-2026-061', 2)).toHaveLength(0)
+  })
+
+  it('recusa foto que não é imagem e legenda com tag', () => {
+    salvarNoOrcamento(pedido())
+    expect(() => salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto: 'data:text/html;base64,AAAA' })).toThrow('Foto inválida')
+    expect(() => salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto, legenda: '<b>' })).toThrow('Legenda')
   })
 })

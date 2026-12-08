@@ -36,7 +36,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, bibliotecaAberta: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, bibliotecaAberta: false, ar: { aberta: false, foto: null } }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
@@ -407,6 +407,25 @@ export const useProjetoStore = defineStore('montador-projeto', {
       } catch (e) {
         this.salvar = { ...this.salvar, erro: e.message }
       }
+    },
+    /** Abre a janela AR na obra com a foto da vista atual. */
+    abrirAR(foto) {
+      if (this.montagem.aberta) this.sairMontagem()
+      this.producao.aberta = false
+      this.bibliotecaAberta = false
+      this.selecao = []
+      this.ar = { aberta: true, foto }
+    },
+    /** Fecha a janela AR na obra. */
+    fecharAR() {
+      this.ar = { aberta: false, foto: null }
+    },
+    /** Guarda a foto da obra no item do orçamento ligado ao móvel. */
+    guardarFotoObra(foto, legenda = '') {
+      if (!this.vinculo) throw new Error('Salve o móvel num orçamento antes da foto da obra.')
+      const f = orc.salvarFotoObra({ orcamento: this.vinculo.orcamento, item: this.vinculo.item, foto, legenda })
+      this.avisar(`Foto da obra guardada no ${f.orcamento}, item ${f.item}`)
+      return f
     },
     /** Abre ou fecha a lista de móveis salvos. */
     alternarBiblioteca(aberta = !this.bibliotecaAberta) {

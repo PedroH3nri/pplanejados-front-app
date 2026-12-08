@@ -126,4 +126,18 @@ describe('ações de edição', () => {
     expect(s.montagem.aberta).toBe(false)
     expect(s.abertas).toEqual({})
   })
+
+  it('AR na obra: a foto da obra só vai para o item salvo no orçamento', () => {
+    localStorage.clear()
+    const s = useProjetoStore()
+    s.adicionar('caixa')
+    s.abrirAR('data:image/jpeg;base64,AAAA')
+    expect(s.ar.aberta).toBe(true)
+    expect(() => s.guardarFotoObra('data:image/jpeg;base64,AAAA')).toThrow('Salve o móvel')
+    s.confirmarSalvar({ orcamento: 'ORC-2026-061', nome: 'Aéreo', ambiente: 'Cozinha', quantidade: 1, novaVersao: true })
+    const f = s.guardarFotoObra('data:image/jpeg;base64,AAAA', 'Parede da pia')
+    expect([f.orcamento, f.item, f.legenda]).toEqual(['ORC-2026-061', 1, 'Parede da pia'])
+    s.fecharAR()
+    expect(s.ar).toEqual({ aberta: false, foto: null })
+  })
 })

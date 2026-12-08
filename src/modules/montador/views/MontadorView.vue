@@ -15,6 +15,7 @@ import JanelaProducao from '../components/JanelaProducao.vue'
 import PainelMontagem from '../components/PainelMontagem.vue'
 import ImpressaoProducao from '../components/ImpressaoProducao.vue'
 import JanelaSalvar from '../components/JanelaSalvar.vue'
+import JanelaAR from '../components/JanelaAR.vue'
 import MenuMoveisSalvos from '../components/MenuMoveisSalvos.vue'
 
 const store = useProjetoStore()
@@ -161,8 +162,20 @@ function salvarNoOrcamento() {
   store.abrirSalvar(cena?.foto() || null)
 }
 
+/** Abre a janela AR na obra com a foto da vista atual. */
+function abrirAR() {
+  store.selecionar(null)
+  redesenhar()
+  render()
+  store.abrirAR(cena?.foto() || null)
+}
+
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
+  if (store.ar.aberta) {
+    if (ev.key === 'Escape') store.fecharAR()
+    return
+  }
   if (store.salvar.aberta) {
     if (ev.key === 'Escape') store.fecharSalvar()
     return
@@ -271,6 +284,7 @@ onBeforeUnmount(() => {
       <BotaoMontador :aria-pressed="store.modoAmbiente" @click="store.modoAmbiente ? store.sairAmbiente() : store.entrarAmbiente()">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" @click="store.mostrarProducao()">Produção e preço</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" @click="store.montagem.aberta ? store.sairMontagem() : store.abrirMontagem()">Plano de montagem</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length" @click="abrirAR">AR na obra</BotaoMontador>
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
       <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
     </div>
@@ -284,6 +298,7 @@ onBeforeUnmount(() => {
     <JanelaProducao v-if="store.producao.aberta" />
     <ImpressaoProducao v-if="store.impressao" />
     <JanelaSalvar v-if="store.salvar.aberta" />
+    <JanelaAR v-if="store.ar.aberta" />
   </main>
 </template>
 
