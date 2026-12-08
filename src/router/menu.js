@@ -2,7 +2,16 @@
 // Painel, Vendas, Montagens, Fábrica, Inventário, Relatórios, Ajustes.
 // Cada tela entra aqui na fase em que é implementada, com a ação que o back exige.
 // Grupo sem nenhum filho liberado some.
-export const MENU = []
+export const MENU = [
+  {
+    chave: 'vendas',
+    rotulo: 'Vendas',
+    filhos: [
+      { chave: 'negociacoes', rotulo: 'Negociação', rota: '/negociacoes', acao: 'negociar' },
+      { chave: 'clientes', rotulo: 'Clientes', rota: '/clientes', acao: 'ver_clientes' },
+    ],
+  },
+]
 
 const liberado = (item, acoes) => !item.acao || acoes.includes(item.acao)
 
