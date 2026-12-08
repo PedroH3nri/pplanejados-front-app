@@ -27,9 +27,9 @@ function buscar() {
     </form>
     <slot />
     <div class="espaco" />
-    <RouterLink v-if="sessao.pode('negociar')" class="btn bg" :to="{ name: 'negociacoes', query: { colar: 1 } }">
+    <RouterLink v-if="sessao.pode('negociar')" class="btn bg" :to="{ name: 'negociacoes', query: { colar: 1 } }" aria-label="Colar pedido do WhatsApp">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></svg>
-      Colar pedido do WhatsApp
+      <span class="rotulo-largo">Colar pedido do WhatsApp</span><span class="rotulo-curto" aria-hidden="true">Colar pedido</span>
     </RouterLink>
     <button
       class="btn bg bi"
