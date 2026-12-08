@@ -11,13 +11,6 @@ const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 // R$ 22.400 (sem centavos, como nos cards do funil).
 export const moeda = (valor) => (valor === null || valor === undefined || valor === '' ? '' : MOEDA.format(Number(valor)).replace(/ /g, ' '))
 
-// R$ 32,2 mil (resumo do funil).
-export function mil(valor) {
-  if (!valor) return '–'
-  const texto = (Number(valor) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
-  return `R$ ${texto} mil`
-}
-
 // 2026-12-09 → 09/12.
 export const diaMes = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
 

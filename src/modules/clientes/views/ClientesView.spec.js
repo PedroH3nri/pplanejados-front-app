@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import ClientesView from './ClientesView.vue'
+import ClienteView from './ClienteView.vue'
 
 vi.mock('../services/clientes', () => ({
   listarClientes: vi.fn(),
@@ -13,11 +14,12 @@ vi.mock('../services/clientes', () => ({
   adicionarEndereco: vi.fn(),
   atualizarEndereco: vi.fn(),
   removerEndereco: vi.fn(),
+  criarCliente: vi.fn(),
 }))
 vi.mock('@/components/global/feedback/confirmar', () => ({ confirmar: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/modules/usuarios/services/usuarios', () => ({ vendedoresAtivos: vi.fn().mockResolvedValue([]) }))
 import { confirmar } from '@/components/global/feedback/confirmar'
-import { atualizarCliente, listarClientes, obterCliente, historicoCliente, removerEndereco } from '../services/clientes'
+import { atualizarCliente, criarCliente, listarClientes, obterCliente, historicoCliente, removerEndereco } from '../services/clientes'
 
 enableAutoUnmount(afterEach)
 
@@ -53,14 +55,15 @@ async function montar(acoes = ['ver_clientes', 'editar_clientes', 'negociar'], c
     history: createMemoryHistory(),
     routes: [
       { path: '/clientes', name: 'clientes', component: ClientesView },
+      { path: '/clientes/:id', name: 'cliente', component: ClienteView, props: true },
       { path: '/negociacoes', name: 'negociacoes', component: { template: '<div />' } },
     ],
   })
   router.push(caminho)
   await router.isReady()
-  const w = mount(ClientesView, { global: { plugins: [router] }, attachTo: document.body })
+  const w = mount({ template: '<RouterView />' }, { global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
-  return w
+  return { w, router }
 }
 
 describe('ClientesView', () => {
@@ -72,7 +75,7 @@ describe('ClientesView', () => {
   })
 
   it('lista com as colunas do decor e filtra por tipo', async () => {
-    const w = await montar()
+    const { w } = await montar()
     expect(w.findAll('thead th').map((t) => t.text())).toEqual(['Cliente', 'WhatsApp', 'Bairro', 'Origem', 'Situação', 'Último contato', 'Opções'])
     expect(w.findAll('tbody tr')[1].text()).toContain('Empresa · Juliana Rocha')
     expect(w.text()).toContain('2 clientes')
@@ -82,25 +85,54 @@ describe('ClientesView', () => {
   })
 
   it('esconde o filtro de vendedor de quem não vê todas as carteiras', async () => {
-    const w = await montar()
-    expect(w.find('select[aria-label="Vendedor"]').exists()).toBe(false)
+    const { w } = await montar()
+    expect(w.find('#filtro-vendedor').exists()).toBe(false)
   })
 
-  it('abre a ficha em janela com CPF completo, endereço e negociação', async () => {
-    const w = await montar()
+  it('abre a página do cliente com CPF completo, endereço, negociação e indicadores', async () => {
+    const { w, router } = await montar()
     await w.findAll('tbody tr')[0].trigger('click')
     await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/clientes/1')
+    expect(w.text()).toContain('529.982.247-25')
+    expect(w.text()).toContain('Rua Almirante Barroso, 120')
+    expect(w.text()).toContain('Projeto 3D')
+    expect(w.find('.kpis').text()).toContain('R$ 28.400')
+  })
+
+  it('link antigo da ficha (?c=) leva para a página', async () => {
+    const { router } = await montar(undefined, '/clientes?c=1')
+    expect(router.currentRoute.value.fullPath).toBe('/clientes/1')
+  })
+
+  it('Novo cliente cadastra só os dados e abre a página', async () => {
+    criarCliente.mockResolvedValue({ ...ficha, id: '9', nome: 'Rafael Martins' })
+    const { w, router } = await montar()
+    const botao = (texto) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === texto)
+    botao('Novo cliente').click()
+    await flushPromises()
     const janela = document.querySelector('[role="dialog"]')
-    expect(janela.textContent).toContain('529.982.247-25')
-    expect(janela.textContent).toContain('Rua Almirante Barroso, 120')
-    expect(janela.textContent).toContain('Projeto 3D')
-    expect(janela.textContent).not.toContain('mostrar')
+    expect(janela.textContent).not.toContain('Ambiente')
+    const campos = janela.querySelectorAll('input.in')
+    campos[0].value = 'Rafael Martins'
+    campos[0].dispatchEvent(new Event('input'))
+    campos[2].value = '45999887766'
+    campos[2].dispatchEvent(new Event('input'))
+    document.querySelector('#novo-origem').click()
+    await flushPromises()
+    ;[...document.querySelectorAll('[role=option]')].find((o) => o.textContent.trim() === 'Instagram').dispatchEvent(new Event('mousedown'))
+    await flushPromises()
+    botao('Cadastrar cliente').click()
+    await flushPromises()
+    expect(criarCliente).toHaveBeenCalledWith({ tipo: 'PF', nome: 'Rafael Martins', telefone: '45999887766', origem: 'instagram', consentimento_contato: false })
+    expect(router.currentRoute.value.fullPath).toBe('/clientes/9')
+    w.unmount()
   })
 
   it('edita só os campos alterados e remove endereço com confirmação', async () => {
     atualizarCliente.mockResolvedValue(ficha)
     removerEndereco.mockResolvedValue(null)
-    await montar(undefined, '/clientes?c=1')
+    await montar(undefined, '/clientes/1')
     const botao = (texto) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === texto)
     botao('Editar').click()
     await flushPromises()

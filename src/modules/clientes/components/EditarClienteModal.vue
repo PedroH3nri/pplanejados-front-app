@@ -3,6 +3,7 @@
 // Endereços gravam na hora (incluir, editar, remover); os dados gravam no "Salvar alterações".
 import { computed, reactive, ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import { adicionarEndereco, atualizarCliente, atualizarEndereco, removerEndereco } from '../services/clientes'
@@ -15,6 +16,11 @@ const props = defineProps({
 const emit = defineEmits(['fechar', 'salvo', 'enderecos'])
 const sessao = useSessaoStore()
 const escolheVendedor = computed(() => sessao.pode('ver_todas_carteiras'))
+const opcoesVendedor = computed(() => {
+  const lista = props.vendedores.map((v) => ({ valor: v.id, rotulo: v.nome }))
+  const atual = props.cliente.vendedor
+  return lista.some((o) => o.valor === atual.id) ? lista : [{ valor: atual.id, rotulo: atual.nome }, ...lista]
+})
 
 const form = reactive({
   tipo: props.cliente.tipo,
@@ -132,20 +138,15 @@ async function remover(endereco) {
         <input v-model="form.email" class="in" type="email" maxlength="254" placeholder="opcional" autocomplete="off" />
         <span v-if="erros.email" class="erro-campo">{{ erros.email }}</span>
       </label>
-      <label class="campo">
-        Origem
-        <select v-model="form.origem" class="in">
-          <option v-for="o in ORIGENS" :key="o.valor" :value="o.valor">{{ o.rotulo }}</option>
-        </select>
-      </label>
-      <label v-if="escolheVendedor" class="campo">
-        Vendedor
-        <select v-model="form.vendedor_id" class="in">
-          <option v-if="!vendedores.some((v) => v.id === cliente.vendedor.id)" :value="cliente.vendedor.id">{{ cliente.vendedor.nome }}</option>
-          <option v-for="v in vendedores" :key="v.id" :value="v.id">{{ v.nome }}</option>
-        </select>
+      <div class="campo">
+        <label for="editar-origem">Origem</label>
+        <SelectBusca id="editar-origem" v-model="form.origem" :opcoes="ORIGENS" />
+      </div>
+      <div v-if="escolheVendedor" class="campo">
+        <label for="editar-vendedor">Vendedor</label>
+        <SelectBusca id="editar-vendedor" v-model="form.vendedor_id" :opcoes="opcoesVendedor" />
         <span v-if="erros.vendedor_id" class="erro-campo">{{ erros.vendedor_id }}</span>
-      </label>
+      </div>
     </div>
 
     <label class="caixa-marcar">
