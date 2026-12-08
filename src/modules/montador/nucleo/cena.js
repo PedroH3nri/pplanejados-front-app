@@ -169,6 +169,20 @@ export function criarCena(canvas) {
     renderer.render(cena, camera)
   }
 
+  /** Foto da vista atual em JPEG (fundo do tema, no máximo 1200 px de largura) para o orçamento. */
+  function foto() {
+    renderer.render(cena, camera)
+    const origem = renderer.domElement, k = Math.min(1, 1200 / origem.width)
+    const tela = document.createElement('canvas')
+    tela.width = Math.round(origem.width * k)
+    tela.height = Math.round(origem.height * k)
+    const ctx = tela.getContext('2d')
+    ctx.fillStyle = token('--color-bg')
+    ctx.fillRect(0, 0, tela.width, tela.height)
+    ctx.drawImage(origem, 0, 0, tela.width, tela.height)
+    return tela.toDataURL('image/jpeg', 0.85)
+  }
+
   /** Libera geometrias, materiais e o contexto WebGL. */
   function destruir() {
     limparGrupo(pecasGrupo)
@@ -176,7 +190,7 @@ export function criarCena(canvas) {
     renderer.dispose()
   }
 
-  return { desenhar, aplicarCamera, destruir, selecionar, pegar, eixosTela, guia, paredes }
+  return { desenhar, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes }
 }
 
 /** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */

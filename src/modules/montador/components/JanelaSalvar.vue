@@ -1,0 +1,436 @@
+<script setup>
+// Janela "Salvar no orçamento" (protótipo v18): foto da vista, preço, custo e margem, item do
+// orçamento (nome, ambiente, quantidade) e a lista de materiais que fica congelada. Depois de salvar,
+// mostra o item como aparece no orçamento, o histórico de versões e "Recalcular com preços atuais".
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useProjetoStore } from '../stores/projeto.js'
+import { AMBIENTES, CODIGO_ORCAMENTO, materiais, medidasTotais } from '../nucleo/orcamento.js'
+import { recalcular, versoes } from '../services/orcamento.js'
+import OpcoesBotoes from './OpcoesBotoes.vue'
+import BotaoMontador from './BotaoMontador.vue'
+
+const store = useProjetoStore()
+const fechar = ref(null)
+const orcamento = ref(store.vinculo?.orcamento || '')
+const nome = ref(store.vinculo?.nome || store.projeto.nome || '')
+const ambiente = ref(store.vinculo?.ambiente || 'Cozinha')
+const quantidade = ref(store.vinculo?.quantidade || 1)
+const novaVersao = ref(true)
+const diferenca = ref(null)
+
+const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const num = (v, c = 0) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: c })
+const calc = computed(() => store.calculo)
+const r = computed(() => store.salvar.retrato)
+const totais = computed(() => {
+  const p = calc.value.preco, q = quantidade.value
+  return [['Preço de venda', brl(p.preco * q), true], ['Custo', brl(p.custo * q)], ['Margem', `${num(p.margem_final, 1)}%`]]
+})
+const lista = computed(() => materiais(calc.value, quantidade.value))
+const codigoOk = computed(() => CODIGO_ORCAMENTO.test(orcamento.value))
+const nomeOk = computed(() => nome.value.trim().length > 0 && nome.value.length <= 80 && !/[<>]/.test(nome.value))
+const vinculado = computed(() => store.vinculo && store.vinculo.orcamento === orcamento.value)
+const historico = computed(() => (r.value ? versoes(r.value.orcamento, r.value.item) : []))
+const data = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** Salva quando o código e o nome estão certos. */
+function salvar() {
+  if (!codigoOk.value || !nomeOk.value) return
+  store.confirmarSalvar({ orcamento: orcamento.value, nome: nome.value.trim(), ambiente: ambiente.value, quantidade: quantidade.value, novaVersao: novaVersao.value })
+  diferenca.value = null
+}
+/** Mostra quanto a versão custaria hoje (o orçamento não muda). */
+function verDiferenca(id) {
+  diferenca.value = recalcular(id)
+}
+
+onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
+</script>
+
+<template>
+  <div class="sv">
+    <div class="sv__janela" role="dialog" aria-modal="true" aria-labelledby="sv-titulo">
+      <header class="sv__topo">
+        <div class="sv__titulo">
+          <b id="sv-titulo">Salvar no orçamento{{ r ? ` ${r.orcamento}` : '' }}</b>
+          <span class="sv__nota">O que vai para o orçamento fica congelado: medidas, materiais, preços e lista. Mudança de preço no cadastro não mexe nele.</span>
+        </div>
+        <BotaoMontador ref="fechar" @click="store.fecharSalvar()">Fechar</BotaoMontador>
+      </header>
+
+      <div v-if="!r" class="sv__corpo">
+        <section class="sv__coluna">
+          <img v-if="store.salvar.foto" :src="store.salvar.foto" class="sv__foto" alt="Foto do móvel na vista atual" />
+          <span class="sv__nota">Foto gerada da vista atual. Para outro ângulo, feche, gire o móvel e salve de novo.</span>
+          <div class="sv__cartoes">
+            <div v-for="[l, v, on] in totais" :key="l" class="sv__cartao" :class="{ 'sv__cartao--on': on }"><b>{{ v }}</b><span>{{ l }}</span></div>
+          </div>
+          <p v-if="calc.preco.abaixo_minima" class="sv__alerta" role="note">Margem de {{ num(calc.preco.margem_final, 1) }}% abaixo da mínima ({{ store.producao.parametros.minima }}%). O orçamento só sai com aprovação do gerente.</p>
+        </section>
+        <section class="sv__coluna">
+          <span class="sv__rotulo">Item do orçamento</span>
+          <div class="sv__campo">
+            <label for="sv-orc">Orçamento</label>
+            <input id="sv-orc" v-model.trim="orcamento" type="text" placeholder="ORC-2026-061" autocomplete="off" :aria-invalid="orcamento !== '' && !codigoOk" aria-describedby="sv-orc-h" />
+            <span id="sv-orc-h" class="sv__nota" :class="{ 'sv__erro': orcamento !== '' && !codigoOk }">Código do orçamento, como ORC-2026-061.</span>
+          </div>
+          <div class="sv__campo">
+            <label for="sv-nome">Nome</label>
+            <input id="sv-nome" v-model="nome" type="text" maxlength="80" :aria-invalid="!nomeOk" />
+          </div>
+          <div class="sv__linha"><span>Medidas totais</span><span>{{ medidasTotais(store.projeto) }}</span></div>
+          <span class="sv__rotulo sv__rotulo--fino">Ambiente</span>
+          <OpcoesBotoes v-model="ambiente" rotulo="Ambiente" :opcoes="AMBIENTES.map((a) => [a, a])" />
+          <div class="sv__linha">
+            <span>Quantidade</span>
+            <div class="sv__passo">
+              <button type="button" aria-label="Diminuir quantidade" :disabled="quantidade <= 1" @click="quantidade--">−</button>
+              <output aria-live="polite">{{ quantidade }}</output>
+              <button type="button" aria-label="Aumentar quantidade" :disabled="quantidade >= 50" @click="quantidade++">+</button>
+            </div>
+          </div>
+          <label v-if="vinculado" class="sv__chave">
+            <input v-model="novaVersao" type="checkbox" />
+            <span>Salvar como versão seguinte do item {{ store.vinculo.item }} (desmarque para criar outro item)</span>
+          </label>
+          <span class="sv__rotulo">Lista de materiais que fica congelada</span>
+          <div class="sv__lista">
+            <div v-for="g in lista" :key="g.nome" class="sv__grupo">
+              <b>{{ g.nome }}</b>
+              <div v-for="i in g.itens" :key="i.nome" class="sv__item"><span>{{ i.nome }}</span><span class="sv__nota">{{ num(i.qtd, 2) }} {{ i.un }}</span></div>
+            </div>
+          </div>
+          <p v-if="store.salvar.erro" class="sv__alerta" role="alert">{{ store.salvar.erro }}</p>
+          <div class="sv__acoes">
+            <BotaoMontador @click="store.fecharSalvar()">Cancelar</BotaoMontador>
+            <BotaoMontador primario :disabled="!codigoOk || !nomeOk" @click="salvar">Salvar{{ codigoOk ? ` no ${orcamento}` : '' }}</BotaoMontador>
+          </div>
+        </section>
+      </div>
+
+      <div v-else class="sv__corpo sv__corpo--feito">
+        <span class="sv__rotulo">Assim ele aparece no orçamento</span>
+        <article class="sv__orc">
+          <img v-if="r.foto" :src="r.foto" class="sv__mini" alt="" />
+          <div class="sv__orc-texto">
+            <b>{{ r.nome }}</b>
+            <span>{{ r.ambiente }} · {{ r.medidas }} · {{ r.quantidade }} un</span>
+            <span class="sv__selo">Versão {{ r.versao }} · congelada em {{ data(r.criado_em) }}</span>
+            <div class="sv__acoes sv__acoes--esq">
+              <BotaoMontador @click="store.fecharSalvar()">Voltar ao montador</BotaoMontador>
+              <BotaoMontador @click="store.fecharSalvar(); store.mostrarProducao()">Ver lista e plano de corte</BotaoMontador>
+            </div>
+          </div>
+          <b class="sv__preco">{{ brl(r.preco_total) }}</b>
+        </article>
+        <span class="sv__rotulo">Versões deste item</span>
+        <div class="sv__lista">
+          <div v-for="v in historico" :key="v.id" class="sv__versao">
+            <span><b>Versão {{ v.versao }}</b> · {{ data(v.criado_em) }} · {{ v.medidas }}</span>
+            <b>{{ brl(v.preco_total) }}</b>
+            <BotaoMontador @click="verDiferenca(v.id)">Recalcular com preços atuais</BotaoMontador>
+          </div>
+        </div>
+        <div v-if="diferenca" class="sv__dif" role="status">
+          <b>Versão {{ diferenca.versao }}: {{ diferenca.diferenca === 0 ? 'sem diferença com os preços de hoje' : `${diferenca.diferenca > 0 ? 'subiu' : 'baixou'} ${brl(Math.abs(diferenca.diferenca))} (hoje ${brl(diferenca.preco_atual)})` }}</b>
+          <div v-for="l in diferenca.linhas" :key="l.grupo + l.nome" class="sv__item"><span>{{ l.nome }}</span><span class="sv__nota">{{ brl(l.antes) }} → {{ brl(l.agora) }}</span></div>
+          <span class="sv__nota">O orçamento continua com o preço congelado. Para usar o preço de hoje, salve de novo: vira a versão seguinte.</span>
+        </div>
+        <span class="sv__nota">Editar o móvel depois e salvar de novo cria a versão seguinte. As anteriores ficam no histórico com o preço e a lista do dia em que foram salvas.</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.sv {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--montador-espaco) * 2);
+  background: color-mix(in srgb, var(--color-text) 30%, transparent);
+}
+.sv__janela {
+  width: min(1040px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--montador-linha);
+  border-radius: calc(var(--radius) * 1.6);
+  box-shadow: var(--montador-sombra);
+}
+.sv__topo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--montador-linha);
+}
+.sv__titulo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sv__titulo b {
+  font-size: 17px;
+}
+.sv__nota {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.sv__erro {
+  color: var(--montador-guia);
+}
+.sv__corpo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  padding: 16px 20px;
+  overflow: auto;
+}
+.sv__corpo--feito {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sv__coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sv__foto {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+}
+.sv__cartoes {
+  display: flex;
+  gap: 8px;
+}
+.sv__cartao {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+}
+.sv__cartao b {
+  font-size: 19px;
+}
+.sv__cartao span {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.sv__cartao--on {
+  background: color-mix(in srgb, var(--montador-destaque) 14%, var(--color-bg));
+}
+.sv__alerta {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-left: 3px solid var(--montador-guia);
+  background: color-mix(in srgb, var(--montador-guia) 10%, var(--color-bg));
+  border-radius: var(--radius);
+}
+.sv__rotulo {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+}
+.sv__rotulo--fino {
+  margin-top: 0;
+}
+.sv__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.sv__campo input {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 10px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--montador-linha);
+  border-radius: var(--radius);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.sv__campo input:hover {
+  border-color: var(--color-muted);
+}
+.sv__campo input:focus-visible {
+  outline: none;
+  border-color: var(--montador-destaque);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--montador-destaque) 25%, transparent);
+}
+.sv__campo input[aria-invalid='true'] {
+  border-color: var(--montador-guia);
+}
+.sv__linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.sv__passo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sv__passo output {
+  min-width: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sv__passo button {
+  width: 28px;
+  height: 28px;
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+}
+.sv__passo button:hover:not(:disabled) {
+  border-color: var(--montador-destaque);
+  transform: translateY(-1px);
+}
+.sv__passo button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.sv__passo button:focus-visible {
+  outline: 2px solid var(--montador-destaque);
+  outline-offset: 2px;
+}
+.sv__passo button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sv__chave {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sv__chave input {
+  accent-color: var(--montador-destaque);
+}
+.sv__lista {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--montador-linha);
+  border-radius: var(--radius);
+  max-height: 260px;
+  overflow: auto;
+}
+.sv__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--montador-linha);
+}
+.sv__grupo:last-child,
+.sv__versao:last-child {
+  border-bottom: 0;
+}
+.sv__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.sv__acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.sv__acoes--esq {
+  justify-content: flex-start;
+  margin-top: 4px;
+  padding-top: 0;
+}
+.sv__orc {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--montador-destaque);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--montador-destaque) 6%, var(--color-bg));
+}
+.sv__mini {
+  width: 160px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+.sv__orc-texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.sv__orc-texto > span {
+  color: var(--color-muted);
+}
+.sv__selo {
+  align-self: flex-start;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.sv__preco {
+  font-size: 20px;
+}
+.sv__versao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--montador-linha);
+}
+.sv__versao > span {
+  flex: 1;
+}
+.sv__dif {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv__passo button,
+  .sv__campo input {
+    transition: none;
+  }
+}
+</style>

@@ -14,6 +14,8 @@ import PainelAmbiente from '../components/PainelAmbiente.vue'
 import JanelaProducao from '../components/JanelaProducao.vue'
 import PainelMontagem from '../components/PainelMontagem.vue'
 import ImpressaoProducao from '../components/ImpressaoProducao.vue'
+import JanelaSalvar from '../components/JanelaSalvar.vue'
+import MenuMoveisSalvos from '../components/MenuMoveisSalvos.vue'
 
 const store = useProjetoStore()
 const canvas = ref(null)
@@ -151,8 +153,24 @@ function aoMenu(ev) {
   }
 }
 
+/** Abre a janela Salvar no orçamento com a foto da vista atual. */
+function salvarNoOrcamento() {
+  store.selecionar(null)
+  redesenhar()
+  render()
+  store.abrirSalvar(cena?.foto() || null)
+}
+
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
+  if (store.salvar.aberta) {
+    if (ev.key === 'Escape') store.fecharSalvar()
+    return
+  }
+  if (store.bibliotecaAberta && ev.key === 'Escape') {
+    store.alternarBiblioteca(false)
+    return
+  }
   if (store.producao.aberta) {
     if (ev.key === 'Escape') store.mostrarProducao(false)
     return
@@ -247,12 +265,14 @@ onBeforeUnmount(() => {
     />
     <div class="montador__barra">
       <MenuAdicionar @adicionar="store.adicionar" />
+      <MenuMoveisSalvos />
       <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>
       <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
       <BotaoMontador :aria-pressed="store.modoAmbiente" @click="store.modoAmbiente ? store.sairAmbiente() : store.entrarAmbiente()">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" @click="store.mostrarProducao()">Produção e preço</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" @click="store.montagem.aberta ? store.sairMontagem() : store.abrirMontagem()">Plano de montagem</BotaoMontador>
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
+      <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
     </div>
     <PainelMontagem v-if="store.montagem.aberta" />
     <PainelAmbiente v-else-if="store.modoAmbiente" />
@@ -263,6 +283,7 @@ onBeforeUnmount(() => {
     <MenuContexto v-if="menu" v-bind="menu" @fechar="menu = null" />
     <JanelaProducao v-if="store.producao.aberta" />
     <ImpressaoProducao v-if="store.impressao" />
+    <JanelaSalvar v-if="store.salvar.aberta" />
   </main>
 </template>
 
@@ -293,6 +314,9 @@ onBeforeUnmount(() => {
   background: var(--color-surface);
   border-radius: var(--radius);
   box-shadow: var(--montador-sombra);
+}
+.montador__barra :deep(.botao) {
+  white-space: nowrap;
 }
 .montador__aviso {
   position: absolute;

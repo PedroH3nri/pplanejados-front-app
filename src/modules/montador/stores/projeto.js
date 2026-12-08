@@ -12,6 +12,7 @@ import { corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
+import * as orc from '../services/orcamento.js'
 
 const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
@@ -35,7 +36,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, bibliotecaAberta: false }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
@@ -58,7 +59,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       return s.modoAmbiente ? conferir({ ...s.projeto, amb: this.ambiente, moveis: this.moveis }) : null
     },
     /** Plano de corte, ferragens, custo e preço (só com a janela Produção e preço aberta). */
-    calculo: (s) => (s.producao.aberta || s.montagem.aberta ? calcular(s.projeto, { estoque: s.estoque, usarEstoque: s.producao.usarEstoque, parametros: s.producao.parametros }) : null),
+    calculo: (s) => (s.producao.aberta || s.montagem.aberta || s.salvar.aberta ? calcular(s.projeto, { estoque: s.estoque, usarEstoque: s.producao.usarEstoque, parametros: s.producao.parametros }) : null),
     /** Ordem de produção, etiquetas, marmoraria e passos de montagem (só quando alguém usa). */
     saida() {
       return this.calculo ? producao(this.projeto, this.calculo) : null
@@ -88,6 +89,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.passado = []
       this.futuro = []
       this.selecao = []
+      this.vinculo = null
     },
     /** Guarda o estado atual para desfazer (uma vez por gesto). */
     guardar() {
@@ -381,6 +383,56 @@ export const useProjetoStore = defineStore('montador-projeto', {
     mostrarProducao(aberta = true) {
       if (aberta && this.montagem.aberta) this.sairMontagem()
       this.producao.aberta = aberta
+    },
+    /** Abre a janela Salvar no orçamento com a foto da vista atual. */
+    abrirSalvar(foto) {
+      if (this.montagem.aberta) this.sairMontagem()
+      this.producao.aberta = false
+      this.bibliotecaAberta = false
+      this.selecao = []
+      this.salvar = { aberta: true, retrato: null, foto, erro: '' }
+    },
+    /** Fecha a janela Salvar no orçamento. */
+    fecharSalvar() {
+      this.salvar = { aberta: false, retrato: null, foto: null, erro: '' }
+    },
+    /** Congela o móvel no orçamento; com vínculo ao item, vira a versão seguinte dele. */
+    confirmarSalvar({ orcamento, nome, ambiente, quantidade, novaVersao }) {
+      const mesmo = novaVersao && this.vinculo?.orcamento === orcamento
+      try {
+        const r = orc.salvarNoOrcamento({ orcamento, item: mesmo ? this.vinculo.item : null, nome, ambiente, quantidade, foto: this.salvar.foto, projeto: this.projeto, estoque: this.estoque, usarEstoque: this.producao.usarEstoque, parametros: this.producao.parametros })
+        this.vinculo = { orcamento: r.orcamento, item: r.item, nome: r.nome, ambiente: r.ambiente, quantidade: r.quantidade }
+        this.salvar = { ...this.salvar, retrato: r, erro: '' }
+        this.avisar(`${r.nome} salvo no ${r.orcamento} como versão ${r.versao}`)
+      } catch (e) {
+        this.salvar = { ...this.salvar, erro: e.message }
+      }
+    },
+    /** Abre ou fecha a lista de móveis salvos. */
+    alternarBiblioteca(aberta = !this.bibliotecaAberta) {
+      this.bibliotecaAberta = aberta
+    },
+    /** Usa um móvel salvo: os elementos entram ao lado do que existe; o salvo não muda. */
+    usarMovel(id) {
+      const salvo = orc.abrirMovel(id)
+      if (!salvo) return this.avisar('Móvel salvo não encontrado')
+      const tinha = this.projeto.elementos.length
+      const r = ed.juntarMovel(this.projeto, salvo)
+      this.mudar((p) => Object.assign(p, r.projeto))
+      this.selecao = []
+      this.bibliotecaAberta = false
+      this.avisar(`${orc.listarMoveis().find((m) => m.id === id)?.nome || 'Móvel'} entrou${tinha ? ' ao lado' : ''}. O original não muda.`)
+    },
+    /** Guarda o móvel atual na biblioteca. */
+    salvarNaBiblioteca(nome) {
+      try {
+        orc.salvarMovel({ nome, projeto: this.projeto, orcamento: this.vinculo?.orcamento || null })
+        this.avisar(`${nome} guardado nos móveis salvos`)
+        return true
+      } catch (e) {
+        this.avisar(e.message)
+        return false
+      }
     },
     /** Abre o plano de montagem no primeiro passo, com tudo fechado. */
     abrirMontagem() {

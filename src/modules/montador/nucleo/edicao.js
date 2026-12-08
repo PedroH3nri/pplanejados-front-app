@@ -184,3 +184,22 @@ export function pontosGuia(al, elementos, ids) {
   if (al.eixo === 'x') return [[al.t, min('y0') - 60, frente], [al.t, max('y1') + 60, frente]]
   return [[min('x0') - 60, min('y0'), al.t], [max('x1') + 60, min('y0'), al.t]]
 }
+
+/** Móvel salvo entra como elementos novos à direita do que existe, com as texturas; o salvo não muda. */
+export function juntarMovel(projeto, salvo) {
+  const els = salvo.elementos || []
+  if (!els.length) return { projeto, ids: [] }
+  const x1 = projeto.elementos.reduce((m, el) => Math.max(m, caixaDe(el).x1), 0)
+  const x0 = Math.min(...els.map((el) => el.x || 0))
+  const novo = clonar(projeto)
+  novo.ov = novo.ov || {}
+  const ids = []
+  for (const el of els) {
+    const id = proximoId(novo)
+    const { movel: _, ...resto } = clonar(el)
+    novo.elementos.push({ ...resto, id, x: (el.x || 0) - x0 + (projeto.elementos.length ? x1 : 0) })
+    for (const [k, v] of Object.entries(salvo.ov || {})) if (k.startsWith(`${el.id}/`)) novo.ov[id + k.slice(el.id.length)] = clonar(v)
+    ids.push(id)
+  }
+  return { projeto: novo, ids }
+}
