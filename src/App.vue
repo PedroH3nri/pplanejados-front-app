@@ -1,7 +1,8 @@
 <script setup>
-// Casca da aplicação. Telas só entram depois do protótipo aprovado (regra 5).
+import AvisoToast from '@/components/global/feedback/AvisoToast.vue'
 </script>
 
 <template>
   <RouterView />
+  <AvisoToast />
 </template>

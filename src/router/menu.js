@@ -1,0 +1,18 @@
+// Itens da barra lateral, na ordem do protótipo aprovado (sidebar agrupada):
+// Painel, Vendas, Montagens, Fábrica, Inventário, Relatórios, Ajustes.
+// Cada tela entra aqui na fase em que é implementada, com a ação que o back exige.
+// Grupo sem nenhum filho liberado some.
+export const MENU = []
+
+const liberado = (item, acoes) => !item.acao || acoes.includes(item.acao)
+
+// Menu que o usuário enxerga: filhos filtrados e grupos vazios fora.
+export function menuDasAcoes(itens, acoes) {
+  return itens
+    .filter((item) => liberado(item, acoes))
+    .map((item) => (item.filhos ? { ...item, filhos: item.filhos.filter((f) => liberado(f, acoes)) } : item))
+    .filter((item) => !item.filhos || item.filhos.length)
+}
+
+// Todas as telas do menu, com os filhos dos grupos no lugar do grupo.
+export const telasDasAcoes = (itens, acoes) => menuDasAcoes(itens, acoes).flatMap((item) => item.filhos ?? [item])

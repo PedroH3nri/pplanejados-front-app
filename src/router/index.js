@@ -1,6 +1,42 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import LayoutSistema from '@/layouts/LayoutSistema.vue'
+import usuarios, { rotaInicio } from '@/modules/usuarios/routes'
+import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
+import { MENU, telasDasAcoes } from './menu'
 
 // Cada módulo exporta suas rotas em src/modules/<modulo>/routes.js e é registrado aqui.
-const routes = []
+const modulos = [...usuarios]
+const publicas = modulos.filter((r) => r.meta?.publica)
+const internas = modulos.filter((r) => !r.meta?.publica)
 
-export default createRouter({ history: createWebHistory(), routes })
+export const routes = [
+  ...publicas,
+  {
+    path: '/',
+    component: LayoutSistema,
+    children: [{ path: '', name: 'raiz', redirect: () => paginaInicial() }, rotaInicio, ...internas],
+  },
+  { path: '/:caminho(.*)*', redirect: '/' },
+]
+
+export function paginaInicial() {
+  const sessao = useSessaoStore()
+  return telasDasAcoes(MENU, sessao.acoes)[0]?.rota ?? '/inicio'
+}
+
+export async function guardaDeRota(destino) {
+  const sessao = useSessaoStore()
+  await sessao.restaurar()
+  if (destino.meta.publica) return sessao.usuario && destino.name === 'entrar' ? paginaInicial() : true
+  if (!sessao.usuario) return { name: 'entrar', query: destino.fullPath === '/' ? {} : { voltar: destino.fullPath } }
+  if (destino.meta.acao && !sessao.pode(destino.meta.acao)) return paginaInicial()
+  return true
+}
+
+const router = createRouter({ history: createWebHistory(), routes })
+router.beforeEach(guardaDeRota)
+router.afterEach((destino) => {
+  document.title = destino.meta.titulo ? `${destino.meta.titulo} · Real` : 'Real · Gestão interna'
+})
+
+export default router
