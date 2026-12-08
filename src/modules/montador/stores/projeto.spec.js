@@ -1,0 +1,143 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useProjetoStore } from './projeto.js'
+
+const chapa = { id: 'e1', tipo: 'painel', orient: 'horizontal', L: 800, A: 18, P: 550, e: 18, x: 0, y: 0, z: 0 }
+
+describe('projeto do montador', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('começa vazio', () => {
+    expect(useProjetoStore().pecas).toEqual([])
+  })
+
+  it('gera as peças dos elementos e desfaz/refaz mudanças', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push(chapa))
+    expect(s.pecas).toHaveLength(1)
+    expect(s.pecas[0].el).toBe('e1')
+    s.mudar((p) => { p.elementos[0].x = 100 })
+    expect(s.pecas[0].x0).toBe(100)
+    s.desfazer()
+    expect(s.pecas[0].x0).toBe(0)
+    s.refazer()
+    expect(s.pecas[0].x0).toBe(100)
+    s.desfazer(); s.desfazer()
+    expect(s.pecas).toEqual([])
+    expect(s.podeDesfazer).toBe(false)
+  })
+})
+
+describe('ações de edição', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('adiciona, move com travadinha, copia, cola, desfaz e apaga', () => {
+    const s = useProjetoStore()
+    s.adicionar('painel')
+    s.adicionar('painel')
+    expect(s.selecao).toEqual(['e2'])
+    expect(s.ativo.x).toBe(18)
+    s.selecionar('e1')
+    s.moverSelecao('x', 1, 10, 0)
+    expect(s.ativo.x).toBe(10)
+    s.moverSelecao('x', 1, 10, 1000)
+    expect(s.ativo.x).toBe(18)
+    expect(s.aviso).toContain('alinhou')
+    s.moverSelecao('x', 1, 10, 1100)
+    expect(s.ativo.x).toBe(18)
+    s.copiarSelecao()
+    s.colarClip()
+    expect(s.projeto.elementos).toHaveLength(3)
+    s.desfazer()
+    expect(s.projeto.elementos).toHaveLength(2)
+    s.selecionar('e2')
+    s.apagarSelecao()
+    expect(s.projeto.elementos.map((e) => e.id)).toEqual(['e1'])
+  })
+
+  it('entra no Ambiente com o móvel atual e confere as conexões', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push({ ...chapa, orient: 'lateral', L: 18, A: 700, P: 550, e: 18 }))
+    s.entrarAmbiente()
+    expect(s.projeto.moveis).toEqual([{ id: 'm1', nome: 'Novo móvel' }])
+    expect(s.projeto.elementos[0].movel).toBe('m1')
+    expect(s.conferencia.resumo).toBe('Tudo encaixado')
+    s.adicionar('aparelho')
+    expect(s.projeto.moveis.map((m) => m.nome)).toEqual(['Novo móvel', 'Geladeira'])
+  })
+
+  it('abre um exemplo, corrige um vão e volta ao projeto de antes', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push(chapa))
+    s.abrirExemplo('referencia')
+    expect(s.conferencia.resumo).toBe('Tudo encaixado')
+    const aereos = s.moveis.find((m) => m.nome === 'Aéreos').id
+    s.moverMovel(aereos, 0, -100, 0)
+    expect(s.conferencia.pontos_para_conferir).toBeGreaterThan(0)
+    for (let i = 0; i < 3 && s.conferencia.pontos_para_conferir; i++) s.corrigir(s.conferencia.conexoes.find((c) => c.correcao))
+    expect(s.conferencia.resumo).toBe('Tudo encaixado')
+    s.voltarDoExemplo()
+    expect(s.projeto.elementos).toEqual([chapa])
+  })
+
+  it('monta a cozinha pela linha', () => {
+    const s = useProjetoStore()
+    s.entrarAmbiente()
+    const usada = s.montarLinha({ mods: [{ tipo: 'pia', L: 800, n: 2, aereo: true }, { tipo: 'geladeira', L: 740, aereo: true }] })
+    expect(usada).toBe(1540)
+    expect(s.moveis.map((m) => m.nome)).toEqual(['Balcões', 'Geladeira', 'Aéreos'])
+    expect(s.conferencia.conexoes.some((c) => c.tipo === 'erro')).toBe(false)
+  })
+
+  it('calcula produção e preço só com a janela aberta e reage aos parâmetros', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push(chapa))
+    expect(s.calculo).toBeNull()
+    s.mostrarProducao()
+    expect(s.calculo.pecas).toHaveLength(1)
+    const antes = s.calculo.preco.preco
+    s.mudarParametro('margem', 50)
+    expect(s.calculo.preco.preco).toBeCloseTo(s.calculo.preco.custo / 0.5)
+    expect(s.calculo.preco.preco).toBeGreaterThan(antes)
+    s.mudarParametro('margem', 10)
+    expect(s.calculo.preco.abaixo_minima).toBe(true)
+    s.producao.usarEstoque = false
+    expect(s.calculo.plano[0].chapas[0].origem).toBe('comprar')
+  })
+
+  it('plano de montagem: mostra até o passo atual, destaca o passo e abre as portas no passo das portas', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push({ id: 'e1', tipo: 'caixa', L: 800, A: 700, P: 500, e: 18, N: 1, n: 2, cfgPortas: [{ dob: 2 }, { dob: 2 }], x: 0, y: 0, z: 0 }))
+    s.abrirMontagem()
+    const passos = s.saida.montagem
+    expect(passos.map((ps) => ps.k)).toEqual(['estrutura', 'prateleiras', 'fundo', 'portas', 'acabamento'])
+    const vm = s.vistaMontagem
+    expect(s.pecas.filter(vm.visivel).every((p) => passos[0].ids.includes(p.id))).toBe(true)
+    expect(s.pecas.filter(vm.destaque)).toHaveLength(passos[0].ids.length)
+    s.irPasso(3)
+    expect(s.abertas).toEqual({ e1: ['p1', 'p2'] })
+    s.focarPeca('porta-1')
+    expect(s.pecas.filter(s.vistaMontagem.destaque).map((p) => p.id)).toEqual(['porta-1'])
+    s.irPasso(99)
+    expect(s.passoAtual).toBe(4)
+    expect(s.abertas).toEqual({})
+    expect(s.pecas.filter(s.vistaMontagem.visivel)).toHaveLength(s.pecas.length)
+    s.mostrarProducao()
+    expect(s.montagem.aberta).toBe(false)
+    expect(s.abertas).toEqual({})
+  })
+
+  it('AR na obra: a foto da obra só vai para o item salvo no orçamento', () => {
+    localStorage.clear()
+    const s = useProjetoStore()
+    s.adicionar('caixa')
+    s.abrirAR('data:image/jpeg;base64,AAAA')
+    expect(s.ar.aberta).toBe(true)
+    expect(() => s.guardarFotoObra('data:image/jpeg;base64,AAAA')).toThrow('Salve o móvel')
+    s.confirmarSalvar({ orcamento: 'ORC-2026-061', nome: 'Aéreo', ambiente: 'Cozinha', quantidade: 1, novaVersao: true })
+    const f = s.guardarFotoObra('data:image/jpeg;base64,AAAA', 'Parede da pia')
+    expect([f.orcamento, f.item, f.legenda]).toEqual(['ORC-2026-061', 1, 'Parede da pia'])
+    s.fecharAR()
+    expect(s.ar).toEqual({ aberta: false, foto: null })
+  })
+})

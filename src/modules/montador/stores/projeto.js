@@ -1,0 +1,488 @@
+// Estado do projeto em edição no montador: seleção, desfazer/refazer e as ações de edição.
+import { defineStore } from 'pinia'
+import { toRaw } from 'vue'
+import { pecasNoAmbiente } from '../nucleo/geometria.js'
+import * as ed from '../nucleo/edicao.js'
+import { montarVao } from '../nucleo/vaos.js'
+import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
+import { gerarLinha } from '../nucleo/cozinha.js'
+import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
+import EXEMPLOS from '../nucleo/exemplos.json'
+import { corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
+import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
+import { producao } from '../nucleo/producao.js'
+import * as orc from '../services/orcamento.js'
+
+const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
+
+const LIMITE_HISTORICO = 100
+const BORDAS = { y: ['a base', 'o topo'], x: ['o lado esquerdo', 'o lado direito'], z: ['o fundo', 'a frente'] }
+const PAREDES = { y: 'Encostou no chão', x: 'Alinhou com a parede da esquerda (0 mm)', z: 'Encostou na parede do fundo (0 mm)' }
+
+/** Copia o projeto sem proxies reativos, em qualquer nível (o projeto é JSON puro). */
+const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
+
+/** Projeto vazio: o montador começa sem modelo (decisão do Pedro). */
+export function projetoVazio() {
+  return { versao_esquema: 1, nome: 'Novo móvel', moveis: [], elementos: [], ov: {}, ocultas: {} }
+}
+
+/** Nome do elemento para avisos e menus (Chapa 2, Caixa em chapa...). */
+export function nomeElemento(projeto, el) {
+  const mesmos = projeto.elementos.filter((o) => o.tipo === el.tipo)
+  const nome = ed.TIPOS[el.tipo]?.nome || el.tipo
+  return mesmos.length > 1 ? `${nome} ${mesmos.indexOf(el) + 1}` : nome
+}
+
+export const useProjetoStore = defineStore('montador-projeto', {
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, bibliotecaAberta: false, ar: { aberta: false, foto: null } }),
+  getters: {
+    /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
+    pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
+      const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
+      const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? COR_TEXTURA[tex] : undefined)
+      return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor }
+    })),
+    selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
+    ativo() {
+      return this.selecionados.length === 1 ? this.selecionados[0] : null
+    },
+    podeDesfazer: (s) => s.passado.length > 0,
+    podeRefazer: (s) => s.futuro.length > 0,
+    /** Paredes medidas e vãos do projeto (padrão quando o projeto ainda não tem ambiente). */
+    ambiente: (s) => ({ ...AMBIENTE_PADRAO, ...(s.projeto.amb || {}) }),
+    /** Móveis do projeto; sem lista, tudo é um móvel só. */
+    moveis: (s) => (s.projeto.moveis?.length ? s.projeto.moveis : [{ id: 'm1', nome: s.projeto.nome }]),
+    /** Conferência do ambiente (só no modo Ambiente). */
+    conferencia(s) {
+      return s.modoAmbiente ? conferir({ ...s.projeto, amb: this.ambiente, moveis: this.moveis }) : null
+    },
+    /** Plano de corte, ferragens, custo e preço (só com a janela Produção e preço aberta). */
+    calculo: (s) => (s.producao.aberta || s.montagem.aberta || s.salvar.aberta ? calcular(s.projeto, { estoque: s.estoque, usarEstoque: s.producao.usarEstoque, parametros: s.producao.parametros }) : null),
+    /** Ordem de produção, etiquetas, marmoraria e passos de montagem (só quando alguém usa). */
+    saida() {
+      return this.calculo ? producao(this.projeto, this.calculo) : null
+    },
+    /** Passo atual do plano de montagem (limitado aos passos que existem). */
+    passoAtual() {
+      const passos = this.saida?.montagem || []
+      return passos.length ? Math.min(this.montagem.passo, passos.length - 1) : -1
+    },
+    /** Peças que o 3D mostra no plano de montagem (até o passo atual) e as destacadas (o passo atual). */
+    vistaMontagem() {
+      if (!this.montagem.aberta || this.passoAtual < 0) return null
+      const passos = this.saida.montagem, visiveis = new Set(), destaque = new Set()
+      passos.forEach((ps, i) => {
+        if (i > this.passoAtual) return
+        for (const id of ps.ids) visiveis.add(`${ps.el}/${id}`)
+        if (i === this.passoAtual) for (const id of ps.ids) if (!this.montagem.foco || this.montagem.foco === id) destaque.add(`${ps.el}/${id}`)
+      })
+      const ultimo = this.passoAtual === passos.length - 1
+      return { visivel: (p) => visiveis.has(`${p.el}/${p.id}`) || (ultimo && !passos.some((ps) => ps.el === p.el)), destaque: (p) => destaque.has(`${p.el}/${p.id}`) }
+    },
+  },
+  actions: {
+    /** Abre um projeto, limpando o histórico e a seleção. */
+    abrir(projeto) {
+      this.projeto = copia(projeto)
+      this.passado = []
+      this.futuro = []
+      this.selecao = []
+      this.vinculo = null
+    },
+    /** Guarda o estado atual para desfazer (uma vez por gesto). */
+    guardar() {
+      this.passado.push(copia(this.projeto))
+      if (this.passado.length > LIMITE_HISTORICO) this.passado.shift()
+      this.futuro = []
+    },
+    /** Aplica uma mudança guardando o estado anterior para desfazer. */
+    mudar(fn) {
+      this.guardar()
+      this.aplicar(fn)
+    },
+    /** Aplica uma mudança sem guardar histórico (meio de um arraste). */
+    aplicar(fn) {
+      const novo = copia(this.projeto)
+      const r = fn(novo)
+      this.projeto = r && r.elementos ? r : novo
+    },
+    /** Volta à versão anterior do projeto. */
+    desfazer() {
+      if (!this.passado.length) return
+      this.futuro.push(this.projeto)
+      this.projeto = this.passado.pop()
+      this.selecao = this.selecao.filter((id) => this.projeto.elementos.some((el) => el.id === id))
+    },
+    /** Refaz a mudança desfeita. */
+    refazer() {
+      if (!this.futuro.length) return
+      this.passado.push(this.projeto)
+      this.projeto = this.futuro.pop()
+    },
+    /** Mostra um aviso curto no rodapé. */
+    avisar(texto) {
+      this.aviso = texto
+    },
+    /** Seleciona um elemento; com somar, alterna na seleção. */
+    selecionar(id, somar = false) {
+      if (!id) this.selecao = []
+      else if (somar) this.selecao = this.selecao.includes(id) ? this.selecao.filter((x) => x !== id) : [...this.selecao, id]
+      else this.selecao = [id]
+    },
+    /** Adiciona um elemento novo e o seleciona; no Ambiente ele vira um móvel novo. */
+    adicionar(tipo, extra = {}) {
+      const el = ed.novoElemento(this.projeto, tipo, extra)
+      this.mudar((p) => {
+        if (this.modoAmbiente) {
+          const n = p.moveis.reduce((m, o) => Math.max(m, Number(/^m(\d+)$/.exec(o.id)?.[1] || 0)), 0) + 1
+          el.movel = `m${n}`
+          p.moveis.push({ id: el.movel, nome: tipo === 'aparelho' ? NOMES_APARELHOS[el.ap] : ed.TIPOS[tipo].nome })
+          this.movelSel = el.movel
+        }
+        p.elementos.push(el)
+      })
+      this.selecao = [el.id]
+      this.avisar(`${ed.TIPOS[tipo].nome} adicionada. Arraste para posicionar.`)
+    },
+    /** Muda campos de um elemento. */
+    atualizar(id, patch) {
+      this.mudar((p) => { Object.assign(p.elementos.find((el) => el.id === id), patch) })
+    },
+    /** Seta do teclado ou do campo: anda um passo e trava nos alinhamentos. */
+    moverSelecao(eixo, dir, passo = ed.PASSO, agora = Date.now()) {
+      const chave = this.selecao.join(',')
+      if (!chave || ed.travado(this.trava, eixo, dir, chave, agora)) return
+      const r = ed.moverComTrava(this.projeto.elementos, this.selecao, eixo, dir, passo)
+      this.mudar((p) => { p.elementos = r.elementos })
+      this.trava = r.alinhou ? { eixo, dir, chave, t: agora } : null
+      if (r.alinhou) this.mostrarAlinhamento(r.alinhou)
+    },
+    /** Aviso e linha-guia laranja do alinhamento encontrado. */
+    mostrarAlinhamento(al) {
+      const outro = al.outro && this.projeto.elementos.find((el) => el.id === al.outro)
+      const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+      this.avisar(outro ? `${cap(BORDAS[al.eixo][al.borda])} alinhou com ${BORDAS[al.eixo][al.ponta]} de ${nomeElemento(this.projeto, outro)} (${al.t} mm)` : PAREDES[al.eixo])
+      this.guia = al
+    },
+    /** Gira os selecionados 90°. */
+    girarSelecao() {
+      this.mudar((p) => { p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.girar(el) : el)) })
+      this.avisar('Girado 90°')
+    },
+    /** Deita ou levanta as chapas selecionadas. */
+    deitarSelecao() {
+      this.mudar((p) => { p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.deitar(el) : el)) })
+    },
+    /** Encosta o elemento ativo num lado de outro elemento. */
+    encostarAtivo(alvoId, lado) {
+      const el = this.ativo, alvo = this.projeto.elementos.find((o) => o.id === alvoId)
+      if (!el || !alvo) return
+      const novo = ed.encostar(el, alvo, lado, this.projeto.elementos)
+      if (!novo) {
+        this.avisar('Para encaixar dentro, escolha a lateral da esquerda e tenha outra lateral à direita dela')
+        return
+      }
+      this.mudar((p) => { p.elementos = p.elementos.map((o) => (o.id === el.id ? novo : o)) })
+    },
+    /** Abre ou fecha a porta/gaveta da peça (duplo clique); porta sem dobradiça não abre. */
+    alternarAbertura(peca) {
+      const chave = peca.porta ? `p${peca.porta}` : peca.gaveta ? `g${peca.gaveta}` : null
+      if (!chave) return
+      if (peca.semDob) return this.avisar('Porta sem dobradiça não abre: coloque as dobradiças no painel')
+      const lista = this.abertas[peca.el] || []
+      const abre = !lista.includes(chave)
+      this.abertas = { ...this.abertas, [peca.el]: abre ? [...lista, chave] : lista.filter((c) => c !== chave) }
+      this.avisar(`${abre ? 'Abriu' : 'Fechou'}: ${peca.porta ? 'porta' : 'gaveta'} ${peca.porta || peca.gaveta}`)
+    },
+    /** A peça está aberta? (porta ou gaveta) */
+    estaAberta(peca) {
+      const chave = peca.porta ? `p${peca.porta}` : `g${peca.gaveta}`
+      return (this.abertas[peca.el] || []).includes(chave)
+    },
+    /** "Montar no vão" da chapa ativa: divisórias, prateleiras, portas, fundo ou conteúdo das células. */
+    montarNoVao(oque, n, celulas) {
+      const el = this.ativo
+      if (!el) return
+      const r = montarVao(this.projeto, el, oque, n, celulas)
+      if (r.erro) return this.avisar(r.erro)
+      this.guardar()
+      this.projeto = r.projeto
+      this.selecao = [r.ficou]
+      this.avisar(r.msg)
+    },
+    /** Muda a configuração de uma porta do elemento (lado, dobradiças, folha, pistão). */
+    configurarPorta(id, i, patch) {
+      this.mudar((p) => {
+        const el = p.elementos.find((o) => o.id === id)
+        const cfgs = [...(el.cfgPortas || [])]
+        while (cfgs.length <= i) cfgs.push({})
+        cfgs[i] = { ...cfgs[i], ...patch }
+        el.cfgPortas = cfgs.slice(0, el.n || 1)
+      })
+    },
+    /** Aplica a textura em todas as peças dos elementos selecionados (menos ferragens). */
+    aplicarTextura(tex) {
+      const alvo = this.pecas.filter((p) => this.selecao.includes(p.el) && !SEM_TEXTURA.has(p.g))
+      if (!alvo.length) return
+      this.mudar((p) => {
+        p.ov = { ...(p.ov || {}) }
+        for (const pc of alvo) {
+          if (tex === 'padrao') delete p.ov[`${pc.el}/${pc.id}`]
+          else p.ov[`${pc.el}/${pc.id}`] = { tex }
+        }
+      })
+      this.avisar(`Textura aplicada em ${alvo.length} peças`)
+    },
+    /** Copia a seleção (Ctrl+C). */
+    copiarSelecao() {
+      if (!this.selecao.length) return
+      this.clip = ed.copiar(this.projeto, this.selecao)
+      this.avisar(this.selecao.length === 1 ? 'Copiado' : `${this.selecao.length} elementos copiados`)
+    },
+    /** Cola o que foi copiado ao lado (Ctrl+V); colagens seguidas vão mais para a direita. */
+    colarClip() {
+      if (!this.clip) return
+      const r = ed.colar(this.projeto, this.clip)
+      this.guardar()
+      this.projeto = r.projeto
+      this.clip = this.clip.map((c, i) => ({ ...c, el: { ...c.el, x: r.projeto.elementos.find((e) => e.id === r.ids[i]).x } }))
+      this.selecao = r.ids
+      this.avisar('Colado ao lado. Arraste para posicionar.')
+    },
+    /** Duplica a seleção (Ctrl+D). */
+    duplicarSelecao() {
+      if (!this.selecao.length) return
+      const r = ed.colar(this.projeto, ed.copiar(this.projeto, this.selecao))
+      this.guardar()
+      this.projeto = r.projeto
+      this.selecao = r.ids
+    },
+    /** Entra no Ambiente: paredes, vários móveis e a conferência das conexões. */
+    entrarAmbiente() {
+      if (!this.projeto.amb || !this.projeto.moveis?.length) {
+        this.mudar((p) => {
+          p.amb = { ...AMBIENTE_PADRAO, ...(p.amb || {}) }
+          if (!p.moveis?.length) p.moveis = [{ id: 'm1', nome: p.nome }]
+          for (const el of p.elementos) el.movel ||= p.moveis[0].id
+        })
+      }
+      this.modoAmbiente = true
+      this.selecao = []
+      this.movelSel = null
+    },
+    /** Volta ao montador do elemento. */
+    sairAmbiente() {
+      this.modoAmbiente = false
+      this.movelSel = null
+      this.selecao = []
+    },
+    /** Seleciona um móvel inteiro no Ambiente (realça os elementos dele). */
+    selecionarMovel(mid) {
+      this.movelSel = mid
+      this.selecao = mid ? this.projeto.elementos.filter((e) => (e.movel || 'm1') === mid).map((e) => e.id) : []
+    },
+    /** Muda as paredes medidas ou os vãos do projeto. */
+    atualizarAmbiente(patch) {
+      this.mudar((p) => { p.amb = { ...AMBIENTE_PADRAO, ...(p.amb || {}), ...patch } })
+    },
+    /** Renomeia um móvel. */
+    renomearMovel(mid, nome) {
+      if (!nome.trim()) return
+      this.mudar((p) => { p.moveis = p.moveis.map((m) => (m.id === mid ? { ...m, nome: nome.trim().slice(0, 80) } : m)) })
+    },
+    /** Caixa que envolve as peças do móvel no ambiente. */
+    caixaMovel(mid) {
+      const ps = this.pecas.filter((p) => p.movel === mid && !['cooktop', 'queimador', 'cuba', 'rodabanca'].includes(p.g))
+      if (!ps.length) return null
+      return ps.reduce((b, p) => ({ x0: Math.min(b.x0, p.x0), x1: Math.max(b.x1, p.x1), y0: Math.min(b.y0, p.y0), y1: Math.max(b.y1, p.y1), z0: Math.min(b.z0, p.z0), z1: Math.max(b.z1, p.z1) }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity })
+    },
+    /** Move o móvel inteiro (todos os elementos dele). */
+    moverMovel(mid, dx = 0, dy = 0, dz = 0) {
+      const c = this.caixaMovel(mid)
+      if (c && c.y0 + dy < 0) dy = -c.y0
+      this.guardar()
+      this.projeto = aplicarCorrecao(this.projeto, { movel: mid, dx, dy, dz })
+    },
+    /** Põe o canto do móvel numa posição: x da parede esquerda, y do chão, z da parede do fundo. */
+    posicionarMovel(mid, eixo, valor) {
+      const c = this.caixaMovel(mid)
+      if (!c || !Number.isFinite(valor)) return
+      this.moverMovel(mid, eixo === 'x' ? valor - c.x0 : 0, eixo === 'y' ? valor - c.y0 : 0, eixo === 'z' ? valor - c.z0 : 0)
+    },
+    /** Encosta o móvel na parede mais perto (fundo ou frente). */
+    encostarMovel(mid) {
+      const c = this.caixaMovel(mid)
+      if (!c) return
+      const frente = this.ambiente.P - c.z1
+      this.moverMovel(mid, 0, 0, frente < c.z0 ? frente : -c.z0)
+      this.avisar('Encostado na parede')
+    },
+    /** Alinha a esquerda do móvel com a de outro. */
+    alinharMovel(mid, outro) {
+      const a = this.caixaMovel(mid), b = this.caixaMovel(outro)
+      if (a && b) this.moverMovel(mid, b.x0 - a.x0, 0, 0)
+    },
+    /** Apoia o móvel em cima de outro (base de um no topo do outro). */
+    apoiarMovel(mid, outro) {
+      const a = this.caixaMovel(mid), b = this.caixaMovel(outro)
+      if (a && b) this.moverMovel(mid, 0, b.y1 - a.y0, 0)
+    },
+    /** Faz a correção sugerida por uma conexão. */
+    corrigir(conexao) {
+      if (!conexao.correcao) return
+      this.guardar()
+      this.projeto = aplicarCorrecao(this.projeto, conexao.correcao)
+      this.avisar(`Ajustado: ${conexao.correcao.texto.toLowerCase()}`)
+    },
+    /** Guarda o projeto atual antes de abrir um exemplo ou montar a linha. */
+    guardarAntes() {
+      if (!this.antesDoExemplo) this.antesDoExemplo = copia(this.projeto)
+    },
+    /** Abre um projeto de exemplo no Ambiente; o atual fica guardado. */
+    abrirExemplo(chave) {
+      this.guardarAntes()
+      this.abrir(EXEMPLOS[chave])
+      this.modoAmbiente = true
+      this.movelSel = null
+      this.avisar(`${EXEMPLOS[chave].nome} aberto. O que você estava montando ficou guardado.`)
+    },
+    /** Monta a cozinha pela linha, encostada na parede do fundo. */
+    montarLinha(linha, alturas) {
+      if (!linha.mods.length) return this.avisar('Adicione pelo menos um módulo à linha')
+      this.guardarAntes()
+      const g = gerarLinha(linha, alturas)
+      this.abrir({ versao_esquema: 1, nome: g.moveis[0]?.nome || 'Cozinha', amb: this.ambiente, moveis: g.moveis, elementos: g.elementos, ov: g.ov, ocultas: {} })
+      this.modoAmbiente = true
+      this.avisar(`Cozinha montada pela linha: ${linha.mods.length} módulos`)
+      return g.larguraUsada
+    },
+    /** Volta ao projeto que estava aberto antes do exemplo ou da linha. */
+    voltarDoExemplo() {
+      if (!this.antesDoExemplo) return
+      this.abrir(this.antesDoExemplo)
+      this.antesDoExemplo = null
+      this.modoAmbiente = !!this.projeto.amb && this.moveis.length > 1
+      this.avisar('Voltou ao seu projeto, do jeito que estava')
+    },
+    /** Fica com o exemplo como o projeto atual. */
+    manterExemplo() {
+      this.antesDoExemplo = null
+      this.avisar('Pronto: este projeto agora é o seu')
+    },
+    /** Apaga a seleção (Delete). */
+    apagarSelecao() {
+      if (!this.selecao.length) return
+      const ids = [...this.selecao]
+      this.mudar((p) => ed.apagar(p, ids))
+      this.selecao = []
+      this.avisar(ids.length === 1 ? 'Elemento apagado' : `${ids.length} elementos apagados`)
+    },
+    /** Abre ou fecha a janela Produção e preço. */
+    mostrarProducao(aberta = true) {
+      if (aberta && this.montagem.aberta) this.sairMontagem()
+      this.producao.aberta = aberta
+    },
+    /** Abre a janela Salvar no orçamento com a foto da vista atual. */
+    abrirSalvar(foto) {
+      if (this.montagem.aberta) this.sairMontagem()
+      this.producao.aberta = false
+      this.bibliotecaAberta = false
+      this.selecao = []
+      this.salvar = { aberta: true, retrato: null, foto, erro: '' }
+    },
+    /** Fecha a janela Salvar no orçamento. */
+    fecharSalvar() {
+      this.salvar = { aberta: false, retrato: null, foto: null, erro: '' }
+    },
+    /** Congela o móvel no orçamento; com vínculo ao item, vira a versão seguinte dele. */
+    confirmarSalvar({ orcamento, nome, ambiente, quantidade, novaVersao }) {
+      const mesmo = novaVersao && this.vinculo?.orcamento === orcamento
+      try {
+        const r = orc.salvarNoOrcamento({ orcamento, item: mesmo ? this.vinculo.item : null, nome, ambiente, quantidade, foto: this.salvar.foto, projeto: this.projeto, estoque: this.estoque, usarEstoque: this.producao.usarEstoque, parametros: this.producao.parametros })
+        this.vinculo = { orcamento: r.orcamento, item: r.item, nome: r.nome, ambiente: r.ambiente, quantidade: r.quantidade }
+        this.salvar = { ...this.salvar, retrato: r, erro: '' }
+        this.avisar(`${r.nome} salvo no ${r.orcamento} como versão ${r.versao}`)
+      } catch (e) {
+        this.salvar = { ...this.salvar, erro: e.message }
+      }
+    },
+    /** Abre a janela AR na obra com a foto da vista atual. */
+    abrirAR(foto) {
+      if (this.montagem.aberta) this.sairMontagem()
+      this.producao.aberta = false
+      this.bibliotecaAberta = false
+      this.selecao = []
+      this.ar = { aberta: true, foto }
+    },
+    /** Fecha a janela AR na obra. */
+    fecharAR() {
+      this.ar = { aberta: false, foto: null }
+    },
+    /** Guarda a foto da obra no item do orçamento ligado ao móvel. */
+    guardarFotoObra(foto, legenda = '') {
+      if (!this.vinculo) throw new Error('Salve o móvel num orçamento antes da foto da obra.')
+      const f = orc.salvarFotoObra({ orcamento: this.vinculo.orcamento, item: this.vinculo.item, foto, legenda })
+      this.avisar(`Foto da obra guardada no ${f.orcamento}, item ${f.item}`)
+      return f
+    },
+    /** Abre ou fecha a lista de móveis salvos. */
+    alternarBiblioteca(aberta = !this.bibliotecaAberta) {
+      this.bibliotecaAberta = aberta
+    },
+    /** Usa um móvel salvo: os elementos entram ao lado do que existe; o salvo não muda. */
+    usarMovel(id) {
+      const salvo = orc.abrirMovel(id)
+      if (!salvo) return this.avisar('Móvel salvo não encontrado')
+      const tinha = this.projeto.elementos.length
+      const r = ed.juntarMovel(this.projeto, salvo)
+      this.mudar((p) => Object.assign(p, r.projeto))
+      this.selecao = []
+      this.bibliotecaAberta = false
+      this.avisar(`${orc.listarMoveis().find((m) => m.id === id)?.nome || 'Móvel'} entrou${tinha ? ' ao lado' : ''}. O original não muda.`)
+    },
+    /** Guarda o móvel atual na biblioteca. */
+    salvarNaBiblioteca(nome) {
+      try {
+        orc.salvarMovel({ nome, projeto: this.projeto, orcamento: this.vinculo?.orcamento || null })
+        this.avisar(`${nome} guardado nos móveis salvos`)
+        return true
+      } catch (e) {
+        this.avisar(e.message)
+        return false
+      }
+    },
+    /** Abre o plano de montagem no primeiro passo, com tudo fechado. */
+    abrirMontagem() {
+      this.producao.aberta = false
+      this.selecao = []
+      this.montagem = { aberta: true, passo: 0, foco: null }
+      this.abertas = {}
+    },
+    /** Sai do plano de montagem. */
+    sairMontagem() {
+      this.montagem = { aberta: false, passo: 0, foco: null }
+      this.abertas = {}
+    },
+    /** Vai para o passo i; no passo das portas de giro, as portas do elemento aparecem abertas. */
+    irPasso(i) {
+      const passos = this.saida?.montagem || []
+      if (!passos.length) return
+      const passo = Math.max(0, Math.min(i, passos.length - 1)), ps = passos[passo]
+      const el = this.projeto.elementos.find((o) => o.id === ps.el)
+      const giro = ps.k === 'portas' && el && el.abertura !== 'correr'
+      const portas = giro ? [...new Set(this.pecas.filter((p) => p.el === el.id && p.porta && p.g === 'porta').map((p) => `p${p.porta}`))] : []
+      this.montagem = { aberta: true, passo, foco: null }
+      this.abertas = portas.length ? { [el.id]: portas } : {}
+    },
+    /** Isola (ou solta) uma peça do passo atual no 3D. */
+    focarPeca(id) {
+      this.montagem = { ...this.montagem, foco: this.montagem.foco === id ? null : id }
+    },
+    /** Muda um parâmetro do custo (fita, hora, frete, margem, indicação...). */
+    mudarParametro(chave, valor) {
+      this.producao.parametros = { ...this.producao.parametros, [chave]: valor }
+    },
+  },
+})
