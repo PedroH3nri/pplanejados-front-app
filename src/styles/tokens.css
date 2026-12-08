@@ -19,6 +19,11 @@
   --montador-destaque-hover: #082c6c;
   --montador-sombra: 0 8px 24px rgb(0 0 0 / 14%);
   --montador-vidro: #a8d4e6;
+  --montador-parede: #e8e4dc;
+  --montador-piso: #d9d3c7;
+  --montador-ok: #2e7d4f;
+  --montador-alerta: #b26a00;
+  --montador-erro: #b3261e;
 }
 
 :root[data-theme='dark'] {
@@ -37,6 +42,11 @@
   --montador-destaque-hover: #2a64dd;
   --montador-sombra: 0 8px 24px rgb(0 0 0 / 45%);
   --montador-vidro: #4f8ca3;
+  --montador-parede: #3a3a3e;
+  --montador-piso: #2c2b2e;
+  --montador-ok: #6fcf97;
+  --montador-alerta: #f2b84b;
+  --montador-erro: #f28b82;
 }
 
 body {

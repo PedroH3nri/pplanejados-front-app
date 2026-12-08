@@ -24,6 +24,8 @@ export function criarCena(canvas) {
   cena.add(pecasGrupo)
   const guiaGrupo = new THREE.Group()
   cena.add(guiaGrupo)
+  const paredesGrupo = new THREE.Group()
+  cena.add(paredesGrupo)
   const raio = new THREE.Raycaster()
   let selecionados = new Set()
   let ultimaCam = null
@@ -46,7 +48,7 @@ export function criarCena(canvas) {
       const geo = p.solidos ? geometriaSolida(p.solidos, centro) : new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
       const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro'
       const malha = new THREE.Mesh(geo, selecionados.has(p.el) ? matSel : vidro ? matVidro : p.cor ? matCor(p.cor) : mat)
-      malha.userData = { id: p.id, el: p.el, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
+      malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
       malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
       if (p.abre) {
         const chave = `${p.el}/${p.id}`, alvo = abertas(p) ? 1 : 0
@@ -125,6 +127,33 @@ export function criarCena(canvas) {
     if (ultimaCam) aplicarCamera(ultimaCam)
   }
 
+  /** Paredes e piso do ambiente (null tira). As paredes entre a câmera e o ambiente somem (corte de maquete). */
+  function paredes(amb) {
+    limparGrupo(paredesGrupo)
+    chao.visible = !amb
+    if (amb) {
+      const { L, P, A } = amb, t = 60
+      const matParede = new THREE.MeshStandardMaterial({ color: token('--montador-parede'), roughness: 0.95, side: THREE.DoubleSide })
+      const linha = new THREE.LineBasicMaterial({ color: token('--montador-aresta') })
+      const caixas = [
+        ['fundo', -t, L, 0, A, -t, 0, (d) => d[2] > 0],
+        ['esquerda', -t, 0, 0, A, 0, P, (d) => d[0] > 0],
+        ['frente', 0, L + t, 0, A, P, P + t, (d) => d[2] < 0],
+        ['direita', L, L + t, 0, A, -t, P, (d) => d[0] < 0],
+        ['piso', -t, L + t, -t, 0, -t, P + t, () => true],
+      ]
+      for (const [nome, x0, x1, y0, y1, z0, z1, ve] of caixas) {
+        const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0)
+        const malha = new THREE.Mesh(geo, nome === 'piso' ? new THREE.MeshStandardMaterial({ color: token('--montador-piso'), roughness: 1 }) : matParede)
+        malha.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+        malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
+        malha.userData = { ve }
+        paredesGrupo.add(malha)
+      }
+    }
+    if (ultimaCam) aplicarCamera(ultimaCam)
+  }
+
   /** Posiciona a câmera ortográfica pela órbita e pelo zoom e redesenha. */
   function aplicarCamera(cam) {
     ultimaCam = cam
@@ -134,6 +163,7 @@ export function criarCena(canvas) {
     Object.assign(camera, { left: -meia * Math.max(1, asp), right: meia * Math.max(1, asp), top: meia / Math.min(1, asp), bottom: -meia / Math.min(1, asp) })
     camera.updateProjectionMatrix()
     const d = direcao(cam), dist = cam.raio * 10
+    for (const m of paredesGrupo.children) m.visible = m.userData.ve(d)
     camera.position.set(cam.centro[0] + d[0] * dist, cam.centro[1] + d[1] * dist, cam.centro[2] + d[2] * dist)
     camera.lookAt(...cam.centro)
     renderer.render(cena, camera)
@@ -142,10 +172,11 @@ export function criarCena(canvas) {
   /** Libera geometrias, materiais e o contexto WebGL. */
   function destruir() {
     limparGrupo(pecasGrupo)
+    limparGrupo(paredesGrupo)
     renderer.dispose()
   }
 
-  return { desenhar, aplicarCamera, destruir, selecionar, pegar, eixosTela, guia }
+  return { desenhar, aplicarCamera, destruir, selecionar, pegar, eixosTela, guia, paredes }
 }
 
 /** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */

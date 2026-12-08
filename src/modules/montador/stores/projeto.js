@@ -4,7 +4,11 @@ import { toRaw } from 'vue'
 import { pecasNoAmbiente } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
-import { SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
+import { gerarLinha } from '../nucleo/cozinha.js'
+import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
+import EXEMPLOS from '../nucleo/exemplos.json'
+import { corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 
 const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
@@ -28,12 +32,13 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {} }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
       const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
-      return { ...p, el: el.id, tex, cor: tex && tex !== 'padrao' ? COR_TEXTURA[tex] : undefined }
+      const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? COR_TEXTURA[tex] : undefined)
+      return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor }
     })),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
     ativo() {
@@ -41,6 +46,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     podeDesfazer: (s) => s.passado.length > 0,
     podeRefazer: (s) => s.futuro.length > 0,
+    /** Paredes medidas e vãos do projeto (padrão quando o projeto ainda não tem ambiente). */
+    ambiente: (s) => ({ ...AMBIENTE_PADRAO, ...(s.projeto.amb || {}) }),
+    /** Móveis do projeto; sem lista, tudo é um móvel só. */
+    moveis: (s) => (s.projeto.moveis?.length ? s.projeto.moveis : [{ id: 'm1', nome: s.projeto.nome }]),
+    /** Conferência do ambiente (só no modo Ambiente). */
+    conferencia(s) {
+      return s.modoAmbiente ? conferir({ ...s.projeto, amb: this.ambiente, moveis: this.moveis }) : null
+    },
   },
   actions: {
     /** Abre um projeto, limpando o histórico e a seleção. */
@@ -90,10 +103,18 @@ export const useProjetoStore = defineStore('montador-projeto', {
       else if (somar) this.selecao = this.selecao.includes(id) ? this.selecao.filter((x) => x !== id) : [...this.selecao, id]
       else this.selecao = [id]
     },
-    /** Adiciona um elemento novo e o seleciona. */
+    /** Adiciona um elemento novo e o seleciona; no Ambiente ele vira um móvel novo. */
     adicionar(tipo, extra = {}) {
       const el = ed.novoElemento(this.projeto, tipo, extra)
-      this.mudar((p) => { p.elementos.push(el) })
+      this.mudar((p) => {
+        if (this.modoAmbiente) {
+          const n = p.moveis.reduce((m, o) => Math.max(m, Number(/^m(\d+)$/.exec(o.id)?.[1] || 0)), 0) + 1
+          el.movel = `m${n}`
+          p.moveis.push({ id: el.movel, nome: tipo === 'aparelho' ? NOMES_APARELHOS[el.ap] : ed.TIPOS[tipo].nome })
+          this.movelSel = el.movel
+        }
+        p.elementos.push(el)
+      })
       this.selecao = [el.id]
       this.avisar(`${ed.TIPOS[tipo].nome} adicionada. Arraste para posicionar.`)
     },
@@ -209,6 +230,118 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.guardar()
       this.projeto = r.projeto
       this.selecao = r.ids
+    },
+    /** Entra no Ambiente: paredes, vários móveis e a conferência das conexões. */
+    entrarAmbiente() {
+      if (!this.projeto.amb || !this.projeto.moveis?.length) {
+        this.mudar((p) => {
+          p.amb = { ...AMBIENTE_PADRAO, ...(p.amb || {}) }
+          if (!p.moveis?.length) p.moveis = [{ id: 'm1', nome: p.nome }]
+          for (const el of p.elementos) el.movel ||= p.moveis[0].id
+        })
+      }
+      this.modoAmbiente = true
+      this.selecao = []
+      this.movelSel = null
+    },
+    /** Volta ao montador do elemento. */
+    sairAmbiente() {
+      this.modoAmbiente = false
+      this.movelSel = null
+      this.selecao = []
+    },
+    /** Seleciona um móvel inteiro no Ambiente (realça os elementos dele). */
+    selecionarMovel(mid) {
+      this.movelSel = mid
+      this.selecao = mid ? this.projeto.elementos.filter((e) => (e.movel || 'm1') === mid).map((e) => e.id) : []
+    },
+    /** Muda as paredes medidas ou os vãos do projeto. */
+    atualizarAmbiente(patch) {
+      this.mudar((p) => { p.amb = { ...AMBIENTE_PADRAO, ...(p.amb || {}), ...patch } })
+    },
+    /** Renomeia um móvel. */
+    renomearMovel(mid, nome) {
+      if (!nome.trim()) return
+      this.mudar((p) => { p.moveis = p.moveis.map((m) => (m.id === mid ? { ...m, nome: nome.trim().slice(0, 80) } : m)) })
+    },
+    /** Caixa que envolve as peças do móvel no ambiente. */
+    caixaMovel(mid) {
+      const ps = this.pecas.filter((p) => p.movel === mid && !['cooktop', 'queimador', 'cuba', 'rodabanca'].includes(p.g))
+      if (!ps.length) return null
+      return ps.reduce((b, p) => ({ x0: Math.min(b.x0, p.x0), x1: Math.max(b.x1, p.x1), y0: Math.min(b.y0, p.y0), y1: Math.max(b.y1, p.y1), z0: Math.min(b.z0, p.z0), z1: Math.max(b.z1, p.z1) }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity })
+    },
+    /** Move o móvel inteiro (todos os elementos dele). */
+    moverMovel(mid, dx = 0, dy = 0, dz = 0) {
+      const c = this.caixaMovel(mid)
+      if (c && c.y0 + dy < 0) dy = -c.y0
+      this.guardar()
+      this.projeto = aplicarCorrecao(this.projeto, { movel: mid, dx, dy, dz })
+    },
+    /** Põe o canto do móvel numa posição: x da parede esquerda, y do chão, z da parede do fundo. */
+    posicionarMovel(mid, eixo, valor) {
+      const c = this.caixaMovel(mid)
+      if (!c || !Number.isFinite(valor)) return
+      this.moverMovel(mid, eixo === 'x' ? valor - c.x0 : 0, eixo === 'y' ? valor - c.y0 : 0, eixo === 'z' ? valor - c.z0 : 0)
+    },
+    /** Encosta o móvel na parede mais perto (fundo ou frente). */
+    encostarMovel(mid) {
+      const c = this.caixaMovel(mid)
+      if (!c) return
+      const frente = this.ambiente.P - c.z1
+      this.moverMovel(mid, 0, 0, frente < c.z0 ? frente : -c.z0)
+      this.avisar('Encostado na parede')
+    },
+    /** Alinha a esquerda do móvel com a de outro. */
+    alinharMovel(mid, outro) {
+      const a = this.caixaMovel(mid), b = this.caixaMovel(outro)
+      if (a && b) this.moverMovel(mid, b.x0 - a.x0, 0, 0)
+    },
+    /** Apoia o móvel em cima de outro (base de um no topo do outro). */
+    apoiarMovel(mid, outro) {
+      const a = this.caixaMovel(mid), b = this.caixaMovel(outro)
+      if (a && b) this.moverMovel(mid, 0, b.y1 - a.y0, 0)
+    },
+    /** Faz a correção sugerida por uma conexão. */
+    corrigir(conexao) {
+      if (!conexao.correcao) return
+      this.guardar()
+      this.projeto = aplicarCorrecao(this.projeto, conexao.correcao)
+      this.avisar(`Ajustado: ${conexao.correcao.texto.toLowerCase()}`)
+    },
+    /** Guarda o projeto atual antes de abrir um exemplo ou montar a linha. */
+    guardarAntes() {
+      if (!this.antesDoExemplo) this.antesDoExemplo = copia(this.projeto)
+    },
+    /** Abre um projeto de exemplo no Ambiente; o atual fica guardado. */
+    abrirExemplo(chave) {
+      this.guardarAntes()
+      this.abrir(EXEMPLOS[chave])
+      this.modoAmbiente = true
+      this.movelSel = null
+      this.avisar(`${EXEMPLOS[chave].nome} aberto. O que você estava montando ficou guardado.`)
+    },
+    /** Monta a cozinha pela linha, encostada na parede do fundo. */
+    montarLinha(linha, alturas) {
+      if (!linha.mods.length) return this.avisar('Adicione pelo menos um módulo à linha')
+      this.guardarAntes()
+      const g = gerarLinha(linha, alturas)
+      this.abrir({ versao_esquema: 1, nome: g.moveis[0]?.nome || 'Cozinha', amb: this.ambiente, moveis: g.moveis, elementos: g.elementos, ov: g.ov, ocultas: {} })
+      this.modoAmbiente = true
+      this.avisar(`Cozinha montada pela linha: ${linha.mods.length} módulos`)
+      return g.larguraUsada
+    },
+    /** Volta ao projeto que estava aberto antes do exemplo ou da linha. */
+    voltarDoExemplo() {
+      if (!this.antesDoExemplo) return
+      this.abrir(this.antesDoExemplo)
+      this.antesDoExemplo = null
+      this.modoAmbiente = !!this.projeto.amb && this.moveis.length > 1
+      this.avisar('Voltou ao seu projeto, do jeito que estava')
+    },
+    /** Fica com o exemplo como o projeto atual. */
+    manterExemplo() {
+      this.antesDoExemplo = null
+      this.avisar('Pronto: este projeto agora é o seu')
     },
     /** Apaga a seleção (Delete). */
     apagarSelecao() {

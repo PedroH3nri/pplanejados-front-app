@@ -19,6 +19,8 @@ export const TIPOS = {
   porta: { nome: 'Porta', desc: 'Porta de giro com dobradiças de caneco, colocada na frente de um vão', novo: { L: 400, A: 700, e: 18, n: 1, R: 0 } },
   gavetas: { nome: 'Gavetas', desc: 'Gavetas com trilhos dentro de um vão de chapas, sem caixa externa', novo: { L: 564, A: 400, P: 500, G: 2, trilho: 'telescopico' } },
   metalon: { nome: 'Estrutura em metalon', desc: 'Pés e travessas em tubo quadrado, com tampo, base e prateleiras', novo: { L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' } },
+  aparelho: { nome: 'Eletrodoméstico', desc: 'Geladeira, fogão, forno, micro-ondas, coifa ou objeto da casa, só para ver no projeto; não entra no plano de corte nem no preço', novo: { ap: 'geladeira', L: 700, A: 1800, P: 700 } },
+  pes: { nome: 'Pés palito', desc: '4 pés de metal preto embaixo de um móvel; entram no custo como ferragem', novo: { L: 600, A: 150, P: 560, diam: 30 } },
 }
 
 const EIXO = { x: 0, y: 1, z: 2 }

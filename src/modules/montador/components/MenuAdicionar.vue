@@ -7,7 +7,7 @@ import BotaoMontador from './BotaoMontador.vue'
 const emit = defineEmits(['adicionar'])
 const aberto = ref(false)
 const CHAPAS = [['lateral', 'Chapa lateral'], ['horizontal', 'Chapa deitada'], ['vertical', 'Chapa de frente']]
-const PRONTOS = ['caixa', 'gaveteiro', 'nicho', 'metalon']
+const PRONTOS = ['caixa', 'gaveteiro', 'nicho', 'metalon', 'pes', 'aparelho']
 
 /** Escolhe o tipo e fecha o menu. */
 function escolher(tipo, extra) {

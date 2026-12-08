@@ -7,6 +7,7 @@ import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import PainelVao from './PainelVao.vue'
 import PainelFrentes from './PainelFrentes.vue'
+import PainelAparelho from './PainelAparelho.vue'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 
 const store = useProjetoStore()
@@ -83,11 +84,12 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
           <h3>Iluminação LED</h3>
           <OpcoesBotoes rotulo="Onde vai o LED" :opcoes="[['nenhum', 'Sem LED'], ['prateleiras', 'Sob as prateleiras'], ['laterais', 'Nas laterais'], ['embaixo', 'Embaixo do móvel']]" :model-value="el.led || 'nenhum'" @update:model-value="store.atualizar(el.id, { led: $event })" />
           <template v-if="el.led && el.led !== 'nenhum'">
-            <OpcoesBotoes rotulo="Cor da luz" :opcoes="[[3000, '3000 K quente'], [4000, '4000 K neutra']]" :model-value="el.ledCor || 3000" @update:model-value="store.atualizar(el.id, { ledCor: $event })" />
+            <OpcoesBotoes rotulo="Cor da luz" :opcoes="[['quente', 'Quente 3000 K'], ['neutra', 'Neutra 4000 K']]" :model-value="el.ledCor || 'quente'" @update:model-value="store.atualizar(el.id, { ledCor: $event })" />
             <OpcoesBotoes rotulo="Acionamento" :opcoes="[['interruptor', 'Interruptor'], ['sensor', 'Sensor de porta'], ['toque', 'Toque']]" :model-value="el.ledAcion || 'interruptor'" @update:model-value="store.atualizar(el.id, { ledAcion: $event })" />
             <p class="painel__desc">Fita 12 V em perfil com difusor; fonte atrás do fundo.</p>
           </template>
         </section>
+        <PainelAparelho />
         <PainelFrentes />
         <PainelVao v-if="el.tipo === 'painel'" />
         <section v-if="outros.length" class="painel__grupo">

@@ -38,3 +38,30 @@ export const TEXTURAS_PADRAO = [
 
 /** Peças de ferragem e acessório: não recebem textura de chapa. */
 export const SEM_TEXTURA = new Set(['dobradica', 'trilho', 'trilho-correr', 'puxador', 'recorte', 'led', 'pistao'])
+
+/** Pedras do tampo (marmoraria parceira); preço por m² de exemplo, vem do cadastro na fase 6. */
+export const PEDRAS = [
+  { id: 'sao-gabriel', nome: 'Granito preto São Gabriel', base: '#2b2c2f', m2: 650 },
+  { id: 'branco-dallas', nome: 'Granito branco Dallas', base: '#e6e2db', m2: 520 },
+  { id: 'quartzo-cinza', nome: 'Quartzo cinza concreto', base: '#8c8a86', m2: 1650 },
+  { id: 'carrara', nome: 'Mármore Carrara', base: '#eeeeec', m2: 1400 },
+  { id: 'quartzo', nome: 'Quartzo branco', base: '#f6f5f1', m2: 1800 },
+]
+
+/** Aparência das partes de aparelhos, cooktop e cuba (material, como a base das texturas). */
+export const CORES_APARELHO = {
+  cooktop: '#1c1d20', queimador: '#4a4c52', cuba: '#c9ced3', 'ap-corpo': '#c5c9ce', 'ap-porta': '#d6dadf', 'ap-escuro': '#26282c', 'ap-vidro': '#121316',
+  'ap-inox': '#aeb3b9', 'ap-pe': '#1b1b1d', 'ap-madeira': '#9c7149', 'ap-luz': '#ffe2a6', 'ap-borracha': '#3b3d42', 'ap-visor': '#5ec8f2', 'ap-tecido': '#6d6a66',
+  'ap-garrafa': '#2e4535', 'ap-lacre': '#7d2230', 'ap-papel': '#f3f1ec', 'ap-couro': '#9a6238', 'ap-tapete': '#4a4744', 'ap-tapete2': '#5b5753', 'rev-tijolo': '#9a5a40', 'rev-cimento': '#8e8c88',
+}
+
+/** Aparelho em acabamento escuro (inox preto): corpo, porta e inox escurecidos. */
+export const CORES_APARELHO_ESCURO = { 'ap-corpo': '#2e3035', 'ap-porta': '#35383d', 'ap-inox': '#45484e', 'ap-pe': '#141416' }
+
+/** Cor de uma peça que não usa textura: parte de aparelho ou pedra do tampo. */
+export function corFixa(p, el) {
+  if (el.escuro && CORES_APARELHO_ESCURO[p.g]) return CORES_APARELHO_ESCURO[p.g]
+  if (CORES_APARELHO[p.g]) return CORES_APARELHO[p.g]
+  const pedra = p.g === 'rodabanca' || p.g === 'saia' || (p.g === 'painel' && el.mat === 'pedra')
+  return pedra ? (PEDRAS.find((x) => x.id === el.pedra) || PEDRAS[3]).base : undefined
+}

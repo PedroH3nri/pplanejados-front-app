@@ -54,4 +54,38 @@ describe('ações de edição', () => {
     s.apagarSelecao()
     expect(s.projeto.elementos.map((e) => e.id)).toEqual(['e1'])
   })
+
+  it('entra no Ambiente com o móvel atual e confere as conexões', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push({ ...chapa, orient: 'lateral', L: 18, A: 700, P: 550, e: 18 }))
+    s.entrarAmbiente()
+    expect(s.projeto.moveis).toEqual([{ id: 'm1', nome: 'Novo móvel' }])
+    expect(s.projeto.elementos[0].movel).toBe('m1')
+    expect(s.conferencia.resumo).toBe('Tudo encaixado')
+    s.adicionar('aparelho')
+    expect(s.projeto.moveis.map((m) => m.nome)).toEqual(['Novo móvel', 'Geladeira'])
+  })
+
+  it('abre um exemplo, corrige um vão e volta ao projeto de antes', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push(chapa))
+    s.abrirExemplo('referencia')
+    expect(s.conferencia.resumo).toBe('Tudo encaixado')
+    const aereos = s.moveis.find((m) => m.nome === 'Aéreos').id
+    s.moverMovel(aereos, 0, -100, 0)
+    expect(s.conferencia.pontos_para_conferir).toBeGreaterThan(0)
+    for (let i = 0; i < 3 && s.conferencia.pontos_para_conferir; i++) s.corrigir(s.conferencia.conexoes.find((c) => c.correcao))
+    expect(s.conferencia.resumo).toBe('Tudo encaixado')
+    s.voltarDoExemplo()
+    expect(s.projeto.elementos).toEqual([chapa])
+  })
+
+  it('monta a cozinha pela linha', () => {
+    const s = useProjetoStore()
+    s.entrarAmbiente()
+    const usada = s.montarLinha({ mods: [{ tipo: 'pia', L: 800, n: 2, aereo: true }, { tipo: 'geladeira', L: 740, aereo: true }] })
+    expect(usada).toBe(1540)
+    expect(s.moveis.map((m) => m.nome)).toEqual(['Balcões', 'Geladeira', 'Aéreos'])
+    expect(s.conferencia.conexoes.some((c) => c.tipo === 'erro')).toBe(false)
+  })
 })

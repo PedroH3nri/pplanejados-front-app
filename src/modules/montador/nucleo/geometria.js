@@ -1,5 +1,6 @@
 import { alturaPuxador, cantoCurvo, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
 import { modeloPuxador } from './catalogo.js'
+import { caixasAparelho, caixasPes } from './aparelhos.js'
 
 // Geometria do montador para a prévia no navegador: elemento -> peças (caixas em mm).
 // A fonte oficial é o back (app/modules/montador/services/geometria.py); os dois lados passam
@@ -25,6 +26,10 @@ export function pecasDoElemento(el, catalogo) {
   if (el.tipo === 'porta') return pecasPorta(el, modeloPuxador(el, catalogo))
   if (el.tipo === 'gaveteiro') return pecasGaveteiro(el, modeloPuxador(el, catalogo))
   if (el.tipo === 'gavetas') return pecasGavetas(el, modeloPuxador(el, catalogo))
+  if (el.tipo === 'aparelho' || el.tipo === 'pes') {
+    const caixas = el.tipo === 'aparelho' ? caixasAparelho(el) : caixasPes(el)
+    return caixas.map(([g, x0, x1, y0, y1, z0, z1], i) => ({ id: `ap${i + 1}`, g, x0, x1, y0, y1, z0, z1, aparelho: el.tipo === 'aparelho' ? el.ap : 'pes' }))
+  }
   throw new Error(`tipo de elemento sem geometria: ${el.tipo}`)
 }
 
@@ -106,7 +111,8 @@ function pecasPainel(el) {
     const pol = retArred(0, el.L, 0, deitada ? el.P : el.A, r, 8, el.cantos === 'frente' ? ['tr', 'tl'] : null)
     const sol = extZ(pol, 0, el.e)
     solido('painel', [deitada ? sol.map((f) => f.map((q) => [q[0], q[2], q[1]])) : sol])
-  } else if (el.orient === 'horizontal') add('painel', 0, el.L, 0, el.e, 0, el.P)
+  } else if (el.orient === 'horizontal' && recortesTampo(el).length) tampoRecortado(el, add, solido, lista)
+  else if (el.orient === 'horizontal') add('painel', 0, el.L, 0, el.e, 0, el.P)
   else if (el.ripado) {
     const rl = el.ripaL ?? 40, rv = el.ripaV ?? 20, rp = el.ripaP ?? 25
     const n = Math.max(1, Math.floor((el.L + rv) / (rl + rv)))
@@ -117,7 +123,61 @@ function pecasPainel(el) {
       add('ripa', x, x + rl, 0, el.A, 15, 15 + rp)
     }
   } else add('painel', 0, el.L, 0, el.A, 0, el.e)
+  if (el.mat === 'pedra' && el.orient === 'horizontal') {
+    if (el.rodabanca > 0) lista.push({ id: 'rodabanca-1', g: 'rodabanca', x0: 0, x1: el.L, y0: el.e, y1: el.e + el.rodabanca, z0: 0, z1: el.e })
+    if (el.borda === 'saia') lista.push({ id: 'saia-1', g: 'saia', x0: 0, x1: el.L, y0: -40, y1: 0, z0: el.P - el.e, z1: el.P })
+  }
   return lista
+}
+
+const COOKTOPS = { 4: { w: 560, d: 490, aw: 580, ad: 510, nome: 'Cooktop 4 bocas' }, 5: { w: 730, d: 500, aw: 750, ad: 520, nome: 'Cooktop 5 bocas' } }
+const CUBAS = { simples: { w: 470, d: 370, nome: 'Cuba inox 50 × 40' }, dupla: { w: 780, d: 400, nome: 'Cuba dupla 80 × 43' } }
+const QUEIMADORES_5 = [[0.2, 0.3, 55], [0.2, 0.72, 45], [0.5, 0.5, 70], [0.8, 0.3, 45], [0.8, 0.72, 55]]
+const QUEIMADORES_4 = [[0.27, 0.3, 50], [0.27, 0.72, 40], [0.73, 0.3, 40], [0.73, 0.72, 55]]
+
+/** Recortes de cooktop e cuba no tampo; a medida final segue o manual do aparelho. */
+export function recortesTampo(el) {
+  const out = [], ck = COOKTOPS[el.cooktop], cb = CUBAS[el.cuba]
+  const zc = (d) => Math.max(d / 2 + 50, Math.min(el.P - d / 2 - 60, el.P / 2 + 10))
+  if (ck) out.push({ tipo: 'cooktop', cx: el.cooktopX ?? el.L / 2, cz: el.cooktopZ ?? zc(ck.d), ...ck })
+  if (cb) out.push({ tipo: 'cuba', cx: el.cubaX ?? el.L / 4, cz: el.cubaZ ?? zc(cb.d), ...cb })
+  return out
+}
+
+/** Caixa como sólido de seis faces. */
+function caixaSolida(x0, x1, y0, y1, z0, z1) {
+  return extZ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1)
+}
+
+/** Tampo com os furos, o cooktop com queimadores e a cuba pendurada por baixo. */
+function tampoRecortado(el, add, solido, lista) {
+  const { L, e, P } = el
+  const furos = recortesTampo(el).map((r) => ({ ...r, x0: Math.max(1, r.cx - r.w / 2), x1: Math.min(L - 1, r.cx + r.w / 2), z0: Math.max(1, r.cz - r.d / 2), z1: Math.min(P - 1, r.cz + r.d / 2) })).sort((m, n) => m.x0 - n.x0)
+  const sol = []
+  let x = 0
+  for (const f of furos) {
+    if (f.x0 > x) sol.push(caixaSolida(x, f.x0, 0, e, 0, P))
+    sol.push(caixaSolida(f.x0, f.x1, 0, e, 0, f.z0), caixaSolida(f.x0, f.x1, 0, e, f.z1, P))
+    x = Math.max(x, f.x1)
+  }
+  if (x < L) sol.push(caixaSolida(x, L, 0, e, 0, P))
+  solido('painel', sol, { recortes: furos.map((f) => `${f.nome}: recorte ${f.w} × ${f.d} mm`) })
+  Object.assign(lista[lista.length - 1], { x0: 0, x1: L, z0: 0, z1: P })
+  for (const f of furos) {
+    if (f.tipo === 'cooktop') {
+      const m = (f.aw - f.w) / 2, n = (f.ad - f.d) / 2
+      add('cooktop', f.x0 - m, f.x1 + m, e, e + 6, f.z0 - n, f.z1 + n)
+      for (const [u, v, r] of f.w > 600 ? QUEIMADORES_5 : QUEIMADORES_4) {
+        const cx = f.x0 - m + u * f.aw, cz = f.z0 - n + v * f.ad
+        const pol = Array.from({ length: 12 }, (_, k) => [cx + r * Math.cos((k * Math.PI) / 6), cz + r * Math.sin((k * Math.PI) / 6)])
+        const prisma = extZ(pol, e + 6, e + 9).map((face) => face.map((q) => [q[0], q[2], q[1]]))
+        solido('queimador', [prisma])
+      }
+    } else {
+      const t = 2, X0 = f.x0 + 2, X1 = f.x1 - 2, Z0 = f.z0 + 2, Z1 = f.z1 - 2, Y0 = -180
+      solido('cuba', [caixaSolida(X0, X1, Y0, Y0 + t, Z0, Z1), caixaSolida(X0, X0 + t, Y0, e, Z0, Z1), caixaSolida(X1 - t, X1, Y0, e, Z0, Z1), caixaSolida(X0, X1, Y0, e, Z0, Z0 + t), caixaSolida(X0, X1, Y0, e, Z1 - t, Z1)])
+    }
+  }
 }
 
 /** Raio dos cantos que cabe na caixa. */

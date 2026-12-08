@@ -10,6 +10,7 @@ import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
+import PainelAmbiente from '../components/PainelAmbiente.vue'
 
 const store = useProjetoStore()
 const canvas = ref(null)
@@ -19,6 +20,13 @@ let cena = null
 let gesto = null
 let apagaAviso = null
 const SETAS = { ArrowUp: ['y', 1], ArrowDown: ['y', -1], ArrowLeft: ['x', -1], ArrowRight: ['x', 1] }
+
+/** Peças que a vista precisa enquadrar (no Ambiente, as paredes também). */
+function pecasVista() {
+  if (!store.modoAmbiente) return store.pecas
+  const { L, P, A } = store.ambiente
+  return [...store.pecas, { x0: -60, x1: L + 60, y0: 0, y1: A, z0: -60, z1: P }]
+}
 
 /** Redesenha com a câmera atual. */
 const render = () => cena?.aplicarCamera(cam.value)
@@ -42,11 +50,13 @@ function aoApertar(ev) {
   ev.currentTarget.setPointerCapture(ev.pointerId)
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (!hit) {
-    if (!ev.shiftKey) store.selecionar(null)
+    if (store.modoAmbiente) store.selecionarMovel(null)
+    else if (!ev.shiftKey) store.selecionar(null)
     gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
     return
   }
-  if (ev.shiftKey) store.selecionar(hit.el, true)
+  if (store.modoAmbiente) store.selecionarMovel(hit.movel)
+  else if (ev.shiftKey) store.selecionar(hit.el, true)
   else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
   gesto = { modo: 'mover', id: hit.el, x: ev.clientX, y: ev.clientY, origem, eixo: null, fundo: ev.shiftKey }
@@ -104,7 +114,7 @@ function aoRolar(ev) {
 
 /** Volta ao enquadramento das peças. */
 function enquadrarAgora() {
-  cam.value = enquadrar(cam.value, store.pecas)
+  cam.value = enquadrar(cam.value, pecasVista())
   render()
 }
 
@@ -156,12 +166,17 @@ function aoTeclar(ev) {
   store.moverSelecao(eixo, eixo === 'z' ? -seta[1] : seta[1], ev.shiftKey ? PASSO_FINO : PASSO)
 }
 
-watch(() => [store.pecas, store.selecao, store.abertas], ([pecas]) => {
+watch(() => [store.pecas, store.selecao, store.abertas], () => {
   redesenhar()
-  if (!gesto && precisaEnquadrar(cam.value, pecas)) {
-    cam.value = enquadrar(cam.value, pecas)
+  if (!gesto && precisaEnquadrar(cam.value, pecasVista())) {
+    cam.value = enquadrar(cam.value, pecasVista())
     render()
   }
+})
+
+watch(() => [store.modoAmbiente, store.ambiente], () => {
+  cena?.paredes(store.modoAmbiente ? store.ambiente : null)
+  enquadrarAgora()
 })
 
 watch(() => store.guia, (al) => {
@@ -176,8 +191,9 @@ watch(() => store.aviso, (texto) => {
 
 onMounted(() => {
   cena = criarCena(canvas.value)
+  cena.paredes(store.modoAmbiente ? store.ambiente : null)
   redesenhar()
-  cam.value = enquadrar(cam.value, store.pecas)
+  cam.value = enquadrar(cam.value, pecasVista())
   render()
   window.addEventListener('resize', render)
   window.addEventListener('keydown', aoTeclar)
@@ -209,9 +225,11 @@ onBeforeUnmount(() => {
       <MenuAdicionar @adicionar="store.adicionar" />
       <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>
       <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
+      <BotaoMontador :aria-pressed="store.modoAmbiente" @click="store.modoAmbiente ? store.sairAmbiente() : store.entrarAmbiente()">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
     </div>
-    <PainelElemento />
+    <PainelAmbiente v-if="store.modoAmbiente" />
+    <PainelElemento v-else />
     <PainelTexturas />
     <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
     <p class="montador__dica">Arraste a peça para mover · fundo gira · setas 10 mm (Shift 1 mm, Alt profundidade; sem seleção giram a vista) · 2 cliques abre porta/gaveta · botão direito: ações</p>
