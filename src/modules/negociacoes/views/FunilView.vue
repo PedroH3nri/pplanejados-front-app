@@ -172,20 +172,23 @@ onMounted(() => {
         <p>Arraste o card ou use as setas do teclado para mudar a etapa. Perdido pede o motivo.</p>
       </div>
       <div class="cab-acoes">
-        <label class="busca">
-          <span class="sr-only">Buscar no funil</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-          <input v-model="busca" class="in campo-busca" type="search" placeholder="Buscar no funil" maxlength="100" />
-        </label>
-        <select v-if="veTodos" v-model="vendedorId" class="in" aria-label="Vendedor">
-          <option value="">Todos os vendedores</option>
-          <option v-for="v in vendedores" :key="v.id" :value="v.id">{{ v.nome }}</option>
-        </select>
         <button class="btn bp" type="button" @click="novo = 'direto'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Novo possível cliente
         </button>
       </div>
+    </div>
+
+    <div class="filtros">
+      <label class="busca campo-filtro">
+        <span class="sr-only">Buscar no funil</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+        <input v-model="busca" class="in" type="search" placeholder="Buscar no funil" maxlength="100" />
+      </label>
+      <select v-if="veTodos" v-model="vendedorId" class="in auto" aria-label="Vendedor">
+        <option value="">Todos os vendedores</option>
+        <option v-for="v in vendedores" :key="v.id" :value="v.id">{{ v.nome }}</option>
+      </select>
     </div>
 
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar o funil. Recarregue a página.</p>
@@ -228,6 +231,7 @@ onMounted(() => {
             <div class="tp">
               <strong>{{ d.cliente_nome }}</strong>
               <span v-if="d.valor">{{ moeda(d.valor) }}</span>
+              <span v-else class="sem-valor">A definir</span>
             </div>
             <small>Sem orçamento ainda</small>
             <small>{{ d.ambientes }}</small>

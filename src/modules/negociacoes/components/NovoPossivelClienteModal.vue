@@ -142,8 +142,8 @@ const erroDe = (...chaves) => chaves.map((c) => campos.value[c]).find(Boolean)
           <span v-if="erroDe('ambientes')" class="erro-campo">{{ erroDe('ambientes') }}</span>
         </label>
         <label class="campo">
-          Valor estimado <span class="dica">opcional</span>
-          <input v-model="valor" class="in" type="number" min="0" step="100" inputmode="decimal" />
+          Valor estimado
+          <input v-model="valor" class="in" type="number" min="0" step="100" inputmode="decimal" placeholder="Opcional, em R$" />
           <span v-if="erroDe('valor_estimado')" class="erro-campo">{{ erroDe('valor_estimado') }}</span>
         </label>
       </template>
