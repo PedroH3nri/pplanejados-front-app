@@ -1,0 +1,19 @@
+import { api } from '@/services/api'
+
+const base = (id) => `/orcamentos/${id}`
+
+export const listarOrcamentos = (params) => api.get('/orcamentos', params)
+export const opcoesOrcamento = () => api.get('/orcamentos/opcoes')
+export const criarOrcamento = (dados) => api.post('/orcamentos', dados)
+export const obterOrcamento = (id) => api.get(base(id))
+export const adicionarComodo = (id) => api.post(`${base(id)}/comodos`)
+export const atualizarComodo = (id, comodoId, dados) => api.patch(`${base(id)}/comodos/${comodoId}`, dados)
+export const removerComodo = (id, comodoId) => api.delete(`${base(id)}/comodos/${comodoId}`)
+export const fotoDoOrcamento = (id, fotoId) => api.arquivo(`${base(id)}/fotos/${fotoId}`)
+export const removerFoto = (id, fotoId) => api.delete(`${base(id)}/fotos/${fotoId}`)
+
+export function enviarFoto(id, comodoId, arquivo) {
+  const corpo = new FormData()
+  corpo.append('foto', arquivo)
+  return api.post(`${base(id)}/comodos/${comodoId}/fotos`, corpo)
+}
