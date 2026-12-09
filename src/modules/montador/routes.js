@@ -12,4 +12,10 @@ export default [
     component: () => import('./views/MoveisSalvosView.vue'),
     meta: { acao: 'usar_montador', titulo: 'Móveis salvos', menu: 'moveis' },
   },
+  {
+    path: '/cadastros-montador',
+    name: 'cadastros-montador',
+    component: () => import('./views/CadastrosMontadorView.vue'),
+    meta: { acao: 'usar_montador', titulo: 'Cadastros do montador', menu: 'cadastros' },
+  },
 ]
