@@ -13,6 +13,18 @@ export const MENU = [
       { chave: 'pagamentos', rotulo: 'Pagamentos', rota: '/pagamentos', acao: 'ver_pagamentos', secao: 'Financeiro' },
     ],
   },
+  {
+    chave: 'inventario',
+    rotulo: 'Inventário',
+    filhos: [
+      { chave: 'produtos', rotulo: 'Produtos', rota: '/produtos', acao: 'ver_inventario', secao: 'Cadastro' },
+      { chave: 'categorias', rotulo: 'Categorias', rota: '/categorias', acao: 'ver_inventario', secao: 'Cadastro' },
+      { chave: 'fornecedores', rotulo: 'Fornecedores', rota: '/fornecedores', acao: 'ver_inventario', secao: 'Cadastro' },
+      { chave: 'estoque', rotulo: 'Estoque', rota: '/estoque', acao: 'ver_inventario', secao: 'Estoque' },
+      { chave: 'sugestoes', rotulo: 'Sugestões de compra', rota: '/compras/sugestoes', acao: 'ver_inventario', secao: 'Compras' },
+      { chave: 'compras', rotulo: 'Pedidos de compra', rota: '/compras', acao: 'ver_inventario', secao: 'Compras' },
+    ],
+  },
   { chave: 'ajustes', rotulo: 'Ajustes', rota: '/ajustes', acao: 'editar_formas_pagamento' },
 ]
 
