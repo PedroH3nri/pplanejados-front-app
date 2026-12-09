@@ -327,8 +327,9 @@ export function criarCena(canvas) {
     renderer.setSize(width, height, false)
     const meia = cam.raio / cam.zoom, asp = width / Math.max(1, height)
     Object.assign(camera, { left: -meia * Math.max(1, asp), right: meia * Math.max(1, asp), top: meia / Math.min(1, asp), bottom: -meia / Math.min(1, asp) })
-    camera.updateProjectionMatrix()
     const d = direcao(cam), dist = cam.raio * 10
+    camera.far = dist * 2 + 100000
+    camera.updateProjectionMatrix()
     for (const m of paredesGrupo.children) m.visible = m.userData.ve(d)
     camera.position.set(cam.centro[0] + d[0] * dist, cam.centro[1] + d[1] * dist, cam.centro[2] + d[2] * dist)
     camera.lookAt(...cam.centro)
