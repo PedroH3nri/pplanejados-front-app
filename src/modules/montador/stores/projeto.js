@@ -62,7 +62,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     conferencia(s) {
       return s.modoAmbiente ? conferir({ ...s.projeto, amb: this.ambiente, moveis: this.moveis }) : null
     },
-    /** Plano de corte, ferragens, custo e preço (só com a janela Produção e preço aberta). */
+    /** Plano de corte, ferragens, custo e preço (só com a janela Produção e montagem aberta). */
     calculo: (s) => (s.producao.aberta || s.montagem.aberta || s.salvar.aberta ? calcular(s.projeto, { estoque: s.estoque, usarEstoque: s.producao.usarEstoque, parametros: s.producao.parametros }) : null),
     /** Ordem de produção, etiquetas, marmoraria e passos de montagem (só quando alguém usa). */
     saida() {
@@ -418,7 +418,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.selecao = []
       this.avisar(ids.length === 1 ? 'Elemento apagado' : `${ids.length} elementos apagados`)
     },
-    /** Abre ou fecha a janela Produção e preço. */
+    /** Abre ou fecha a janela Produção e montagem. */
     mostrarProducao(aberta = true) {
       if (aberta && this.montagem.aberta) this.sairMontagem()
       this.producao.aberta = aberta

@@ -423,8 +423,7 @@ onBeforeUnmount(() => {
       <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>
       <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
       <BotaoMontador :aria-pressed="store.modoAmbiente" @click="store.modoAmbiente ? store.sairAmbiente() : store.entrarAmbiente()">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
-      <BotaoMontador :disabled="!store.projeto.elementos.length" @click="store.mostrarProducao()">Produção e preço</BotaoMontador>
-      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" @click="store.montagem.aberta ? store.sairMontagem() : store.abrirMontagem()">Plano de montagem</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" @click="abrirAR">AR na obra</BotaoMontador>
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
       <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
