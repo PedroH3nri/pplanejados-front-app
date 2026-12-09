@@ -6,4 +6,10 @@ export default [
     component: () => import('./views/MontadorView.vue'),
     meta: { acao: 'usar_montador', titulo: 'Montador', telaCheia: true },
   },
+  {
+    path: '/moveis',
+    name: 'moveis-salvos',
+    component: () => import('./views/MoveisSalvosView.vue'),
+    meta: { acao: 'usar_montador', titulo: 'Móveis salvos', menu: 'moveis' },
+  },
 ]

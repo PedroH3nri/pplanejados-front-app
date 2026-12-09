@@ -6,7 +6,6 @@ import { CODIGO_ORCAMENTO, linhasMudadas, materiais, medidasTotais } from '../nu
 // services/biblioteca.py). Trocar por chamadas à API não muda quem usa estas funções.
 
 const CHAVE_RETRATOS = 'pplanejados-montador-retratos-v1'
-const CHAVE_MOVEIS = 'pplanejados-montador-moveis-v1'
 const CHAVE_FOTOS = 'pplanejados-montador-fotos-obra-v1'
 const LEGENDA = /^[^<>\u0000-\u001f]{0,120}$/
 const FOTO = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/
@@ -95,29 +94,6 @@ export function recalcular(id) {
 export function projetoDaVersao(id) {
   const r = ler(CHAVE_RETRATOS).find((x) => x.id === id)
   return r ? JSON.parse(JSON.stringify(r.pedido.projeto)) : null
-}
-
-/** Guarda o móvel na biblioteca (cópia; editar depois não muda o salvo). */
-export function salvarMovel({ nome, projeto, orcamento = null }, autor = 'eu') {
-  if (!NOME.test(nome || '')) throw new Error('Dê um nome ao móvel (até 80 letras, sem < ou >).')
-  if (orcamento && !CODIGO_ORCAMENTO.test(orcamento)) throw new Error('Código do orçamento no formato ORC-2026-061.')
-  const lista = ler(CHAVE_MOVEIS)
-  const m = { id: lista.reduce((n, x) => Math.max(n, x.id), 0) + 1, nome, orcamento, dados: JSON.parse(JSON.stringify(projeto)), elementos: projeto.elementos.length, autor, criado_em: new Date().toISOString() }
-  gravar(CHAVE_MOVEIS, [...lista, m])
-  const { dados, ...resto } = m
-  return resto
-}
-
-/** Móveis salvos, mais novos primeiro; a busca olha o nome e o orçamento. */
-export function listarMoveis(busca = '') {
-  const termo = busca.trim().toLowerCase().slice(0, 80)
-  return ler(CHAVE_MOVEIS).filter((m) => !termo || `${m.nome} ${m.orcamento || ''}`.toLowerCase().includes(termo)).sort((a, b) => b.id - a.id).map(({ dados, ...resto }) => resto)
-}
-
-/** Projeto do móvel salvo. */
-export function abrirMovel(id) {
-  const m = ler(CHAVE_MOVEIS).find((x) => x.id === id)
-  return m ? JSON.parse(JSON.stringify(m.dados)) : null
 }
 
 /** Guarda a foto da obra no item do orçamento (foto da câmera, sem edição por IA). */

@@ -16,7 +16,10 @@ export const MENU = [
   {
     chave: 'fabrica',
     rotulo: 'Fábrica',
-    filhos: [{ chave: 'producao', rotulo: 'Produção', rota: '/producao', acao: 'ver_producao', secao: 'Produção' }],
+    filhos: [
+      { chave: 'producao', rotulo: 'Produção', rota: '/producao', acao: 'ver_producao', secao: 'Produção' },
+      { chave: 'moveis', rotulo: 'Móveis salvos', rota: '/moveis', acao: 'usar_montador', secao: 'Montador' },
+    ],
   },
   {
     chave: 'inventario',

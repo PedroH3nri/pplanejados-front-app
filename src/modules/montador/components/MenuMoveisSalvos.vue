@@ -1,9 +1,9 @@
 <script setup>
 // "Móvel salvo" (protótipo v5): busca na biblioteca e entra como elementos ao lado do que existe.
-// O original não muda. Também guarda o móvel atual na biblioteca.
-import { computed, ref } from 'vue'
+// O original não muda. Também guarda o móvel atual na biblioteca, com o ambiente.
+import { computed, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
-import { listarMoveis } from '../services/orcamento.js'
+import { AMBIENTES_MOVEL, listarMoveisSalvos } from '../services/moveisSalvos.js'
 import BotaoMontador from './BotaoMontador.vue'
 
 const POR_PAGINA = 10
@@ -11,22 +11,41 @@ const store = useProjetoStore()
 const busca = ref('')
 const pagina = ref(0)
 const nome = ref('')
-const versao = ref(0)
+const ambiente = ref('Outros')
+const resultado = ref({ itens: [], total: 0 })
+const erro = ref('')
+let espera = null
 
-const todos = computed(() => (versao.value, store.bibliotecaAberta ? listarMoveis(busca.value) : []))
-const paginas = computed(() => Math.max(1, Math.ceil(todos.value.length / POR_PAGINA)))
-const lista = computed(() => todos.value.slice(pagina.value * POR_PAGINA, (pagina.value + 1) * POR_PAGINA))
+const paginas = computed(() => Math.max(1, Math.ceil(resultado.value.total / POR_PAGINA)))
 const data = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 const nomeOk = computed(() => nome.value.trim() && nome.value.length <= 80 && !/[<>]/.test(nome.value))
 
-/** Guarda o móvel atual e atualiza a lista. */
-function guardar() {
-  if (!nomeOk.value) return
-  if (store.salvarNaBiblioteca(nome.value.trim())) {
-    nome.value = ''
-    versao.value++
+/** Busca a página atual dos móveis salvos. */
+async function carregar() {
+  erro.value = ''
+  try {
+    resultado.value = await listarMoveisSalvos({ busca: busca.value.trim() || undefined, limite: POR_PAGINA, deslocamento: pagina.value * POR_PAGINA })
+  } catch (e) {
+    erro.value = e.message || 'Não foi possível carregar os móveis salvos.'
   }
 }
+
+/** Guarda o móvel atual e atualiza a lista. */
+async function guardar() {
+  if (!nomeOk.value) return
+  if (await store.salvarNaBiblioteca(nome.value.trim(), ambiente.value)) {
+    nome.value = ''
+    pagina.value = 0
+    carregar()
+  }
+}
+
+watch(() => store.bibliotecaAberta, (aberta) => aberta && carregar())
+watch(pagina, carregar)
+watch(busca, () => {
+  clearTimeout(espera)
+  espera = setTimeout(() => (pagina.value === 0 ? carregar() : (pagina.value = 0)), 250)
+})
 </script>
 
 <template>
@@ -35,13 +54,14 @@ function guardar() {
     <div v-if="store.bibliotecaAberta" class="ms__caixa" role="dialog" aria-label="Usar móvel salvo">
       <span class="ms__nota">Entra como elementos, ao lado do que já existe. O original não muda.</span>
       <label for="ms-busca" class="ms__oculto">Buscar móvel salvo</label>
-      <input id="ms-busca" v-model="busca" class="ms__entrada" type="search" placeholder="Nome do móvel ou orçamento" @input="pagina = 0" />
+      <input id="ms-busca" v-model="busca" class="ms__entrada" type="search" placeholder="Nome do móvel ou orçamento" />
       <div class="ms__lista">
-        <button v-for="m in lista" :key="m.id" type="button" class="ms__item" @click="store.usarMovel(m.id)">
+        <button v-for="m in resultado.itens" :key="m.id" type="button" class="ms__item" @click="store.usarMovel(m.id, m.nome)">
           <b>{{ m.nome }}</b>
-          <span>{{ m.orcamento ? `${m.orcamento} · ` : '' }}{{ m.elementos }} {{ m.elementos === 1 ? 'elemento' : 'elementos' }} · {{ data(m.criado_em) }}</span>
+          <span>{{ m.ambiente }} · {{ m.medidas }} mm · {{ data(m.criado_em) }}</span>
         </button>
-        <span v-if="!todos.length" class="ms__nota ms__vazio">{{ busca ? 'Nenhum móvel salvo com esse nome.' : 'Nenhum móvel salvo ainda. Guarde o móvel atual abaixo.' }}</span>
+        <span v-if="erro" class="ms__nota ms__vazio" role="alert">{{ erro }}</span>
+        <span v-else-if="!resultado.itens.length" class="ms__nota ms__vazio">{{ busca ? 'Nenhum móvel salvo com esse nome.' : 'Nenhum móvel salvo ainda. Guarde o móvel atual abaixo.' }}</span>
       </div>
       <nav v-if="paginas > 1" class="ms__paginas" aria-label="Páginas dos móveis salvos">
         <BotaoMontador :disabled="pagina === 0" @click="pagina--">‹</BotaoMontador>
@@ -52,6 +72,10 @@ function guardar() {
         <label for="ms-nome" class="ms__nota">Guardar o móvel atual na biblioteca</label>
         <div class="ms__linha">
           <input id="ms-nome" v-model="nome" class="ms__entrada" type="text" maxlength="80" placeholder="Nome, ex.: Armário aéreo pia" />
+          <label for="ms-amb" class="ms__oculto">Ambiente</label>
+          <select id="ms-amb" v-model="ambiente" class="ms__entrada ms__amb">
+            <option v-for="a in AMBIENTES_MOVEL" :key="a" :value="a">{{ a }}</option>
+          </select>
           <BotaoMontador type="submit" :disabled="!nomeOk || !store.projeto.elementos.length">Guardar</BotaoMontador>
         </div>
       </form>
