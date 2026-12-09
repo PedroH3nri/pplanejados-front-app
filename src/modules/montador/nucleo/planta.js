@@ -25,6 +25,7 @@ export function normalizar(p) {
     detalhes: [...(p.detalhes || [])],
     moveis: [...(p.moveis || [])],
     internas: (p.internas || []).map((w) => ({ espessura: 100, ...w })),
+    colunas: (p.colunas || []).map((c) => ({ formato: 'ret', ...c })),
   }
 }
 
@@ -185,6 +186,7 @@ export function problema(planta) {
       if (o.x + (o.largura || 0) > p.comprimento + 1) return `Um ${nome} passa do fim da parede ${LETRAS[o.parede]}.`
     }
   }
+  if ((planta.colunas || []).some((c) => !dentro(planta, c.x, c.z))) return 'Uma coluna ficou fora do cômodo.'
   return null
 }
 

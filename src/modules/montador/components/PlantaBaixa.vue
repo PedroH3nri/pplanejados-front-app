@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { usePlantaStore } from '../stores/planta.js'
-import { LETRAS, anguloEditavel, anguloInterno, area, paredes } from '../nucleo/planta.js'
+import { LETRAS, anguloEditavel, anguloInterno, area, dentro, paredes } from '../nucleo/planta.js'
 import { ABERTURAS, paredeMaisPerta } from '../nucleo/desenhoPlanta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
@@ -58,6 +58,12 @@ function moverNovo(ev) {
   if (!n.movido && Math.hypot(ev.clientX - n.x0, ev.clientY - n.y0) < 4) return
   n.movido = true
   const p = desenho.value?.noDesenho(ev)
+  if (n.tipo === 'coluna') {
+    const ok = p && dentro(pl.planta, p[0], p[1])
+    n.p = ok ? p : null
+    n.fantasma = ok ? { tipo: 'coluna', x: p[0], z: p[1] } : null
+    return
+  }
   const alvo = p && paredeMaisPerta(pl.planta.cantos, p, LARGURA_NOVO[n.tipo])
   n.p = alvo ? p : null
   n.fantasma = alvo ? { tipo: n.tipo, ...alvo, largura: LARGURA_NOVO[n.tipo], prof: 250 } : null
@@ -69,7 +75,7 @@ function soltarNovo() {
   const n = novo.value
   novo.value = null
   if (!n) return
-  if (!n.movido) pl.adicionarNaParede(n.tipo, paredeSel.value ?? 0)
+  if (!n.movido) n.tipo === 'coluna' ? pl.adicionarColuna() : pl.adicionarNaParede(n.tipo, paredeSel.value ?? 0)
   else if (n.p) pl.soltarNovo(n.tipo, n.p)
 }
 onBeforeUnmount(() => window.removeEventListener('pointermove', moverNovo))
@@ -89,7 +95,7 @@ function digitarAngulo(i, ev) {
       <button type="button" class="pbt__botao" title="Mostrar o cômodo inteiro" @click="desenho?.enquadrar()">⤢ Centralizar</button>
       <button type="button" class="pbt__botao" :aria-pressed="painel" @click="painel = !painel">{{ painel ? 'Ocultar painel' : 'Mostrar painel' }}</button>
     </div>
-    <p class="pbt__dica" role="status">{{ pl.desenhando ? dicaDesenho : `Área do piso: ${areaM2} m². Arraste o fundo para mover o desenho e role o mouse para aproximar. Arraste os cantos para ajustar as paredes (ímã a cada 45°, Shift solta) e dê duplo clique numa parede para pôr um canto novo. Arraste pilar, porta ou janela da paleta até a parede.` }}</p>
+    <p class="pbt__dica" role="status">{{ pl.desenhando ? dicaDesenho : `Área do piso: ${areaM2} m². Arraste o fundo para mover o desenho e role o mouse para aproximar. Arraste os cantos para ajustar as paredes (ímã a cada 45°, Shift solta) e dê duplo clique numa parede para pôr um canto novo. Arraste pilar, porta ou janela da paleta até a parede, e a coluna para qualquer ponto do cômodo.` }}</p>
 
     <aside v-show="painel" class="etapa__painel pbt__painel" aria-label="Planta baixa">
       <section v-if="pl.interna" class="grupo">
@@ -132,6 +138,15 @@ function digitarAngulo(i, ev) {
           </div>
           <p class="grupo__nota">Arraste até a parede do desenho, ou clique para pôr na parede {{ LETRAS[paredeSel ?? 0] }}.</p>
           <button v-for="it in itensDaParede" :key="it.id" type="button" class="item" @click="pl.selecionar(it.tipo, it.id)"><b>{{ it.rotulo }}</b><span>{{ it.det }}</span></button>
+        </section>
+
+        <section class="grupo">
+          <h3>Colunas no meio do cômodo</h3>
+          <div class="grupo__opcoes">
+            <button type="button" class="op op--arrasta" aria-label="Coluna: arraste até o lugar no desenho ou clique para pôr no centro do cômodo" @pointerdown="pegarNovo('coluna', $event)" @keydown.enter.prevent="pl.adicionarColuna()" @keydown.space.prevent="pl.adicionarColuna()">⠿ Coluna</button>
+          </div>
+          <p class="grupo__nota">Pilar solto, do chão ao teto. Arraste até o lugar no desenho, ou clique para pôr no centro.</p>
+          <button v-for="c in pl.planta.colunas" :key="c.id" type="button" class="item" @click="pl.selecionar('coluna', c.id)"><b>Coluna {{ c.id.slice(1) }}</b><span>{{ c.formato === 'redonda' ? `Ø ${medida(c.largura)}` : `${medida(c.largura)} × ${medida(c.prof)}` }} {{ unidade }}</span></button>
         </section>
 
         <section class="grupo">

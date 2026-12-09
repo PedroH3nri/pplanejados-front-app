@@ -1,5 +1,5 @@
 // Contas do editor da planta (desenho, formas prontas, ids e itens novos). Sem Vue, sem DOM.
-import { area, paredes } from './planta.js'
+import { area, dentro, paredes } from './planta.js'
 
 export const GRADE = 50
 export const ABERTURAS = { porta: 'Porta', correr: 'Porta de correr', janela: 'Janela', vao: 'Vão livre' }
@@ -34,7 +34,7 @@ export function externo(cantos, e) {
 
 /** Id novo que ainda não existe na planta (letra do tipo + número). */
 export function novoId(planta, prefixo) {
-  const usados = new Set(['aberturas', 'pilares', 'pontos', 'detalhes', 'internas'].flatMap((k) => (planta[k] || []).map((o) => o.id)))
+  const usados = new Set(['aberturas', 'pilares', 'pontos', 'detalhes', 'internas', 'colunas'].flatMap((k) => (planta[k] || []).map((o) => o.id)))
   let n = 1
   while (usados.has(`${prefixo}${n}`)) n++
   return `${prefixo}${n}`
@@ -126,6 +126,38 @@ export function novoPilar(planta, parede) {
   return { id: novoId(planta, 'p'), parede, x: Math.max(0, Math.floor(c - largura)), largura, prof: 250 }
 }
 
+/** Coluna solta nova (300 × 300) com o centro no ponto p, na grade de 50 mm. */
+export function novaColuna(planta, p) {
+  return { id: novoId(planta, 'c'), x: Math.round(p[0] / GRADE) * GRADE, z: Math.round(p[1] / GRADE) * GRADE, formato: 'ret', largura: 300, prof: 300 }
+}
+
+/** Centro do cômodo visto de cima (média dos cantos), para a coluna posta por clique. */
+export function centroDaPlanta(planta) {
+  const cs = planta.cantos
+  return [cs.reduce((t, c) => t + c[0], 0) / cs.length, cs.reduce((t, c) => t + c[1], 0) / cs.length]
+}
+
+/**
+ * Cotas da coluna até as paredes: de cada face, em x e em z, até a primeira parede (face de dentro) na frente dela.
+ * Devolve [{ de, ate, mm }] com os pontos da linha de cota.
+ */
+export function cotasColuna(planta, c) {
+  const mx = c.largura / 2, mz = (c.formato === 'redonda' ? c.largura : c.prof) / 2, cs = planta.cantos, n = cs.length, out = []
+  const raios = [[[c.x + mx, c.z], [1, 0]], [[c.x - mx, c.z], [-1, 0]], [[c.x, c.z + mz], [0, 1]], [[c.x, c.z - mz], [0, -1]]]
+  for (const [o, d] of raios) {
+    let melhor = Infinity
+    for (let i = 0; i < n; i++) {
+      const a = cs[i], b = cs[(i + 1) % n], e = [b[0] - a[0], b[1] - a[1]]
+      const den = d[0] * e[1] - d[1] * e[0]
+      if (Math.abs(den) < 1e-9) continue
+      const t = ((a[0] - o[0]) * e[1] - (a[1] - o[1]) * e[0]) / den, k = ((a[0] - o[0]) * d[1] - (a[1] - o[1]) * d[0]) / den
+      if (t >= 0 && k >= 0 && k <= 1 && t < melhor) melhor = t
+    }
+    if (melhor < Infinity) out.push({ de: o, ate: [o[0] + d[0] * melhor, o[1] + d[1] * melhor], mm: Math.round(melhor) })
+  }
+  return out
+}
+
 /** Detalhe novo na parede (rebaixo e revestimento ocupam a parede toda). */
 export function novoDetalhe(planta, parede, tipo, peDireito) {
   const c = Math.floor(paredes(planta.cantos)[parede].comprimento), cheio = tipo === 'rebaixo' || tipo === 'revestimento'
@@ -142,7 +174,7 @@ export function semItensSoltos(planta) {
   const ps = paredes(planta.cantos)
   const cabe = (o) => ps[o.parede] && o.x + (o.largura || 0) <= ps[o.parede].comprimento + 1
   const alturas = Object.fromEntries(Object.entries(planta.alturas || {}).filter(([k]) => Number(k) < ps.length))
-  return { ...planta, alturas, aberturas: planta.aberturas.filter(cabe), pilares: planta.pilares.filter(cabe), pontos: planta.pontos.filter(cabe), detalhes: planta.detalhes.filter(cabe) }
+  return { ...planta, alturas, aberturas: planta.aberturas.filter(cabe), pilares: planta.pilares.filter(cabe), pontos: planta.pontos.filter(cabe), detalhes: planta.detalhes.filter(cabe), colunas: (planta.colunas || []).filter((c) => dentro(planta, c.x, c.z)) }
 }
 
 const NA_PAREDE = ['aberturas', 'pilares', 'pontos', 'detalhes']
