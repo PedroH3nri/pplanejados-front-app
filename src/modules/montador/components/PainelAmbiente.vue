@@ -75,7 +75,7 @@ function editar() {
       </BotaoMontador>
     </header>
     <div class="m-lateral__corpo amb__corpo">
-      <PainelGerado />
+      <PainelGerado v-if="!ambientes.chat.aberto" />
       <EsteAmbiente />
 
       <div v-if="store.antesDoExemplo && !ambientes.gerado" class="amb__faixa">

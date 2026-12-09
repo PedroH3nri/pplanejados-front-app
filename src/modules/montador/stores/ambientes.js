@@ -14,7 +14,7 @@ const soEstilo = (e) => Object.fromEntries(CAMPOS_ESTILO.filter((k) => e[k] !== 
 const melhor = (a, b) => !a || (b.projeto && (!a.projeto || b.avisos.length < a.avisos.length)) ? b : a
 
 export const useAmbientesStore = defineStore('montador-ambientes', {
-  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0 } }),
+  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0 }, chat: { aberto: false, mensagens: [] } }),
   getters: {
     /** Estilo escolhido no ambiente (ou o primeiro). */
     estilo() {
