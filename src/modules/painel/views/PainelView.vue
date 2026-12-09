@@ -27,7 +27,7 @@ const funil = computed(() => (c.value ? etapasDoFunil(c.value.funil) : []))
 const origens = computed(() => (c.value ? barrasDeOrigem(c.value.origens) : []))
 const proximas = computed(() => (f.value ? semanas(f.value.semanas) : []))
 const mes = computed(() => (painel.value ? nomeDoMes(painel.value.hoje) : ''))
-const temRelatorios = router.hasRoute('relatorios')
+const temRelatorios = router.hasRoute('relatorios') && sessao.pode('ver_relatorios')
 
 async function carregar() {
   estado.value = 'carregando'
