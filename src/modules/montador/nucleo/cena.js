@@ -338,8 +338,13 @@ export function criarCena(canvas) {
   }
 
   /** Foto da vista atual em JPEG (fundo do tema, no máximo 1200 px de largura) para o orçamento. */
-  function foto() {
+  function foto({ semParedes = false, movel = null } = {}) {
+    const antes = paredesGrupo.visible, escondidas = movel ? [...pecasGrupo.children.filter((m) => m.visible && m.userData.movel !== movel), ...luzesGrupo.children.filter((m) => m.visible)] : []
+    if (semParedes) paredesGrupo.visible = false
+    for (const m of escondidas) m.visible = false
     renderer.render(cena, camera)
+    paredesGrupo.visible = antes
+    for (const m of escondidas) m.visible = true
     const origem = renderer.domElement, k = Math.min(1, 1200 / origem.width)
     const tela = document.createElement('canvas')
     tela.width = Math.round(origem.width * k)
@@ -348,6 +353,7 @@ export function criarCena(canvas) {
     ctx.fillStyle = token('--color-bg')
     ctx.fillRect(0, 0, tela.width, tela.height)
     ctx.drawImage(origem, 0, 0, tela.width, tela.height)
+    if (semParedes || movel) renderer.render(cena, camera)
     return tela.toDataURL('image/jpeg', 0.85)
   }
 
