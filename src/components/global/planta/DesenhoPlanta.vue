@@ -3,7 +3,7 @@
 // pilares, pontos, medidas e, na proposta, os móveis. Também recebe os cliques do desenho livre.
 import { computed, ref } from 'vue'
 import { medida, unidade } from '@/services/medidas'
-import { LETRAS, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
+import { LETRAS, anguloEditavel, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
 import { COR_PONTO, PONTOS, externo } from '@/modules/montador/nucleo/desenhoPlanta.js'
 
 const props = defineProps({
@@ -15,15 +15,20 @@ const props = defineProps({
   verPontos: { type: Boolean, default: true },
   moveis: { type: Array, default: () => [] },
   interativo: { type: Boolean, default: true },
+  arrastavel: { type: Boolean, default: false },
+  fantasma: { type: Object, default: null },
 })
-const emit = defineEmits(['parede', 'item', 'clique'])
+const emit = defineEmits(['parede', 'item', 'clique', 'inicio-arraste', 'arraste-angulo', 'arraste-item'])
+const arraste = ref(null)
 const svg = ref(null)
 const mouse = ref(null)
 
 const t = computed(() => props.planta.espessura || 150)
 const ps = computed(() => paredes(props.planta.cantos))
 const ext = computed(() => externo(props.planta.cantos, t.value))
+const vbParado = ref(null)
 const vb = computed(() => {
+  if (vbParado.value) return vbParado.value
   if (props.desenhando) {
     const pts = [[0, 0], [6000, 4500], ...props.rascunho]
     const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
@@ -91,6 +96,55 @@ const pontos = computed(() => (props.verPontos ? props.planta.pontos.filter((q) 
   return { id: q.id, x: c[0], y: c[1], cor: `var(${COR_PONTO[q.tipo]})`, sigla: PONTOS[q.tipo].sigla }
 }))
 
+const alcas = computed(() => (props.arrastavel && !props.desenhando ? ps.value.filter((w) => anguloEditavel(ps.value.length, w.i)).map((w) => ({ i: w.i, x: w.b[0], y: w.b[1], ativa: arraste.value?.tipo === 'angulo' && arraste.value.i === w.i })) : []))
+const anguloAtivo = computed(() => {
+  const a = arraste.value
+  if (a?.tipo !== 'angulo' || !a.movido) return null
+  const c = props.planta.cantos[a.i]
+  return { x: c[0], y: c[1] - fs.value * 1.6, txt: `${(Math.round(anguloInterno(props.planta.cantos, a.i) * 10) / 10).toLocaleString('pt-BR')}°` }
+})
+const fantasmaD = computed(() => {
+  const f = props.fantasma, w = f && ps.value[f.parede]
+  if (!w) return null
+  const p0 = somar(w.a, w.u, f.x), p1 = somar(w.a, w.u, f.x + f.largura)
+  const fundo = f.tipo === 'pilar' ? [-f.prof, 0] : [0, t.value]
+  return pts([somar(p0, w.n, fundo[0]), somar(p1, w.n, fundo[0]), somar(p1, w.n, fundo[1]), somar(p0, w.n, fundo[1])])
+})
+
+/** Começa a arrastar a alça de um canto ou um item da parede (clique sem mover continua sendo seleção). */
+function apertar(ev, alvo) {
+  if (!props.arrastavel || props.desenhando || ev.button !== 0) return
+  ev.stopPropagation()
+  arraste.value = { ...alvo, x0: ev.clientX, y0: ev.clientY, movido: false }
+  vbParado.value = vb.value
+  svg.value?.setPointerCapture?.(ev.pointerId)
+}
+
+/** Move o que está sendo arrastado (precisa andar 4 px para contar como arraste). */
+function arrastar(ev) {
+  const a = arraste.value
+  if (!a) return
+  if (!a.movido) {
+    if (Math.hypot(ev.clientX - a.x0, ev.clientY - a.y0) < 4) return
+    a.movido = true
+    emit('inicio-arraste')
+  }
+  const p = noDesenho(ev)
+  if (!p) return
+  if (a.tipo === 'angulo') emit('arraste-angulo', a.i, p, !ev.shiftKey)
+  else emit('arraste-item', a.tipo, a.id, p)
+}
+
+/** Solta: sem arraste, vale como clique de seleção. */
+function soltar(ev) {
+  const a = arraste.value
+  arraste.value = null
+  vbParado.value = null
+  svg.value?.releasePointerCapture?.(ev.pointerId)
+  if (a && !a.movido && a.tipo !== 'angulo') emit('item', a.tipo, a.id)
+  if (a?.movido) ev.stopPropagation()
+}
+
 const moveisDesenho = computed(() => props.moveis.map((m, i) => ({ ...m, i, cx: (m.x0 + m.x1) / 2, cy: (m.z0 + m.z1) / 2, cabe: Math.min(m.x1 - m.x0, m.z1 - m.z0) > fs.value * 1.6 })))
 
 const rascunhoD = computed(() => {
@@ -124,6 +178,8 @@ function mover(ev) {
   mouse.value = Math.abs(g[0] - q[0]) > Math.abs(g[1] - q[1]) ? `${g[0]} ${q[1]}` : `${q[0]} ${g[1]}`
 }
 
+defineExpose({ noDesenho })
+
 /** Escolhe parede ou item, sem chegar ao fundo. */
 const pegar = (fn) => (ev) => {
   if (!props.interativo || props.desenhando) return
@@ -133,7 +189,7 @@ const pegar = (fn) => (ev) => {
 </script>
 
 <template>
-  <svg ref="svg" class="pl" :class="{ 'pl--desenho': desenhando }" :viewBox="vb.join(' ')" role="img" aria-label="Planta baixa do cômodo" @click="clicar" @mousemove="mover" @mouseleave="mouse = null">
+  <svg ref="svg" class="pl" :class="{ 'pl--desenho': desenhando }" :viewBox="vb.join(' ')" role="img" aria-label="Planta baixa do cômodo" @click="clicar" @mousemove="mover" @mouseleave="mouse = null" @pointermove="arrastar" @pointerup="soltar" @pointercancel="soltar">
     <defs>
       <pattern id="pl-grade" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0 L0 0 0 500" class="pl__grade" /></pattern>
     </defs>
@@ -145,11 +201,12 @@ const pegar = (fn) => (ev) => {
         <text v-if="m.cabe" :x="m.cx" :y="m.cy" :font-size="fs * 0.8" text-anchor="middle" dominant-baseline="middle">{{ m.nome }}</text>
       </g>
       <polygon v-for="w in corpoParedes" :key="`w${w.i}`" :points="w.pontos" class="pl__parede" :class="{ 'pl__parede--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('parede', w.i))($event)" />
-      <g v-for="o in aberturas" :key="o.id" :class="{ 'pl__clica': interativo }" @click="pegar(() => emit('item', 'abertura', o.id))($event)">
+      <g v-for="o in aberturas" :key="o.id" :class="{ 'pl__clica': interativo, 'pl__arrasta': arrastavel }" @pointerdown="apertar($event, { tipo: 'abertura', id: o.id })" @click="arrastavel || pegar(() => emit('item', 'abertura', o.id))($event)">
         <polygon :points="o.pontos" class="pl__vao" :class="{ 'pl__vao--on': o.on }" />
         <path v-if="o.d" :d="o.d" class="pl__traco" />
       </g>
-      <polygon v-for="p in pilares" :key="p.id" :points="p.pontos" class="pl__pilar" :class="{ 'pl__pilar--on': p.on, 'pl__clica': interativo }" @click="pegar(() => emit('item', 'pilar', p.id))($event)" />
+      <polygon v-for="p in pilares" :key="p.id" :points="p.pontos" class="pl__pilar" :class="{ 'pl__pilar--on': p.on, 'pl__clica': interativo, 'pl__arrasta': arrastavel }" @pointerdown="apertar($event, { tipo: 'pilar', id: p.id })" @click="arrastavel || pegar(() => emit('item', 'pilar', p.id))($event)" />
+      <polygon v-if="fantasmaD" :points="fantasmaD" class="pl__fantasma" />
       <g v-for="q in pontos" :key="q.id" class="pl__ponto">
         <circle :cx="q.x" :cy="q.y" :r="fs * 0.55" :fill="q.cor" />
         <text :x="q.x" :y="q.y" :font-size="fs * 0.5" text-anchor="middle" dominant-baseline="central">{{ q.sigla }}</text>
@@ -162,6 +219,12 @@ const pegar = (fn) => (ev) => {
         </g>
         <text v-for="(a, i) in angulos" :key="`a${i}`" :x="a.x" :y="a.y" :font-size="fs * 0.85" class="pl__angulo" text-anchor="middle" dominant-baseline="middle">{{ a.txt }}</text>
       </template>
+      <g v-for="h in alcas" :key="`h${h.i}`" class="pl__alca" :class="{ 'pl__alca--ativa': h.ativa }" @pointerdown="apertar($event, { tipo: 'angulo', i: h.i })" @click.stop>
+        <title>Arraste para mudar o ângulo do canto {{ LETRAS[(h.i - 1 + ps.length) % ps.length] }}/{{ LETRAS[h.i] }} (Shift: sem ímã)</title>
+        <circle :cx="h.x" :cy="h.y" :r="fs * 0.9" class="pl__alca-area" />
+        <circle :cx="h.x" :cy="h.y" :r="fs * 0.45" class="pl__alca-ponto" />
+      </g>
+      <text v-if="anguloAtivo" :x="anguloAtivo.x" :y="anguloAtivo.y" :font-size="fs * 1.1" class="pl__angulo-ativo" text-anchor="middle">{{ anguloAtivo.txt }}</text>
     </template>
     <template v-else>
       <path v-if="rascunhoD" :d="rascunhoD" class="pl__rascunho" />
@@ -193,10 +256,20 @@ const pegar = (fn) => (ev) => {
 .pl__angulo { fill: var(--alerta); font-weight: 600; }
 .pl__movel rect { fill: var(--montador-selecao); fill-opacity: 0.45; stroke: var(--destaque); stroke-width: 14; }
 .pl__movel text { fill: var(--texto); font-weight: 600; }
+.pl__arrasta { cursor: grab; touch-action: none; }
+.pl__arrasta:active { cursor: grabbing; }
+.pl__fantasma { fill: var(--destaque-suave-forte); stroke: var(--destaque); stroke-width: 12; stroke-dasharray: 40 24; pointer-events: none; }
+.pl__alca { cursor: grab; touch-action: none; }
+.pl__alca-area { fill: var(--destaque); fill-opacity: 0; transition: fill-opacity var(--tempo) ease; }
+.pl__alca-ponto { fill: var(--cartao); stroke: var(--destaque); stroke-width: 14; transition: fill var(--tempo) ease; }
+.pl__alca:hover .pl__alca-area, .pl__alca--ativa .pl__alca-area { fill-opacity: 0.2; }
+.pl__alca:hover .pl__alca-ponto, .pl__alca--ativa .pl__alca-ponto { fill: var(--destaque); }
+.pl__alca--ativa { cursor: grabbing; }
+.pl__angulo-ativo { fill: var(--destaque); font-weight: 700; paint-order: stroke; stroke: var(--cartao); stroke-width: 30; }
 .pl__rascunho { fill: none; stroke: var(--destaque); stroke-width: 30; stroke-linejoin: round; }
 .pl__canto { fill: var(--destaque); }
 .pl__canto--inicio { fill: var(--ok); }
 @media (prefers-reduced-motion: reduce) {
-  .pl__parede, .pl__vao, .pl__pilar { transition: none; }
+  .pl__parede, .pl__vao, .pl__pilar, .pl__alca-area, .pl__alca-ponto { transition: none; }
 }
 </style>
