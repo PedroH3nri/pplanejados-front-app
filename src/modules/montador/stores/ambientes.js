@@ -2,8 +2,8 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { useProjetoStore } from './projeto.js'
-import { ESTILOS_PADRAO, gerarAmbiente, montarPlano, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
-import { abrirAmbiente, ambienteCopiado, atualizarAmbiente, copiarAmbiente, gerarComIa, listarEstilos, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
+import { ESTILOS_PADRAO, gerarAmbiente, montarMoveisIa, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
+import { abrirAmbiente, ambienteCopiado, arranjoIa, atualizarAmbiente, copiarAmbiente, listarEstilos, montarMovelIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
 
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 const CAMPOS_ESTILO = ['id', 'nome', 'descricao', 'frente', 'interno', 'tampo', 'puxador', 'base', 'personalidade', 'metalon']
@@ -11,10 +11,20 @@ const CORRECOES = 2
 /** Texto que a API aceita: sem < > nem caracteres de controle, no tamanho máximo. */
 const limpo = (t, max) => String(t || '').replace(/[<>\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, max)
 const soEstilo = (e) => Object.fromEntries(CAMPOS_ESTILO.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]))
-const melhor = (a, b) => !a || (b.projeto && (!a.projeto || b.avisos.length < a.avisos.length)) ? b : a
+const PRIORIDADES = ['guardar', 'circulacao', 'visual', 'custo']
+const AVISOS_POR_MOVEL = 3
+/** Respostas das perguntas como o back aceita (textos limpos, prioridade conhecida). */
+export function limparRespostas(r = {}) {
+  return {
+    precisa: [...new Set((r.precisa || []).map((t) => limpo(t, 60)).filter(Boolean))].slice(0, 20),
+    precisa_outros: limpo(r.precisa_outros, 300),
+    prioridade: PRIORIDADES.includes(r.prioridade) ? r.prioridade : 'guardar',
+    preferencias: limpo(r.preferencias, 500),
+  }
+}
 
 export const useAmbientesStore = defineStore('montador-ambientes', {
-  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0 }, chat: { aberto: false, mensagens: [] } }),
+  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0, moveis: [] }, chat: { aberto: false, mensagens: [] } }),
   getters: {
     /** Estilo escolhido no ambiente (ou o primeiro). */
     estilo() {
@@ -54,45 +64,90 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.gerado = { ...r, ...extra }
     },
     /**
-     * Gera com a IA: ela devolve o plano, o gerador monta e confere; o que não coube volta
-     * para a IA até 2 vezes. Falhou ou acabou o limite: cai no gerador por regras.
+     * Gera com a IA em duas etapas: o arranjo (que móveis e onde) e cada móvel montado elemento por
+     * elemento, em paralelo. O que a conferência recusa volta para a IA até 2 vezes. Falhou tudo ou
+     * acabou o limite: cai no gerador por regras.
      */
-    async gerarIa(pedido = '', ajuste = '') {
+    async gerarIa(respostas, ajuste = '') {
       const p = useProjetoStore(), amb = p.ambiente
       if (!amb.tipo) return p.avisar('Escolha o tipo do cômodo antes de gerar.')
       const rodada = ++this.ia.rodada
+      const resp = limparRespostas(respostas)
+      p.atualizarAmbiente({ respostasIa: resp })
       const planta = p.plantaDoAmbiente(), ambiente = p.projeto.amb || amb
-      const base = { planta: resumoParaIa({ planta, amb: ambiente }), tipo: amb.tipo, estilo: soEstilo(this.estilo), pedido: limpo(pedido, 500), ajuste: limpo(ajuste, 500) }
-      let anterior = ajuste ? this.gerado?.planoIa || null : null, avisos = [], achado = null
+      const d = p.destino, origem = d?.orcamentoId && d?.comodoId ? { orcamento_id: d.orcamentoId, comodo_id: d.comodoId } : null
+      const base = { planta: resumoParaIa({ planta, amb: ambiente }), tipo: amb.tipo, estilo: soEstilo(this.estilo), respostas: resp, ...(origem ? { origem } : {}) }
+      this.ia.moveis = []
+      let achado = null
       try {
-        for (let vez = 0; vez <= CORRECOES; vez++) {
-          this.ia.etapa = vez ? 'Corrigindo o que não coube' : 'Pensando o arranjo'
-          const r = await gerarComIa({ ...base, plano_anterior: anterior, avisos })
-          if (rodada !== this.ia.rodada) return
-          this.ia.restantes = r.restantes_hoje
-          this.ia.etapa = 'Montando e conferindo'
-          const montado = montarPlano({ planta, amb: ambiente, estilo: this.estilo, plano: r.plano })
-          const tentativa = { ...montado, avisos: [...r.descartadas, ...montado.avisos], planoIa: r.plano, resumoIa: r.plano.resumo }
-          achado = melhor(achado, tentativa)
-          if (!tentativa.avisos.length || r.restantes_hoje <= 0) break
-          anterior = r.plano
-          avisos = tentativa.avisos.slice(0, 20).map((a) => limpo(a, 200))
-        }
+        const r = await this.pedirArranjo(base, ajuste, rodada)
+        if (!r) return
+        this.ia.etapa = 'Montando os móveis'
+        this.ia.moveis = r.arranjo.moveis.map((m) => ({ nome: m.nome, estado: 'montando', elementos: 0 }))
+        const montados = await Promise.all(r.arranjo.moveis.map((_, i) => this.montarMovel(r.geracao_id, i, base, rodada)))
+        if (rodada !== this.ia.rodada) return
+        this.ia.etapa = 'Conferindo no cômodo'
+        const montado = montarMoveisIa({ planta, amb: ambiente, estilo: this.estilo, arranjo: r.arranjo, moveis: montados.map((m) => m.elementos) })
+        const avisos = [...r.descartados, ...montados.flatMap((m) => m.avisos), ...montado.avisos]
+        achado = { ...montado, avisos, arranjoIa: r.arranjo, resumoIa: r.arranjo.resumo }
       } catch (e) {
         if (rodada !== this.ia.rodada) return
         if (e.status === 429) this.ia.restantes = 0
-        if (!achado?.projeto) return this.cairNasRegras(e.status === 429 ? e.message : 'A IA não conseguiu desta vez.')
+        return this.cairNasRegras(e.status === 429 ? e.message : 'A IA não conseguiu desta vez.')
       } finally {
         if (rodada === this.ia.rodada) this.ia.etapa = ''
       }
-      if (!achado?.projeto) return this.cairNasRegras('O plano da IA não coube neste cômodo.')
-      this.aplicar(achado, { origem: 'ia', variante: 0, opcoes: 1, pedido: base.pedido })
-      p.avisar(`${NOME_TIPO[amb.tipo]} gerado com IA no estilo ${this.estilo.nome}. Use “Usar este”, “Pedir ajuste” ou “Desfazer”.`)
+      if (!achado?.projeto) return this.cairNasRegras('Os móveis da IA não couberam neste cômodo.')
+      this.aplicar(achado, { origem: 'ia', variante: 0, opcoes: 1, respostas: resp })
+      p.avisar(`${NOME_TIPO[amb.tipo]} gerado com IA no estilo ${this.estilo.nome}. Use “Usar este”, peça um ajuste no chat ou “Desfazer”.`)
+    },
+    /** Pede o arranjo; se a conferência descartou móveis, pede uma correção (sem gastar o limite). */
+    async pedirArranjo(base, ajuste, rodada) {
+      this.ia.etapa = 'Pensando o arranjo'
+      const anterior = ajuste ? this.gerado?.arranjoIa || null : null
+      let r = await arranjoIa({ ...base, ajuste: limpo(ajuste, 500), anterior })
+      if (rodada !== this.ia.rodada) return null
+      this.ia.restantes = r.restantes_hoje
+      if (!r.descartados.length) return r
+      this.ia.etapa = 'Corrigindo o arranjo'
+      try {
+        const avisos = r.descartados.slice(0, 20).map((a) => limpo(a, 200))
+        const c = await arranjoIa({ ...base, corrige: r.geracao_id, anterior: r.arranjo, avisos })
+        r = c
+      } catch {
+        // a correção falhou: o back guardou o primeiro arranjo, que segue valendo
+      }
+      return rodada === this.ia.rodada ? r : null
+    },
+    /** Monta um móvel; o que a conferência recusa volta para a IA até 2 vezes. */
+    async montarMovel(geracaoId, i, base, rodada) {
+      const estado = this.ia.moveis[i]
+      let anterior = null, avisos = [], ultimo = null
+      for (let vez = 0; vez <= CORRECOES; vez++) {
+        try {
+          const r = await montarMovelIa(geracaoId, i, { ...base, anterior, avisos })
+          if (rodada !== this.ia.rodada) return { elementos: [], avisos: [] }
+          if (!ultimo || r.elementos.length >= ultimo.elementos.length) ultimo = r
+          if (!r.problemas.length) break
+          estado.estado = 'corrigindo'
+          anterior = r.composicao
+          avisos = r.problemas.slice(0, 20).map((a) => limpo(a, 200))
+        } catch (e) {
+          if (e.status === 429 || ultimo) break
+          estado.estado = 'falhou'
+          return { elementos: [], avisos: [] }
+        }
+      }
+      estado.estado = ultimo?.elementos.length ? 'pronto' : 'falhou'
+      estado.elementos = ultimo?.elementos.length || 0
+      const sobras = (ultimo?.problemas || []).slice(0, AVISOS_POR_MOVEL).map((t) => `${estado.nome}: ${t} Ficou de fora.`)
+      return { elementos: ultimo?.elementos || [], avisos: sobras }
     },
     /** Para de esperar a IA (a geração em andamento é ignorada quando chegar). */
     cancelarIa() {
       this.ia.rodada++
       this.ia.etapa = ''
+      this.ia.moveis = []
     },
     /** Gera pelo gerador de regras e marca que a IA não conseguiu. */
     cairNasRegras(motivo) {

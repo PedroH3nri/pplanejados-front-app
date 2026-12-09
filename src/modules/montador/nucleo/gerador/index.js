@@ -351,67 +351,54 @@ function montar(pl, est, tipo, variante) {
 }
 
 
-/** Closet aberto numa parede só (para o plano da IA). */
-function receitaClosetUm(m) {
-  const req = { prof: 550, passagem: PASSAGEM_ARMARIO, alto: true, minimo: 600 }
-  const c = escolher(m, req)
-  if (!c) return
-  colocar(m, 'Closet', c.p, c.trecho[0], P.closet(m.estilo, c.livre, c.p.livres.altura_livre), req)
+/** Perguntas antes de gerar com IA: o que o cômodo pode ter, pelo tipo. */
+export const OPCOES_PRECISA = {
+  cozinha: ['Balcão com pia', 'Aéreos', 'Torre quente (forno e micro)', 'Geladeira embutida', 'Ilha ou península', 'Despensa', 'Adega', 'Cantinho do café'],
+  area_gourmet: ['Balcão com pia', 'Churrasqueira', 'Aéreos', 'Adega', 'Bancada para refeições', 'Cantinho do café'],
+  quarto_casal: ['Guarda-roupa', 'Cabeceira', 'Criados-mudos', 'Painel de TV', 'Penteadeira', 'Escrivaninha', 'Sapateira', 'Closet aberto'],
+  quarto_solteiro: ['Guarda-roupa', 'Cama com cabeceira', 'Escrivaninha', 'Estante', 'Painel de TV', 'Nichos'],
+  quarto_infantil: ['Guarda-roupa', 'Cama', 'Escrivaninha', 'Baús para brinquedos', 'Estante baixa', 'Nichos'],
+  sala: ['Painel de TV', 'Rack', 'Estante', 'Aparador', 'Bar ou adega', 'Nichos com LED'],
+  home_office: ['Escrivaninha', 'Estante', 'Armário com portas', 'Gaveteiro', 'Painel organizador', 'Nichos'],
+  closet: ['Cabideiro longo', 'Cabideiro curto', 'Gavetas', 'Sapateira', 'Prateleiras', 'Penteadeira', 'Maleiro'],
+  banheiro: ['Gabinete com cuba', 'Espelheira', 'Armário alto', 'Nichos', 'Prateleira de toalhas'],
+  lavanderia: ['Balcão do tanque', 'Aéreos', 'Armário de vassouras', 'Espaço da máquina', 'Cabideiro'],
 }
 
-/** Peças que o plano da IA pode pedir, cada uma com a receita que a monta. */
-export const PECAS_IA = {
-  guarda_roupa: ['Guarda-roupa', (m) => receitaGuardaRoupa(m, Infinity, false)],
-  cama_casal: ['Cama de casal', (m) => receitaCamaCasal(m)],
-  cama_solteiro: ['Cama de solteiro', (m) => receitaCamaSolteiro(m)],
-  escrivaninha: ['Escrivaninha', (m) => receitaEscrivaninha(m, Infinity)],
-  parede_tv: ['Parede da TV', (m) => receitaSala(m)],
-  estante: ['Estante', (m) => receitaEstante(m, m.estilo.personalidade === 'vidro')],
-  cozinha: ['Cozinha', (m) => receitaCozinha(m)],
-  closet: ['Closet', (m) => receitaClosetUm(m)],
-  gabinete: ['Gabinete', (m) => RECEITAS.banheiro(m)],
-  lavanderia: ['Lavanderia', (m) => RECEITAS.lavanderia(m)],
-  estante_metalon: ['Estante de metalon', (m) => receitaMetalon(m)],
-}
+/** Prioridade do cômodo, como o back espera. */
+export const PRIORIDADES_IA = [['guardar', 'Guardar o máximo'], ['circulacao', 'Circulação livre'], ['visual', 'Visual marcante'], ['custo', 'Custo enxuto']]
 
-const PERSONALIDADE_DA_OPCAO = [['vidro', 'vidro'], ['ripada', 'ripado'], ['nichos', 'nicho'], ['palhinha', 'palhinha']]
-
-/** Estilo com o ponto de personalidade que a peça do plano pediu. */
-function estiloDaPeca(est, opcoes = {}) {
-  const ligada = PERSONALIDADE_DA_OPCAO.find(([k]) => opcoes[k] === true)
-  if (ligada) return { ...est, personalidade: ligada[1] }
-  const desligou = PERSONALIDADE_DA_OPCAO.some(([k, v]) => opcoes[k] === false && est.personalidade === v)
-  return desligou ? { ...est, personalidade: 'nenhuma' } : est
-}
+const PAPEL_DA_COR = { frente: 'frente', contraste: 'preto' }
+const cruza = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 2
+const cruzaPlanta = (a, b) => cruza([a.x0, a.x1], [b.x0, b.x1]) && cruza([a.z0, a.z1], [b.z0, b.z1])
 
 /**
- * Monta o ambiente a partir do plano da IA: cada peça na parede e no trecho pedidos, com as
- * medidas e folgas das receitas. Devolve o mesmo formato de gerarAmbiente; o que não coube vira aviso.
+ * Monta no cômodo os móveis que a IA compôs elemento por elemento: cada móvel vai para a parede e o
+ * início do arranjo, sobe pela altura do chão e ganha as texturas do estilo. Móvel que a IA não
+ * conseguiu montar vai pelo gerador de regras no mesmo volume; o que bate em outro no canto fica de
+ * fora com aviso. Devolve o mesmo formato de gerarAmbiente.
  */
-export function montarPlano({ planta, amb, estilo, plano }) {
+export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
   const est = { ...ESTILOS_PADRAO[0], ...estilo }
-  const m = novaMontagem(pl, est, 0)
-  for (const peca of plano.pecas || []) {
-    const def = PECAS_IA[peca.peca]
-    if (!def) {
-      m.avisos.push(`Peça desconhecida no plano: ${peca.peca}.`)
-      continue
-    }
-    const antes = m.motivos.length, moveis = m.moveis.length, avisos = m.avisos.length
-    m.forcar = { nome: def[0], parede: peca.parede, inicio: peca.inicio_mm, largura: peca.largura_mm }
-    m.correr = peca.opcoes?.correr
-    m.estilo = estiloDaPeca(est, peca.opcoes)
-    m.recusado = false
-    def[1](m)
-    if (m.recusado) m.avisos.splice(avisos + 1)
-    m.forcar = null
-    m.correr = undefined
-    m.estilo = est
-    if (m.moveis.length > moveis && m.avisos.length === avisos) m.motivos.splice(antes, m.motivos.length - antes, `${def[0]} na parede ${peca.parede}: ${peca.porque}`)
-  }
-  if (m.moveis.length) m.motivos.push(`Estilo ${est.nome}: frentes ${nomeTextura(est.frente)}, interno ${nomeTextura(est.interno)}, puxador ${nomePuxador(est.puxador)}.`)
-  return { projeto: m.moveis.length ? fechar(m.moveis, est) : null, motivos: m.motivos, avisos: m.avisos, opcoes: 1, resumo: plano.resumo || '' }
+  const ps = paredesDoComodo(pl)
+  const postos = [], motivos = [], avisos = []
+  arranjo.moveis.forEach((mv, i) => {
+    const p = ps.find((x) => x.letra === mv.parede)
+    if (!p?.esquadro) return avisos.push(`${mv.nome}: a parede ${mv.parede} não serve para móvel.`)
+    const porRegras = !moveis[i]?.length
+    const els = porRegras ? P.movelPorRegras(est, mv) : moveis[i]
+    if (porRegras) avisos.push(`${mv.nome}: a IA não conseguiu montar este móvel; montei pelo gerador por regras no mesmo lugar.`)
+    const chao = mv.altura_do_chao_mm || 0, faixa = [chao, chao + mv.altura_mm]
+    const locais = els.map(({ cor, id, movel, ...el }) => ({ ...el, y: (el.y || 0) + chao, ...(PAPEL_DA_COR[cor] ? { papel: PAPEL_DA_COR[cor] } : {}) }))
+    const r = levarAoMundo(p, mv.inicio_mm, locais)
+    const bate = postos.find((o) => cruzaPlanta(o.ocupa, r.ocupa) && cruza(o.faixa, faixa))
+    if (bate) return avisos.push(`${mv.nome}: bate em ${bate.nome} no canto e ficou de fora.`)
+    postos.push({ nome: mv.nome, elementos: r.elementos, ocupa: r.ocupa, faixa })
+    motivos.push(`${mv.nome} na parede ${mv.parede}${porRegras ? ' (pelas regras)' : ''}: ${mv.porque || mv.intencao}`)
+  })
+  if (postos.length) motivos.push(`Estilo ${est.nome}: frentes ${nomeTextura(est.frente)}, interno ${nomeTextura(est.interno)}, puxador ${nomePuxador(est.puxador)}.`)
+  return { projeto: postos.length ? fechar(postos, est) : null, motivos, avisos, opcoes: 1, resumo: arranjo.resumo || '' }
 }
 
 /** O que a IA precisa saber da planta: cada parede com comprimento, aberturas, pontos e trechos livres. */

@@ -17,8 +17,10 @@ export const apagarAmbiente = (id) => api.delete(`${BASE}/${id}`)
 
 /** Se a IA está configurada e quantas gerações restam hoje. */
 export const situacaoIa = () => api.get(`${BASE}/gerar-ia`)
-/** Plano do ambiente feito pela IA (planta resumida, tipo, estilo, pedido e o retorno anterior). */
-export const gerarComIa = (dados) => api.post(`${BASE}/gerar-ia`, dados)
+/** Arranjo do cômodo pela IA (planta resumida, tipo, estilo, respostas, origem e correção). */
+export const arranjoIa = (dados) => api.post(`${BASE}/gerar-ia/arranjo`, dados)
+/** Um móvel do arranjo montado pela IA elemento por elemento (com a tentativa anterior e avisos). */
+export const montarMovelIa = (geracaoId, indice, dados) => api.post(`${BASE}/gerar-ia/${encodeURIComponent(geracaoId)}/moveis/${encodeURIComponent(indice)}`, dados)
 
 /** Guarda o ambiente copiado (só id e nome) para colar no cômodo de outro orçamento. */
 export function copiarAmbiente({ id, nome }) {

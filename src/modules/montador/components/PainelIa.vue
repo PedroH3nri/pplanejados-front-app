@@ -1,10 +1,13 @@
 <script setup>
-// Submenu "Gerar com IA" em forma de chat: o usuário pede, a IA responde com o que fez e o porquê, e o usuário pede ajustes.
+// Submenu "Gerar com IA" em forma de chat: o usuário responde as perguntas do cômodo, a IA monta cada
+// móvel peça por peça e responde com o que fez e o porquê; depois o usuário pede ajustes.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useProjetoStore } from '../stores/projeto.js'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import BotaoMontador from './BotaoMontador.vue'
+import PerguntasIa from './PerguntasIa.vue'
+import { PRIORIDADES_IA } from '../nucleo/gerador/index.js'
 
 const props = defineProps({
   tipo: { type: String, default: '' },
@@ -16,16 +19,16 @@ const emit = defineEmits(['fechar'])
 
 const store = useProjetoStore()
 const ambientes = useAmbientesStore()
-const SUGESTOES = ['cantinho do café', 'mais gavetas', 'sem porta de vidro', 'espaço para TV', 'nicho com LED', 'tudo até o teto']
-const ETAPAS = ['Pensando o arranjo', 'Montando e conferindo', 'Corrigindo o que não coube']
+const ESTADOS = { montando: 'montando', corrigindo: 'corrigindo', pronto: 'conferido', falhou: 'vai pelas regras' }
+const NOME_PRIORIDADE = Object.fromEntries(PRIORIDADES_IA)
 const texto = ref('')
 const campo = ref(null)
 const lista = ref(null)
 const mensagens = computed(() => ambientes.chat.mensagens)
 const pensando = computed(() => !!ambientes.ia.etapa)
-const etapaAtual = computed(() => ETAPAS.indexOf(ambientes.ia.etapa))
+const refazer = ref(false)
 // Depois que a IA gerou, as próximas mensagens viram ajuste do mesmo pedido.
-const emAjuste = computed(() => ambientes.gerado?.origem === 'ia')
+const emAjuste = computed(() => ambientes.gerado?.origem === 'ia' && !refazer.value)
 const limite = 500
 const resta = computed(() => limite - texto.value.length)
 const ultimaIa = computed(() => [...mensagens.value].reverse().find((m) => m.de === 'ia'))
@@ -37,13 +40,6 @@ function rolar() {
   })
 }
 
-/** Junta a sugestão ao texto, separada por vírgula. */
-function sugerir(txt) {
-  const atual = texto.value.replace(/[.,\s]+$/, '')
-  texto.value = (atual ? `${atual}, ${txt}` : txt).slice(0, limite)
-  campo.value?.focus()
-}
-
 /** Resposta da IA a partir do ambiente gerado (ou do motivo de ter caído nas regras). */
 function resposta(g) {
   if (!g) return { de: 'ia', erro: true, texto: 'Não consegui gerar desta vez. Tente de novo ou use “Gerar ambiente”.' }
@@ -51,21 +47,42 @@ function resposta(g) {
   return { de: 'ia', texto: g.resumoIa || 'Pronto, o ambiente está no 3D.', motivos: g.motivos, avisos: g.avisos }
 }
 
-/** Envia o pedido (ou o ajuste) para a IA e põe a resposta na conversa. */
+/** Resumo das respostas, como a mensagem do usuário na conversa. */
+function resumoRespostas(r) {
+  const tem = [...r.precisa, ...(r.precisa_outros ? [r.precisa_outros] : [])].join(', ')
+  return [`Precisa ter: ${tem}.`, `Prioridade: ${NOME_PRIORIDADE[r.prioridade] || r.prioridade}.`, r.preferencias ? `Preferências: ${r.preferencias}` : ''].filter(Boolean).join('\n')
+}
+
+/** Gera com as respostas das perguntas (os móveis atuais saem; dá para desfazer). */
+async function gerar(respostas) {
+  if (pensando.value || props.bloqueada) return
+  if (store.projeto.elementos.length && !(await confirmar({ titulo: 'Gerar o ambiente com IA?', texto: 'Os móveis atuais saem do desenho. Dá para voltar com “Desfazer”.', botao: 'Gerar com IA' }))) return
+  refazer.value = false
+  await conversar({ de: 'voce', texto: resumoRespostas(respostas) }, () => ambientes.gerarIa(respostas))
+}
+
+/** Envia um ajuste do ambiente gerado, com as mesmas respostas. */
 async function enviar() {
   const msg = texto.value.trim().slice(0, limite)
-  if (pensando.value || props.bloqueada) return
-  if (!msg && emAjuste.value) return
-  const primeira = !emAjuste.value
-  if (primeira && store.projeto.elementos.length && !(await confirmar({ titulo: 'Gerar o ambiente com IA?', texto: 'Os móveis atuais saem do desenho. Dá para voltar com “Desfazer”.', botao: 'Gerar com IA' }))) return
-  const pedido = primeira ? msg : ambientes.gerado.pedido || ''
-  ambientes.chat.mensagens.push({ de: 'voce', texto: msg || 'Gerar o ambiente sem pedido especial.' })
+  if (pensando.value || props.bloqueada || !msg || !emAjuste.value) return
   texto.value = ''
+  await conversar({ de: 'voce', texto: msg }, () => ambientes.gerarIa(ambientes.gerado.respostas, msg))
+}
+
+/** Põe a mensagem do usuário, chama a IA e põe a resposta (ignora se foi cancelado). */
+async function conversar(minha, chamar) {
+  ambientes.chat.mensagens.push(minha)
   rolar()
   const antes = ambientes.gerado, rodada = ambientes.ia.rodada + 1
-  await (primeira ? ambientes.gerarIa(msg) : ambientes.gerarIa(pedido, msg))
+  await chamar()
   if (ambientes.ia.rodada !== rodada) return
   ambientes.chat.mensagens.push(resposta(ambientes.gerado !== antes ? ambientes.gerado : null))
+  rolar()
+}
+
+/** Volta às perguntas para gerar de novo (a conversa e o desenho continuam). */
+function refazerPerguntas() {
+  refazer.value = true
   rolar()
 }
 
@@ -111,23 +128,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
         <h2 id="ia-titulo">Gerar com IA</h2>
         <p class="m-nota">{{ tipo || 'Cômodo sem tipo' }} · estilo {{ estilo || 'padrão' }}</p>
       </div>
+      <BotaoMontador v-if="emAjuste" icone invisivel pequeno aria-label="Refazer perguntas" title="Refazer perguntas" :disabled="pensando" @click="refazerPerguntas">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z" /></svg>
+      </BotaoMontador>
       <BotaoMontador v-if="mensagens.length" icone invisivel pequeno aria-label="Nova conversa" title="Nova conversa" :disabled="pensando" @click="nova">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z" /></svg>
       </BotaoMontador>
-<BotaoMontador icone invisivel pequeno aria-label="Recolher o chat" title="Recolher o chat (Esc)" @click="emit('fechar')">
+      <BotaoMontador icone invisivel pequeno aria-label="Recolher o chat" title="Recolher o chat (Esc)" @click="emit('fechar')">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.78 12.78a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L6.06 8l3.72 3.72a.75.75 0 0 1 0 1.06Z" /></svg>
       </BotaoMontador>
     </header>
 
     <div ref="lista" class="m-lateral__corpo ia__conversa" role="log" aria-live="polite" aria-label="Conversa com a IA">
-      <div v-if="!mensagens.length" class="ia__inicio">
-        <p class="ia__boas">Diga o que o cliente pediu e eu monto o ambiente no 3D. Depois é só pedir ajustes aqui mesmo.</p>
-        <p class="m-rotulo">Sugestões</p>
-        <div class="ia__chips">
-          <button v-for="s in SUGESTOES" :key="s" type="button" class="ia__chip" @click="sugerir(s)">+ {{ s }}</button>
-        </div>
-      </div>
-
       <template v-for="(m, i) in mensagens" :key="i">
         <div v-if="m.de === 'voce'" class="ia__msg ia__msg--voce"><p>{{ m.texto }}</p></div>
         <div v-else class="ia__msg ia__msg--ia" :class="{ 'ia__msg--erro': m.erro }">
@@ -148,21 +160,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
       <div v-if="pensando" class="ia__msg ia__msg--ia ia__pensando">
         <span class="ia__autor"><span class="ia__gira" aria-hidden="true" />IA</span>
         <p>{{ ambientes.ia.etapa }}…</p>
-        <ol class="ia__etapas">
-          <li v-for="(e, i) in ETAPAS" :key="e" :class="{ 'ia__etapa--feita': i < etapaAtual, 'ia__etapa--agora': i === etapaAtual }">{{ e }}</li>
-        </ol>
+        <p v-if="ambientes.ia.moveis.length" class="m-nota">Arranjo pronto: {{ ambientes.ia.moveis.length }} {{ ambientes.ia.moveis.length === 1 ? 'móvel' : 'móveis' }}</p>
+        <ul v-if="ambientes.ia.moveis.length" class="ia__etapas" aria-label="Móveis">
+          <li v-for="mv in ambientes.ia.moveis" :key="mv.nome" :class="`ia__movel--${mv.estado}`">
+            {{ mv.nome }}: {{ ESTADOS[mv.estado] }}<template v-if="mv.estado === 'pronto'"> ({{ mv.elementos }} {{ mv.elementos === 1 ? 'elemento' : 'elementos' }})</template>
+          </li>
+        </ul>
         <div class="ia__acoes"><BotaoMontador pequeno @click="cancelar">Cancelar</BotaoMontador></div>
+      </div>
+
+      <div v-if="!emAjuste && !pensando" class="ia__msg ia__msg--ia ia__perguntas">
+        <span class="ia__autor"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>IA</span>
+        <PerguntasIa :bloqueada="bloqueada" :pensando="pensando" @gerar="gerar" />
       </div>
     </div>
 
     <footer class="ia__compor">
       <p v-if="dica" class="ia__aviso">{{ dica }}</p>
-      <div class="ia__caixa">
-        <label class="m-oculto" for="ia-texto">{{ emAjuste ? 'Pedir ajuste' : 'O que o cliente pediu' }}</label>
-        <textarea id="ia-texto" ref="campo" v-model="texto" class="ia__texto" rows="3" :maxlength="limite" :disabled="bloqueada" :placeholder="emAjuste ? 'Peça um ajuste. Ex.: troca as portas para giro' : 'O que o cliente pediu? Ex.: cantinho do café perto da janela, mais gavetas'" @keydown="teclaCampo" />
+      <div v-if="emAjuste" class="ia__caixa">
+        <label class="m-oculto" for="ia-texto">Pedir ajuste</label>
+        <textarea id="ia-texto" ref="campo" v-model="texto" class="ia__texto" rows="3" :maxlength="limite" :disabled="bloqueada" placeholder="Peça um ajuste. Ex.: troca as portas para giro" @keydown="teclaCampo" />
         <div class="ia__barra">
           <span class="m-nota">{{ resta }} · Enter envia, Shift+Enter quebra a linha</span>
-          <BotaoMontador primario icone pequeno :aria-label="emAjuste ? 'Enviar ajuste' : 'Gerar com IA'" :title="emAjuste ? 'Enviar ajuste' : 'Gerar com IA'" :disabled="bloqueada || pensando || (emAjuste && !texto.trim())" @click="enviar">
+          <BotaoMontador primario icone pequeno aria-label="Enviar ajuste" title="Enviar ajuste" :disabled="bloqueada || pensando || !texto.trim()" @click="enviar">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M.989 8 .064 2.68a1.342 1.342 0 0 1 1.85-1.462l13.402 5.744a1.13 1.13 0 0 1 0 2.076L1.913 14.782a1.343 1.343 0 0 1-1.85-1.463L.99 8Zm.603-5.288L2.38 7.25h4.87a.75.75 0 0 1 0 1.5H2.38l-.788 4.538L13.929 8Z" /></svg>
           </BotaoMontador>
         </div>
@@ -195,43 +215,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-}
-.ia__inicio {
-  display: grid;
-  gap: 8px;
-}
-.ia__boas {
-  margin: 0 0 8px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--texto-suave);
-}
-.ia__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ia__chip {
-  height: 28px;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--texto);
-  background: var(--montador-botao);
-  border: 1px solid var(--linha);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color var(--tempo) ease, transform var(--tempo) ease;
-}
-.ia__chip:hover {
-  background: var(--montador-sutil);
-}
-.ia__chip:active {
-  transform: scale(0.96);
-}
-.ia__chip:focus-visible {
-  outline: 2px solid var(--destaque);
-  outline-offset: 2px;
 }
 .ia__msg {
   display: grid;
@@ -313,12 +296,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
   font-size: 13px;
   color: var(--texto-suave);
 }
-.ia__etapa--feita {
+.ia__movel--pronto {
   color: var(--montador-ok);
 }
-.ia__etapa--agora {
+.ia__movel--montando,
+.ia__movel--corrigindo {
   color: var(--texto);
-  font-weight: 600;
+}
+.ia__movel--falhou {
+  color: var(--montador-alerta);
+}
+.ia__perguntas {
+  max-width: 100%;
+  align-self: stretch;
 }
 .ia__gira {
   width: 12px;
@@ -387,7 +377,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
   .ia__gira {
     animation-duration: 2.4s;
   }
-  .ia__chip,
   .ia__caixa {
     transition: none;
   }
