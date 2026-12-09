@@ -5,6 +5,7 @@
 export const MENU = [
   { chave: 'painel', rotulo: 'Painel', rota: '/painel' },
   { chave: 'clientes', rotulo: 'Clientes', rota: '/clientes', acao: 'ver_clientes' },
+  { chave: 'agenda', rotulo: 'Agenda da equipe', rota: '/agenda', acao: 'ver_agenda' },
   {
     chave: 'vendas',
     rotulo: 'Vendas',
