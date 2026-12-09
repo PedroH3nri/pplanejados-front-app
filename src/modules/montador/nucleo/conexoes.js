@@ -6,7 +6,7 @@ import { pecasNoAmbiente, recortesTampo } from './geometria.js'
 export const AMBIENTE_PADRAO = { L: 3000, P: 2200, A: 2700, vaoMin: 600, vaoCook: 650 }
 const FORA_DA_CAIXA = new Set(['cooktop', 'queimador', 'cuba', 'rodabanca'])
 const SUSPENSO = 1000
-const NOME_TIPO = { caixa: 'Caixa em chapa', metalon: 'Estrutura em metalon', gaveteiro: 'Gaveteiro', nicho: 'Nicho', porta: 'Porta', gavetas: 'Gavetas', aparelho: 'Eletrodoméstico', pes: 'Pés palito', painel: 'Chapa' }
+const NOME_TIPO = { caixa: 'Caixa em chapa', metalon: 'Estrutura em metalon', gaveteiro: 'Gaveteiro', nicho: 'Nicho', porta: 'Porta', gavetas: 'Gavetas', aparelho: 'Eletrodoméstico', pes: 'Pés palito', painel: 'Chapa', barra: 'Barra de metalon' }
 const SEM_TIPO = new RegExp(` \\((?:${Object.values(NOME_TIPO).map((n) => n.toLowerCase()).join('|')})\\)`, 'g')
 
 /** Milímetros arredondados com ponto no milhar (1.000). */

@@ -1,33 +1,46 @@
 <script setup>
-// Menu "Adicionar elemento": chapa primeiro (lateral, deitada, de frente), depois os atalhos prontos.
+// Menu "Adicionar elemento" em grupos: peça por peça (chapa e barra de metalon), atalhos prontos
+// e a lista de eletrodomésticos (com a cuba da pia). A posição da chapa ou da barra muda depois,
+// no grupo "Posição e movimento" do painel.
 import { ref } from 'vue'
 import { TIPOS } from '../nucleo/edicao.js'
+import { MEDIDAS_PADRAO, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import BotaoMontador from './BotaoMontador.vue'
 
 const emit = defineEmits(['adicionar'])
 const aberto = ref(false)
-const CHAPAS = [['lateral', 'Chapa lateral'], ['horizontal', 'Chapa deitada'], ['vertical', 'Chapa de frente']]
-const PRONTOS = ['caixa', 'gaveteiro', 'nicho', 'metalon', 'pes', 'aparelho']
+const aparelhos = ref(false)
+const PECAS = ['painel', 'barra']
+const PRONTOS = ['caixa', 'gaveteiro', 'nicho', 'pes']
+const PIA = ['cuba', 'cubadupla']
+const CASA = Object.keys(NOMES_APARELHOS).filter((k) => !PIA.includes(k))
 
 /** Escolhe o tipo e fecha o menu. */
 function escolher(tipo, extra) {
   emit('adicionar', tipo, extra)
   aberto.value = false
+  aparelhos.value = false
 }
+
+/** Adiciona o eletrodoméstico já com as medidas típicas dele. */
+const aparelho = (ap) => escolher('aparelho', { ap, ...MEDIDAS_PADRAO[ap] })
 </script>
 
 <template>
   <div class="adicionar">
     <BotaoMontador primario :aria-expanded="aberto" @click="aberto = !aberto">+ Adicionar elemento</BotaoMontador>
-    <ul v-if="aberto" class="adicionar__lista" role="menu">
-      <li v-for="[o, t] in CHAPAS" :key="o" role="none">
-        <button type="button" role="menuitem" :title="TIPOS.painel.desc" @click="escolher('painel', { orient: o })">{{ t }}</button>
-      </li>
-      <li class="adicionar__sep" role="separator" />
-      <li v-for="t in PRONTOS" :key="t" role="none">
-        <button type="button" role="menuitem" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
-      </li>
-    </ul>
+    <div v-if="aberto" class="adicionar__lista" role="menu">
+      <p class="adicionar__grupo">Peça por peça</p>
+      <button v-for="t in PECAS" :key="t" type="button" role="menuitem" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
+      <p class="adicionar__grupo">Atalhos prontos</p>
+      <button v-for="t in PRONTOS" :key="t" type="button" role="menuitem" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
+      <p class="adicionar__grupo">Eletrodomésticos</p>
+      <button v-for="ap in PIA" :key="ap" type="button" role="menuitem" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>
+      <button type="button" role="menuitem" :aria-expanded="aparelhos" class="adicionar__mais" @click="aparelhos = !aparelhos">Outros aparelhos e objetos <span aria-hidden="true">{{ aparelhos ? '▴' : '▾' }}</span></button>
+      <div v-if="aparelhos" class="adicionar__sub">
+        <button v-for="ap in CASA" :key="ap" type="button" role="menuitem" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -48,6 +61,29 @@ function escolher(tipo, extra) {
   box-shadow: var(--montador-sombra);
   z-index: 2;
 }
+.adicionar__lista {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.adicionar__grupo {
+  margin: 6px 8px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--texto-suave);
+}
+.adicionar__grupo:not(:first-child) {
+  border-top: 1px solid var(--montador-linha);
+  padding-top: 8px;
+}
+.adicionar__mais {
+  display: flex;
+  justify-content: space-between;
+}
+.adicionar__sub {
+  padding-left: 10px;
+}
 .adicionar__lista button {
   width: 100%;
   text-align: left;
@@ -67,14 +103,31 @@ function escolher(tipo, extra) {
   color: var(--cartao);
   outline: none;
 }
-.adicionar__sep {
-  height: 1px;
-  margin: 4px 0;
-  background: var(--texto-suave);
-  opacity: 0.3;
-}
 @media (prefers-reduced-motion: reduce) {
-  .adicionar__lista button {
+  .adicionar__lista {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.adicionar__grupo {
+  margin: 6px 8px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--texto-suave);
+}
+.adicionar__grupo:not(:first-child) {
+  border-top: 1px solid var(--montador-linha);
+  padding-top: 8px;
+}
+.adicionar__mais {
+  display: flex;
+  justify-content: space-between;
+}
+.adicionar__sub {
+  padding-left: 10px;
+}
+.adicionar__lista button {
     transition: none;
   }
 }

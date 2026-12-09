@@ -18,6 +18,8 @@ export const MEDIDAS_PADRAO = {
   pendente: { L: 220, A: 1000, P: 220 },
   vinhos: { L: 564, A: 414, P: 480 },
   barra: { L: 800, A: 220, P: 110 },
+  cuba: { L: 500, A: 320, P: 470 },
+  cubadupla: { L: 800, A: 320, P: 500 },
 }
 
 export const NOMES_APARELHOS = {
@@ -32,10 +34,45 @@ export const NOMES_APARELHOS = {
   pendente: 'Pendente',
   vinhos: 'Garrafas de vinho',
   barra: 'Barra de utensílios',
+  cuba: 'Cuba da pia',
+  cubadupla: 'Cuba dupla da pia',
   tv: 'TV de parede',
   sofa: 'Sofá',
   parede: 'Revestimento de parede',
   tapete: 'Tapete',
+}
+
+/** Espaço atrás da cuba para a torneira de bancada (a cuba começa depois dele). */
+export const ATRAS_DA_CUBA = 70
+
+/** Cuba de inox com borda sobre o tampo, bacia(s) por baixo, válvula e torneira de bancada atrás. */
+function cuba({ L, A, P, ap }, b) {
+  const z0 = ATRAS_DA_CUBA, aba = 15, w = 1.2, fundo = -200
+  b('ap-inox', 0, L, 0, 2, z0, z0 + aba)
+  b('ap-inox', 0, L, 0, 2, P - aba, P)
+  b('ap-inox', 0, aba, 0, 2, z0 + aba, P - aba)
+  b('ap-inox', L - aba, L, 0, 2, z0 + aba, P - aba)
+  const bacias = ap === 'cubadupla' ? [[aba + 2, L / 2 - 12], [L / 2 + 12, L - aba - 2]] : [[aba + 2, L - aba - 2]]
+  if (bacias.length > 1) b('ap-inox', L / 2 - 12, L / 2 + 12, -2, 2, z0 + aba, P - aba)
+  for (const [x0, x1] of bacias) {
+    const zz0 = z0 + aba + 2, zz1 = P - aba - 2
+    b('cuba', x0, x1, fundo, fundo + w, zz0, zz1)
+    b('cuba', x0, x0 + w, fundo, 0, zz0, zz1)
+    b('cuba', x1 - w, x1, fundo, 0, zz0, zz1)
+    b('cuba', x0, x1, fundo, 0, zz0, zz0 + w)
+    b('cuba', x0, x1, fundo, 0, zz1 - w, zz1)
+    const cx = (x0 + x1) / 2, cz = (zz0 + zz1) / 2
+    b('ap-escuro', cx - 22, cx + 22, fundo + w, fundo + w + 3, cz - 22, cz + 22)
+    b('ap-inox', cx - 12, cx + 12, fundo + w + 3, fundo + w + 4, cz - 12, cz + 12)
+  }
+  const tx = ap === 'cubadupla' ? L * 0.3 : L / 2, bico = z0 + (P - z0) * 0.42
+  b('ap-inox', tx - 28, tx + 28, 0, 30, 12, 64)
+  b('ap-inox', tx - 14, tx + 14, 30, A - 22, 24, 52)
+  b('ap-inox', tx - 12, tx + 12, A - 22, A, 24, bico)
+  b('ap-inox', tx - 10, tx + 10, A - 70, A - 22, bico - 22, bico)
+  b('ap-escuro', tx - 7, tx + 7, A - 72, A - 70, bico - 18, bico - 4)
+  b('ap-inox', tx + 14, tx + 22, A - 120, A - 110, 30, 46)
+  b('ap-inox', tx + 22, tx + 80, A - 118, A - 112, 34, 42)
 }
 
 /** Quatro pés palito a 40 mm dos cantos. */
@@ -325,4 +362,4 @@ function generico({ L, A, P }, b) {
   b('ap-escuro', 0, L, 0, 12, P - 70, P)
 }
 
-const DESENHOS = { geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente }
+const DESENHOS = { cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente }
