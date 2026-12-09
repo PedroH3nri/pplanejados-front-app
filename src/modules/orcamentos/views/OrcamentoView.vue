@@ -34,6 +34,7 @@ import {
   versaoEnviada,
 } from '../services/orcamentos'
 import { diaMes, linkWhatsApp, moeda } from '@/services/formatos'
+import { desligarOrcamento } from '@/modules/agenda/services/agenda'
 import { condicao, mensagemWhatsApp } from '../services/proposta'
 import { PARTES, SITUACAO, falta, guardarMedida, mostrarMedida } from '../services/rotulos'
 
@@ -110,6 +111,18 @@ function aceitar(c) {
   const copia = paraTela(c)
   originais.value = { ...originais.value, [c.id]: JSON.stringify(paraEnvio(copia)) }
   return copia
+}
+
+async function tirarDaVisita() {
+  const visita = orcamento.value.visita
+  const ok = await confirmar({ titulo: 'Este orçamento não é desta visita?', texto: `${visita.descricao}. O orçamento continua, só deixa de aparecer na visita.`, botao: 'Tirar da visita' })
+  if (!ok) return
+  try {
+    await desligarOrcamento(visita.id, orcamento.value.id)
+    orcamento.value = { ...orcamento.value, visita: null }
+  } catch (e) {
+    avisos.mostrar(e.message || 'Não foi possível tirar o orçamento da visita.')
+  }
 }
 
 async function carregar() {
@@ -378,6 +391,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
           <p>
             {{ orcamento.codigo }} · {{ orcamento.cliente.nome }} · <strong>{{ orcamento.endereco.apelido || 'Endereço' }}</strong> · {{ orcamento.endereco.linha }}
             <template v-if="proposta?.enviado_em"> · enviado em {{ diaMes(proposta.enviado_em.slice(0, 10)) }}</template>
+          </p>
+          <p v-if="orcamento.visita" class="orc-visita">
+            <span>Aberto na visita: <strong>{{ orcamento.visita.descricao }}</strong></span>
+            <button v-if="sessao.pode('agendar')" class="btn bg bs" type="button" @click="tirarDaVisita">Não é desta visita</button>
           </p>
         </div>
         <div v-if="proposta && (proposta.versoes.length || proposta.versao > 1)" class="cab-acoes versoes" aria-label="Versões do orçamento">

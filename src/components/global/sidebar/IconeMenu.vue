@@ -12,6 +12,7 @@ defineProps({ nome: { type: String, required: true } })
     <template v-else-if="nome === 'clientes'">
       <circle cx="8" cy="7" r="3" /><path d="M2.5 16.5c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" /><path d="M13 4.2a3 3 0 0 1 0 5.6M15.5 12.5c1 .7 1.7 2 2 4" />
     </template>
+    <template v-else-if="nome === 'agenda'"><path d="M4 5.5h12v11H4zM4 8.5h12M7.5 3.5v3M12.5 3.5v3M7 11.5h2M11 11.5h2M7 14h2" /></template>
     <template v-else-if="nome === 'vendas'"><path d="M4.5 7h11l-1 10h-9z" /><path d="M7.5 7V5.5a2.5 2.5 0 0 1 5 0V7" /></template>
     <template v-else-if="nome === 'orcamentos'"><path d="M5 2.5h7l3.5 3.5v11.5H5z" /><path d="M12 2.5V6h3.5M8 10h5M8 13.5h5" /></template>
     <template v-else-if="nome === 'negociacoes'">
