@@ -2,7 +2,7 @@
 // A planta só vai para o projeto e para o cômodo do orçamento quando o editor salva.
 import { defineStore } from 'pinia'
 import { anguloEditavel, anguloInterno, mudarAngulo, paredes, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
-import { anguloPeloPonto, internasDosRamos, linhaMaisPerta, pontoArrastado, somarNoRamo, paredeMaisPerta, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
+import { anguloPeloPonto, dividirParede, removerCanto, internasDosRamos, linhaMaisPerta, pontoArrastado, somarNoRamo, paredeMaisPerta, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
 
 const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes', interna: 'internas' }
 const semDesenho = () => ({ desenhando: false, rascunho: [], pausado: false, ramos: [], ativo: null, soInternas: false })
@@ -96,7 +96,8 @@ export const usePlantaStore = defineStore('planta', {
      * Pausado (depois do Esc): o último ponto de uma linha continua ela, e um ponto no meio de uma linha começa uma parede interna.
      */
     cliqueDesenho(p, alcance = 300) {
-      const perto = (q) => q && Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.max(300, alcance)
+      const raio = Math.max(50, Math.min(300, alcance))
+      const perto = (q) => q && Math.hypot(p[0] - q[0], p[1] - q[1]) < raio
       if (this.pausado) {
         if (!this.soInternas && perto(this.rascunho[this.rascunho.length - 1])) return this.$patch({ pausado: false, ativo: null })
         const k = this.ramos.findIndex((r) => perto(r[r.length - 1]))
@@ -113,7 +114,7 @@ export const usePlantaStore = defineStore('planta', {
         this.ramos = this.ramos.map((r, k) => (k === this.ativo ? somarNoRamo(r, p, this.esquadro) : r))
         return
       }
-      const r = somarPonto(this.rascunho, p, this.pausado ? false : this.esquadro)
+      const r = somarPonto(this.rascunho, p, this.pausado ? false : this.esquadro, Math.max(50, Math.min(300, alcance)))
       if (r.rascunho) {
         this.rascunho = r.rascunho
         return
@@ -184,6 +185,36 @@ export const usePlantaStore = defineStore('planta', {
       const graus = anguloPeloPonto(this.planta.cantos, i, p, ima)
       if (graus === null || Math.abs(graus - anguloInterno(this.planta.cantos, i)) < 0.05) return
       this.angulo(i, graus, false)
+    },
+    /** Arrastando o canto i da planta pronta até p (mm): as duas paredes dele giram e esticam (ímã a cada 45°). */
+    arrastarCanto(i, p, ima = true) {
+      const cs = this.planta.cantos, n = cs.length
+      const q = pontoArrastado(p, cs[(i - 1 + n) % n], ima)
+      if (q[0] === cs[i][0] && q[1] === cs[i][1]) return
+      const cantos = cs.map((c, k) => (k === i ? q : c))
+      if (problema({ ...this.planta, cantos, aberturas: [], pilares: [], pontos: [], detalhes: [] })) return
+      this.mudar((pl) => { pl.cantos = cantos }, false)
+    },
+    /** Põe um canto novo na parede i (duplo clique na parede). */
+    dividirParede(i, p) {
+      const nova = dividirParede(this.planta, i, p)
+      if (!nova) return
+      this.mudar((pl) => Object.assign(pl, nova))
+      this.selecionarParede(i)
+    },
+    /** Tira o canto i (precisa sobrar pelo menos 3 paredes). */
+    removerCanto(i) {
+      const nova = removerCanto(this.planta, i)
+      if (!nova || problema({ ...nova, aberturas: [], pilares: [], pontos: [], detalhes: [] })) return
+      this.mudar((pl) => Object.assign(pl, nova))
+      this.validarSel()
+    },
+    /** Arrastando o ponto k de uma parede interna da planta pronta. */
+    arrastarInterna(id, k, p, ima = true) {
+      const w = this.planta.internas.find((o) => o.id === id)
+      if (!w?.pontos[k]) return
+      const q = pontoArrastado(p, w.pontos[k - 1] || w.pontos[k + 1], ima)
+      this.mudar((pl) => { pl.internas = pl.internas.map((o) => (o.id === id ? { ...o, pontos: o.pontos.map((x, j) => (j === k ? q : x)) } : o)) }, false)
     },
     /** Arrastando porta, janela, vão ou pilar: vai para a parede mais perto do ponto p (mm). */
     arrastarItem(tipo, id, p) {

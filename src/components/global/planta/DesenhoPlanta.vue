@@ -3,7 +3,7 @@
 // pilares, pontos, medidas e, na proposta, os móveis. Também recebe os cliques do desenho livre.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { medida, unidade } from '@/services/medidas'
-import { LETRAS, anguloEditavel, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
+import { LETRAS, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
 import { COR_PONTO, PONTOS, externo, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
 
 const props = defineProps({
@@ -25,7 +25,7 @@ const props = defineProps({
   soInternas: { type: Boolean, default: false },
   reservaDireita: { type: Number, default: 0 },
 })
-const emit = defineEmits(['parede', 'item', 'clique', 'inicio-arraste', 'arraste-angulo', 'arraste-item', 'mover-ponto'])
+const emit = defineEmits(['parede', 'item', 'clique', 'inicio-arraste', 'arraste-angulo', 'arraste-item', 'mover-ponto', 'arraste-canto', 'arraste-interna', 'dividir'])
 const arraste = ref(null)
 const svg = ref(null)
 const mouse = ref(null)
@@ -158,10 +158,14 @@ const pontos = computed(() => (props.verPontos ? props.planta.pontos.filter((q) 
   return { id: q.id, x: c[0], y: c[1], cor: `var(${COR_PONTO[q.tipo]})`, sigla: PONTOS[q.tipo].sigla }
 }))
 
-const alcas = computed(() => (props.arrastavel && !props.desenhando ? ps.value.filter((w) => anguloEditavel(ps.value.length, w.i)).map((w) => ({ i: w.i, x: w.b[0], y: w.b[1], ativa: arraste.value?.tipo === 'angulo' && arraste.value.i === w.i })) : []))
+const alcas = computed(() => (props.arrastavel && !props.desenhando ? props.planta.cantos.map((c, i) => ({ i, x: c[0], y: c[1], ativa: arraste.value?.tipo === 'canto' && arraste.value.i === i })) : []))
+const alcasInterna = computed(() => {
+  const w = props.arrastavel && !props.desenhando && props.sel?.tipo === 'interna' && (props.planta.internas || []).find((o) => o.id === props.sel.id)
+  return w ? w.pontos.map((p, k) => ({ k, id: w.id, x: p[0], y: p[1], ativa: arraste.value?.tipo === 'interna' && arraste.value.k === k })) : []
+})
 const anguloAtivo = computed(() => {
   const a = arraste.value
-  if (a?.tipo !== 'angulo' || !a.movido) return null
+  if (!['angulo', 'canto'].includes(a?.tipo) || !a.movido) return null
   const c = props.planta.cantos[a.i]
   return { x: c[0], y: c[1] - fs.value * 1.6, txt: `${(Math.round(anguloInterno(props.planta.cantos, a.i) * 10) / 10).toLocaleString('pt-BR')}°` }
 })
@@ -215,6 +219,8 @@ function arrastar(ev) {
   const p = noDesenho(ev)
   if (!p) return
   if (a.tipo === 'ponto') emit('mover-ponto', { ramo: a.ramo, i: a.i }, p, !ev.shiftKey)
+  else if (a.tipo === 'canto') emit('arraste-canto', a.i, p, !ev.shiftKey)
+  else if (a.tipo === 'interna') emit('arraste-interna', a.id, a.k, p, !ev.shiftKey)
   else if (a.tipo === 'angulo') emit('arraste-angulo', a.i, p, !ev.shiftKey)
   else emit('arraste-item', a.tipo, a.id, p)
 }
@@ -225,7 +231,7 @@ function soltar(ev) {
   arraste.value = null
   vbParado.value = null
   if (svg.value?.hasPointerCapture?.(ev.pointerId)) svg.value.releasePointerCapture(ev.pointerId)
-  if (a && !a.movido && !['angulo', 'ponto', 'vista'].includes(a.tipo)) emit('item', a.tipo, a.id)
+  if (a && !a.movido && !['angulo', 'canto', 'interna', 'ponto', 'vista'].includes(a.tipo)) emit('item', a.tipo, a.id)
   if (a?.movido) {
     semClique = true
     ev.stopPropagation()
@@ -340,7 +346,7 @@ const pegar = (fn) => (ev) => {
         <rect :x="m.x0" :y="m.z0" :width="m.x1 - m.x0" :height="m.z1 - m.z0" />
         <text v-if="m.cabe" :x="m.cx" :y="m.cy" :font-size="fs * 0.8" text-anchor="middle" dominant-baseline="middle">{{ m.nome }}</text>
       </g>
-      <polygon v-for="w in corpoParedes" :key="`w${w.i}`" :points="w.pontos" class="pl__parede" :class="{ 'pl__parede--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('parede', w.i))($event)" />
+      <polygon v-for="w in corpoParedes" :key="`w${w.i}`" :points="w.pontos" class="pl__parede" :class="{ 'pl__parede--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('parede', w.i))($event)" @dblclick="pegar(() => emit('dividir', w.i, noDesenho($event)))($event)"><title v-if="arrastavel">Parede {{ LETRAS[w.i] }}: duplo clique põe um canto novo aqui</title></polygon>
       <g v-for="w in internas" :key="w.id" class="pl__interna" :class="{ 'pl__interna--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('item', 'interna', w.id))($event)">
         <path :d="w.d" :stroke-width="w.e" />
         <template v-if="verMedidas"><text v-for="(m, k) in w.medidas" :key="k" :x="m.x" :y="m.y" :font-size="fs * 0.85" class="pl__interna-medida" text-anchor="middle" dominant-baseline="middle" :transform="`rotate(${m.giro} ${m.x} ${m.y})`">{{ m.txt }}</text></template>
@@ -363,8 +369,13 @@ const pegar = (fn) => (ev) => {
         </g>
         <text v-for="(a, i) in angulos" :key="`a${i}`" :x="a.x" :y="a.y" :font-size="fs * 0.85" class="pl__angulo" text-anchor="middle" dominant-baseline="middle">{{ a.txt }}</text>
       </template>
-      <g v-for="h in alcas" :key="`h${h.i}`" class="pl__alca" :class="{ 'pl__alca--ativa': h.ativa }" @pointerdown="apertar($event, { tipo: 'angulo', i: h.i })" @click.stop>
-        <title>Arraste para mudar o ângulo do canto {{ LETRAS[(h.i - 1 + ps.length) % ps.length] }}/{{ LETRAS[h.i] }} (Shift: sem ímã)</title>
+      <g v-for="h in alcasInterna" :key="`hi${h.k}`" class="pl__alca" :class="{ 'pl__alca--ativa': h.ativa }" @pointerdown="apertar($event, { tipo: 'interna', id: h.id, k: h.k })" @click.stop>
+        <title>Arraste para mover este ponto da parede interna (Shift: sem ímã)</title>
+        <circle :cx="h.x" :cy="h.y" :r="fs * 0.9" class="pl__alca-area" />
+        <circle :cx="h.x" :cy="h.y" :r="fs * 0.45" class="pl__alca-ponto" />
+      </g>
+      <g v-for="h in alcas" :key="`h${h.i}`" class="pl__alca" :class="{ 'pl__alca--ativa': h.ativa }" @pointerdown="apertar($event, { tipo: 'canto', i: h.i })" @click.stop>
+        <title>Arraste para mover o canto {{ LETRAS[(h.i - 1 + ps.length) % ps.length] }}/{{ LETRAS[h.i] }}: as duas paredes giram e esticam (Shift: sem ímã)</title>
         <circle :cx="h.x" :cy="h.y" :r="fs * 0.9" class="pl__alca-area" />
         <circle :cx="h.x" :cy="h.y" :r="fs * 0.45" class="pl__alca-ponto" />
       </g>
