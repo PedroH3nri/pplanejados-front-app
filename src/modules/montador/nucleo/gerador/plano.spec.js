@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { caixaDe } from '../edicao.js'
 import { dentro, normalizar } from '../planta.js'
-import { ESTILOS_PADRAO, montarPlano, PECAS_IA, resumoParaIa } from './index.js'
+import { ESTILOS_PADRAO, montarMoveisIa, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
 
 const [CLARO] = ESTILOS_PADRAO
 const PORTA = { id: 'a1', tipo: 'porta', parede: 2, x: 300, largura: 800, altura: 2100 }
 const JANELA = { id: 'a2', tipo: 'janela', parede: 1, x: 800, largura: 1200, altura: 1200, peitoril: 1000 }
 const ret = (L, P) => normalizar({ cantos: [[0, 0], [L, 0], [L, P], [0, P]], pe_direito: 2700, aberturas: [PORTA, JANELA] })
-const EM_L = normalizar({ cantos: [[0, 0], [4200, 0], [4200, 2900], [3300, 2900], [1550, 4650], [0, 4650]], pe_direito: 2700, aberturas: [], colunas: [{ id: 'c1', x: 2300, z: 2300, largura: 300, prof: 300, formato: 'ret' }] })
-const peca = (p) => ({ opcoes: {}, porque: 'teste', ...p })
+const EM_L = normalizar({ cantos: [[0, 0], [4200, 0], [4200, 2900], [3300, 2900], [1550, 4650], [0, 4650]], pe_direito: 2700, aberturas: [] })
+const movel = (m) => ({ altura_do_chao_mm: 0, profundidade_mm: 600, altura_mm: 2400, intencao: 'guardar', porque: 'teste', ...m })
+const caixa = (x, L, A, extra = {}) => ({ id: 'x', tipo: 'caixa', x, y: 0, z: 0, L, A, P: 580, e: 18, D: 0, N: 1, n: 1, R: 0, fundo: true, cfgPortas: [{ lado: 'direita', dob: 2 }], cor: 'frente', ...extra })
 
 /** Nada sai do cômodo e móveis diferentes não se cruzam. */
 function conferir(planta, projeto) {
@@ -18,40 +19,45 @@ function conferir(planta, projeto) {
   for (const a of ps) for (const b of ps) if (a.movel !== b.movel) expect(cruzam(a, b)).toBe(false)
 }
 
-describe('montar a partir do plano da IA', () => {
-  it('põe cada peça na parede e no trecho pedidos, com o porquê da IA', () => {
+describe('montar os móveis que a IA compôs', () => {
+  it('põe cada móvel na parede e no trecho do arranjo, elemento por elemento, com o porquê', () => {
     const planta = ret(4000, 3500)
-    const plano = { resumo: 'r', pecas: [
-      peca({ peca: 'guarda_roupa', parede: 'A', inicio_mm: 0, largura_mm: 2400, opcoes: { correr: true }, porque: 'maior trecho fechado' }),
-      peca({ peca: 'cama_casal', parede: 'D', inicio_mm: 300, largura_mm: 1800, porque: 'longe da porta' }),
+    const arranjo = { resumo: 'r', moveis: [
+      movel({ nome: 'Roupeiro', parede: 'A', inicio_mm: 0, largura_mm: 1200, porque: 'maior trecho fechado' }),
+      movel({ nome: 'Aéreo', parede: 'D', inicio_mm: 300, largura_mm: 900, altura_mm: 500, altura_do_chao_mm: 1800 }),
     ] }
-    const r = montarPlano({ planta, estilo: CLARO, plano })
+    const moveis = [[caixa(0, 600, 2400), caixa(600, 600, 2400)], [caixa(0, 900, 500, { cor: 'contraste' })]]
+    const r = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis })
     expect(r.avisos).toEqual([])
-    expect(r.projeto.moveis.map((m) => m.nome)).toEqual(['Guarda-roupa', 'Cama e criados'])
-    expect(r.projeto.elementos.some((el) => el.abertura === 'correr')).toBe(true)
-    expect(r.motivos[0]).toBe('Guarda-roupa na parede A: maior trecho fechado')
+    expect(r.projeto.moveis.map((m) => m.nome)).toEqual(['Roupeiro', 'Aéreo'])
+    expect(r.projeto.elementos).toHaveLength(3)
+    expect(r.projeto.elementos[2].y).toBe(1800)
+    expect(r.projeto.elementos.every((el) => !('cor' in el))).toBe(true)
+    expect(r.motivos[0]).toBe('Roupeiro na parede A: maior trecho fechado')
+    expect(r.resumo).toBe('r')
     conferir(planta, r.projeto)
   })
 
-  it('recusa trecho ocupado, parede que não existe e parede diagonal, com um aviso cada', () => {
-    const r = montarPlano({ planta: EM_L, estilo: CLARO, plano: { pecas: [
-      peca({ peca: 'guarda_roupa', parede: 'Z', inicio_mm: 0, largura_mm: 1500 }),
-      peca({ peca: 'estante', parede: 'D', inicio_mm: 0, largura_mm: 800 }),
-      peca({ peca: 'cama_casal', parede: 'A', inicio_mm: 0, largura_mm: 1800 }),
-      peca({ peca: 'escrivaninha', parede: 'A', inicio_mm: 1000, largura_mm: 1200 }),
-    ] } })
+  it('deixa de fora o móvel sem elementos, em parede diagonal ou que bate em outro, com um aviso cada', () => {
+    const arranjo = { moveis: [
+      movel({ nome: 'Vazio', parede: 'A', inicio_mm: 0, largura_mm: 600 }),
+      movel({ nome: 'Torto', parede: 'D', inicio_mm: 0, largura_mm: 600 }),
+      movel({ nome: 'Canto 1', parede: 'A', inicio_mm: 3600, largura_mm: 600 }),
+      movel({ nome: 'Canto 2', parede: 'B', inicio_mm: 0, largura_mm: 600 }),
+    ] }
+    const um = [caixa(0, 600, 2400)]
+    const r = montarMoveisIa({ planta: EM_L, estilo: CLARO, arranjo, moveis: [[], um, um, um] })
     expect(r.avisos).toHaveLength(3)
-    expect(r.avisos[0]).toContain('parede Z não existe')
-    expect(r.avisos[1]).toContain('diagonal')
-    expect(r.avisos[2]).toContain('não está livre')
-    expect(r.projeto.moveis.map((m) => m.nome)).toEqual(['Cama e criados'])
+    expect(r.avisos[0]).toContain('não conseguiu montar')
+    expect(r.avisos[1]).toContain('não serve')
+    expect(r.avisos[2]).toContain('bate em Canto 1')
+    expect(r.projeto.moveis.map((m) => m.nome)).toEqual(['Canto 1'])
     conferir(EM_L, r.projeto)
   })
 
-  it('a opção da peça troca o ponto de personalidade só nela', () => {
-    const planta = ret(4000, 3500)
-    const r = montarPlano({ planta, estilo: CLARO, plano: { pecas: [peca({ peca: 'guarda_roupa', parede: 'A', inicio_mm: 0, largura_mm: 2400, opcoes: { vidro: false } })] } })
-    expect(r.projeto.elementos.flatMap((el) => el.cfgPortas || []).some((p) => p.folha === 'vidro')).toBe(false)
+  it('sem nenhum móvel que coube, não há projeto', () => {
+    const r = montarMoveisIa({ planta: ret(4000, 3500), estilo: CLARO, arranjo: { moveis: [movel({ nome: 'X', parede: 'Z', inicio_mm: 0, largura_mm: 600 })] }, moveis: [[caixa(0, 600, 2400)]] })
+    expect(r.projeto).toBeNull()
   })
 
   it('resume a planta para a IA: paredes, aberturas e trechos livres', () => {
@@ -60,6 +66,10 @@ describe('montar a partir do plano da IA', () => {
     expect(s.paredes[1].aberturas).toEqual([{ tipo: 'janela', inicio: 800, largura: 1200 }])
     expect(s.paredes[0].livre_alto[0][0]).toBe(0)
     expect(s.paredes[2].livre_baixo.every(([a, b]) => b <= 300 || a >= 1100)).toBe(true)
-    expect(Object.keys(PECAS_IA)).toContain('guarda_roupa')
+  })
+
+  it('as perguntas têm opções por tipo de cômodo e quatro prioridades', () => {
+    expect(OPCOES_PRECISA.quarto_casal.length).toBeGreaterThan(3)
+    expect(PRIORIDADES_IA.map(([v]) => v)).toEqual(['guardar', 'circulacao', 'visual', 'custo'])
   })
 })
