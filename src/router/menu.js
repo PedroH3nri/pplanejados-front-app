@@ -10,6 +10,7 @@ export const MENU = [
     filhos: [
       { chave: 'negociacoes', rotulo: 'Negociação', rota: '/negociacoes', acao: 'negociar', secao: 'Comercial' },
       { chave: 'orcamentos', rotulo: 'Orçamentos', rota: '/orcamentos', acao: 'ver_orcamentos', secao: 'Comercial' },
+      { chave: 'pagamentos', rotulo: 'Pagamentos', rota: '/pagamentos', acao: 'ver_pagamentos', secao: 'Financeiro' },
     ],
   },
   { chave: 'ajustes', rotulo: 'Ajustes', rota: '/ajustes', acao: 'editar_formas_pagamento' },

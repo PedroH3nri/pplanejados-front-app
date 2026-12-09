@@ -8,6 +8,9 @@ import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { useAvisosStore } from '@/stores/avisos'
 import { obterCliente } from '@/modules/clientes/services/clientes'
 import { listarFormas } from '@/modules/vendas/services/formasPagamento'
+import { vendaDoOrcamento } from '@/modules/vendas/services/vendas'
+import { SITUACAO_VENDA } from '@/modules/vendas/services/parcelas'
+import FecharVendaModal from '@/modules/vendas/components/FecharVendaModal.vue'
 import ComodoCartao from '../components/ComodoCartao.vue'
 import PropostaImpressa from '../components/PropostaImpressa.vue'
 import PropostaResumo from '../components/PropostaResumo.vue'
@@ -30,7 +33,7 @@ import {
   removerMovel,
   versaoEnviada,
 } from '../services/orcamentos'
-import { diaMes, linkWhatsApp } from '@/services/formatos'
+import { diaMes, linkWhatsApp, moeda } from '@/services/formatos'
 import { condicao, mensagemWhatsApp } from '../services/proposta'
 import { PARTES, SITUACAO, falta, guardarMedida, mostrarMedida } from '../services/rotulos'
 
@@ -52,11 +55,14 @@ const formas = ref([])
 const ocupado = ref(false)
 const imprimindo = ref(false)
 const versaoAberta = ref(null)
+const venda = ref(null)
+const fechandoVenda = ref(false)
 let salvandoProposta = Promise.resolve()
 const podeAprovar = sessao.pode('aprovar_orcamento')
 const moveisDo = (comodoId) => moveis.value.filter((m) => m.comodo_id === comodoId)
 const passo = computed(() => (!moveis.value.length ? 1 : proposta.value?.pagamentos.length ? 3 : 2))
 
+const podeFechar = computed(() => proposta.value?.situacao === 'enviado' && !venda.value && sessao.pode('fechar_venda'))
 const editavel = computed(() => orcamento.value?.situacao === 'rascunho' && sessao.pode('salvar_orcamento'))
 const mudados = computed(() => comodos.value.filter((c) => JSON.stringify(paraEnvio(c)) !== originais.value[c.id]))
 const aviso = computed(() => falta(comodos.value))
@@ -122,6 +128,7 @@ async function carregar() {
     proposta.value = pr
     formas.value = fp
     comodos.value = o.comodos.map(aceitar)
+    venda.value = ['enviado', 'aprovado'].includes(o.situacao) ? await vendaDoOrcamento(props.id) : null
   } catch (e) {
     erro.value = e.status === 404 ? 'Orçamento não encontrado ou fora da sua carteira.' : e.message
   }
@@ -323,6 +330,23 @@ async function abrirVersao(numero) {
   if (v) versaoAberta.value = v
 }
 
+// O cliente aprovou a versão enviada: confirma e abre o fechamento com a condição de pagamento.
+async function pedirFechamento() {
+  await salvandoProposta
+  const ok = await confirmar({
+    titulo: 'O cliente aprovou o orçamento?',
+    texto: `${orcamento.value.codigo} · v${proposta.value.versao}. Ao confirmar, abre o fechamento da venda com a condição de pagamento.`,
+    botao: 'Sim, fechar venda',
+  })
+  if (ok) fechandoVenda.value = true
+}
+
+async function vendaFechada({ venda: nova, pagamentos }) {
+  fechandoVenda.value = false
+  avisos.mostrar(`Venda ${nova.codigo} fechada: ${pagamentos} ${pagamentos === 1 ? 'pagamento gerado' : 'pagamentos gerados'} em Pagamentos.`)
+  await carregar()
+}
+
 function avisarSaida(evento) {
   if (mudados.value.length) evento.preventDefault()
 }
@@ -400,12 +424,29 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
           :editavel="editavel"
           :pode-aprovar="podeAprovar"
           :ocupado="ocupado"
+          :pode-fechar="podeFechar"
+          @fechar-venda="pedirFechamento"
           @salvar="salvarProposta"
           @pedir-aprovacao="pedirAoGerente"
           @aprovar="aprovar"
           @pdf="baixarPdf"
           @whatsapp="enviarWhatsApp"
         />
+        <aside v-if="venda" class="card venda-orc" aria-label="Venda">
+          <div class="vcard-cab">
+            <h2>Venda {{ venda.codigo }}</h2>
+            <span :class="SITUACAO_VENDA[venda.situacao].classe">{{ SITUACAO_VENDA[venda.situacao].rotulo }}</span>
+          </div>
+          <div class="vcard-valor">
+            <span class="nota">Pago {{ moeda(venda.pago) }} de {{ moeda(venda.valor) }}</span>
+          </div>
+          <div class="progresso" aria-hidden="true"><span :style="{ width: `${Math.min(100, (venda.pago / venda.valor) * 100)}%` }" /></div>
+          <dl class="dl-venda">
+            <dt>Condição</dt><dd>{{ venda.condicao }}</dd>
+            <dt>Próximo</dt><dd>{{ venda.proxima ? `${venda.proxima.descricao} · ${diaMes(venda.proxima.vencimento)} · ${moeda(venda.proxima.valor)}` : 'Nada, venda quitada' }}</dd>
+          </dl>
+          <RouterLink v-if="sessao.pode('ver_pagamentos')" class="btn bg bs alinha-inicio" :to="{ name: 'pagamentos' }">Ver pagamentos</RouterLink>
+        </aside>
         <aside class="card resumo-orc">
           <h2>{{ moveis.length ? 'Cômodos' : 'Resumo' }}</h2>
           <dl class="linhas-resumo">
@@ -428,6 +469,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
         </aside>
         </div>
       </div>
+      <FecharVendaModal v-if="fechandoVenda && proposta" :orcamento="orcamento" :proposta="proposta" :formas="formas" @fechar="fechandoVenda = false" @fechada="vendaFechada" />
       <VersaoEnviadaModal v-if="versaoAberta" :codigo="orcamento.codigo" :versao="versaoAberta" @fechar="versaoAberta = null" />
       <PropostaImpressa
         v-if="imprimindo && proposta"

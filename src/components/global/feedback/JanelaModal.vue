@@ -10,6 +10,7 @@ defineProps({
   titulo: { type: String, required: true },
   subtitulo: { type: String, default: '' },
   larga: { type: Boolean, default: false },
+  extraLarga: { type: Boolean, default: false },
 })
 const emit = defineEmits(['fechar'])
 const janela = ref(null)
@@ -37,7 +38,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div class="janela-fundo" @click.self="emit('fechar')">
-      <div ref="janela" class="card janela" :class="{ larga }" role="dialog" aria-modal="true" :aria-labelledby="idTitulo">
+      <div ref="janela" class="card janela" :class="{ larga, extra: extraLarga }" role="dialog" aria-modal="true" :aria-labelledby="idTitulo">
         <div class="janela-cab">
           <div>
             <h2 :id="idTitulo">{{ titulo }}</h2>
