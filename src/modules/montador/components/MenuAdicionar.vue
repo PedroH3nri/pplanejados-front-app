@@ -28,17 +28,26 @@ const aparelho = (ap) => escolher('aparelho', { ap, ...MEDIDAS_PADRAO[ap] })
 
 <template>
   <div class="adicionar">
-    <BotaoMontador primario :aria-expanded="aberto" @click="aberto = !aberto">+ Adicionar elemento</BotaoMontador>
-    <div v-if="aberto" class="adicionar__lista" role="menu">
-      <p class="adicionar__grupo">Peça por peça</p>
-      <button v-for="t in PECAS" :key="t" type="button" role="menuitem" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
-      <p class="adicionar__grupo">Atalhos prontos</p>
-      <button v-for="t in PRONTOS" :key="t" type="button" role="menuitem" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
-      <p class="adicionar__grupo">Eletrodomésticos</p>
-      <button v-for="ap in PIA" :key="ap" type="button" role="menuitem" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>
-      <button type="button" role="menuitem" :aria-expanded="aparelhos" class="adicionar__mais" @click="aparelhos = !aparelhos">Outros aparelhos e objetos <span aria-hidden="true">{{ aparelhos ? '▴' : '▾' }}</span></button>
+    <BotaoMontador primario :aria-expanded="aberto" @click="aberto = !aberto">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z" /></svg>
+      Adicionar
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z" /></svg>
+    </BotaoMontador>
+    <div v-if="aberto" class="m-menu adicionar__lista" role="menu">
+      <p class="m-menu__titulo">Peça por peça</p>
+      <button v-for="t in PECAS" :key="t" type="button" role="menuitem" class="m-acao" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
+      <hr class="m-menu__sep" />
+      <p class="m-menu__titulo">Atalhos prontos</p>
+      <button v-for="t in PRONTOS" :key="t" type="button" role="menuitem" class="m-acao" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
+      <hr class="m-menu__sep" />
+      <p class="m-menu__titulo">Eletrodomésticos</p>
+      <button v-for="ap in PIA" :key="ap" type="button" role="menuitem" class="m-acao" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>
+      <button type="button" role="menuitem" class="m-acao" :aria-expanded="aparelhos" @click="aparelhos = !aparelhos">
+        <span class="m-acao__tx">Outros aparelhos e objetos</span>
+        <svg class="adicionar__seta" :class="{ 'adicionar__seta--aberta': aparelhos }" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z" /></svg>
+      </button>
       <div v-if="aparelhos" class="adicionar__sub">
-        <button v-for="ap in CASA" :key="ap" type="button" role="menuitem" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>
+        <button v-for="ap in CASA" :key="ap" type="button" role="menuitem" class="m-acao" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>
       </div>
     </div>
   </div>
@@ -49,85 +58,23 @@ const aparelho = (ap) => escolher('aparelho', { ap, ...MEDIDAS_PADRAO[ap] })
   position: relative;
 }
 .adicionar__lista {
-  position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 4px);
   left: 0;
-  width: 224px;
-  list-style: none;
-  margin: 0;
-  padding: 4px;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--montador-sombra);
-  z-index: 2;
-}
-.adicionar__lista {
+  width: 260px;
   max-height: 70vh;
   overflow-y: auto;
 }
-.adicionar__grupo {
-  margin: 6px 8px 2px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--texto-suave);
-}
-.adicionar__grupo:not(:first-child) {
-  border-top: 1px solid var(--montador-linha);
-  padding-top: 8px;
-}
-.adicionar__mais {
-  display: flex;
-  justify-content: space-between;
-}
 .adicionar__sub {
-  padding-left: 10px;
+  padding-left: 12px;
 }
-.adicionar__lista button {
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  font-size: 13px;
-  color: var(--texto);
-  background: transparent;
-  border: 0;
-  border-radius: var(--raio-cartao);
-  padding: 7px 8px;
-  cursor: pointer;
-  transition: background var(--tempo) ease, color var(--tempo) ease;
+.adicionar__seta {
+  transition: transform var(--tempo) var(--curva);
 }
-.adicionar__lista button:hover,
-.adicionar__lista button:focus-visible {
-  background: var(--montador-destaque);
-  color: var(--cartao);
-  outline: none;
+.adicionar__seta--aberta {
+  transform: rotate(180deg);
 }
 @media (prefers-reduced-motion: reduce) {
-  .adicionar__lista {
-  max-height: 70vh;
-  overflow-y: auto;
-}
-.adicionar__grupo {
-  margin: 6px 8px 2px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--texto-suave);
-}
-.adicionar__grupo:not(:first-child) {
-  border-top: 1px solid var(--montador-linha);
-  padding-top: 8px;
-}
-.adicionar__mais {
-  display: flex;
-  justify-content: space-between;
-}
-.adicionar__sub {
-  padding-left: 10px;
-}
-.adicionar__lista button {
+  .adicionar__seta {
     transition: none;
   }
 }

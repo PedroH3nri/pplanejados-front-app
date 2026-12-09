@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { configs, dobRecomendadas, medidasGavetas } from '../nucleo/geometria.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { PUXADOR_PADRAO, PUXADORES_PADRAO } from '../nucleo/catalogo.js'
 
 const store = useProjetoStore()
@@ -34,6 +35,8 @@ function mudarAbertura(abertura) {
 
 const MIOLOS = [['chapa', 'Mesma chapa'], ['palhinha', 'Palhinha'], ['vidro', 'Vidro'], ['perfurado', 'Chapa perfurada']]
 const FUROS = { palhinha: { d: [4, 6, 8], passo: [8, 10, 13, 16], padrao: [6, 10] }, perfurado: { d: [3, 5, 8, 10], passo: [8, 12, 16, 20], padrao: [5, 12] } }
+const opcoesPuxador = computed(() => PUXADORES_PADRAO.filter((x) => x.ativo !== false || x.id === el.value?.puxModelo).map((m) => ({ valor: m.id, rotulo: m.nome })))
+const OPCOES_DOB = Array.from({ length: 7 }, (_, n) => ({ valor: n, rotulo: String(n) }))
 const temFrentes = computed(() => temPortas.value || temGavetas.value)
 const furos = computed(() => FUROS[el.value?.molMiolo])
 
@@ -51,12 +54,10 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
 <template>
   <section v-if="temFrentes" class="frentes">
     <h3>Frente e puxador</h3>
-    <label class="frentes__linha">
-      Puxador
-      <select :value="el.puxModelo || PUXADOR_PADRAO" @change="store.atualizar(el.id, { puxModelo: $event.target.value })">
-        <option v-for="m in PUXADORES_PADRAO.filter((x) => x.ativo !== false || x.id === el.puxModelo)" :key="m.id" :value="m.id">{{ m.nome }}</option>
-      </select>
-    </label>
+    <div class="frentes__campo">
+      <label class="frentes__rotulo" for="frentes-puxador">Puxador</label>
+      <SelectBusca id="frentes-puxador" :model-value="el.puxModelo || PUXADOR_PADRAO" :opcoes="opcoesPuxador" @update:model-value="store.atualizar(el.id, { puxModelo: $event })" />
+    </div>
     <p class="frentes__info">Posição automática: lado que abre; aéreo perto da base, balcão perto do topo, torre a 1 m do chão.</p>
     <OpcoesBotoes rotulo="Frente" :opcoes="[['lisa', 'Lisa'], ['shaker', 'Com moldura (shaker)']]" :model-value="el.frente || 'lisa'" @update:model-value="store.atualizar(el.id, { frente: $event })" />
     <template v-if="el.frente === 'shaker'">
@@ -87,13 +88,11 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
       <div v-for="(c, i) in cfgs" :key="i" class="frentes__porta">
         <strong>Porta {{ i + 1 }}</strong>
         <OpcoesBotoes rotulo="Abre para" :opcoes="LADOS" :model-value="c.lado" @update:model-value="store.configurarPorta(el.id, i, { lado: $event })" />
-        <label class="frentes__linha">
-          Dobradiças
-          <select :value="c.dob" @change="store.configurarPorta(el.id, i, { dob: Number($event.target.value) })">
-            <option v-for="n in 7" :key="n" :value="n - 1">{{ n - 1 }}</option>
-          </select>
+        <div class="frentes__linha">
+          <label :for="`frentes-dob-${i}`">Dobradiças</label>
+          <SelectBusca :id="`frentes-dob-${i}`" class="frentes__dob" :model-value="c.dob" :opcoes="OPCOES_DOB" @update:model-value="store.configurarPorta(el.id, i, { dob: Number($event) })" />
           <span class="frentes__info">recomendado {{ dobRecomendadas(medidaPorta(c)) }}</span>
-        </label>
+        </div>
         <OpcoesBotoes rotulo="Folha" :opcoes="FOLHAS" :model-value="c.folha" @update:model-value="store.configurarPorta(el.id, i, { folha: $event })" />
         <label v-if="c.lado === 'cima'" class="frentes__linha">
           <input type="checkbox" :checked="c.pistao" @change="store.configurarPorta(el.id, i, { pistao: $event.target.checked })" />
@@ -116,39 +115,41 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
 <style scoped>
 .frentes {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .frentes h3 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
   margin: 0;
 }
 .frentes__porta {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   padding: 8px;
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  font-size: 12px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  font-size: 13px;
 }
 .frentes__linha {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
 }
-.frentes__linha select {
-  font: inherit;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 2px 4px;
+.frentes__campo {
+  display: grid;
+  gap: 4px;
+}
+.frentes__rotulo {
+  font-size: 13px;
+  font-weight: 600;
+}
+.frentes__dob {
+  width: 72px;
 }
 .frentes__info {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-suave);
   margin: 0;
 }

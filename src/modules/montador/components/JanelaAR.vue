@@ -9,6 +9,7 @@ import { medidasTotais } from '../nucleo/orcamento.js'
 import { abrirWebXR, reduzirFoto, temQuickLook, temWebXR, usdzAR } from '../nucleo/ar.js'
 import { fotosDaObra } from '@/modules/orcamentos/services/orcamentos'
 import BotaoMontador from './BotaoMontador.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 
 const POR_PAGINA = 10
 const store = useProjetoStore()
@@ -123,18 +124,20 @@ onBeforeUnmount(() => {
     <div class="ar__janela" role="dialog" aria-modal="true" aria-labelledby="ar-titulo">
       <header class="ar__topo">
         <div class="ar__titulo">
-          <b id="ar-titulo">AR na obra</b>
+          <h2 id="ar-titulo">AR na obra</h2>
           <span class="ar__nota">O móvel aparece no lugar em escala 1:1, pela câmera do celular. Sem IA: é o modelo com as medidas do projeto.</span>
         </div>
-        <BotaoMontador ref="fechar" @click="store.fecharAR()">Fechar</BotaoMontador>
+        <BotaoMontador ref="fechar" icone invisivel aria-label="Fechar" title="Fechar" @click="store.fecharAR()">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" /></svg>
+        </BotaoMontador>
       </header>
 
       <div class="ar__corpo">
         <section class="ar__coluna">
           <img v-if="store.ar.foto" :src="store.ar.foto" class="ar__foto" alt="Móvel na vista atual" />
-          <label v-if="variosMoveis" class="ar__linha"><span>Móvel</span>
-            <select v-model="movelAR" class="in ar__select" aria-label="Móvel que vai para a AR"><option v-for="m in store.moveis" :key="m.id" :value="m.id">{{ m.nome }}</option></select>
-          </label>
+          <div v-if="variosMoveis" class="ar__linha"><label for="ar-movel">Móvel</label>
+            <SelectBusca id="ar-movel" v-model="movelAR" class="ar__select" :opcoes="store.moveis.map((m) => ({ valor: m.id, rotulo: m.nome }))" />
+          </div>
           <div class="ar__linha"><span>Medidas totais</span><b>{{ medidasTotais(projetoAR) }}</b></div>
           <div class="ar__linha"><span>Peças no modelo</span><b>{{ pecas }}</b></div>
           <span class="ar__nota">Vai só o móvel: paredes, piso e os outros móveis do ambiente ficam de fora. Eletrodomésticos, banquetas e pendentes ficam de fora: na obra aparece o que a marcenaria entrega. Vidro e espelho saem translúcidos, ferragens em metal.</span>
@@ -206,7 +209,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: calc(var(--montador-espaco) * 2);
-  background: color-mix(in srgb, var(--texto) 30%, transparent);
+  background: var(--veu);
 }
 .ar__janela {
   width: min(960px, 100%);
@@ -216,8 +219,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   color: var(--texto);
   background: var(--cartao);
-  border: 1px solid var(--montador-linha);
-  border-radius: calc(var(--raio-cartao) * 1.6);
+  border-radius: 12px;
   box-shadow: var(--montador-sombra);
 }
 .ar__topo {
@@ -225,7 +227,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 16px;
   padding: 14px 20px;
-  border-bottom: 1px solid var(--montador-linha);
 }
 .ar__titulo {
   flex: 1;
@@ -233,8 +234,10 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 2px;
 }
-.ar__titulo b {
-  font-size: 17px;
+.ar__titulo h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
 }
 .ar__nota {
   font-size: 12px;
@@ -257,8 +260,8 @@ onBeforeUnmount(() => {
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
+  background: var(--montador-sutil);
+  border-radius: var(--raio);
 }
 .ar__linha {
   display: flex;
@@ -267,16 +270,13 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 .ar__linha .ar__select {
-  width: auto;
-  max-width: 60%;
+  width: 60%;
 }
 .ar__rotulo {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  color: var(--texto);
 }
 .ar__rotulo:first-child {
   margin-top: 0;
@@ -285,9 +285,9 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 8px 12px;
   font-size: 13px;
-  border-left: 3px solid var(--montador-destaque);
-  background: color-mix(in srgb, var(--montador-destaque) 8%, var(--cartao));
-  border-radius: var(--raio-cartao);
+  border-left: 3px solid var(--destaque);
+  background: var(--destaque-suave);
+  border-radius: var(--raio);
 }
 .ar__erro {
   margin: 0;
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   border-left: 3px solid var(--montador-guia);
   background: color-mix(in srgb, var(--montador-guia) 10%, var(--cartao));
-  border-radius: var(--raio-cartao);
+  border-radius: var(--raio);
 }
 .ar__acoes,
 .ar__paginas {
@@ -315,18 +315,18 @@ onBeforeUnmount(() => {
   padding: 8px;
   color: var(--texto);
   text-decoration: none;
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   transition: border-color var(--tempo) ease, transform var(--tempo) ease, box-shadow var(--tempo) ease;
 }
 .ar__ql img {
   width: 72px;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: var(--raio-cartao);
+  border-radius: var(--raio);
 }
 .ar__ql:hover {
-  border-color: var(--montador-destaque);
+  border-color: var(--destaque);
   transform: translateY(-1px);
   box-shadow: var(--montador-sombra);
 }
@@ -334,7 +334,7 @@ onBeforeUnmount(() => {
   transform: scale(0.98);
 }
 .ar__ql:focus-visible {
-  outline: 2px solid var(--montador-destaque);
+  outline: 2px solid var(--destaque);
   outline-offset: 2px;
 }
 .ar__campo {
@@ -349,8 +349,8 @@ onBeforeUnmount(() => {
   padding: 7px 10px;
   color: var(--texto);
   background: var(--cartao);
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
 }
 .ar__campo input:hover {
@@ -358,8 +358,8 @@ onBeforeUnmount(() => {
 }
 .ar__campo input:focus-visible {
   outline: none;
-  border-color: var(--montador-destaque);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--montador-destaque) 25%, transparent);
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--anel-foco);
 }
 .ar__campo input[aria-invalid='true'] {
   border-color: var(--montador-guia);
@@ -370,9 +370,9 @@ onBeforeUnmount(() => {
   padding: 7px 14px;
   font-size: 13px;
   color: var(--cartao);
-  background: var(--montador-destaque);
-  border: 1px solid var(--montador-destaque);
-  border-radius: var(--raio-cartao);
+  background: var(--destaque);
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
   cursor: pointer;
   transition: transform var(--tempo) ease, box-shadow var(--tempo) ease, filter var(--tempo) ease;
 }
@@ -385,7 +385,7 @@ onBeforeUnmount(() => {
   transform: scale(0.97);
 }
 .ar__arquivo:focus-within {
-  outline: 2px solid var(--montador-destaque);
+  outline: 2px solid var(--destaque);
   outline-offset: 2px;
 }
 .ar__arquivo input {
@@ -413,7 +413,7 @@ onBeforeUnmount(() => {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
-  border-radius: var(--raio-cartao);
+  border-radius: var(--raio);
 }
 .ar__galeria figcaption {
   font-size: 11px;
@@ -436,8 +436,8 @@ onBeforeUnmount(() => {
   padding: 8px 14px;
   font-size: 14px;
   color: var(--texto);
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
+  background: var(--montador-sutil);
+  border-radius: var(--raio);
 }
 @media (max-width: 720px) {
   .ar__corpo {

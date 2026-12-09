@@ -11,46 +11,45 @@ const emit = defineEmits(['update:modelValue'])
 </template>
 
 <style scoped>
+/* Controle segmentado do GitHub: trilho cinza, opção marcada branca com borda. */
 .opcoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
+  padding: 2px;
+  background: var(--montador-sutil);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .opcoes__item {
+  flex: 1 1 auto;
+  min-height: 26px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 4px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  padding: 0 8px;
   cursor: pointer;
-  transition: background var(--tempo) ease, border-color var(--tempo) ease, color var(--tempo) ease, transform var(--tempo) ease;
+  white-space: nowrap;
+  transition: background-color var(--tempo) var(--curva), box-shadow var(--tempo) var(--curva);
 }
-.opcoes__item:hover {
-  border-color: var(--montador-destaque);
-  color: var(--montador-destaque);
-  transform: translateY(-1px);
-}
-.opcoes__item:active {
-  transform: scale(0.97);
+.opcoes__item:hover:not([aria-checked='true']) {
+  background: var(--montador-hover);
 }
 .opcoes__item:focus-visible {
-  outline: 2px solid var(--montador-destaque);
-  outline-offset: 2px;
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
 }
 .opcoes__item[aria-checked='true'] {
-  color: var(--cartao);
-  background: var(--montador-destaque);
-  border-color: var(--montador-destaque);
+  font-weight: 600;
+  background: var(--cartao);
+  box-shadow: 0 0 0 1px var(--linha), 0 1px 2px rgb(31 35 40 / 8%);
 }
 @media (prefers-reduced-motion: reduce) {
   .opcoes__item {
     transition: none;
-  }
-  .opcoes__item:hover,
-  .opcoes__item:active {
-    transform: none;
   }
 }
 </style>

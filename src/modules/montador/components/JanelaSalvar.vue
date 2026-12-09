@@ -72,10 +72,12 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
     <div class="sv__janela" role="dialog" aria-modal="true" aria-labelledby="sv-titulo">
       <header class="sv__topo">
         <div class="sv__titulo">
-          <b id="sv-titulo">Salvar no orçamento{{ r ? ` ${r.orcamento}` : '' }}</b>
+          <h2 id="sv-titulo">Salvar no orçamento{{ r ? ` ${r.orcamento}` : '' }}</h2>
           <span class="sv__nota">O que vai para o orçamento fica congelado: medidas, materiais, preços e lista. Mudança de preço no cadastro não mexe nele.</span>
         </div>
-        <BotaoMontador ref="fechar" @click="store.fecharSalvar()">Fechar</BotaoMontador>
+        <BotaoMontador ref="fechar" icone invisivel aria-label="Fechar" title="Fechar" @click="store.fecharSalvar()">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" /></svg>
+        </BotaoMontador>
       </header>
 
       <div v-if="!r" class="sv__corpo">
@@ -168,7 +170,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   align-items: center;
   justify-content: center;
   padding: calc(var(--montador-espaco) * 2);
-  background: color-mix(in srgb, var(--texto) 30%, transparent);
+  background: var(--veu);
 }
 .sv__janela {
   width: min(1040px, 100%);
@@ -178,8 +180,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   overflow: hidden;
   color: var(--texto);
   background: var(--cartao);
-  border: 1px solid var(--montador-linha);
-  border-radius: calc(var(--raio-cartao) * 1.6);
+  border-radius: 12px;
   box-shadow: var(--montador-sombra);
 }
 .sv__topo {
@@ -187,7 +188,6 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   align-items: center;
   gap: 16px;
   padding: 14px 20px;
-  border-bottom: 1px solid var(--montador-linha);
 }
 .sv__titulo {
   flex: 1;
@@ -195,8 +195,10 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   flex-direction: column;
   gap: 2px;
 }
-.sv__titulo b {
-  font-size: 17px;
+.sv__titulo h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
 }
 .sv__nota {
   font-size: 12px;
@@ -227,8 +229,8 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
+  background: var(--montador-sutil);
+  border-radius: var(--raio);
 }
 .sv__cartoes {
   display: flex;
@@ -240,8 +242,8 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   flex-direction: column;
   gap: 2px;
   padding: 10px 12px;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
+  background: var(--montador-sutil);
+  border-radius: var(--raio);
 }
 .sv__cartao b {
   font-size: 19px;
@@ -251,7 +253,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   color: var(--texto-suave);
 }
 .sv__cartao--on {
-  background: color-mix(in srgb, var(--montador-destaque) 14%, var(--cartao));
+  background: var(--destaque-suave);
 }
 .sv__alerta {
   margin: 0;
@@ -259,15 +261,13 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   font-size: 13px;
   border-left: 3px solid var(--montador-guia);
   background: color-mix(in srgb, var(--montador-guia) 10%, var(--cartao));
-  border-radius: var(--raio-cartao);
+  border-radius: var(--raio);
 }
 .sv__rotulo {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  color: var(--texto);
 }
 .sv__rotulo--fino {
   margin-top: 0;
@@ -284,8 +284,8 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   padding: 7px 10px;
   color: var(--texto);
   background: var(--cartao);
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
 }
 .sv__campo input:hover {
@@ -293,8 +293,8 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
 }
 .sv__campo input:focus-visible {
   outline: none;
-  border-color: var(--montador-destaque);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--montador-destaque) 25%, transparent);
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 3px var(--anel-foco);
 }
 .sv__campo input[aria-invalid='true'] {
   border-color: var(--montador-guia);
@@ -323,19 +323,19 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   color: var(--texto);
   background: transparent;
   border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
+  border-radius: var(--raio);
   cursor: pointer;
   transition: border-color var(--tempo) ease, background var(--tempo) ease, transform var(--tempo) ease;
 }
 .sv__passo button:hover:not(:disabled) {
-  border-color: var(--montador-destaque);
+  border-color: var(--destaque);
   transform: translateY(-1px);
 }
 .sv__passo button:active:not(:disabled) {
   transform: scale(0.95);
 }
 .sv__passo button:focus-visible {
-  outline: 2px solid var(--montador-destaque);
+  outline: 2px solid var(--destaque);
   outline-offset: 2px;
 }
 .sv__passo button:disabled {
@@ -350,13 +350,13 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   cursor: pointer;
 }
 .sv__chave input {
-  accent-color: var(--montador-destaque);
+  accent-color: var(--destaque);
 }
 .sv__lista {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   max-height: 260px;
   overflow: auto;
 }
@@ -366,7 +366,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   gap: 2px;
   padding: 8px 12px;
   font-size: 13px;
-  border-bottom: 1px solid var(--montador-linha);
+  border-bottom: 1px solid var(--linha);
 }
 .sv__grupo:last-child,
 .sv__versao:last-child {
@@ -395,15 +395,15 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   align-items: flex-start;
   gap: 14px;
   padding: 12px;
-  border: 1px solid var(--montador-destaque);
-  border-radius: var(--raio-cartao);
-  background: color-mix(in srgb, var(--montador-destaque) 6%, var(--cartao));
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  background: var(--destaque-suave);
 }
 .sv__mini {
   width: 160px;
   aspect-ratio: 16 / 10;
   object-fit: cover;
-  border-radius: var(--raio-cartao);
+  border-radius: var(--raio);
 }
 .sv__orc-texto {
   flex: 1;
@@ -420,7 +420,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   padding: 2px 8px;
   font-size: 12px;
   border-radius: 999px;
-  background: var(--superficie);
+  background: var(--montador-sutil);
 }
 .sv__preco {
   font-size: 20px;
@@ -431,7 +431,7 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   gap: 12px;
   padding: 8px 12px;
   font-size: 13px;
-  border-bottom: 1px solid var(--montador-linha);
+  border-bottom: 1px solid var(--linha);
 }
 .sv__versao > span {
   flex: 1;
@@ -441,8 +441,8 @@ onMounted(() => nextTick(() => fechar.value?.$el?.focus()))
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
+  background: var(--montador-sutil);
+  border-radius: var(--raio);
 }
 @media (prefers-reduced-motion: reduce) {
   .sv__passo button,

@@ -66,15 +66,15 @@ async function colar() {
 <template>
   <section class="este" aria-label="Este ambiente">
     <label class="este__campo">
-      <span>Nome do ambiente</span>
-      <input :value="amb.nome || ''" maxlength="80" placeholder="Ex.: Quarto do casal" @change="renomear">
+      <span class="m-rotulo">Nome do ambiente</span>
+      <input class="m-entrada" :value="amb.nome || ''" maxlength="80" placeholder="Ex.: Quarto do casal" @change="renomear">
     </label>
     <div class="este__campo">
-      <label for="amb-tipo">Tipo de cômodo</label>
+      <label class="m-rotulo" for="amb-tipo">Tipo de cômodo</label>
       <SelectBusca id="amb-tipo" v-model="tipo" :opcoes="opcoesTipo" vazio="Escolha o tipo" />
     </div>
     <div class="este__campo" role="radiogroup" aria-label="Estilo">
-      <span>Estilo</span>
+      <span class="m-rotulo">Estilo</span>
       <button
         v-for="e in ambientes.estilos"
         :key="e.id"
@@ -89,8 +89,8 @@ async function colar() {
       <a class="este__novo" :href="novoEstilo" target="_blank" rel="noopener">+ Novo estilo</a>
     </div>
     <div class="este__campo este__ia">
-      <label for="amb-pedido">O que o cliente pediu <small>(opcional)</small></label>
-      <textarea id="amb-pedido" v-model="pedido" rows="3" maxlength="500" placeholder="Ex.: cantinho do café, mais gavetas, nada de porta de vidro" :disabled="gerandoIa" />
+      <label class="m-rotulo" for="amb-pedido">O que o cliente pediu <small>(opcional)</small></label>
+      <textarea id="amb-pedido" class="m-entrada" v-model="pedido" rows="3" maxlength="500" placeholder="Ex.: cantinho do café, mais gavetas, nada de porta de vidro" :disabled="gerandoIa" />
       <div class="este__chips">
         <button v-for="s in SUGESTOES" :key="s" type="button" class="este__chip" :disabled="gerandoIa" @click="sugerir(s)">+ {{ s }}</button>
         <span class="este__contador" aria-live="polite">{{ pedido.length }} de 500</span>
@@ -98,118 +98,71 @@ async function colar() {
     </div>
     <div class="este__acoes">
       <BotaoMontador :disabled="!amb.tipo || gerandoIa" @click="gerar">Gerar ambiente</BotaoMontador>
-      <button type="button" class="este__botao-ia" :disabled="!amb.tipo || gerandoIa || semIa" :title="semIa ? dicaIa : 'A IA escolhe o que vai em cada parede; o montador desenha as peças e confere tudo.'" @click="gerarIa">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>
+      <BotaoMontador primario class="este__botao-ia" :disabled="!amb.tipo || gerandoIa || semIa" :title="semIa ? dicaIa : 'A IA escolhe o que vai em cada parede; o montador desenha as peças e confere tudo.'" @click="gerarIa">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>
         Gerar com IA
-      </button>
+      </BotaoMontador>
       <BotaoMontador :disabled="ambientes.salvando" @click="ambientes.salvar()">{{ ambientes.salvo ? `Salvar (versão ${ambientes.salvo.versao + 1})` : 'Salvar ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!ambientes.salvo" title="Salve antes de copiar" @click="ambientes.copiar()">Copiar</BotaoMontador>
       <BotaoMontador v-if="podeColar" @click="colar">Colar “{{ ambientes.copiado.nome }}”</BotaoMontador>
     </div>
-    <p class="este__salvo">{{ dicaIa }}</p>
-    <p v-if="ambientes.salvo" class="este__salvo">Salvo como “{{ ambientes.salvo.nome }}”, versão {{ ambientes.salvo.versao }}.</p>
+    <p class="m-nota">{{ dicaIa }}</p>
+    <p v-if="ambientes.salvo" class="m-nota">Salvo como “{{ ambientes.salvo.nome }}”, versão {{ ambientes.salvo.versao }}.</p>
   </section>
 </template>
 
 <style scoped>
 .este {
   display: grid;
-  gap: 8px;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--linha);
 }
 .este__campo {
   display: grid;
   gap: 4px;
-  font-size: 12px;
 }
-.este__campo > span,
-.este__campo > label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.este__campo small {
+  font-weight: 400;
   color: var(--texto-suave);
-}
-.este__campo input {
-  font: inherit;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 5px 8px;
-  transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
-}
-.este__campo input:hover {
-  border-color: var(--montador-destaque);
-}
-.este__campo input:focus-visible {
-  outline: none;
-  border-color: var(--montador-destaque);
-  box-shadow: 0 0 0 3px var(--anel-foco);
 }
 .este__estilo {
   display: grid;
   gap: 2px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
   color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 8px 12px;
   cursor: pointer;
-  transition: border-color var(--tempo) ease, background-color var(--tempo) ease, transform var(--tempo) ease;
+  transition: border-color var(--tempo) ease, background-color var(--tempo) ease;
 }
 .este__estilo span {
   color: var(--texto-suave);
-  font-size: 11px;
+  font-size: 12px;
 }
 .este__estilo:hover {
-  border-color: var(--montador-destaque);
-  transform: translateY(-1px);
-}
-.este__estilo:active {
-  transform: scale(0.98);
+  background: var(--montador-hover);
 }
 .este__estilo:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--anel-foco);
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
 }
 .este__estilo[aria-checked='true'] {
-  border-color: var(--montador-destaque);
-  background: var(--montador-selecao);
+  border-color: var(--destaque);
+  background: var(--destaque-suave);
 }
 .este__novo {
-  font-size: 12px;
-  color: var(--montador-destaque);
+  justify-self: start;
+  font-size: 13px;
+  color: var(--destaque);
   text-decoration: none;
-  transition: opacity var(--tempo) ease;
 }
 .este__novo:hover {
   text-decoration: underline;
-}
-.este__campo small {
-  text-transform: none;
-  letter-spacing: 0;
-}
-.este__campo textarea {
-  font: inherit;
-  font-size: 12px;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 6px 8px;
-  resize: vertical;
-  min-height: 56px;
-  transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
-}
-.este__campo textarea:hover {
-  border-color: var(--montador-ia);
-}
-.este__campo textarea:focus-visible {
-  outline: none;
-  border-color: var(--montador-ia);
-  box-shadow: 0 0 0 3px var(--anel-foco);
 }
 .este__chips {
   display: flex;
@@ -219,86 +172,43 @@ async function colar() {
 }
 .este__chip {
   font: inherit;
-  font-size: 11px;
-  color: var(--texto-suave);
-  background: var(--cartao);
-  border: 1px solid var(--montador-linha);
+  font-size: 12px;
+  color: var(--texto);
+  background: var(--montador-botao);
+  border: 1px solid var(--linha);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 0 10px;
+  height: 24px;
   cursor: pointer;
-  transition: border-color var(--tempo) ease, color var(--tempo) ease, background-color var(--tempo) ease, transform var(--tempo) ease;
+  transition: background-color var(--tempo) ease, transform var(--tempo) ease;
 }
 .este__chip:hover:not(:disabled) {
-  border-color: var(--montador-ia);
-  color: var(--montador-ia);
-  background: var(--montador-ia-fundo);
+  background: var(--montador-sutil);
 }
 .este__chip:active:not(:disabled) {
   transform: scale(0.96);
 }
 .este__chip:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--anel-foco);
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+.este__chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .este__contador {
   margin-left: auto;
-  font-size: 11px;
-  color: var(--texto-suave);
-}
-.este__botao-ia {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: inherit;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--sobre-botao);
-  background: var(--montador-ia);
-  border: 1px solid var(--montador-ia);
-  border-radius: var(--raio-cartao);
-  padding: 5px 10px;
-  cursor: pointer;
-  transition: filter var(--tempo) ease, transform var(--tempo) ease, box-shadow var(--tempo) ease;
-}
-.este__botao-ia svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
-.este__botao-ia:hover:not(:disabled) {
-  filter: brightness(1.1);
-  transform: translateY(-1px);
-  box-shadow: var(--sombra-botao);
-}
-.este__botao-ia:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
-  box-shadow: none;
-}
-.este__botao-ia:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--anel-foco);
-}
-.este__botao-ia:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  color: var(--texto-suave);
 }
 .este__acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-}
-.este__salvo {
-  margin: 0;
-  font-size: 11px;
-  color: var(--texto-suave);
+  gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .este__campo input,
   .este__estilo,
-  .este__novo,
-  .este__campo textarea,
-  .este__chip,
-  .este__botao-ia {
+  .este__chip {
     transition: none;
   }
 }

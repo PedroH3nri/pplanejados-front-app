@@ -1,66 +1,127 @@
 <script setup>
-// Botão padrão do montador: sobe 1 px no hover, aperta ao clicar, anel de foco.
-defineProps({ primario: { type: Boolean, default: false }, perigo: { type: Boolean, default: false } })
+// Botão do montador no padrão GitHub (Primer): cinza com borda, primário azul, perigo vermelho no hover.
+// Sobe 1 px no hover e afunda no clique (padrão do app). "icone" deixa quadrado; "invisivel" tira fundo e borda.
+defineProps({
+  primario: { type: Boolean, default: false },
+  perigo: { type: Boolean, default: false },
+  icone: { type: Boolean, default: false },
+  invisivel: { type: Boolean, default: false },
+  pequeno: { type: Boolean, default: false },
+})
 </script>
 
 <template>
-  <button type="button" class="botao" :class="{ 'botao--primario': primario, 'botao--perigo': perigo }"><slot /></button>
+  <button
+    type="button"
+    class="botao"
+    :class="{ 'botao--primario': primario, 'botao--perigo': perigo, 'botao--icone': icone, 'botao--invisivel': invisivel, 'botao--pequeno': pequeno }"
+  >
+    <slot />
+  </button>
 </template>
 
 <style scoped>
 .botao {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
   color: var(--texto);
-  background: transparent;
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 6px 12px;
+  background: var(--montador-botao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 0 12px;
   cursor: pointer;
-  transition: background var(--tempo) ease, transform var(--tempo) ease, border-color var(--tempo) ease, box-shadow var(--tempo) ease;
+  transition:
+    background-color var(--tempo) var(--curva),
+    border-color var(--tempo) var(--curva),
+    color var(--tempo) var(--curva),
+    box-shadow var(--tempo) var(--curva),
+    transform var(--tempo) var(--curva);
 }
-.botao:hover {
-  background: var(--cartao);
-  border-color: var(--texto);
+.botao :deep(svg) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--texto-suave);
+}
+.botao:hover:not(:disabled) {
+  background: var(--montador-sutil);
   transform: translateY(-1px);
-  box-shadow: var(--montador-sombra);
+  box-shadow: var(--sombra-botao);
 }
-.botao:active {
-  transform: scale(0.97);
+.botao:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  transition-duration: 80ms;
 }
 .botao:focus-visible {
-  outline: 2px solid var(--montador-destaque);
-  outline-offset: 2px;
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+.botao[aria-pressed='true'] {
+  background: var(--montador-sutil);
+  box-shadow: inset 0 1px 0 rgb(31 35 40 / 8%);
 }
 .botao--primario {
-  color: var(--cartao);
-  background: var(--montador-destaque);
-  border-color: var(--montador-destaque);
+  color: var(--sobre-botao);
+  background: var(--botao);
+  border-color: rgb(31 35 40 / 15%);
 }
-.botao--primario:hover {
-  background: var(--montador-destaque-hover);
-  border-color: var(--montador-destaque-hover);
+.botao--primario :deep(svg) {
+  color: currentColor;
 }
-.botao--perigo:hover {
-  color: var(--montador-guia);
-  border-color: var(--montador-guia);
+.botao--primario:hover:not(:disabled) {
+  background: var(--botao-hover);
 }
-.botao:disabled,
-.botao:disabled:hover {
-  opacity: 0.45;
-  cursor: not-allowed;
+.botao--perigo,
+.botao--perigo :deep(svg) {
+  color: var(--erro);
+}
+.botao--perigo:hover:not(:disabled) {
+  color: var(--sobre-botao);
+  background: var(--erro);
+  border-color: var(--erro);
+}
+.botao--perigo:hover:not(:disabled) :deep(svg) {
+  color: currentColor;
+}
+.botao--icone {
+  width: 32px;
+  padding: 0;
+}
+.botao--invisivel {
+  background: transparent;
+  border-color: transparent;
+}
+.botao--invisivel:hover:not(:disabled) {
+  background: var(--montador-hover);
   transform: none;
   box-shadow: none;
 }
-.botao--primario:disabled:hover {
-  background: var(--montador-destaque);
+.botao--pequeno {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.botao--pequeno.botao--icone {
+  width: 28px;
+  padding: 0;
+}
+.botao:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {
   .botao {
     transition: none;
   }
-  .botao:hover,
-  .botao:active {
+  .botao:hover:not(:disabled) {
     transform: none;
   }
 }

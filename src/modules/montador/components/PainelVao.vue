@@ -78,25 +78,29 @@ function aplicar() {
 <style scoped>
 .vao {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .vao h3 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
   margin: 0;
 }
-.vao__info,
-.vao__rotulo {
+.vao__info {
   font-size: 12px;
   color: var(--texto-suave);
   margin: 0;
 }
+.vao__rotulo {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
+  margin: 4px 0 -4px;
+}
 .vao__mapa {
   position: relative;
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .vao__celula {
   position: absolute;
@@ -104,23 +108,23 @@ function aplicar() {
   font-size: 10px;
   color: var(--texto-suave);
   background: var(--cartao);
-  border: 1px dashed var(--texto-suave);
+  border: 1px dashed var(--linha);
   margin: 1px;
   cursor: pointer;
   transition: background var(--tempo) ease, border-color var(--tempo) ease, color var(--tempo) ease;
 }
 .vao__celula:hover {
-  border-color: var(--montador-destaque);
-  color: var(--montador-destaque);
+  background: var(--montador-hover);
+  color: var(--texto);
 }
 .vao__celula[aria-pressed='true'] {
-  color: var(--cartao);
-  background: var(--montador-destaque);
-  border-style: solid;
+  color: var(--destaque);
+  background: var(--destaque-suave);
+  border: 1px solid var(--destaque);
 }
 .vao__acoes {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
   .vao__celula {

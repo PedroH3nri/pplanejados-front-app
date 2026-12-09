@@ -8,6 +8,7 @@ import { recortesTampo } from '../nucleo/geometria.js'
 import { ehCuba, FURO_DA_CUBA, tampoDaCuba } from '../nucleo/cubas.js'
 import { nomeElemento } from '../stores/projeto.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import CampoMedida from './CampoMedida.vue'
 
 const store = useProjetoStore()
@@ -54,11 +55,10 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
   <section v-if="tampo" class="aparelho">
     <OpcoesBotoes rotulo="Material do tampo" :opcoes="[[false, 'Chapa'], [true, 'Pedra (marmoraria)']]" :model-value="pedra" @update:model-value="usarPedra" />
     <template v-if="pedra">
-      <label class="aparelho__linha">Pedra
-        <select :value="el.pedra" @change="mudar({ pedra: $event.target.value })">
-          <option v-for="p in PEDRAS.filter((x) => x.ativo !== false || x.id === el.pedra)" :key="p.id" :value="p.id">{{ p.nome }}</option>
-        </select>
-      </label>
+      <div class="aparelho__campo">
+        <label class="aparelho__rotulo" for="aparelho-pedra">Pedra</label>
+        <SelectBusca id="aparelho-pedra" :model-value="el.pedra" :opcoes="PEDRAS.filter((x) => x.ativo !== false || x.id === el.pedra).map((p) => ({ valor: p.id, rotulo: p.nome }))" @update:model-value="mudar({ pedra: $event })" />
+      </div>
       <OpcoesBotoes rotulo="Espessura" :opcoes="[[20, '20 mm'], [30, '30 mm']]" :model-value="el.e" @update:model-value="mudar({ e: $event })" />
       <OpcoesBotoes rotulo="Borda" :opcoes="[['reta', 'Reta'], ['boleada', 'Boleada'], ['saia', 'Meia-esquadria com saia']]" :model-value="el.borda || 'reta'" @update:model-value="mudar({ borda: $event })" />
       <OpcoesBotoes rotulo="Rodabanca" :opcoes="[[0, 'Sem'], [70, '70 mm'], [100, '100 mm']]" :model-value="el.rodabanca || 0" @update:model-value="mudar({ rodabanca: $event })" />
@@ -76,47 +76,35 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
 <style scoped>
 .aparelho {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .aparelho h3 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
   margin: 0;
 }
 .aparelho__campos {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .aparelho__info {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-suave);
   margin: 0;
 }
 .aparelho__linha {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
 }
-.aparelho__linha select {
-  flex: 1;
-  font: inherit;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 2px 4px;
-  transition: border-color var(--tempo) ease;
+.aparelho__campo {
+  display: grid;
+  gap: 4px;
 }
-.aparelho__linha select:hover,
-.aparelho__linha select:focus-visible {
-  border-color: var(--montador-destaque);
-}
-@media (prefers-reduced-motion: reduce) {
-  .aparelho__linha select {
-    transition: none;
-  }
+.aparelho__rotulo {
+  font-size: 13px;
+  font-weight: 600;
 }
 </style>
