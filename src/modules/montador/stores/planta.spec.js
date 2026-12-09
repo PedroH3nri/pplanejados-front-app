@@ -82,7 +82,42 @@ describe('editor da planta do cômodo', () => {
     expect(pl.planta.alturas).toEqual({ 1: 2400 })
   })
 
-  it('planta nova começa no desenho à mão; Esc tira o último ponto e não dá para desistir', () => {
+  it('Esc cancela só a parede em andamento: a parede feita fica e o desenho continua do último ponto', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.cliqueDesenho([0, 0])
+    pl.cliqueDesenho([12000, 0])
+    pl.cancelarParede()
+    expect(pl.pausado).toBe(true)
+    expect(pl.rascunho).toEqual([[0, 0], [12000, 0]])
+    pl.cliqueDesenho([5000, 5000])
+    expect(pl.rascunho).toEqual([[0, 0], [12000, 0]])
+    pl.cliqueDesenho([12020, 30])
+    expect(pl.pausado).toBe(false)
+    for (const p of [[12000, 9000], [0, 9000]]) pl.cliqueDesenho(p)
+    pl.cancelarParede()
+    pl.cliqueDesenho([10, 10])
+    expect(pl.desenhando).toBe(false)
+    expect(pl.planta.cantos).toEqual([[0, 0], [12000, 0], [12000, 9000], [0, 9000]])
+  })
+
+  it('clicar seguindo a mesma direção estica a parede em vez de criar outra', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    for (const p of [[0, 0], [7000, 0], [13000, 0], [20000, 0], [20000, 9000]]) pl.cliqueDesenho(p)
+    expect(pl.rascunho).toEqual([[0, 0], [20000, 0], [20000, 9000]])
+  })
+
+  it('Esc com um só ponto apaga o ponto', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.cliqueDesenho([0, 0])
+    pl.cancelarParede()
+    expect(pl.rascunho).toEqual([])
+    expect(pl.pausado).toBe(false)
+  })
+
+  it('planta nova começa no desenho à mão; Ctrl+Z tira o último ponto e não dá para desistir', () => {
     const pl = usePlantaStore()
     pl.abrir(null, AMB)
     expect(pl.desenhando).toBe(true)

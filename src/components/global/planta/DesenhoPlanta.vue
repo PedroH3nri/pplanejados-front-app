@@ -1,7 +1,7 @@
 <script setup>
 // Planta baixa (usada no montador e na proposta do orçamento) desenhada em SVG (vista de cima, parede do fundo em cima): paredes, portas, janelas,
 // pilares, pontos, medidas e, na proposta, os móveis. Também recebe os cliques do desenho livre.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { LETRAS, anguloEditavel, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
 import { COR_PONTO, PONTOS, externo, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
@@ -18,6 +18,7 @@ const props = defineProps({
   arrastavel: { type: Boolean, default: false },
   fantasma: { type: Object, default: null },
   esquadro: { type: Boolean, default: true },
+  pausado: { type: Boolean, default: false },
 })
 const emit = defineEmits(['parede', 'item', 'clique', 'inicio-arraste', 'arraste-angulo', 'arraste-item'])
 const arraste = ref(null)
@@ -28,15 +29,47 @@ const t = computed(() => props.planta.espessura || 150)
 const ps = computed(() => paredes(props.planta.cantos))
 const ext = computed(() => externo(props.planta.cantos, t.value))
 const vbParado = ref(null)
+const vbZoom = ref(null)
+/** Área do desenho livre: sempre cabe o que foi marcado com folga proporcional, então o cômodo cresce sem limite. */
+const vbDesenho = computed(() => {
+  const pts = [[0, 0], [6000, 4500], ...props.rascunho]
+  const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
+  const x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, h = Math.max(...zs) - z0
+  const folga = Math.max(1000, 0.35 * Math.max(w, h))
+  return [x0 - folga, z0 - folga, w + 2 * folga, h + 2 * folga]
+})
 const vb = computed(() => {
   if (vbParado.value) return vbParado.value
-  if (props.desenhando) {
-    const pts = [[0, 0], [6000, 4500], ...props.rascunho]
-    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
-    return [Math.min(...xs) - 1000, Math.min(...zs) - 1000, Math.max(...xs) - Math.min(...xs) + 2000, Math.max(...zs) - Math.min(...zs) + 2000]
-  }
+  if (props.desenhando) return vbZoom.value || vbDesenho.value
   const xs = ext.value.map((p) => p[0]), zs = ext.value.map((p) => p[1])
   return [Math.min(...xs) - 900, Math.min(...zs) - 900, Math.max(...xs) - Math.min(...xs) + 1800, Math.max(...zs) - Math.min(...zs) + 1800]
+})
+watch(() => props.desenhando, () => { vbZoom.value = null })
+watch(() => props.rascunho.length, () => {
+  const z = vbZoom.value, q = props.rascunho[props.rascunho.length - 1]
+  if (!z || !q) return
+  const m = 0.1 * Math.min(z[2], z[3])
+  if (q[0] > z[0] + m && q[0] < z[0] + z[2] - m && q[1] > z[1] + m && q[1] < z[1] + z[3] - m) return
+  const d = vbDesenho.value, x0 = Math.min(z[0], d[0]), z0 = Math.min(z[1], d[1])
+  vbZoom.value = [x0, z0, Math.max(z[0] + z[2], d[0] + d[2]) - x0, Math.max(z[1] + z[3], d[1] + d[3]) - z0]
+})
+
+/** Roda do mouse no desenho livre: aproxima ou afasta em torno do ponteiro, sem limite de tamanho. */
+function rolar(ev) {
+  if (!props.desenhando) return
+  ev.preventDefault()
+  const p = noDesenho(ev)
+  if (!p) return
+  const v = vb.value, d = vbDesenho.value
+  const k = Math.exp(Math.max(-0.3, Math.min(0.3, ev.deltaY / 600)))
+  const w = Math.min(Math.max(1500, v[2] * k), Math.max(d[2], d[3]) * 4), h = (v[3] * w) / v[2]
+  vbZoom.value = [p[0] - ((p[0] - v[0]) * w) / v[2], p[1] - ((p[1] - v[1]) * h) / v[3], w, h]
+}
+/** Grade de 500 mm que fica mais larga (5 m, 50 m) quando o desenho é afastado. */
+const grade = computed(() => {
+  let g = 500
+  while (vb.value[2] / g > 60) g *= 10
+  return g
 })
 const fs = computed(() => Math.max(vb.value[2] / 760, vb.value[3] / 600) * 13)
 const pts = (lista) => lista.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')
@@ -151,18 +184,18 @@ const moveisDesenho = computed(() => props.moveis.map((m, i) => ({ ...m, i, cx: 
 const rascunhoD = computed(() => {
   const r = props.rascunho
   if (!r.length) return ''
-  const fim = mouse.value ? ` L${mouse.value.join(' ')}` : ''
+  const fim = mouse.value && !props.pausado ? ` L${mouse.value.join(' ')}` : ''
   return `M${r.map((p) => p.join(' ')).join(' L')}${fim}`
 })
 
 /** Medida de cada parede do desenho livre, e da que está sendo desenhada até o mouse. */
 const medidasRascunho = computed(() => {
-  const r = props.rascunho, pts = mouse.value && r.length ? [...r, mouse.value] : r
+  const r = props.rascunho, pts = mouse.value && r.length && !props.pausado ? [...r, mouse.value] : r
   return pts.slice(1).map((b, k) => {
     const a = pts[k], dx = b[0] - a[0], dz = b[1] - a[1], c = Math.hypot(dx, dz)
     if (c < 1) return null
     const nx = dz / c, nz = -dx / c, m = [(a[0] + b[0]) / 2 + nx * fs.value * 1.4, (a[1] + b[1]) / 2 + nz * fs.value * 1.4]
-    return { x: m[0], y: m[1], giro: giro([dx / c, dz / c]), txt: texto(c), atual: k === pts.length - 2 && !!mouse.value }
+    return { x: m[0], y: m[1], giro: giro([dx / c, dz / c]), txt: texto(c), atual: k === pts.length - 2 && !!mouse.value && !props.pausado }
   }).filter(Boolean)
 })
 
@@ -200,9 +233,9 @@ const pegar = (fn) => (ev) => {
 </script>
 
 <template>
-  <svg ref="svg" class="pl" :class="{ 'pl--desenho': desenhando }" :viewBox="vb.join(' ')" role="img" aria-label="Planta baixa do cômodo" @click="clicar" @mousemove="mover" @mouseleave="mouse = null" @pointermove="arrastar" @pointerup="soltar" @pointercancel="soltar">
+  <svg ref="svg" class="pl" :class="{ 'pl--desenho': desenhando, 'pl--pausado': desenhando && pausado }" :viewBox="vb.join(' ')" role="img" aria-label="Planta baixa do cômodo" @click="clicar" @mousemove="mover" @mouseleave="mouse = null" @wheel="rolar" @pointermove="arrastar" @pointerup="soltar" @pointercancel="soltar">
     <defs>
-      <pattern id="pl-grade" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0 L0 0 0 500" class="pl__grade" /></pattern>
+      <pattern id="pl-grade" :width="grade" :height="grade" patternUnits="userSpaceOnUse"><path :d="`M${grade} 0 L0 0 0 ${grade}`" class="pl__grade" /></pattern>
     </defs>
     <rect v-if="desenhando" :x="vb[0]" :y="vb[1]" :width="vb[2]" :height="vb[3]" fill="url(#pl-grade)" />
     <template v-if="!desenhando">
@@ -239,8 +272,8 @@ const pegar = (fn) => (ev) => {
     </template>
     <template v-else>
       <path v-if="rascunhoD" :d="rascunhoD" class="pl__rascunho" />
-      <circle v-for="(p, i) in rascunho" :key="i" :cx="p[0]" :cy="p[1]" :r="i === 0 ? 120 : 60" class="pl__canto" :class="{ 'pl__canto--inicio': i === 0 }" />
-      <circle v-if="mouse" :cx="mouse[0]" :cy="mouse[1]" r="50" class="pl__mira" />
+      <circle v-for="(p, i) in rascunho" :key="i" :cx="p[0]" :cy="p[1]" :r="fs * (i === 0 ? 0.8 : pausado && i === rascunho.length - 1 ? 0.75 : 0.4)" class="pl__canto" :class="{ 'pl__canto--inicio': i === 0, 'pl__canto--continua': pausado && i === rascunho.length - 1 }"><title v-if="pausado && i === rascunho.length - 1">Clique para continuar daqui</title></circle>
+      <circle v-if="mouse && !pausado" :cx="mouse[0]" :cy="mouse[1]" :r="fs * 0.32" class="pl__mira" />
       <text v-for="(m, i) in medidasRascunho" :key="`r${i}`" :x="m.x" :y="m.y" :font-size="fs * (m.atual ? 1.3 : 1)" class="pl__medida" :class="{ 'pl__medida--atual': m.atual }" text-anchor="middle" dominant-baseline="middle" :transform="`rotate(${m.giro} ${m.x} ${m.y})`">{{ m.txt }}</text>
     </template>
   </svg>
@@ -249,7 +282,8 @@ const pegar = (fn) => (ev) => {
 <style scoped>
 .pl { width: 100%; height: 100%; display: block; user-select: none; }
 .pl--desenho { cursor: crosshair; }
-.pl__grade { fill: none; stroke: var(--montador-grade); stroke-width: 8; }
+.pl--pausado { cursor: default; }
+.pl__grade { fill: none; stroke: var(--montador-grade); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .pl__piso { fill: var(--montador-piso); opacity: 0.45; }
 .pl__parede { fill: var(--texto-suave); stroke: var(--texto-suave); stroke-width: 4; transition: fill var(--tempo) ease; }
 .pl__clica { cursor: pointer; }
@@ -279,12 +313,15 @@ const pegar = (fn) => (ev) => {
 .pl__alca:hover .pl__alca-ponto, .pl__alca--ativa .pl__alca-ponto { fill: var(--destaque); }
 .pl__alca--ativa { cursor: grabbing; }
 .pl__angulo-ativo { fill: var(--destaque); font-weight: 700; paint-order: stroke; stroke: var(--cartao); stroke-width: 30; }
-.pl__rascunho { fill: none; stroke: var(--destaque); stroke-width: 30; stroke-linejoin: round; }
+.pl__rascunho { fill: none; stroke: var(--destaque); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .pl__canto { fill: var(--destaque); }
-.pl__mira { fill: none; stroke: var(--destaque); stroke-width: 12; pointer-events: none; }
+.pl__mira { fill: none; stroke: var(--destaque); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .pl__medida { fill: var(--texto); font-weight: 600; paint-order: stroke; stroke: var(--cartao); stroke-width: 24; pointer-events: none; }
 .pl__medida--atual { fill: var(--destaque); font-weight: 700; }
 .pl__canto--inicio { fill: var(--ok); }
+.pl__canto--continua { cursor: pointer; stroke: var(--destaque-suave); stroke-width: 6; vector-effect: non-scaling-stroke; animation: pl-chama 1.2s ease-in-out infinite alternate; }
+@keyframes pl-chama { to { stroke-width: 12; } }
+@media (prefers-reduced-motion: reduce) { .pl__canto--continua { animation: none; } }
 @media (prefers-reduced-motion: reduce) {
   .pl__parede, .pl__vao, .pl__pilar, .pl__alca-area, .pl__alca-ponto { transition: none; }
 }

@@ -30,6 +30,13 @@ const itensDaParede = computed(() => {
     ...pl.planta.pilares.filter((p) => p.parede === i).map((p) => ({ tipo: 'pilar', id: p.id, rotulo: 'Pilar', det: `${medida(p.largura)} × ${medida(p.prof)} ${unidade.value}` })),
   ]
 })
+const dicaDesenho = computed(() => {
+  const k = pl.rascunho.length
+  if (!k) return 'Clique no primeiro canto do cômodo para começar a desenhar. Role o mouse para afastar ou aproximar.'
+  const marcados = `${k} ${k > 1 ? 'cantos marcados' : 'canto marcado'}.`
+  if (pl.pausado) return `${marcados} Parede cancelada. Clique no último ponto (piscando) para continuar, ou no primeiro (verde) para fechar.`
+  return `${marcados} Clique no próximo canto, ou no primeiro (verde) para fechar. Esc cancela a parede em andamento; Ctrl+Z tira o último ponto.`
+})
 const areaM2 = computed(() => (area(pl.planta.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
 
 /** Começa a arrastar um item novo da paleta (sem arrastar, o clique põe na parede selecionada). */
@@ -75,9 +82,9 @@ function digitarAngulo(i, ev) {
 <template>
   <div class="etapa">
     <div class="etapa__desenho">
-      <DesenhoPlanta ref="desenho" :planta="pl.planta" :esquadro="pl.esquadro" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
+      <DesenhoPlanta ref="desenho" :planta="pl.planta" :esquadro="pl.esquadro" :pausado="pl.pausado" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
       <p v-if="pl.desenhando" class="etapa__dica" role="status">
-        {{ pl.rascunho.length ? `${pl.rascunho.length} ${pl.rascunho.length > 1 ? 'cantos marcados' : 'canto marcado'}. Clique no próximo canto, ou no primeiro (verde) para fechar. Esc desfaz o último ponto.` : 'Clique no primeiro canto do cômodo para começar a desenhar.' }}
+        {{ dicaDesenho }}
       </p>
       <p v-else class="etapa__dica">Área do piso: {{ areaM2 }} m². Arraste pilar, porta ou janela da paleta até a parede; arraste o que já está para mudar de lugar. Os pontos azuis nos cantos giram a parede (ímã a cada 45°, Shift solta o ímã).</p>
     </div>
@@ -88,8 +95,9 @@ function digitarAngulo(i, ev) {
         <section class="grupo">
           <h3>Desenho do cômodo</h3>
           <template v-if="pl.desenhando">
-            <p class="grupo__nota">Clique em cada canto, na grade de 50 mm. A medida da parede aparece enquanto você desenha. Feche clicando no primeiro ponto, em verde. Esc desfaz o último ponto.</p>
+            <p class="grupo__nota">Clique em cada canto, na grade de 50 mm. A medida da parede aparece enquanto você desenha. Feche clicando no primeiro ponto, em verde. Esc cancela a parede em andamento (as feitas ficam); Ctrl+Z tira o último ponto. Role o mouse para afastar e desenhar cômodos de qualquer tamanho.</p>
             <label class="grupo__marca"><input v-model="pl.esquadro" type="checkbox"> Esquadro (paredes a 90°)</label>
+            <BotaoMontador v-if="pl.pausado" @click="pl.continuarDesenho()">Continuar o desenho</BotaoMontador>
             <BotaoMontador v-if="pl.rascunho.length" @click="pl.voltarPonto()">Desfazer o último ponto</BotaoMontador>
             <BotaoMontador v-if="!pl.nova" @click="pl.pararDesenho()">Desistir e manter a planta</BotaoMontador>
           </template>

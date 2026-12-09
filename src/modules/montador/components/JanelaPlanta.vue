@@ -40,7 +40,7 @@ async function salvar() {
   }
 }
 
-/** Atalhos: desfazer, refazer e Esc para largar o desenho ou o ponto. */
+/** Atalhos: desfazer, refazer e Esc para cancelar a parede em andamento ou largar o ponto. */
 function tecla(ev) {
   if (ev.target.closest?.('input, textarea, select')) return
   const z = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z'
@@ -52,7 +52,7 @@ function tecla(ev) {
     if (ev.shiftKey) pl.refazer()
     else pl.desfazer()
   } else if (ev.key === 'Escape') {
-    if (pl.desenhando) pl.voltarPonto()
+    if (pl.desenhando) pl.cancelarParede()
     else if (pl.colocando) pl.colocando = null
     else if (pl.sel && pl.sel.tipo !== 'parede') pl.sel = null
   }
