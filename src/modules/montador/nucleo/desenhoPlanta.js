@@ -19,14 +19,6 @@ export const PONTOS = {
 /** Cor (token do tema) de cada tipo de ponto, na planta e no 3D. */
 export const COR_PONTO = { tomada: '--destaque', interruptor: '--texto-suave', luz: '--alerta', agua: '--pessoa-3', quente: '--erro', esgoto: '--etapa-projeto', gas: '--pessoa-1', ar: '--pessoa-2', quadro: '--etapa-proposta' }
 
-/** Cantos do cômodo retangular. */
-export const formaRetangular = (largura = 3600, profundidade = 2800) => [[0, 0], [largura, 0], [largura, profundidade], [0, profundidade]]
-
-/** Cantos do cômodo em L (o recorte fica no canto da frente à direita). */
-export const formaL = (largura = 4200, profundidade = 3600, braco = 2000, fundoBraco = 1800) => [
-  [0, 0], [largura, 0], [largura, fundoBraco], [braco, fundoBraco], [braco, profundidade], [0, profundidade],
-]
-
 /** Contorno de fora das paredes (cada parede empurrada 'e' mm para fora e cruzada com a anterior). */
 export function externo(cantos, e) {
   const ps = paredes(cantos)
