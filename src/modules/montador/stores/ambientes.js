@@ -2,13 +2,19 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { useProjetoStore } from './projeto.js'
-import { ESTILOS_PADRAO, gerarAmbiente, NOME_TIPO } from '../nucleo/gerador/index.js'
-import { abrirAmbiente, ambienteCopiado, atualizarAmbiente, copiarAmbiente, listarEstilos, salvarAmbiente } from '../services/ambientes.js'
+import { ESTILOS_PADRAO, gerarAmbiente, montarPlano, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
+import { abrirAmbiente, ambienteCopiado, atualizarAmbiente, copiarAmbiente, gerarComIa, listarEstilos, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
 
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
+const CAMPOS_ESTILO = ['id', 'nome', 'descricao', 'frente', 'interno', 'tampo', 'puxador', 'base', 'personalidade', 'metalon']
+const CORRECOES = 2
+/** Texto que a API aceita: sem < > nem caracteres de controle, no tamanho máximo. */
+const limpo = (t, max) => String(t || '').replace(/[<>\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, max)
+const soEstilo = (e) => Object.fromEntries(CAMPOS_ESTILO.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]))
+const melhor = (a, b) => !a || (b.projeto && (!a.projeto || b.avisos.length < a.avisos.length)) ? b : a
 
 export const useAmbientesStore = defineStore('montador-ambientes', {
-  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null }),
+  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0 } }),
   getters: {
     /** Estilo escolhido no ambiente (ou o primeiro). */
     estilo() {
@@ -26,6 +32,72 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
         // sem rede ou sem acesso: segue com os estilos padrão
       }
       this.copiado = ambienteCopiado()
+      await this.carregarIa()
+    },
+    /** Se a IA está ligada no servidor e quantas gerações restam hoje (sem rede, fica desligada). */
+    async carregarIa() {
+      try {
+        const r = await situacaoIa()
+        this.ia.configurada = !!r.configurada
+        this.ia.restantes = r.restantes_hoje
+      } catch {
+        this.ia.configurada = false
+      }
+    },
+    /** Põe o resultado do gerador no montador; o projeto anterior fica guardado para desfazer. */
+    aplicar(r, extra = {}) {
+      const p = useProjetoStore(), amb = p.ambiente
+      p.guardarAntes()
+      p.abrir({ versao_esquema: 1, nome: amb.nome || NOME_TIPO[amb.tipo], amb: copia(p.projeto.amb || amb), ...r.projeto, ocultas: {} })
+      p.modoAmbiente = true
+      p.movelSel = null
+      this.gerado = { ...r, ...extra }
+    },
+    /**
+     * Gera com a IA: ela devolve o plano, o gerador monta e confere; o que não coube volta
+     * para a IA até 2 vezes. Falhou ou acabou o limite: cai no gerador por regras.
+     */
+    async gerarIa(pedido = '', ajuste = '') {
+      const p = useProjetoStore(), amb = p.ambiente
+      if (!amb.tipo) return p.avisar('Escolha o tipo do cômodo antes de gerar.')
+      const rodada = ++this.ia.rodada
+      const planta = p.plantaDoAmbiente(), ambiente = p.projeto.amb || amb
+      const base = { planta: resumoParaIa({ planta, amb: ambiente }), tipo: amb.tipo, estilo: soEstilo(this.estilo), pedido: limpo(pedido, 500), ajuste: limpo(ajuste, 300) }
+      let anterior = ajuste ? this.gerado?.planoIa || null : null, avisos = [], achado = null
+      try {
+        for (let vez = 0; vez <= CORRECOES; vez++) {
+          this.ia.etapa = vez ? 'Corrigindo o que não coube' : 'Pensando o arranjo'
+          const r = await gerarComIa({ ...base, plano_anterior: anterior, avisos })
+          if (rodada !== this.ia.rodada) return
+          this.ia.restantes = r.restantes_hoje
+          this.ia.etapa = 'Montando e conferindo'
+          const montado = montarPlano({ planta, amb: ambiente, estilo: this.estilo, plano: r.plano })
+          const tentativa = { ...montado, avisos: [...r.descartadas, ...montado.avisos], planoIa: r.plano, resumoIa: r.plano.resumo }
+          achado = melhor(achado, tentativa)
+          if (!tentativa.avisos.length || r.restantes_hoje <= 0) break
+          anterior = r.plano
+          avisos = tentativa.avisos.slice(0, 20).map((a) => limpo(a, 200))
+        }
+      } catch (e) {
+        if (rodada !== this.ia.rodada) return
+        if (e.status === 429) this.ia.restantes = 0
+        if (!achado?.projeto) return this.cairNasRegras(e.status === 429 ? e.message : 'A IA não conseguiu desta vez.')
+      } finally {
+        if (rodada === this.ia.rodada) this.ia.etapa = ''
+      }
+      if (!achado?.projeto) return this.cairNasRegras('O plano da IA não coube neste cômodo.')
+      this.aplicar(achado, { origem: 'ia', variante: 0, opcoes: 1, pedido: base.pedido })
+      p.avisar(`${NOME_TIPO[amb.tipo]} gerado com IA no estilo ${this.estilo.nome}. Use “Usar este”, “Pedir ajuste” ou “Desfazer”.`)
+    },
+    /** Para de esperar a IA (a geração em andamento é ignorada quando chegar). */
+    cancelarIa() {
+      this.ia.rodada++
+      this.ia.etapa = ''
+    },
+    /** Gera pelo gerador de regras e marca que a IA não conseguiu. */
+    cairNasRegras(motivo) {
+      this.gerar(0)
+      if (this.gerado) this.gerado = { ...this.gerado, falhaIa: motivo }
     },
     /** Gera o ambiente pelo tipo e estilo; o projeto anterior fica guardado para desfazer. */
     gerar(variante = 0) {
@@ -37,11 +109,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
         this.gerado = { ...r, variante }
         return p.avisar(r.avisos[0] || 'Não coube nenhum móvel neste cômodo.')
       }
-      p.guardarAntes()
-      p.abrir({ versao_esquema: 1, nome: amb.nome || NOME_TIPO[amb.tipo], amb: copia(p.projeto.amb || amb), ...r.projeto, ocultas: {} })
-      p.modoAmbiente = true
-      p.movelSel = null
-      this.gerado = { ...r, variante }
+      this.aplicar(r, { variante, origem: 'regras' })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado no estilo ${this.estilo.nome}. Use “Usar este” ou “Desfazer”.`)
     },
     /** Próxima opção de parede para a peça principal. */

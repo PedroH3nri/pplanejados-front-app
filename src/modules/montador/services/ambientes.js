@@ -15,6 +15,11 @@ export const abrirAmbiente = (id) => api.get(`${BASE}/${id}`)
 export const duplicarAmbiente = (id) => api.post(`${BASE}/${id}/duplicar`)
 export const apagarAmbiente = (id) => api.delete(`${BASE}/${id}`)
 
+/** Se a IA está configurada e quantas gerações restam hoje. */
+export const situacaoIa = () => api.get(`${BASE}/gerar-ia`)
+/** Plano do ambiente feito pela IA (planta resumida, tipo, estilo, pedido e o retorno anterior). */
+export const gerarComIa = (dados) => api.post(`${BASE}/gerar-ia`, dados)
+
 /** Guarda o ambiente copiado (só id e nome) para colar no cômodo de outro orçamento. */
 export function copiarAmbiente({ id, nome }) {
   localStorage.setItem(COPIADO, JSON.stringify({ id, nome }))
