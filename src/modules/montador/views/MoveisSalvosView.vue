@@ -1,0 +1,87 @@
+<script setup>
+// Móveis salvos (protótipo aprovado): biblioteca do montador por ambiente. Abrir leva o móvel ao montador;
+// "Usar no orçamento" copia para um cômodo de orçamento em rascunho. O original nunca muda.
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import CartaoMovelSalvo from '../components/CartaoMovelSalvo.vue'
+import UsarNoOrcamentoModal from '../components/UsarNoOrcamentoModal.vue'
+import { AMBIENTES_MOVEL, listarMoveisSalvos } from '../services/moveisSalvos.js'
+
+const router = useRouter()
+const ambiente = ref('')
+const busca = ref('')
+const pagina = ref(0)
+const resultado = ref({ itens: [], total: 0 })
+const estado = ref('carregando')
+const usando = ref(null)
+let espera = null
+
+const abas = computed(() => [{ id: '', rotulo: 'Todos' }, ...AMBIENTES_MOVEL.map((a) => ({ id: a, rotulo: a }))])
+
+/** Busca a página atual com o ambiente e a busca escolhidos. */
+async function carregar() {
+  estado.value = 'carregando'
+  try {
+    resultado.value = await listarMoveisSalvos({
+      ambiente: ambiente.value || undefined,
+      busca: busca.value.trim() || undefined,
+      limite: 10,
+      deslocamento: pagina.value * 10,
+    })
+    estado.value = 'pronto'
+  } catch {
+    estado.value = 'erro'
+  }
+}
+
+function doInicio() {
+  if (pagina.value === 0) carregar()
+  else pagina.value = 0
+}
+
+function trocarAmbiente(id) {
+  ambiente.value = id
+  doInicio()
+}
+
+watch(pagina, carregar)
+watch(busca, () => {
+  clearTimeout(espera)
+  espera = setTimeout(doInicio, 250)
+})
+onMounted(carregar)
+</script>
+
+<template>
+  <section class="tela">
+    <div class="cab">
+      <div>
+        <h1>Móveis salvos</h1>
+        <p>Todo móvel salvo no montador fica aqui. Usar um deles copia medidas, construção e texturas para um móvel novo; o original não muda.</p>
+      </div>
+      <button class="btn bp" type="button" @click="router.push({ name: 'montador' })">Novo móvel no montador</button>
+    </div>
+    <div class="ms-filtros">
+      <div class="seg" role="group" aria-label="Ambiente">
+        <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="ambiente === a.id" @click="trocarAmbiente(a.id)">{{ a.rotulo }}</button>
+      </div>
+      <label class="ms-busca"><span class="sr-only">Buscar móvel salvo</span><input v-model="busca" class="in" type="search" maxlength="80" placeholder="Nome do móvel ou orçamento" /></label>
+    </div>
+    <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar os móveis salvos. Recarregue a página.</p>
+    <div class="ms-grade" :aria-busy="estado === 'carregando'">
+      <CartaoMovelSalvo
+        v-for="m in resultado.itens"
+        :key="m.id"
+        :movel="m"
+        @abrir="router.push({ name: 'montador', query: { movel: m.id } })"
+        @usar="usando = m"
+      />
+    </div>
+    <p v-if="estado === 'pronto' && !resultado.itens.length" class="card pr-vazio sub-linha">
+      {{ busca || ambiente ? 'Nenhum móvel salvo com esse filtro.' : 'Nenhum móvel salvo ainda. No montador, use "Móvel salvo" > Guardar.' }}
+    </p>
+    <Paginacao v-if="resultado.total > 10" v-model:pagina="pagina" :total="resultado.total" />
+    <UsarNoOrcamentoModal v-if="usando" :movel="usando" @fechar="usando = null" />
+  </section>
+</template>

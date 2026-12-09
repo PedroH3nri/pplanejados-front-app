@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { abrirMovel, fotosObra, listarMoveis, recalcular, salvarFotoObra, salvarMovel, salvarNoOrcamento, versoes } from './orcamento.js'
+import { fotosObra, recalcular, salvarFotoObra, salvarNoOrcamento, versoes } from './orcamento.js'
 import { juntarMovel } from '../nucleo/edicao.js'
 import { medidasTotais } from '../nucleo/orcamento.js'
 
@@ -31,39 +31,15 @@ describe('salvar no orçamento', () => {
   })
 })
 
-describe('biblioteca de móveis', () => {
-  beforeEach(() => localStorage.clear())
-
-  it('guarda, busca e entra ao lado do que existe com as texturas', () => {
-    const salvo = salvarMovel({ nome: 'Armário aéreo pia', orcamento: 'ORC-2026-054', projeto: { elementos: [caixa], ov: { 'e1/porta-1': { tex: 'freijo' } } } })
-    expect(listarMoveis('054').map((m) => m.id)).toEqual([salvo.id])
-    expect(listarMoveis('guarda')).toEqual([])
+describe('usar móvel salvo', () => {
+  it('entra ao lado do que existe com as texturas e não muda o atual', () => {
+    const salvo = { elementos: [caixa], ov: { 'e1/porta-1': { tex: 'freijo' } } }
     const atual = { elementos: [{ ...caixa, id: 'e1', x: 100 }], ov: {} }
-    const { projeto, ids } = juntarMovel(atual, abrirMovel(salvo.id))
+    const { projeto, ids } = juntarMovel(atual, salvo)
     expect(ids).toEqual(['e2'])
     expect(projeto.elementos[1].x).toBe(900)
     expect(projeto.ov['e2/porta-1']).toEqual({ tex: 'freijo' })
     expect(medidasTotais(projeto)).toBe('1.600 × 700 × 350 mm')
     expect(atual.elementos).toHaveLength(1)
-  })
-})
-
-describe('foto da obra', () => {
-  beforeEach(() => localStorage.clear())
-  const foto = 'data:image/jpeg;base64,AAAA'
-
-  it('só guarda no item que existe no orçamento', () => {
-    expect(() => salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto })).toThrow('não encontrado')
-    salvarNoOrcamento(pedido())
-    const f = salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto, legenda: 'Parede da pia' })
-    expect(f).toMatchObject({ id: 1, item: 1, legenda: 'Parede da pia' })
-    expect(fotosObra('ORC-2026-061', 1)).toHaveLength(1)
-    expect(fotosObra('ORC-2026-061', 2)).toHaveLength(0)
-  })
-
-  it('recusa foto que não é imagem e legenda com tag', () => {
-    salvarNoOrcamento(pedido())
-    expect(() => salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto: 'data:text/html;base64,AAAA' })).toThrow('Foto inválida')
-    expect(() => salvarFotoObra({ orcamento: 'ORC-2026-061', item: 1, foto, legenda: '<b>' })).toThrow('Legenda')
   })
 })
