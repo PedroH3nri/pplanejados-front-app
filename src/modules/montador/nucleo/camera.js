@@ -3,7 +3,7 @@
 
 export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 8
-export const PASSO_ZOOM = 1.2
+export const PASSO_ZOOM = 1.15
 export const PITCH_MAX = 70
 
 /** Limita um valor ao intervalo [min, max]. */
@@ -14,7 +14,7 @@ export function cameraInicial() {
   return { yaw: 24, pitch: 14, zoom: 1, centro: [400, 350, 175], raio: 600 }
 }
 
-/** Aplica um clique da roda do mouse: ~20% por clique, entre 50% e 800%. */
+/** Aplica um clique da roda do mouse: ~15% por clique, entre 50% e 800%. */
 export function aplicarZoom(cam, cliques) {
   return { ...cam, zoom: limitar(cam.zoom * PASSO_ZOOM ** cliques, ZOOM_MIN, ZOOM_MAX) }
 }
