@@ -60,9 +60,26 @@ const fraseAgua = (m, p) => (temAgua(m.planta, p) ? ', onde estão os pontos de 
 
 /** Escolhe a parede: a peça principal anda com a variante ("Outra opção"). */
 function escolher(m, req, principal = false) {
+  if (m.forcar) return forcado(m, req)
   const cs = candidatos(m, req)
   if (principal) m.opcoes = Math.max(1, cs.length)
   return cs.length ? cs[principal ? m.variante % cs.length : 0] : null
+}
+
+/** Parede e trecho que o plano da IA mandou; avisa quando o trecho não está livre (vale uma vez). */
+function forcado(m, req) {
+  const f = m.forcar
+  m.forcar = null
+  m.recusado = true
+  const p = m.ps.find((x) => x.letra === f.parede)
+  if (!p) return m.avisos.push(`${f.nome}: a parede ${f.parede} não existe na planta.`) && null
+  if (!p.esquadro) return m.avisos.push(`${f.nome}: a parede ${f.parede} é diagonal e fica sem móvel.`) && null
+  if (f.largura < req.minimo) return m.avisos.push(`${f.nome}: precisa de pelo menos ${metros(req.minimo)}, o plano deu ${metros(f.largura)}.`) && null
+  const fim = f.inicio + f.largura
+  const livre = vagas(m.planta, p, m.obs, req).some(([a, b]) => a <= f.inicio + 1 && b >= fim - 1)
+  if (!livre) return m.avisos.push(`${f.nome}: o trecho de ${f.inicio} a ${fim} mm da parede ${f.parede} não está livre (porta, janela, coluna, outro móvel ou falta de passagem na frente).`) && null
+  m.recusado = false
+  return { p, trecho: [f.inicio, fim], livre: f.largura }
 }
 
 /** Põe os elementos na parede a partir de s; a frente ganha a faixa de passagem como obstáculo. */
@@ -91,7 +108,7 @@ function receitaGuardaRoupa(m, maximo, principal) {
   if (!c) return m.avisos.push(`Não coube guarda-roupa: nenhuma parede com 1 m livre sem porta ou janela e ${metros(1300)} até o outro lado.`)
   const largura = Math.min(c.livre, maximo), s = c.trecho[0]
   const frente = fundoLivre(m.planta, c.p, s + largura / 2, m.obs) - 600
-  const correr = frente < 1000
+  const correr = typeof m.correr === 'boolean' ? m.correr : frente < 1000
   const { personalidade } = m.estilo
   const els = P.guardaRoupa(m.estilo, largura, c.p.livres.altura_livre, { correr, vidro: personalidade === 'vidro', palhinha: personalidade === 'palhinha' })
   colocar(m, 'Guarda-roupa', c.p, s, els, req)
@@ -331,4 +348,88 @@ function montar(pl, est, tipo, variante) {
     m.motivos.push(`Estilo ${est.nome}: frentes ${nomeTextura(est.frente)}, interno ${nomeTextura(est.interno)}, puxador ${nomePuxador(est.puxador)}${pedra}.`)
   }
   return { projeto: m.moveis.length ? fechar(m.moveis, est) : null, motivos: m.motivos, avisos: m.avisos, opcoes: m.opcoes }
+}
+
+
+/** Closet aberto numa parede só (para o plano da IA). */
+function receitaClosetUm(m) {
+  const req = { prof: 550, passagem: PASSAGEM_ARMARIO, alto: true, minimo: 600 }
+  const c = escolher(m, req)
+  if (!c) return
+  colocar(m, 'Closet', c.p, c.trecho[0], P.closet(m.estilo, c.livre, c.p.livres.altura_livre), req)
+}
+
+/** Peças que o plano da IA pode pedir, cada uma com a receita que a monta. */
+export const PECAS_IA = {
+  guarda_roupa: ['Guarda-roupa', (m) => receitaGuardaRoupa(m, Infinity, false)],
+  cama_casal: ['Cama de casal', (m) => receitaCamaCasal(m)],
+  cama_solteiro: ['Cama de solteiro', (m) => receitaCamaSolteiro(m)],
+  escrivaninha: ['Escrivaninha', (m) => receitaEscrivaninha(m, Infinity)],
+  parede_tv: ['Parede da TV', (m) => receitaSala(m)],
+  estante: ['Estante', (m) => receitaEstante(m, m.estilo.personalidade === 'vidro')],
+  cozinha: ['Cozinha', (m) => receitaCozinha(m)],
+  closet: ['Closet', (m) => receitaClosetUm(m)],
+  gabinete: ['Gabinete', (m) => RECEITAS.banheiro(m)],
+  lavanderia: ['Lavanderia', (m) => RECEITAS.lavanderia(m)],
+  estante_metalon: ['Estante de metalon', (m) => receitaMetalon(m)],
+}
+
+const PERSONALIDADE_DA_OPCAO = [['vidro', 'vidro'], ['ripada', 'ripado'], ['nichos', 'nicho'], ['palhinha', 'palhinha']]
+
+/** Estilo com o ponto de personalidade que a peça do plano pediu. */
+function estiloDaPeca(est, opcoes = {}) {
+  const ligada = PERSONALIDADE_DA_OPCAO.find(([k]) => opcoes[k] === true)
+  if (ligada) return { ...est, personalidade: ligada[1] }
+  const desligou = PERSONALIDADE_DA_OPCAO.some(([k, v]) => opcoes[k] === false && est.personalidade === v)
+  return desligou ? { ...est, personalidade: 'nenhuma' } : est
+}
+
+/**
+ * Monta o ambiente a partir do plano da IA: cada peça na parede e no trecho pedidos, com as
+ * medidas e folgas das receitas. Devolve o mesmo formato de gerarAmbiente; o que não coube vira aviso.
+ */
+export function montarPlano({ planta, amb, estilo, plano }) {
+  const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
+  const est = { ...ESTILOS_PADRAO[0], ...estilo }
+  const m = novaMontagem(pl, est, 0)
+  for (const peca of plano.pecas || []) {
+    const def = PECAS_IA[peca.peca]
+    if (!def) {
+      m.avisos.push(`Peça desconhecida no plano: ${peca.peca}.`)
+      continue
+    }
+    const antes = m.motivos.length, moveis = m.moveis.length, avisos = m.avisos.length
+    m.forcar = { nome: def[0], parede: peca.parede, inicio: peca.inicio_mm, largura: peca.largura_mm }
+    m.correr = peca.opcoes?.correr
+    m.estilo = estiloDaPeca(est, peca.opcoes)
+    m.recusado = false
+    def[1](m)
+    if (m.recusado) m.avisos.splice(avisos + 1)
+    m.forcar = null
+    m.correr = undefined
+    m.estilo = est
+    if (m.moveis.length > moveis && m.avisos.length === avisos) m.motivos.splice(antes, m.motivos.length - antes, `${def[0]} na parede ${peca.parede}: ${peca.porque}`)
+  }
+  if (m.moveis.length) m.motivos.push(`Estilo ${est.nome}: frentes ${nomeTextura(est.frente)}, interno ${nomeTextura(est.interno)}, puxador ${nomePuxador(est.puxador)}.`)
+  return { projeto: m.moveis.length ? fechar(m.moveis, est) : null, motivos: m.motivos, avisos: m.avisos, opcoes: 1, resumo: plano.resumo || '' }
+}
+
+/** O que a IA precisa saber da planta: cada parede com comprimento, aberturas, pontos e trechos livres. */
+export function resumoParaIa({ planta, amb }) {
+  const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
+  const ps = paredesDoComodo(pl), obs = obstaculosDaPlanta(pl, ps)
+  const faixas = (p, alto) => vagas(pl, p, obs, { prof: 600, passagem: PASSAGEM, alto }).map(([a, b]) => [Math.round(a), Math.round(b)])
+  return {
+    pe_direito: Math.round(pl.pe_direito || amb.A || 2700),
+    paredes: ps.map((p) => ({
+      letra: p.letra,
+      comprimento: Math.round(p.comprimento),
+      diagonal: !p.esquadro,
+      aberturas: (pl.aberturas || []).filter((o) => o.parede === p.i).map((o) => ({ tipo: o.tipo, inicio: Math.round(o.x), largura: Math.round(o.largura) })),
+      pontos: [...new Set((pl.pontos || []).filter((q) => q.parede === p.i).map((q) => q.tipo))],
+      livre_baixo: p.esquadro ? faixas(p, false) : [],
+      livre_alto: p.esquadro ? faixas(p, true) : [],
+    })),
+    colunas: (pl.colunas || []).length,
+  }
 }
