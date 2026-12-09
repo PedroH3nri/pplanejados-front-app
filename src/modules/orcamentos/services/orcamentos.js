@@ -27,3 +27,12 @@ export const recalcularVersao = (id, retratoId) => api.post(`${base(id)}/versoes
 export const removerMovel = (id, item) => api.delete(`${base(id)}/moveis/${item}`)
 export const fotosDaObra = (id, item) => api.get(`${base(id)}/moveis/${item}/fotos-obra`)
 export const guardarFotoDaObra = (id, item, dados) => api.post(`${base(id)}/moveis/${item}/fotos-obra`, dados)
+
+// Proposta: desconto, indicação, pagamento, aprovação, envio e versões (valores sempre calculados no back).
+export const obterProposta = (id) => api.get(`${base(id)}/proposta`)
+export const atualizarProposta = (id, dados) => api.patch(`${base(id)}/proposta`, dados)
+export const pedirAprovacao = (id) => api.post(`${base(id)}/proposta/pedir-aprovacao`)
+export const aprovarProposta = (id) => api.post(`${base(id)}/proposta/aprovar`)
+export const enviarProposta = (id) => api.post(`${base(id)}/enviar`)
+export const novaVersao = (id) => api.post(`${base(id)}/nova-versao`)
+export const versaoEnviada = (id, numero) => api.get(`${base(id)}/versoes/${numero}`)
