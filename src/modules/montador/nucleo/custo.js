@@ -123,9 +123,12 @@ function acumuladorLinhas() {
   return { lista, add }
 }
 
+/** Parâmetros sem os vazios (null ou undefined), para não apagar o padrão. */
+const definidos = (p) => Object.fromEntries(Object.entries(p || {}).filter(([, v]) => v != null))
+
 /** Linhas do custo por grupo e o preço com margem, indicação e lucro. */
 export function custo(projeto, pecas, plano, parametros = {}, catalogo = PUXADORES_PADRAO, texturas = TEXTURAS_PADRAO) {
-  const par = { ...PARAMETROS_PADRAO, ...parametros }
+  const par = { ...PARAMETROS_PADRAO, ...definidos(parametros) }
   const { lista, add } = acumuladorLinhas()
   const cont = { dobAmort: 0, dobSem: 0, portas: 0, gavetas: 0, kits: 0, pistoes: 0 }
   chapas(add, plano, pecas, par, texturas)
