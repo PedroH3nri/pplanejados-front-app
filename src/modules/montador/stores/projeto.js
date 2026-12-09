@@ -13,7 +13,9 @@ import { aplicarCadastros, corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucl
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
-import { guardarFotoDaObra, salvarMovel } from '@/modules/orcamentos/services/orcamentos'
+import { guardarFotoDaObra, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
+import { caixa as caixaDaPlanta, dentro, distanciaParede, paredes as paredesDaPlanta } from '../nucleo/planta.js'
+import { moveisNaPlanta } from '../nucleo/desenhoPlanta.js'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
 import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/cadastros.js'
@@ -300,6 +302,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Entra no Ambiente: paredes, vários móveis e a conferência das conexões. */
     entrarAmbiente() {
+      if (!this.projeto.amb?.planta && this.destino?.planta) this.aplicarPlanta(this.destino.planta)
       if (!this.projeto.amb || !this.projeto.moveis?.length) {
         this.mudar((p) => {
           p.amb = { ...AMBIENTE_PADRAO, ...(p.amb || {}) }
@@ -325,6 +328,25 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Muda as paredes medidas ou os vãos do projeto. */
     atualizarAmbiente(patch) {
       this.mudar((p) => { p.amb = { ...AMBIENTE_PADRAO, ...(p.amb || {}), ...patch } })
+    },
+    /** Planta que vale para o Ambiente: a do projeto ou a do cômodo do orçamento. */
+    plantaDoAmbiente() {
+      return this.projeto.amb?.planta || this.destino?.planta || null
+    },
+    /** Põe a planta no ambiente do projeto; largura, lateral e pé-direito viram a caixa que a envolve. */
+    aplicarPlanta(planta) {
+      const [L, P, A] = caixaDaPlanta(planta)
+      const { moveis, ...semMoveis } = planta
+      this.mudar((p) => { p.amb = { ...AMBIENTE_PADRAO, ...(p.amb || {}), L, P, A, planta: semMoveis } })
+    },
+    /** Guarda a planta no cômodo do orçamento, com o retrato dos móveis vistos de cima (sem destino, não faz nada). */
+    async guardarPlantaNoComodo() {
+      const d = this.destino, planta = this.projeto.amb?.planta
+      if (!d?.comodoId || !planta) return false
+      const corpo = { ...copia(planta), moveis: moveisNaPlanta(this.moveis, (mid) => this.caixaMovel(mid)) }
+      await salvarPlantaDoComodo(d.orcamentoId, d.comodoId, corpo)
+      this.destino = { ...d, planta: corpo }
+      return true
     },
     /** Renomeia um móvel. */
     renomearMovel(mid, nome) {
@@ -354,8 +376,19 @@ export const useProjetoStore = defineStore('montador-projeto', {
     encostarMovel(mid) {
       const c = this.caixaMovel(mid)
       if (!c) return
+      const planta = this.projeto.amb?.planta
+      if (planta) return this.encostarNaPlanta(mid, c, planta)
       const frente = this.ambiente.P - c.z1
       this.moverMovel(mid, 0, 0, frente < c.z0 ? frente : -c.z0)
+      this.avisar('Encostado na parede')
+    },
+    /** Encosta o móvel na parede da planta mais perto dele (só paredes em esquadro com os eixos). */
+    encostarNaPlanta(mid, c, planta) {
+      const cs = [[c.x0, c.z0], [c.x1, c.z0], [c.x1, c.z1], [c.x0, c.z1]]
+      const retas = paredesDaPlanta(planta.cantos).filter((w) => Math.abs(w.u[0]) > 0.999 || Math.abs(w.u[1]) > 0.999)
+      const perto = retas.map((w) => ({ w, d: Math.min(...cs.map((q) => distanciaParede(w, q))) })).sort((a, b) => a.d - b.d)[0]
+      if (!perto || !cs.every(([x, z]) => dentro(planta, x, z, 1))) return this.avisar('Arraste o móvel para dentro do cômodo antes de encostar.')
+      this.moverMovel(mid, Math.round(perto.w.n[0] * perto.d), 0, Math.round(perto.w.n[1] * perto.d))
       this.avisar('Encostado na parede')
     },
     /** Alinha a esquerda do móvel com a de outro. */

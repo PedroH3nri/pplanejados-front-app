@@ -1,0 +1,25 @@
+/* Layout comum das etapas do editor da planta: desenho à esquerda, painel à direita. */
+.etapa { display: grid; grid-template-columns: 1fr 300px; gap: 16px; min-height: 0; height: 100%; }
+.etapa__desenho { position: relative; min-height: 0; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-cartao); padding: 12px; display: grid; grid-template-rows: 1fr auto; }
+.etapa__dica { margin: 8px 0 0; font-size: 12px; color: var(--texto-suave); }
+.etapa__painel { overflow-y: auto; display: grid; gap: 12px; align-content: start; padding-right: 4px; }
+.grupo { display: grid; gap: 8px; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-cartao); padding: 12px; }
+.grupo h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.grupo__opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.grupo__nota { margin: 0; font-size: 12px; color: var(--texto-suave); }
+.grupo__marca { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.op { font: inherit; font-size: 12px; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 5px 10px; cursor: pointer; transition: background var(--tempo) ease, border-color var(--tempo) ease, transform var(--tempo) ease, box-shadow var(--tempo) ease; }
+.op:hover { border-color: var(--texto-suave); background: var(--superficie); transform: translateY(-1px); box-shadow: var(--sombra-botao); }
+.op:active { transform: scale(0.97); box-shadow: none; }
+.op:focus-visible, .item:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); border-color: var(--destaque); }
+.op[aria-pressed='true'] { background: var(--destaque-suave); border-color: var(--destaque); color: var(--destaque); }
+.item { display: grid; gap: 2px; text-align: left; font: inherit; font-size: 13px; color: var(--texto); background: var(--superficie); border: 1px solid transparent; border-radius: var(--raio-pequeno); padding: 6px 8px; cursor: pointer; transition: border-color var(--tempo) ease, background var(--tempo) ease; }
+.item:hover { border-color: var(--destaque); background: var(--destaque-suave); }
+.item span { font-size: 12px; color: var(--texto-suave); }
+@media (max-width: 900px) {
+  .etapa { grid-template-columns: 1fr; grid-template-rows: minmax(320px, 1fr) auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .op, .item { transition: none; }
+  .op:hover { transform: none; }
+}

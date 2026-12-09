@@ -23,6 +23,7 @@ export function normalizar(p) {
     pilares: [...(p.pilares || [])],
     pontos: (p.pontos || []).map((q) => ({ obs: '', ...q })),
     detalhes: [...(p.detalhes || [])],
+    moveis: [...(p.moveis || [])],
   }
 }
 

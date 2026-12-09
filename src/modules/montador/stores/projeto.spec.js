@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useProjetoStore } from './projeto.js'
 
-vi.mock('@/modules/orcamentos/services/orcamentos', () => ({ salvarMovel: vi.fn(), guardarFotoDaObra: vi.fn() }))
-import { guardarFotoDaObra, salvarMovel } from '@/modules/orcamentos/services/orcamentos'
+vi.mock('@/modules/orcamentos/services/orcamentos', () => ({ salvarMovel: vi.fn(), guardarFotoDaObra: vi.fn(), salvarPlantaDoComodo: vi.fn() }))
+import { guardarFotoDaObra, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
 
 const chapa = { id: 'e1', tipo: 'painel', orient: 'horizontal', L: 800, A: 18, P: 550, e: 18, x: 0, y: 0, z: 0 }
 
@@ -163,5 +163,54 @@ describe('ações de edição', () => {
     expect([f.orcamento, f.item, f.legenda]).toEqual(['ORC-2026-061', 1, 'Parede da pia'])
     s.fecharAR()
     expect(s.ar).toEqual({ aberta: false, foto: null })
+  })
+})
+
+describe('planta do cômodo no ambiente', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  const L = { cantos: [[0, 0], [4200, 0], [4200, 1800], [2000, 1800], [2000, 3600], [0, 3600]], pe_direito: 2600, alturas: { 1: 2400 }, aberturas: [], pilares: [], pontos: [], detalhes: [], moveis: [] }
+
+  it('aplicar a planta guarda no ambiente e a caixa vira largura, lateral e pé-direito', () => {
+    const s = useProjetoStore()
+    s.aplicarPlanta(L)
+    expect(s.ambiente.planta.cantos).toEqual(L.cantos)
+    expect(s.ambiente.planta.moveis).toBeUndefined()
+    expect([s.ambiente.L, s.ambiente.P, s.ambiente.A]).toEqual([4200, 3600, 2600])
+  })
+
+  it('entrar no ambiente usa a planta do cômodo do orçamento', () => {
+    const s = useProjetoStore()
+    s.definirDestino({ orcamentoId: 'o1', codigo: 'ORC-1', comodoId: 'c1', comodoNome: 'Cozinha', planta: L })
+    expect(s.plantaDoAmbiente()).toEqual(L)
+    s.entrarAmbiente()
+    expect(s.modoAmbiente).toBe(true)
+    expect(s.ambiente.planta.cantos).toEqual(L.cantos)
+  })
+
+  it('guarda a planta no cômodo com o retrato dos móveis vistos de cima', async () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push({ ...chapa, x: 100, z: 50 }))
+    s.definirDestino({ orcamentoId: 'o1', codigo: 'ORC-1', comodoId: 'c1', comodoNome: 'Cozinha', planta: null })
+    s.aplicarPlanta(L)
+    salvarPlantaDoComodo.mockResolvedValue({})
+    expect(await s.guardarPlantaNoComodo()).toBe(true)
+    const [orc, comodo, corpo] = salvarPlantaDoComodo.mock.calls[0]
+    expect([orc, comodo]).toEqual(['o1', 'c1'])
+    expect(corpo.moveis).toEqual([{ nome: expect.any(String), x0: 100, z0: 50, x1: 900, z1: 600 }])
+    expect(s.destino.planta.moveis).toHaveLength(1)
+  })
+
+  it('sem orçamento a planta fica só no projeto', async () => {
+    const s = useProjetoStore()
+    s.aplicarPlanta(L)
+    expect(await s.guardarPlantaNoComodo()).toBe(false)
+  })
+
+  it('encostar o móvel usa a parede da planta mais perto', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push({ ...chapa, x: 300, z: 200 }))
+    s.aplicarPlanta(L)
+    s.encostarMovel('m1')
+    expect(s.caixaMovel('m1').z0).toBe(0)
   })
 })

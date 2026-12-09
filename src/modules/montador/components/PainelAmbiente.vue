@@ -3,11 +3,13 @@
 import { computed, ref } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { mm } from '../nucleo/conexoes.js'
+import { area, LETRAS, paredes } from '../nucleo/planta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import PainelLinha from './PainelLinha.vue'
 
 const store = useProjetoStore()
+const emit = defineEmits(['planta'])
 const aberto = ref(true)
 const linhaAberta = ref(false)
 const conexaoSel = ref(null)
@@ -17,6 +19,14 @@ const VAOS = [['vaoMin', 'Vão mínimo bancada e aéreo'], ['vaoCook', 'Vão mí
 const POSICAO = [['x', 'Da parede esquerda', 'x0'], ['y', 'Do chão', 'y0'], ['z', 'Da parede do fundo', 'z0']]
 
 const conf = computed(() => store.conferencia)
+const planta = computed(() => store.ambiente.planta || null)
+const resumoPlanta = computed(() => {
+  const p = planta.value
+  if (!p) return ''
+  const n = p.cantos.length, m2 = (area(p.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+  return `${n} paredes (${LETRAS[0]} a ${LETRAS[n - 1]}), ${m2} m², ${p.aberturas.length} aberturas, ${p.pontos.length} pontos`
+})
+const paredesPlanta = computed(() => (planta.value ? paredes(planta.value.cantos).map((w) => `${LETRAS[w.i]} ${mm(w.comprimento)}`).join(' · ') : ''))
 const movel = computed(() => store.moveis.find((m) => m.id === store.movelSel))
 const caixa = computed(() => (movel.value ? store.caixaMovel(movel.value.id) : null))
 const outros = computed(() => store.moveis.filter((m) => m.id !== store.movelSel && store.caixaMovel(m.id)))
@@ -110,8 +120,20 @@ function editar() {
         <CampoMedida v-for="[k, t] in VAOS" :key="k" :rotulo="t" :model-value="store.ambiente[k]" :minimo="0" @update:model-value="store.atualizarAmbiente({ [k]: $event })" @passo="(d, p) => store.atualizarAmbiente({ [k]: Math.max(0, store.ambiente[k] + d * p) })" />
       </section>
 
-      <section class="amb__grupo">
+      <section v-if="planta" class="amb__grupo">
+        <h3>Planta do cômodo</h3>
+        <p class="amb__desc">{{ resumoPlanta }}</p>
+        <p class="amb__desc">{{ paredesPlanta }} mm</p>
+        <div class="amb__opcoes">
+          <BotaoMontador @click="emit('planta', 'baixa')">Editar a planta</BotaoMontador>
+          <BotaoMontador @click="emit('planta', 'paredes')">Pontos e paredes</BotaoMontador>
+          <BotaoMontador @click="emit('planta', 'proposta')">Folha da proposta</BotaoMontador>
+        </div>
+      </section>
+
+      <section v-else class="amb__grupo">
         <h3>Paredes medidas na obra</h3>
+        <BotaoMontador @click="emit('planta', 'baixa')">Desenhar a planta do cômodo</BotaoMontador>
         <CampoMedida v-for="[k, t] in PAREDES" :key="k" :rotulo="t" :model-value="store.ambiente[k]" :minimo="500" @update:model-value="store.atualizarAmbiente({ [k]: Math.max(500, $event) })" @passo="(d, p) => store.atualizarAmbiente({ [k]: Math.max(500, store.ambiente[k] + d * p) })" />
       </section>
     </div>
