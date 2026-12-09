@@ -151,6 +151,31 @@ describe('editor da planta do cômodo', () => {
     expect(pl.planta.internas).toEqual([])
   })
 
+  it('planta pronta continua editável: arrastar canto, pôr canto na parede e tirar canto', () => {
+    const pl = usePlantaStore()
+    pl.abrir({ cantos: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], aberturas: [{ id: 'a1', parede: 0, tipo: 'porta', x: 2500, largura: 800, altura: 2100 }] }, AMB)
+    pl.comecarArraste()
+    pl.arrastarCanto(2, [4500, 3510])
+    expect(pl.planta.cantos[2]).toEqual([4500, 3500])
+    pl.dividirParede(0, [2000, 40])
+    expect(pl.planta.cantos).toEqual([[0, 0], [2000, 0], [4000, 0], [4500, 3500], [0, 3000]])
+    expect(pl.planta.aberturas[0]).toMatchObject({ parede: 1, x: 500 })
+    pl.removerCanto(1)
+    expect(pl.planta.cantos).toEqual([[0, 0], [4000, 0], [4500, 3500], [0, 3000]])
+    expect(pl.planta.aberturas[0]).toMatchObject({ parede: 0, x: 2500 })
+    pl.desfazer()
+    pl.desfazer()
+    pl.desfazer()
+    expect(pl.planta.cantos).toEqual([[0, 0], [4000, 0], [4000, 3000], [0, 3000]])
+  })
+
+  it('arrastar o ponto de uma parede interna pronta', () => {
+    const pl = usePlantaStore()
+    pl.abrir({ cantos: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], internas: [{ id: 'w1', pontos: [[2000, 0], [2000, 1500]] }] }, AMB)
+    pl.arrastarInterna('w1', 1, [2020, 2000])
+    expect(pl.planta.internas[0].pontos[1]).toEqual([2000, 2000])
+  })
+
   it('Esc com um só ponto apaga o ponto', () => {
     const pl = usePlantaStore()
     pl.abrir(null, AMB)

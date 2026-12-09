@@ -48,9 +48,9 @@ export function pontoDoDesenho(p, anterior, esquadro) {
 }
 
 /** Junta o ponto ao rascunho (seguir na mesma direção só estica a parede); devolve { rascunho } ou { cantos } quando fecha no primeiro ponto. */
-export function somarPonto(rascunho, p, esquadro = true) {
+export function somarPonto(rascunho, p, esquadro = true, alcance = 300) {
   const q = pontoDoDesenho(p, rascunho[rascunho.length - 1], esquadro)
-  if (rascunho.length >= 3 && Math.hypot(q[0] - rascunho[0][0], q[1] - rascunho[0][1]) < 300) {
+  if (rascunho.length >= 3 && Math.hypot(q[0] - rascunho[0][0], q[1] - rascunho[0][1]) < alcance) {
     return { cantos: area(rascunho) < 0 ? [...rascunho].reverse() : rascunho }
   }
   const ult = rascunho[rascunho.length - 1]
@@ -143,6 +143,42 @@ export function semItensSoltos(planta) {
   const cabe = (o) => ps[o.parede] && o.x + (o.largura || 0) <= ps[o.parede].comprimento + 1
   const alturas = Object.fromEntries(Object.entries(planta.alturas || {}).filter(([k]) => Number(k) < ps.length))
   return { ...planta, alturas, aberturas: planta.aberturas.filter(cabe), pilares: planta.pilares.filter(cabe), pontos: planta.pontos.filter(cabe), detalhes: planta.detalhes.filter(cabe) }
+}
+
+const NA_PAREDE = ['aberturas', 'pilares', 'pontos', 'detalhes']
+
+/** Põe um canto novo na parede i, no ponto da parede mais perto de p; os itens depois dele passam para a parede nova. */
+export function dividirParede(planta, i, p) {
+  const w = paredes(planta.cantos)[i]
+  if (!w) return null
+  const t = Math.round(Math.max(0, Math.min(w.comprimento, (p[0] - w.a[0]) * w.u[0] + (p[1] - w.a[1]) * w.u[1])) / GRADE) * GRADE
+  if (t < GRADE || t > w.comprimento - GRADE) return null
+  const novo = [Math.round(w.a[0] + w.u[0] * t), Math.round(w.a[1] + w.u[1] * t)]
+  const cantos = [...planta.cantos.slice(0, i + 1), novo, ...planta.cantos.slice(i + 1)]
+  const mover = (o) => (o.parede > i ? { ...o, parede: o.parede + 1 } : o.parede === i && o.x >= t ? { ...o, parede: i + 1, x: o.x - t } : o)
+  const alturas = Object.fromEntries(Object.entries(planta.alturas || {}).map(([k, h]) => [Number(k) > i ? Number(k) + 1 : Number(k), h]))
+  const h0 = planta.alturas?.[i], h1 = planta.alturas?.[(i + 1) % planta.cantos.length]
+  if (h0 != null || h1 != null) {
+    const a = h0 ?? planta.pe_direito, b = h1 ?? planta.pe_direito
+    alturas[i + 1] = Math.round(a + ((b - a) * t) / w.comprimento)
+  }
+  const nova = { ...planta, cantos, alturas }
+  for (const k of NA_PAREDE) nova[k] = planta[k].map(mover)
+  return semItensSoltos(nova)
+}
+
+/** Tira o canto i (as duas paredes dele viram uma só); o que não couber sai. */
+export function removerCanto(planta, i) {
+  const n = planta.cantos.length
+  if (n <= 3) return null
+  const ant = (i - 1 + n) % n, compAnt = paredes(planta.cantos)[ant].comprimento
+  const cantos = planta.cantos.filter((_, k) => k !== i)
+  const novoIndice = (k) => (k > i ? k - 1 : k)
+  const mover = (o) => (o.parede === i ? { ...o, parede: novoIndice(ant), x: o.x + compAnt } : { ...o, parede: novoIndice(o.parede) })
+  const alturas = Object.fromEntries(Object.entries(planta.alturas || {}).filter(([k]) => Number(k) !== i).map(([k, h]) => [novoIndice(Number(k)), h]))
+  const nova = { ...planta, cantos, alturas }
+  for (const k of NA_PAREDE) nova[k] = planta[k].map(mover)
+  return semItensSoltos(nova)
 }
 
 /** Retrato dos móveis vistos de cima (para a planta da proposta). */
