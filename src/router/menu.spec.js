@@ -21,6 +21,12 @@ describe('menu', () => {
     expect(menu[1].filhos.map((f) => f.chave)).toEqual(['clientes'])
   })
 
+  it('item com várias ações exige todas', () => {
+    const itens = [{ chave: 'rel', filhos: [{ chave: 'margem', acoes: ['ver_relatorios', 'ver_custos'] }] }]
+    expect(menuDasAcoes(itens, ['ver_relatorios'])).toEqual([])
+    expect(menuDasAcoes(itens, ['ver_relatorios', 'ver_custos'])[0].filhos).toHaveLength(1)
+  })
+
   it('lista as telas com os filhos no lugar do grupo', () => {
     expect(telasDasAcoes(ITENS, ['ver_producao']).map((t) => t.rota)).toEqual(['/painel', '/producao'])
   })
