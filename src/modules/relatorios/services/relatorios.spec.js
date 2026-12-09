@@ -7,6 +7,8 @@ describe('relatorios', () => {
     expect(liberados(gerente).map((r) => r.chave)).toContain('margem')
     expect(liberados(gerente.slice(0, 3)).map((r) => r.chave)).not.toContain('margem')
     expect(liberados(['ver_relatorios'])).toEqual([])
+    const marceneiro = ['ver_relatorios', 'ver_montagens', 'editar_producao', 'editar_inventario', 'ver_custos']
+    expect(liberados(marceneiro).map((r) => r.chave)).toEqual(['obras', 'marcenaria', 'aproveitamento', 'estoque', 'compras'])
   })
 
   it('barras pelo máximo do bloco ou pela maior; colunas com mínimo visível', () => {
