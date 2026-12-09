@@ -577,8 +577,9 @@ select.in {
   width: 52px;
   height: 52px;
   border-radius: 12px;
-  background: var(--texto);
-  color: var(--cartao);
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  color: var(--texto);
   box-shadow: var(--sombra-flutuante);
 }
 .ev-icone svg { width: 26px; height: 26px; }
@@ -587,7 +588,7 @@ select.in {
 .ev-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .ev-compacto { min-height: 0; padding: 20px 16px; gap: 4px; }
 .ev-compacto .ev-arte { width: auto; height: auto; overflow: visible; margin-bottom: 6px; }
-.ev-compacto .ev-icone { width: 36px; height: 36px; border-radius: 10px; background: var(--superficie); color: var(--texto-suave); border: 1px solid var(--linha); box-shadow: none; }
+.ev-compacto .ev-icone { width: 36px; height: 36px; border-radius: 10px; color: var(--texto-suave); box-shadow: none; }
 .ev-compacto .ev-icone svg { width: 18px; height: 18px; }
 .ev-compacto .ev-titulo { font-size: 14px; }
 .ev-compacto .ev-texto { font-size: 13px; }
