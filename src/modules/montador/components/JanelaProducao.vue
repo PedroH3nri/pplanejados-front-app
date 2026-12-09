@@ -1,5 +1,5 @@
 <script setup>
-// Janela "Produção e preço": plano de corte com estoque e custo com margem (protótipo v14).
+// Janela "Produção e montagem": plano de corte, custo com margem, marcenaria e a entrada do plano de montagem.
 import { medidas } from '@/services/medidas'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -13,9 +13,15 @@ import AbaMarcenaria from './AbaMarcenaria.vue'
 const store = useProjetoStore()
 // Custo e margem só para quem vê custos (vendas vê o preço no orçamento).
 const veCustos = useSessaoStore().pode('ver_custos')
-const abas = veCustos ? [['corte', 'Plano de corte'], ['custo', 'Custo e preço'], ['marcenaria', 'Marcenaria']] : [['corte', 'Plano de corte'], ['marcenaria', 'Marcenaria']]
+const abas = [['corte', 'Plano de corte'], ...(veCustos ? [['custo', 'Custo e preço']] : []), ['marcenaria', 'Marcenaria'], ['montagem', 'Plano de montagem']]
 if (!veCustos && store.producao.aba === 'custo') store.producao.aba = 'corte'
 const fechar = ref(null)
+// O plano de montagem acontece no próprio 3D: a aba fecha a janela e abre o passo a passo.
+watch(() => store.producao.aba, (aba, antes) => {
+  if (aba !== 'montagem') return
+  store.producao.aba = antes
+  store.abrirMontagem()
+})
 const grupoSel = ref(null)
 const textos = ref({})
 
@@ -89,7 +95,7 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
     <div class="producao__janela" role="dialog" aria-modal="true" aria-labelledby="producao-titulo">
       <header class="producao__topo">
         <div class="producao__titulo">
-          <b id="producao-titulo">Produção e preço</b>
+          <b id="producao-titulo">Produção e montagem</b>
           <span class="producao__nota">Calculado a partir do móvel desenhado, do estoque e do cadastro de preços.</span>
         </div>
         <OpcoesBotoes v-model="store.producao.aba" rotulo="Ver" :opcoes="abas" />
