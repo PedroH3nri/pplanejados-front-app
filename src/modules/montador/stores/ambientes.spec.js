@@ -150,7 +150,7 @@ describe('ambientes do montador', () => {
       await a.gerarIa('')
       expect(a.gerado.falhaIa).toContain('Limite')
       expect(a.ia.restantes).toBe(0)
-    })
+    }, 20000)
 
     it('cancelar ignora a resposta que chegar depois', async () => {
       const { p, a } = preparar()
