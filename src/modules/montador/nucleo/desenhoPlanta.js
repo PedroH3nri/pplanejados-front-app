@@ -47,7 +47,7 @@ export function pontoDoDesenho(p, anterior, esquadro) {
   return q
 }
 
-/** Junta o ponto ao rascunho; devolve { rascunho } ou { cantos } quando fecha no primeiro ponto. */
+/** Junta o ponto ao rascunho (seguir na mesma direção só estica a parede); devolve { rascunho } ou { cantos } quando fecha no primeiro ponto. */
 export function somarPonto(rascunho, p, esquadro = true) {
   const q = pontoDoDesenho(p, rascunho[rascunho.length - 1], esquadro)
   if (rascunho.length >= 3 && Math.hypot(q[0] - rascunho[0][0], q[1] - rascunho[0][1]) < 300) {
@@ -55,6 +55,11 @@ export function somarPonto(rascunho, p, esquadro = true) {
   }
   const ult = rascunho[rascunho.length - 1]
   if (ult && Math.hypot(q[0] - ult[0], q[1] - ult[1]) < GRADE) return { rascunho }
+  const ant = rascunho[rascunho.length - 2]
+  if (ant) {
+    const u = [ult[0] - ant[0], ult[1] - ant[1]], v = [q[0] - ult[0], q[1] - ult[1]]
+    if (Math.abs(u[0] * v[1] - u[1] * v[0]) < 1e-6 * Math.hypot(...u) * Math.hypot(...v) && u[0] * v[0] + u[1] * v[1] > 0) return { rascunho: [...rascunho.slice(0, -1), q] }
+  }
   return { rascunho: [...rascunho, q] }
 }
 
