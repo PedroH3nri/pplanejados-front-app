@@ -20,6 +20,7 @@ import PainelMontagem from '../components/PainelMontagem.vue'
 import ImpressaoProducao from '../components/ImpressaoProducao.vue'
 import JanelaSalvar from '../components/JanelaSalvar.vue'
 import JanelaAR from '../components/JanelaAR.vue'
+import { planoDaOrdem } from '@/modules/producao/services/producao'
 import MenuMoveisSalvos from '../components/MenuMoveisSalvos.vue'
 
 const store = useProjetoStore()
@@ -255,6 +256,7 @@ const router = useRouter()
 // o móvel salvo vai para aquele cômodo. Sem isso, o montador abre solto e não salva no orçamento.
 /** Abre o destino (cômodo do orçamento) e, com ?movel=, já traz um móvel salvo. */
 async function carregarDestino() {
+  if (route.query.ordem) return abrirDaOrdem(String(route.query.ordem), Number(route.query.item) || 0)
   await abrirDestino()
   const movel = route.query.movel
   if (!movel) return
@@ -263,6 +265,23 @@ async function carregarDestino() {
   redesenhar()
   cam.value = enquadrar(cam.value, pecasVista())
   render()
+}
+
+/** Abre um móvel da ordem de produção (vindo de Montagens > Ver em AR) e, com ?ar=1, já abre a AR. */
+async function abrirDaOrdem(ordemId, item) {
+  store.definirDestino(null)
+  try {
+    const { moveis } = await planoDaOrdem(ordemId)
+    const movel = moveis[item] ?? moveis[0]
+    if (!movel) throw new Error('Esta ordem não tem móveis.')
+    store.abrir(movel.projeto)
+    redesenhar()
+    cam.value = enquadrar(cam.value, pecasVista())
+    render()
+    if (route.query.ar) store.abrirAR(null)
+  } catch (e) {
+    store.avisar(e.status === 404 ? 'Ordem de produção não encontrada.' : e.message)
+  }
 }
 
 /** Abre o móvel salvo como projeto (sem contar como uso em orçamento). */
