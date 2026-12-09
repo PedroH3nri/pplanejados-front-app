@@ -34,7 +34,7 @@ export function externo(cantos, e) {
 
 /** Id novo que ainda não existe na planta (letra do tipo + número). */
 export function novoId(planta, prefixo) {
-  const usados = new Set(['aberturas', 'pilares', 'pontos', 'detalhes'].flatMap((k) => (planta[k] || []).map((o) => o.id)))
+  const usados = new Set(['aberturas', 'pilares', 'pontos', 'detalhes', 'internas'].flatMap((k) => (planta[k] || []).map((o) => o.id)))
   let n = 1
   while (usados.has(`${prefixo}${n}`)) n++
   return `${prefixo}${n}`
@@ -61,6 +61,56 @@ export function somarPonto(rascunho, p, esquadro = true) {
     if (Math.abs(u[0] * v[1] - u[1] * v[0]) < 1e-6 * Math.hypot(...u) * Math.hypot(...v) && u[0] * v[0] + u[1] * v[1] > 0) return { rascunho: [...rascunho.slice(0, -1), q] }
   }
   return { rascunho: [...rascunho, q] }
+}
+
+/** Ponto seguinte de uma parede interna (grade, esquadro e mesma direção esticando a parede). */
+export function somarNoRamo(ramo, p, esquadro = true) {
+  const ult = ramo[ramo.length - 1], q = pontoDoDesenho(p, ult, esquadro)
+  if (ult && Math.hypot(q[0] - ult[0], q[1] - ult[1]) < GRADE) return ramo
+  const ant = ramo[ramo.length - 2]
+  if (ant) {
+    const u = [ult[0] - ant[0], ult[1] - ant[1]], v = [q[0] - ult[0], q[1] - ult[1]]
+    if (Math.abs(u[0] * v[1] - u[1] * v[0]) < 1e-6 * Math.hypot(...u) * Math.hypot(...v) && u[0] * v[0] + u[1] * v[1] > 0) return [...ramo.slice(0, -1), q]
+  }
+  return [...ramo, q]
+}
+
+/** Ponto da linha (de várias linhas abertas) mais perto do clique, até 'alcance' mm: { k, ponto } ou null. */
+export function linhaMaisPerta(linhas, p, alcance) {
+  let melhor = null
+  linhas.forEach((pts, k) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], c2 = dx * dx + dz * dz
+      if (!c2) continue
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / c2))
+      const q = [Math.round((a[0] + dx * t) / 10) * 10, Math.round((a[1] + dz * t) / 10) * 10], d = Math.hypot(p[0] - q[0], p[1] - q[1])
+      if (d <= alcance && (!melhor || d < melhor.d)) melhor = { k, ponto: q, d }
+    }
+  })
+  return melhor && { k: melhor.k, ponto: melhor.ponto }
+}
+
+/** Arrasta um ponto do desenho: grade de 50 mm e ímã a cada 45° em relação ao vizinho (sem ímã com Shift). */
+export function pontoArrastado(p, vizinho, ima = true) {
+  const q = p.map((v) => Math.round(v / GRADE) * GRADE)
+  if (!vizinho || !ima) return q
+  const dx = q[0] - vizinho[0], dz = q[1] - vizinho[1], c = Math.hypot(dx, dz), a = Math.atan2(dz, dx), passo = Math.PI / 4
+  const alvo = Math.round(a / passo) * passo
+  if (Math.abs(a - alvo) > (4 * Math.PI) / 180) return q
+  return [Math.round(vizinho[0] + Math.cos(alvo) * c), Math.round(vizinho[1] + Math.sin(alvo) * c)]
+}
+
+/** Paredes internas novas a partir dos traços do desenho (só os que têm pelo menos uma parede). */
+export function internasDosRamos(ramos, anteriores = []) {
+  const ids = new Set(anteriores.map((o) => o.id))
+  let n = 1
+  const novo = () => {
+    while (ids.has(`w${n}`)) n++
+    ids.add(`w${n}`)
+    return `w${n}`
+  }
+  return ramos.map((pontos, i) => ({ pontos, velha: anteriores[i] })).filter((r) => r.pontos.length > 1)
+    .map(({ pontos, velha }) => ({ id: velha?.id || novo(), pontos, espessura: velha?.espessura || 100 }))
 }
 
 /** Abertura nova no meio da parede, com as medidas mais comuns do tipo. */

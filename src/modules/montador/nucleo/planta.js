@@ -24,6 +24,7 @@ export function normalizar(p) {
     pontos: (p.pontos || []).map((q) => ({ obs: '', ...q })),
     detalhes: [...(p.detalhes || [])],
     moveis: [...(p.moveis || [])],
+    internas: (p.internas || []).map((w) => ({ espessura: 100, ...w })),
   }
 }
 

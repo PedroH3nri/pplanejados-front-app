@@ -13,6 +13,7 @@ import PainelItemPlanta from './PainelItemPlanta.vue'
 const pl = usePlantaStore()
 const desenho = ref(null)
 const novo = ref(null)
+const painel = ref(true)
 const LARGURA_NOVO = { pilar: 300, janela: 1200, vao: 900, correr: 1600, porta: 800 }
 const NA_PAREDE = [...Object.entries(ABERTURAS), ['pilar', 'Pilar']]
 
@@ -31,10 +32,12 @@ const itensDaParede = computed(() => {
   ]
 })
 const dicaDesenho = computed(() => {
+  if (pl.soInternas) return pl.ativo !== null ? 'Parede interna: clique nos cantos dela. Esc termina a parede.' : 'Clique numa parede (ou no meio de uma parede interna) para começar uma parede interna. Arraste os pontos para ajustar.'
   const k = pl.rascunho.length
   if (!k) return 'Clique no primeiro canto do cômodo para começar a desenhar. Role o mouse para afastar ou aproximar.'
   const marcados = `${k} ${k > 1 ? 'cantos marcados' : 'canto marcado'}.`
-  if (pl.pausado) return `${marcados} Parede cancelada. Clique no último ponto (piscando) para continuar, ou no primeiro (verde) para fechar.`
+  if (pl.ativo !== null) return 'Parede interna: clique nos cantos dela. Esc termina; Ctrl+Z tira o último ponto.'
+  if (pl.pausado) return `${marcados} Parede cancelada. Clique no último ponto (piscando) para continuar, no primeiro (verde) para fechar, ou no meio de uma linha para começar uma parede interna. Arraste os pontos para girar a parede.`
   return `${marcados} Clique no próximo canto, ou no primeiro (verde) para fechar. Esc cancela a parede em andamento; Ctrl+Z tira o último ponto.`
 })
 const areaM2 = computed(() => (area(pl.planta.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
@@ -80,28 +83,42 @@ function digitarAngulo(i, ev) {
 </script>
 
 <template>
-  <div class="etapa">
-    <div class="etapa__desenho">
-      <DesenhoPlanta ref="desenho" :planta="pl.planta" :esquadro="pl.esquadro" :pausado="pl.pausado" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
-      <p v-if="pl.desenhando" class="etapa__dica" role="status">
-        {{ dicaDesenho }}
-      </p>
-      <p v-else class="etapa__dica">Área do piso: {{ areaM2 }} m². Arraste pilar, porta ou janela da paleta até a parede; arraste o que já está para mudar de lugar. Os pontos azuis nos cantos giram a parede (ímã a cada 45°, Shift solta o ímã).</p>
+  <div class="pbt" :class="{ 'pbt--sem-painel': !painel }">
+    <DesenhoPlanta ref="desenho" class="pbt__desenho" cheia :reserva-direita="painel ? 340 : 0" :planta="pl.planta" :esquadro="pl.esquadro" :pausado="pl.pausado" :sel="pl.sel" :rascunho="pl.rascunho" :ramos="pl.ramos" :ativo="pl.ativo" :so-internas="pl.soInternas" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @mover-ponto="pl.moverPonto" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
+    <div class="pbt__vista">
+      <button type="button" class="pbt__botao" title="Mostrar o cômodo inteiro" @click="desenho?.enquadrar()">⤢ Centralizar</button>
+      <button type="button" class="pbt__botao" :aria-pressed="painel" @click="painel = !painel">{{ painel ? 'Ocultar painel' : 'Mostrar painel' }}</button>
     </div>
+    <p class="pbt__dica" role="status">{{ pl.desenhando ? dicaDesenho : `Área do piso: ${areaM2} m². Arraste o fundo para mover o desenho e role o mouse para aproximar. Arraste pilar, porta ou janela da paleta até a parede; os pontos azuis nos cantos giram a parede (ímã a cada 45°, Shift solta o ímã).` }}</p>
 
-    <aside class="etapa__painel" aria-label="Planta baixa">
-      <PainelItemPlanta v-if="pl.item" />
+    <aside v-show="painel" class="etapa__painel pbt__painel" aria-label="Planta baixa">
+      <section v-if="pl.interna" class="grupo">
+        <h3>Parede interna</h3>
+        <CampoMedida rotulo="Espessura" :model-value="pl.interna.espessura" :minimo="50" @update:model-value="pl.mudarItem({ espessura: Math.min(600, Math.max(50, $event)) })" @passo="(d, p) => pl.mudarItem({ espessura: Math.min(600, Math.max(50, pl.interna.espessura + d * p)) })" />
+        <p class="grupo__nota">Vai do chão ao teto. Para mudar o traço, use "Desenhar paredes internas" e arraste os pontos.</p>
+        <BotaoMontador @click="pl.removerItem()">Remover a parede interna</BotaoMontador>
+        <BotaoMontador @click="pl.selecionarParede(0)">Voltar</BotaoMontador>
+      </section>
+      <PainelItemPlanta v-else-if="pl.item" />
       <template v-else>
         <section class="grupo">
           <h3>Desenho do cômodo</h3>
-          <template v-if="pl.desenhando">
-            <p class="grupo__nota">Clique em cada canto, na grade de 50 mm. A medida da parede aparece enquanto você desenha. Feche clicando no primeiro ponto, em verde. Esc cancela a parede em andamento (as feitas ficam); Ctrl+Z tira o último ponto. Role o mouse para afastar e desenhar cômodos de qualquer tamanho.</p>
+          <template v-if="pl.desenhando && pl.soInternas">
+            <p class="grupo__nota">Clique numa parede para começar uma parede interna e clique nos cantos dela. Esc termina a parede. Arraste os pontos para girar e esticar.</p>
             <label class="grupo__marca"><input v-model="pl.esquadro" type="checkbox"> Esquadro (paredes a 90°)</label>
-            <BotaoMontador v-if="pl.pausado" @click="pl.continuarDesenho()">Continuar o desenho</BotaoMontador>
-            <BotaoMontador v-if="pl.rascunho.length" @click="pl.voltarPonto()">Desfazer o último ponto</BotaoMontador>
+            <BotaoMontador v-if="pl.ativo !== null" @click="pl.voltarPonto()">Desfazer o último ponto</BotaoMontador>
+            <BotaoMontador primario @click="pl.concluirInternas()">Concluir paredes internas</BotaoMontador>
+            <BotaoMontador @click="pl.pararDesenho()">Desistir</BotaoMontador>
+          </template>
+          <template v-else-if="pl.desenhando">
+            <p class="grupo__nota">Clique em cada canto, na grade de 50 mm, e feche no primeiro ponto (verde). Esc cancela a parede em andamento (as feitas ficam). Depois do Esc: clique no último ponto para continuar, ou no meio de uma linha para começar uma parede interna. Arraste qualquer ponto para girar e esticar a parede.</p>
+            <label class="grupo__marca"><input v-model="pl.esquadro" type="checkbox"> Esquadro (paredes a 90°)</label>
+            <BotaoMontador v-if="pl.pausado && pl.rascunho.length" @click="pl.continuarDesenho()">Continuar o contorno</BotaoMontador>
+            <BotaoMontador v-if="pl.rascunho.length || pl.ativo !== null" @click="pl.voltarPonto()">Desfazer o último ponto</BotaoMontador>
             <BotaoMontador v-if="!pl.nova" @click="pl.pararDesenho()">Desistir e manter a planta</BotaoMontador>
           </template>
           <template v-else>
+            <BotaoMontador @click="pl.desenharInternas()">Desenhar paredes internas</BotaoMontador>
             <BotaoMontador @click="pl.redesenhar()">Redesenhar à mão</BotaoMontador>
             <p class="grupo__nota">Redesenhar recomeça as paredes; o que não couber sai.</p>
           </template>
@@ -148,6 +165,25 @@ function digitarAngulo(i, ev) {
 <style scoped src="./planta-etapa.css"></style>
 
 <style scoped>
+.pbt { position: relative; height: calc(100% + 18px); margin: 0 -18px -18px; overflow: hidden; border-top: 1px solid var(--linha); background: var(--cartao); }
+.pbt__desenho { position: absolute; inset: 0; }
+.pbt__vista { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; }
+.pbt__botao { font: inherit; font-size: 12px; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 6px 10px; cursor: pointer; box-shadow: var(--montador-sombra); transition: background var(--tempo) ease, border-color var(--tempo) ease, transform var(--tempo) ease, box-shadow var(--tempo) ease; }
+.pbt__botao:hover { background: var(--superficie); border-color: var(--texto-suave); transform: translateY(-1px); box-shadow: var(--sombra-botao); }
+.pbt__botao:active { transform: scale(0.97); box-shadow: none; }
+.pbt__botao:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); border-color: var(--destaque); }
+.pbt__dica { position: absolute; left: 12px; bottom: 12px; max-width: min(720px, calc(100% - 380px)); margin: 0; font-size: 12px; color: var(--texto-suave); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 6px 10px; box-shadow: var(--montador-sombra); pointer-events: none; }
+.pbt--sem-painel .pbt__dica { max-width: min(720px, calc(100% - 24px)); }
+.pbt__painel { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 320px; padding: 0 4px 0 0; }
+.pbt__painel .grupo { box-shadow: var(--montador-sombra); }
+@media (max-width: 900px) {
+  .pbt__painel { top: auto; left: 12px; width: auto; max-height: 45%; }
+  .pbt__dica { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pbt__botao { transition: none; }
+  .pbt__botao:hover { transform: none; }
+}
 .op--arrasta { cursor: grab; touch-action: none; }
 .op--arrasta:active { cursor: grabbing; }
 .canto { display: grid; grid-template-columns: 1fr 80px 14px; align-items: center; gap: 6px; font-size: 13px; }
