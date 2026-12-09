@@ -1,5 +1,5 @@
 <script setup>
-// Menu flutuante da esquerda: configura o elemento selecionado em grupos recolhíveis
+// Lateral esquerda (presa na borda, padrão GitHub): configura o elemento selecionado em grupos recolhíveis
 // (medidas, posição e movimento, montar no vão, portas e frentes, acabamento, aparelho).
 import { computed, ref } from 'vue'
 import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
@@ -13,19 +13,21 @@ import PainelVao from './PainelVao.vue'
 import PainelFrentes from './PainelFrentes.vue'
 import PainelAparelho from './PainelAparelho.vue'
 import OpcoesBotoes from './OpcoesBotoes.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 
 const store = useProjetoStore()
 const aberto = ref(true)
-const alvo = ref('')
+const alvo = ref(null)
+const opcoesAlvo = computed(() => outros.value.map((o) => ({ valor: o.id, rotulo: nomeElemento(store.projeto, o) })))
 const el = computed(() => store.ativo)
 const outros = computed(() => store.projeto.elementos.filter((o) => o.id !== el.value?.id))
 const LADOS = [
   ['esq', 'À esquerda'], ['dir', 'À direita'], ['cima', 'Em cima'], ['baixo', 'Embaixo'],
   ['frente', 'Na frente'], ['tras', 'Atrás'], ['dentroB', 'Dentro, na base'], ['dentroT', 'Dentro, no topo'],
 ]
-const MEDIDAS = [['L', 'Largura'], ['A', 'Altura'], ['P', 'Profundidade']]
-const POSICAO = [['x', 'Da esquerda', 'x'], ['y', 'Do chão', 'y'], ['z', 'Da parede (fundo)', 'z']]
-const EIXOS = [['x', 'Largura'], ['y', 'Altura'], ['z', 'Profundidade']]
+const MEDIDAS = [['L', 'Largura'], ['A', 'Altura'], ['P', 'Profund.']]
+const POSICAO = [['x', 'Da esquerda', 'x'], ['y', 'Do chão', 'y'], ['z', 'Da parede', 'z']]
+const EIXOS = [['x', 'Largura'], ['y', 'Altura'], ['z', 'Profund.']]
 const BITOLAS = [[20, '20 mm'], [25, '25 mm'], [30, '30 mm'], [40, '40 mm']]
 
 /** Campos de medida que valem para o elemento (chapa usa espessura no lugar de um deles; barra tem comprimento). */
@@ -67,54 +69,57 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
 </script>
 
 <template>
-  <aside class="painel" :class="{ 'painel--fechado': !aberto }" aria-label="Elemento selecionado">
-    <button type="button" class="painel__aba" :aria-expanded="aberto" :title="aberto ? 'Recolher o menu' : 'Abrir o menu'" @click="aberto = !aberto">
-      {{ aberto ? '‹' : '›' }}
-    </button>
-    <div v-if="aberto" class="painel__corpo">
+  <aside v-if="!aberto" class="m-lateral painel painel--fechado" aria-label="Elemento selecionado">
+    <BotaoMontador icone invisivel aria-label="Abrir o painel do elemento" title="Abrir o painel do elemento" @click="aberto = true">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.06-1.06L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z" /></svg>
+    </BotaoMontador>
+  </aside>
+  <aside v-else class="m-lateral painel" aria-label="Elemento selecionado">
+    <header class="m-lateral__cab">
+      <div class="painel__titulos">
+        <h2>{{ el ? titulo : store.selecao.length > 1 ? `${store.selecao.length} elementos` : 'Nenhum elemento' }}</h2>
+        <p v-if="el" class="m-nota">{{ TIPOS[el.tipo]?.desc }}</p>
+      </div>
+      <BotaoMontador v-if="store.selecao.length" icone invisivel pequeno aria-label="Tirar a seleção" title="Tirar a seleção (Esc)" @click="store.selecionar(null)">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" /></svg>
+      </BotaoMontador>
+      <BotaoMontador icone invisivel pequeno aria-label="Recolher o painel" title="Recolher o painel" @click="aberto = false">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.78 12.78a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.06 1.06L6.06 8l3.72 3.72a.75.75 0 0 1 0 1.06Z" /></svg>
+      </BotaoMontador>
+    </header>
+    <div class="m-lateral__corpo">
       <template v-if="el">
-        <header class="painel__cabeca">
-          <div>
-            <h2 class="painel__titulo">{{ titulo }}</h2>
-            <p class="painel__desc">{{ TIPOS[el.tipo]?.desc }}</p>
-          </div>
-          <button type="button" class="painel__fechar" title="Tirar a seleção (Esc)" @click="store.selecionar(null)">×</button>
-        </header>
-
         <GrupoPainel chave="medidas" titulo="Medidas" :resumo="resumoMedidas" aberto>
           <div class="painel__campos">
             <CampoMedida v-for="[k, t] in medidas" :key="k" :rotulo="t" :model-value="el[k]" :minimo="1" @update:model-value="medir(k, $event)" @passo="(d, p) => medir(k, el[k] + d * p)" />
           </div>
-          <p v-if="el.tipo === 'barra'" class="painel__rotulo">Bitola do tubo</p>
+          <p v-if="el.tipo === 'barra'" class="m-rotulo">Bitola do tubo</p>
           <OpcoesBotoes v-if="el.tipo === 'barra'" rotulo="Bitola do tubo" :opcoes="BITOLAS" :model-value="el.tubo || 30" @update:model-value="store.atualizar(el.id, { tubo: $event })" />
-          <p v-if="el.tipo === 'barra'" class="painel__desc">Tubo quadrado de metalon, comprado em barras de 6 m.</p>
+          <p v-if="el.tipo === 'barra'" class="m-nota">Tubo quadrado de metalon, comprado em barras de 6 m.</p>
         </GrupoPainel>
 
         <GrupoPainel chave="posicao" titulo="Posição e movimento" :resumo="resumoPosicao" aberto>
           <div v-if="orientacoes">
-            <p class="painel__rotulo">{{ el.tipo === 'barra' ? 'Direção da barra' : 'Posição da chapa' }} <kbd>D</kbd></p>
+            <p class="m-rotulo painel__rotulo">{{ el.tipo === 'barra' ? 'Direção da barra' : 'Posição da chapa' }} <kbd class="m-tecla">D</kbd></p>
             <OpcoesBotoes :rotulo="el.tipo === 'barra' ? 'Direção da barra' : 'Posição da chapa'" :opcoes="orientacoes" :model-value="el.orient" @update:model-value="store.atualizar(el.id, { orient: $event })" />
           </div>
           <div class="painel__campos">
             <CampoMedida v-for="[k, t, eixo] in POSICAO" :key="k" :rotulo="t" :model-value="el[k]" :minimo="k === 'y' ? 0 : -50000" @update:model-value="store.atualizar(el.id, { [k]: $event })" @passo="(d, p) => store.moverSelecao(eixo, d, p)" />
           </div>
           <div>
-            <p class="painel__rotulo">Setas do teclado movem em</p>
+            <p class="m-rotulo painel__rotulo">Setas do teclado movem em</p>
             <div class="painel__eixos" role="radiogroup" aria-label="Eixo das setas do teclado">
-              <button v-for="[k, t] in EIXOS" :key="k" type="button" role="radio" :aria-checked="store.eixoTeclado === k" class="painel__eixo" :class="`painel__eixo--${k}`" @click="store.escolherEixo(store.eixoTeclado === k ? null : k)">{{ t }}</button>
+              <button v-for="[k, t] in EIXOS" :key="k" type="button" role="radio" :aria-checked="store.eixoTeclado === k" class="painel__eixo" :class="`painel__eixo--${k}`" @click="store.escolherEixo(store.eixoTeclado === k ? null : k)"><span class="painel__marca" aria-hidden="true" />{{ t }}</button>
             </div>
-            <p class="painel__desc">Ou arraste as setas coloridas da guia no 3D: vermelha na largura, verde na altura, azul na profundidade.</p>
+            <p class="m-nota">Ou arraste as setas da guia no 3D, na mesma cor.</p>
           </div>
           <div class="painel__acoes">
-            <BotaoMontador @click="store.girarSelecao()">Girar 90° <kbd>R</kbd></BotaoMontador>
+            <BotaoMontador @click="store.girarSelecao()">Girar 90° <kbd class="m-tecla">R</kbd></BotaoMontador>
           </div>
         </GrupoPainel>
 
         <GrupoPainel v-if="outros.length" chave="encostar" titulo="Encostar em outro elemento">
-          <select v-model="alvo" class="painel__select" aria-label="Elemento para encostar">
-            <option value="" disabled>Escolha o elemento</option>
-            <option v-for="o in outros" :key="o.id" :value="o.id">{{ nomeElemento(store.projeto, o) }}</option>
-          </select>
+          <SelectBusca id="painel-encostar" v-model="alvo" rotulo="Elemento para encostar" vazio="Escolha o elemento" :opcoes="opcoesAlvo" />
           <div class="painel__opcoes">
             <button v-for="[v, t] in LADOS" :key="v" type="button" class="painel__opcao" :disabled="!alvo" @click="encostar(v)">{{ t }}</button>
           </div>
@@ -136,111 +141,82 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
           <template v-if="temRaio">
             <OpcoesBotoes rotulo="Raio dos cantos" :opcoes="[[0, 'Retos'], [50, '50 mm'], [100, '100 mm'], [150, '150 mm']]" :model-value="el.raio || 0" @update:model-value="store.atualizar(el.id, { raio: $event })" />
             <OpcoesBotoes v-if="el.tipo === 'painel' && el.raio" rotulo="Quais cantos" :opcoes="[['todos', 'Todos'], ['frente', el.orient === 'horizontal' ? 'Só os da frente' : 'Só os de cima']]" :model-value="el.cantos || 'todos'" @update:model-value="store.atualizar(el.id, { cantos: $event })" />
-            <p v-if="el.raio && el.tipo !== 'painel'" class="painel__desc">Laterais, base e tampo viram curva em MDF flexível; o fundo acompanha e as dobradiças passam para depois da curva.</p>
+            <p v-if="el.raio && el.tipo !== 'painel'" class="m-nota">Laterais, base e tampo viram curva em MDF flexível; o fundo acompanha e as dobradiças passam para depois da curva.</p>
           </template>
           <template v-if="temLed">
-            <p class="painel__rotulo">Iluminação LED</p>
+            <p class="m-rotulo">Iluminação LED</p>
             <OpcoesBotoes rotulo="Onde vai o LED" :opcoes="[['nenhum', 'Sem LED'], ['prateleiras', 'Sob as prateleiras'], ['laterais', 'Nas laterais'], ['embaixo', 'Embaixo do móvel']]" :model-value="el.led || 'nenhum'" @update:model-value="store.atualizar(el.id, { led: $event })" />
             <template v-if="el.led && el.led !== 'nenhum'">
               <OpcoesBotoes rotulo="Cor da luz" :opcoes="[['quente', 'Quente 3000 K'], ['neutra', 'Neutra 4000 K']]" :model-value="el.ledCor || 'quente'" @update:model-value="store.atualizar(el.id, { ledCor: $event })" />
               <OpcoesBotoes rotulo="Acionamento" :opcoes="[['interruptor', 'Interruptor'], ['sensor', 'Sensor de porta'], ['toque', 'Toque']]" :model-value="el.ledAcion || 'interruptor'" @update:model-value="store.atualizar(el.id, { ledAcion: $event })" />
-              <p class="painel__desc">Fita 12 V em perfil com difusor; fonte atrás do fundo.{{ el.ledAcion === 'sensor' ? ' Com sensor, a luz acende quando uma porta abre (2 cliques na porta).' : '' }}</p>
+              <p class="m-nota">Fita 12 V em perfil com difusor; fonte atrás do fundo.{{ el.ledAcion === 'sensor' ? ' Com sensor, a luz acende quando uma porta abre (2 cliques na porta).' : '' }}</p>
             </template>
           </template>
         </GrupoPainel>
 
-        <BotaoMontador perigo class="painel__apagar" @click="store.apagarSelecao()">Apagar elemento <kbd>Del</kbd></BotaoMontador>
       </template>
-      <p v-else-if="store.selecao.length > 1" class="painel__desc">{{ store.selecao.length }} elementos selecionados. Setas e a guia movem todos juntos.</p>
-      <p v-else class="painel__desc">Clique numa peça para configurar o elemento. Comece por “Adicionar elemento”.</p>
+      <div v-else class="painel__vazio">
+        <p v-if="store.selecao.length > 1" class="m-nota">Setas e a guia movem todos juntos. Botão direito para copiar, duplicar ou apagar.</p>
+        <template v-else>
+          <p class="painel__vazio-titulo">Nada selecionado</p>
+          <p class="m-nota">Clique numa peça para configurar o elemento, ou comece por Adicionar.</p>
+        </template>
+      </div>
     </div>
+    <footer v-if="store.selecao.length" class="m-lateral__pe">
+      <BotaoMontador @click="store.duplicarSelecao()">Duplicar</BotaoMontador>
+      <BotaoMontador perigo @click="store.apagarSelecao()">Apagar</BotaoMontador>
+    </footer>
   </aside>
 </template>
 
 <style scoped>
 .painel {
-  position: absolute;
-  top: calc(var(--montador-espaco) * 5);
-  left: var(--montador-espaco);
-  bottom: calc(var(--montador-espaco) * 4);
-  width: 280px;
-  display: flex;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--montador-sombra);
-  transition: width var(--tempo) ease;
+  width: var(--montador-lateral);
+  flex: none;
+  border-right: 1px solid var(--linha);
 }
 .painel--fechado {
-  width: 28px;
-  bottom: auto;
+  width: 48px;
+  align-items: center;
+  padding-top: 8px;
 }
-.painel__aba {
-  order: 2;
-  width: 28px;
-  font-size: 16px;
-  color: var(--texto-suave);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  transition: color var(--tempo) ease;
-}
-.painel__aba:hover {
-  color: var(--texto);
-}
-.painel__corpo {
+.painel__titulos {
   flex: 1;
-  overflow-y: auto;
-  padding: var(--montador-espaco);
-  display: grid;
-  align-content: start;
-  gap: 0;
-}
-.painel__cabeca {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 8px;
-}
-.painel__fechar {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--texto-suave);
-  background: transparent;
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
-  cursor: pointer;
-  transition: color var(--tempo) ease, border-color var(--tempo) ease;
-}
-.painel__fechar:hover {
-  color: var(--texto);
-  border-color: var(--montador-destaque);
+  min-width: 0;
 }
 .painel__rotulo {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--texto);
-  margin: 0 0 6px;
+  margin-bottom: 4px;
+}
+.painel__campos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 .painel__eixos {
   display: flex;
-  gap: 6px;
+  height: 32px;
+  margin-bottom: 4px;
+  background: var(--montador-sutil);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .painel__eixo {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: -1px 0;
+  padding: 0 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--montador-linha);
-  border-left: 3px solid var(--cor-eixo);
-  border-radius: var(--raio-cartao);
-  padding: 5px 6px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--raio);
   cursor: pointer;
-  transition: background var(--tempo) ease, border-color var(--tempo) ease, color var(--tempo) ease;
+  transition: background-color var(--tempo) var(--curva), box-shadow var(--tempo) var(--curva);
 }
 .painel__eixo--x {
   --cor-eixo: var(--montador-eixo-x);
@@ -251,81 +227,66 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
 .painel__eixo--z {
   --cor-eixo: var(--montador-eixo-z);
 }
-.painel__eixo:hover {
-  border-color: var(--cor-eixo);
+.painel__marca {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cor-eixo);
+}
+.painel__eixo:hover:not([aria-checked='true']) {
+  background: var(--montador-hover);
+}
+.painel__eixo:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
 }
 .painel__eixo[aria-checked='true'] {
-  color: var(--cartao);
-  background: var(--cor-eixo);
-  border-color: var(--cor-eixo);
-}
-.painel__apagar {
-  margin-top: 8px;
-}
-.painel__titulo {
-  font-size: 15px;
-  margin: 0;
-}
-.painel__desc {
-  font-size: 12px;
-  color: var(--texto-suave);
-  margin: 4px 0 0;
-}
-.painel__campos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  font-weight: 600;
+  background: var(--cartao);
+  box-shadow: 0 0 0 1px var(--linha);
 }
 .painel__acoes,
 .painel__opcoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 8px;
+}
+.painel__opcoes {
+  gap: 4px;
 }
 .painel__opcao {
+  height: 28px;
   font: inherit;
   font-size: 12px;
   color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 4px 8px;
+  background: var(--montador-botao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 0 8px;
   cursor: pointer;
-  transition: background var(--tempo) ease, border-color var(--tempo) ease, color var(--tempo) ease;
+  transition: background-color var(--tempo) ease;
 }
 .painel__opcao:hover:not(:disabled) {
-  border-color: var(--montador-destaque);
-  color: var(--montador-destaque);
+  background: var(--montador-sutil);
 }
-.painel__opcao[aria-checked='true'] {
-  color: var(--cartao);
-  background: var(--montador-destaque);
-  border-color: var(--montador-destaque);
+.painel__opcao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
 }
 .painel__opcao:disabled {
   opacity: 0.5;
-  cursor: default;
+  cursor: not-allowed;
 }
-.painel__select {
-  width: 100%;
-  font: inherit;
-  font-size: 13px;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 6px;
+.painel__vazio {
+  padding: 32px 24px;
+  text-align: center;
 }
-kbd {
-  font-size: 10px;
-  color: var(--texto-suave);
-  margin-left: 4px;
+.painel__vazio-titulo {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
 }
 @media (prefers-reduced-motion: reduce) {
-  .painel,
-  .painel__aba,
-  .painel__fechar,
   .painel__eixo,
   .painel__opcao {
     transition: none;

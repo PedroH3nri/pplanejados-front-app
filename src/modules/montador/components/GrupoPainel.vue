@@ -1,5 +1,5 @@
 <script setup>
-// Grupo recolhível do painel do elemento: título com resumo, abre e fecha com animação.
+// Seção recolhível da lateral (padrão GitHub): título com resumo, abre e fecha com animação.
 // Quais grupos ficam abertos vale para todo elemento (o usuário não precisa reabrir a cada clique).
 import { computed, reactive } from 'vue'
 
@@ -25,7 +25,7 @@ export function abertos() {
     <button type="button" class="grupo__cabeca" :aria-expanded="ligado" @click="alternar">
       <span class="grupo__titulo">{{ titulo }}</span>
       <span v-if="resumo && !ligado" class="grupo__resumo">{{ resumo }}</span>
-      <span class="grupo__seta" aria-hidden="true">›</span>
+      <svg class="grupo__seta" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z" /></svg>
     </button>
     <div class="grupo__corpo">
       <div class="grupo__dentro">
@@ -37,7 +37,7 @@ export function abertos() {
 
 <style scoped>
 .grupo {
-  border-top: 1px solid var(--montador-linha);
+  border-bottom: 1px solid var(--linha);
 }
 .grupo__cabeca {
   width: 100%;
@@ -45,33 +45,31 @@ export function abertos() {
   align-items: center;
   gap: 8px;
   font: inherit;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--texto);
   background: transparent;
   border: 0;
-  border-radius: var(--raio-cartao);
-  padding: 10px 4px;
+  padding: 12px 16px;
   cursor: pointer;
   text-align: left;
-  transition: background var(--tempo) ease, color var(--tempo) ease;
+  transition: background-color var(--tempo) ease;
 }
 .grupo__cabeca:hover {
-  color: var(--montador-destaque);
-  background: var(--cartao);
+  background: var(--montador-hover);
 }
 .grupo__cabeca:focus-visible {
-  outline: 2px solid var(--montador-destaque);
-  outline-offset: 1px;
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
 }
 .grupo__titulo {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 .grupo__resumo {
   flex: 1;
   min-width: 0;
   font-size: 12px;
+  font-weight: 400;
   color: var(--texto-suave);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -79,18 +77,20 @@ export function abertos() {
   text-align: right;
 }
 .grupo__seta {
+  flex: none;
+  width: 16px;
+  height: 16px;
   margin-left: auto;
-  font-size: 16px;
   color: var(--texto-suave);
-  transition: transform var(--tempo) ease;
+  transition: transform var(--tempo) var(--curva);
 }
 .grupo--aberto .grupo__seta {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 .grupo__corpo {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--tempo) ease;
+  transition: grid-template-rows var(--tempo) var(--curva);
 }
 .grupo--aberto .grupo__corpo {
   grid-template-rows: 1fr;
@@ -100,8 +100,8 @@ export function abertos() {
 }
 .grupo__conteudo {
   display: grid;
-  gap: 10px;
-  padding: 2px 4px 14px;
+  gap: 12px;
+  padding: 0 16px 16px;
 }
 @media (prefers-reduced-motion: reduce) {
   .grupo__cabeca,
