@@ -14,6 +14,9 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 
 const store = useProjetoStore()
 const ambientes = useAmbientesStore()
+// O que veio da IA (resultado, andamento ou queda para as regras) aparece só no chat da IA.
+const pendenteIa = computed(() => ambientes.gerado?.origem === 'ia' || !!ambientes.ia.etapa)
+const daIa = computed(() => ambientes.chat.aberto || !!ambientes.ia.etapa || ambientes.gerado?.origem === 'ia' || !!ambientes.gerado?.falhaIa)
 const emit = defineEmits(['planta'])
 const aberto = ref(true)
 const linhaAberta = ref(false)
@@ -70,12 +73,17 @@ function editar() {
         <h2>Ambiente</h2>
         <p class="amb__resumo" :class="conf?.pontos_para_conferir ? 'amb__resumo--aviso' : 'amb__resumo--ok'" role="status"><span class="amb__ponto" aria-hidden="true" />{{ conf?.resumo }}</p>
       </div>
+      <BotaoMontador v-if="!ambientes.chat.aberto" pequeno class="amb__chat" :disabled="!store.ambiente.tipo" :title="store.ambiente.tipo ? 'Abrir o chat da IA' : 'Escolha o tipo de cômodo para usar a IA'" @click="ambientes.chat.aberto = true">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>
+        Chat IA
+        <span v-if="pendenteIa" class="amb__pendente" aria-label="resultado da IA esperando Usar ou Desfazer" />
+      </BotaoMontador>
       <BotaoMontador icone invisivel pequeno aria-label="Recolher o painel" title="Recolher o painel" @click="aberto = false">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.78 12.78a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L6.06 8l3.72 3.72a.75.75 0 0 1 0 1.06Z" /></svg>
       </BotaoMontador>
     </header>
     <div class="m-lateral__corpo amb__corpo">
-      <PainelGerado />
+      <PainelGerado v-if="!daIa" />
       <EsteAmbiente />
 
       <div v-if="store.antesDoExemplo && !ambientes.gerado" class="amb__faixa">
@@ -166,6 +174,15 @@ function editar() {
 .amb__titulos {
   flex: 1;
   min-width: 0;
+}
+.amb__chat {
+  flex: none;
+}
+.amb__pendente {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--montador-ia);
 }
 .amb__corpo {
   display: grid;

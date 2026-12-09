@@ -520,6 +520,7 @@ onBeforeUnmount(() => {
       <PainelMontagem v-if="store.montagem.aberta" />
       <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
       <PainelElemento v-else />
+      <div id="montador-submenu" class="montador__submenu" />
 
       <section class="montador__centro">
         <div class="montador__faixa">
@@ -666,6 +667,10 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   display: flex;
+}
+.montador__submenu {
+  display: flex;
+  min-height: 0;
 }
 .montador__centro {
   flex: 1;

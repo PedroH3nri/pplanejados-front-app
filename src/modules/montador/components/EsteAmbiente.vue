@@ -1,6 +1,6 @@
 <script setup>
 // Topo do menu Ambiente: nome, tipo de cômodo e estilo; gerar pelo tipo e estilo, salvar, copiar e colar.
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
@@ -8,6 +8,7 @@ import { useProjetoStore } from '../stores/projeto.js'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import { TIPOS_COMODO } from '../nucleo/gerador/index.js'
 import BotaoMontador from './BotaoMontador.vue'
+import PainelIa from './PainelIa.vue'
 
 const store = useProjetoStore()
 const ambientes = useAmbientesStore()
@@ -17,8 +18,8 @@ const opcoesTipo = TIPOS_COMODO.map(([valor, rotulo]) => ({ valor, rotulo }))
 const tipo = computed({ get: () => amb.value.tipo || null, set: (v) => store.atualizarAmbiente({ tipo: v || undefined }) })
 const estiloId = computed(() => amb.value.estilo || ambientes.estilos[0]?.id)
 const podeColar = computed(() => ambientes.copiado && ambientes.copiado.id !== ambientes.salvo?.id)
-const pedido = ref('')
-const SUGESTOES = ['cantinho do café', 'mais gavetas', 'sem porta de vidro', 'espaço para TV']
+const nomeTipo = computed(() => opcoesTipo.find((o) => o.valor === amb.value.tipo)?.rotulo || '')
+const nomeEstilo = computed(() => ambientes.estilos.find((e) => e.id === estiloId.value)?.nome || '')
 const gerandoIa = computed(() => !!ambientes.ia.etapa)
 const semIa = computed(() => !ambientes.ia.configurada || ambientes.ia.restantes === 0)
 const dicaIa = computed(() => {
@@ -40,19 +41,6 @@ async function gerar() {
   const tem = store.projeto.elementos.length > 0
   if (tem && !(await confirmar({ titulo: 'Gerar o ambiente de novo?', texto: 'Os móveis atuais saem do desenho. Dá para voltar com “Desfazer”.', botao: 'Gerar' }))) return
   ambientes.gerar(0)
-}
-
-/** Junta a sugestão ao pedido, separada por vírgula. */
-function sugerir(txt) {
-  const atual = pedido.value.replace(/[.,\s]+$/, '')
-  pedido.value = (atual ? `${atual}, ${txt}` : txt).slice(0, 500)
-}
-
-/** Gera com a IA (pergunta antes se já há móveis; dá para desfazer). */
-async function gerarIa() {
-  const tem = store.projeto.elementos.length > 0
-  if (tem && !(await confirmar({ titulo: 'Gerar o ambiente com IA?', texto: 'Os móveis atuais saem do desenho. Dá para voltar com “Desfazer”.', botao: 'Gerar com IA' }))) return
-  await ambientes.gerarIa(pedido.value)
 }
 
 /** Cola o ambiente copiado; se o cômodo já tem planta ou móveis, confirma antes de substituir. */
@@ -88,26 +76,16 @@ async function colar() {
       </button>
       <a class="este__novo" :href="novoEstilo" target="_blank" rel="noopener">+ Novo estilo</a>
     </div>
-    <div class="este__campo este__ia">
-      <label class="m-rotulo" for="amb-pedido">O que o cliente pediu <small>(opcional)</small></label>
-      <textarea id="amb-pedido" class="m-entrada" v-model="pedido" rows="3" maxlength="500" placeholder="Ex.: cantinho do café, mais gavetas, nada de porta de vidro" :disabled="gerandoIa" />
-      <div class="este__chips">
-        <button v-for="s in SUGESTOES" :key="s" type="button" class="este__chip" :disabled="gerandoIa" @click="sugerir(s)">+ {{ s }}</button>
-        <span class="este__contador" aria-live="polite">{{ pedido.length }} de 500</span>
-      </div>
-    </div>
     <div class="este__acoes">
       <BotaoMontador :disabled="!amb.tipo || gerandoIa" @click="gerar">Gerar ambiente</BotaoMontador>
-      <BotaoMontador primario class="este__botao-ia" :disabled="!amb.tipo || gerandoIa || semIa" :title="semIa ? dicaIa : 'A IA escolhe o que vai em cada parede; o montador desenha as peças e confere tudo.'" @click="gerarIa">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>
-        Gerar com IA
-      </BotaoMontador>
       <BotaoMontador :disabled="ambientes.salvando" @click="ambientes.salvar()">{{ ambientes.salvo ? `Salvar (versão ${ambientes.salvo.versao + 1})` : 'Salvar ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!ambientes.salvo" title="Salve antes de copiar" @click="ambientes.copiar()">Copiar</BotaoMontador>
       <BotaoMontador v-if="podeColar" @click="colar">Colar “{{ ambientes.copiado.nome }}”</BotaoMontador>
     </div>
-    <p class="m-nota">{{ dicaIa }}</p>
     <p v-if="ambientes.salvo" class="m-nota">Salvo como “{{ ambientes.salvo.nome }}”, versão {{ ambientes.salvo.versao }}.</p>
+    <Teleport defer to="#montador-submenu">
+      <PainelIa v-if="ambientes.chat.aberto" :tipo="nomeTipo" :estilo="nomeEstilo" :dica="dicaIa" :bloqueada="semIa" @fechar="ambientes.chat.aberto = false" />
+    </Teleport>
   </section>
 </template>
 
@@ -164,51 +142,13 @@ async function colar() {
 .este__novo:hover {
   text-decoration: underline;
 }
-.este__chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.este__chip {
-  font: inherit;
-  font-size: 12px;
-  color: var(--texto);
-  background: var(--montador-botao);
-  border: 1px solid var(--linha);
-  border-radius: 999px;
-  padding: 0 10px;
-  height: 24px;
-  cursor: pointer;
-  transition: background-color var(--tempo) ease, transform var(--tempo) ease;
-}
-.este__chip:hover:not(:disabled) {
-  background: var(--montador-sutil);
-}
-.este__chip:active:not(:disabled) {
-  transform: scale(0.96);
-}
-.este__chip:focus-visible {
-  outline: 2px solid var(--destaque);
-  outline-offset: 2px;
-}
-.este__chip:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.este__contador {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--texto-suave);
-}
 .este__acoes {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .este__estilo,
-  .este__chip {
+  .este__estilo {
     transition: none;
   }
 }
