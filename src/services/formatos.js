@@ -43,4 +43,6 @@ export function quando(instante) {
 }
 
 // Só os dígitos do telefone, com 55 na frente, para o link do WhatsApp.
-export const linkWhatsApp = (telefone) => `https://wa.me/55${String(telefone ?? '').replace(/\D/g, '')}`
+// Link do WhatsApp do cliente; com texto, a mensagem já vem escrita.
+export const linkWhatsApp = (telefone, texto = '') =>
+  `https://wa.me/55${String(telefone ?? '').replace(/\D/g, '')}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`

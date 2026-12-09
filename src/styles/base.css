@@ -822,7 +822,7 @@ details.secao summary { cursor: pointer; font-size: 14px; font-weight: 700; }
 .voltar { align-self: flex-start; font-size: 13px; }
 .cab-cliente { align-items: center; }
 .avatar-grande { width: 48px; height: 48px; font-size: 16px; }
-.duas-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.duas-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 .pilha-larga, .pilha-lateral { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .corpo-nota { padding: 16px; }
 @media (max-width: 1100px) { .duas-colunas { grid-template-columns: minmax(0, 1fr); } }
@@ -888,3 +888,31 @@ details.secao summary { cursor: pointer; font-size: 14px; font-weight: 700; }
 .movel-valor { text-align: right; }
 .movel-acoes { display: flex; gap: 6px; }
 a.btn.tracejado { text-decoration: none; }
+/* Proposta do orçamento (passo 3) */
+.pilha-lateral > .resumo-orc { position: static; }
+.campos-proposta, .pagamentos { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.pagamentos legend { padding: 0; margin-bottom: 8px; font-size: 13px; color: var(--texto-suave); }
+.linha-campo { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.linha-campo > span:first-child, .linha-campo > label { color: var(--texto-suave); }
+.valor-campo { display: flex; align-items: center; gap: 10px; }
+.pct { width: 96px; }
+.in.curto { width: 80px; flex: none; }
+.pg-linha { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; padding-bottom: 12px; border-bottom: 1px solid var(--linha); }
+.pg-forma, .pg-valor, .pg-parcelas { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pg-parcelas { grid-column: 1 / 3; }
+.pg-taxa { grid-column: 1 / -1; }
+.pg-x { align-self: end; }
+.rotulo-campo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--texto-suave); }
+.lk.pequeno { font-size: 13px; }
+.alinha-inicio { align-self: flex-start; }
+.total-proposta { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--linha); }
+.linha-total { display: flex; justify-content: space-between; font-size: 18px; }
+.prazos { display: flex; flex-direction: column; gap: 8px; }
+.aprovacao { display: flex; flex-direction: column; gap: 8px; }
+.pendencias { margin: 0; padding-left: 18px; font-size: 13px; color: var(--alerta); display: flex; flex-direction: column; gap: 2px; }
+.acoes-proposta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.versoes { flex-wrap: wrap; }
+.cartao-ajuste { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.cartao-ajuste h2 { margin: 0 0 4px; font-size: 16px; }
+.col-parcelas { min-width: 150px; }
+.col-pct { width: 120px; }

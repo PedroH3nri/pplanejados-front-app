@@ -20,12 +20,24 @@ vi.mock('../services/orcamentos', () => ({
   enviarFoto: vi.fn(),
   listarMoveis: vi.fn().mockResolvedValue([]),
   removerMovel: vi.fn(),
+  obterProposta: vi.fn(),
+  atualizarProposta: vi.fn(),
+  pedirAprovacao: vi.fn(),
+  aprovarProposta: vi.fn(),
+  enviarProposta: vi.fn(),
+  novaVersao: vi.fn(),
+  versaoEnviada: vi.fn(),
 }))
+vi.mock('@/modules/vendas/services/formasPagamento', () => ({ listarFormas: vi.fn() }))
 vi.mock('@/modules/clientes/services/clientes', () => ({ obterCliente: vi.fn(), historicoCliente: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/components/global/feedback/confirmar', () => ({ confirmar: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/modules/usuarios/services/usuarios', () => ({ vendedoresAtivos: vi.fn().mockResolvedValue([]) }))
 import { obterCliente } from '@/modules/clientes/services/clientes'
-import { adicionarComodo, atualizarComodo, criarOrcamento, listarMoveis, listarOrcamentos, obterOrcamento, opcoesOrcamento, removerComodo, removerMovel } from '../services/orcamentos'
+import { listarFormas } from '@/modules/vendas/services/formasPagamento'
+import {
+  adicionarComodo, aprovarProposta, atualizarComodo, atualizarProposta, criarOrcamento, enviarProposta, listarMoveis, listarOrcamentos,
+  novaVersao, obterOrcamento, obterProposta, opcoesOrcamento, removerComodo, removerMovel,
+} from '../services/orcamentos'
 
 enableAutoUnmount(afterEach)
 
@@ -65,9 +77,24 @@ async function montar(caminho, acoes = ['ver_orcamentos', 'salvar_orcamento', 'v
   return { w, router }
 }
 
+const FORMAS = [
+  { id: 'pix', nome: 'Pix', frase: 'no Pix', ativa: true, parcelas_max: 1, taxa: 0, dias: 0 },
+  { id: 'cc', nome: 'Cartão de crédito', frase: 'no cartão de crédito', ativa: true, parcelas_max: 12, taxa: 4.5, dias: 30 },
+]
+const proposta = (extra = {}) => ({
+  versao: 1, situacao: 'rascunho', itens: 0, desconto_pct: 0, indicacao_pct: 0, prazo_dias: 35, validade_dias: 15, validade_ate: '2026-12-24',
+  subtotal: 0, desconto: 0, total: 0, indicacao: 0, custo: null, taxas: null, lucro: null, margem: null, margem_minima: 25, desconto_maximo: 8,
+  pagamentos: [], soma_pagamentos: 0, falta: 0, desconto_alto: false, margem_baixa: false, precisa_aprovacao: false, aprovado: false,
+  aprovacao_pedida_em: null, aprovado_por: null, pendencias: [], enviado_em: null, versoes: [], ...extra,
+})
+const movel = { id: 9, item: 1, versao: 2, comodo_id: 'c1', nome: 'Aéreo da pia', quantidade: 1, medidas: '1.200 × 700 × 350 mm', preco_total: 4200, custo_total: null, margem_final: null, abaixo_minima: true, foto: null }
+const pix = (valor) => ({ forma_id: 'pix', forma: 'Pix', frase: 'no Pix', valor, parcelas: 1, taxa_pct: 0, taxa: 0, dias: 0 })
+
 beforeEach(() => {
   vi.clearAllMocks()
   listarMoveis.mockResolvedValue([])
+  obterProposta.mockResolvedValue(proposta())
+  listarFormas.mockResolvedValue(FORMAS)
 })
 
 describe('OrcamentosView', () => {
@@ -134,17 +161,20 @@ describe('OrcamentoView', () => {
 
   it('mostra os móveis do cômodo com total; vendas não vê custo', async () => {
     obterOrcamento.mockResolvedValue(orcamento([comodo('c1', { tipo: 'Cozinha', nome: 'Cozinha' })]))
-    const movel = { id: 9, item: 1, versao: 2, comodo_id: 'c1', nome: 'Aéreo da pia', quantidade: 1, medidas: '1.200 × 700 × 350 mm', preco_total: 4200, custo_total: null, margem_final: null, abaixo_minima: true, foto: null }
     listarMoveis.mockResolvedValue([movel])
+    obterProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, margem_baixa: true, precisa_aprovacao: true, pagamentos: [pix(4200)] }))
     removerMovel.mockResolvedValue(null)
     const { w } = await montar('/orcamentos/o1')
     const cartao = w.find('.comodo')
     expect(cartao.find('.movel').text()).toContain('Aéreo da pia')
     expect(cartao.find('.movel').text()).toContain('versão 2')
     expect(cartao.find('.movel').text()).not.toContain('custo')
-    expect(w.find('.resumo-orc').text()).toContain('Total dos móveis')
-    expect(w.find('.resumo-orc').text()).not.toContain('Margem')
-    expect(w.find('.resumo-orc').text()).toContain('precisar do gerente')
+    const resumo = w.find('.proposta').text()
+    expect(resumo).toContain('Resumo da proposta')
+    expect(resumo).toContain('R$ 4.200,00')
+    expect(resumo).not.toContain('Custo dos móveis')
+    expect(resumo).toContain('Margem abaixo da mínima')
+    expect(resumo).toContain('Pedir aprovação ao gerente')
     expect(cartao.find('a.tracejado').attributes('href')).toContain('/montador?orcamento=o1&comodo=c1')
     await cartao.find('[aria-label="Tirar Aéreo da pia do orçamento"]').trigger('click')
     await flushPromises()
@@ -160,6 +190,78 @@ describe('OrcamentoView', () => {
     await flushPromises()
     expect(removerComodo).toHaveBeenCalledWith('o1', 'c1')
     expect(w.findAll('.comodo')).toHaveLength(0)
+  })
+})
+
+describe('Proposta', () => {
+  const comMovel = () => {
+    obterOrcamento.mockResolvedValue(orcamento([comodo('c1', { tipo: 'Cozinha', nome: 'Cozinha' })]))
+    listarMoveis.mockResolvedValue([movel])
+  }
+  const botao = (w, texto) => w.findAll('button').find((b) => b.text() === texto)
+  const espera = () => new Promise((r) => setTimeout(r, 700))
+
+  it('rascunho sem pagamento ganha o Pix com o total e grava no back', async () => {
+    comMovel()
+    obterProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, pendencias: ['Escolha a forma de pagamento.'] }))
+    atualizarProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, pagamentos: [pix(4200)] }))
+    const { w } = await montar('/orcamentos/o1')
+    await espera()
+    await flushPromises()
+    expect(atualizarProposta).toHaveBeenCalledWith('o1', { pagamentos: [{ forma_id: 'pix', valor: 4200, parcelas: 1 }] })
+    expect(w.find('.proposta').text()).toContain('R$ 4.200,00 no Pix')
+    expect(w.find('[aria-current="step"]').text()).toContain('3 · Proposta')
+  })
+
+  it('com pendência não envia; sem pendência envia e abre o WhatsApp do cliente', async () => {
+    comMovel()
+    obterProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, pagamentos: [pix(4100)], pendencias: ['A soma das formas de pagamento precisa fechar o total.'] }))
+    const janela = { close: vi.fn(), location: {}, opener: {} }
+    vi.spyOn(window, 'open').mockReturnValue(janela)
+    const { w } = await montar('/orcamentos/o1')
+    await botao(w, 'Enviar no WhatsApp').trigger('click')
+    await flushPromises()
+    expect(enviarProposta).not.toHaveBeenCalled()
+    expect(janela.close).toHaveBeenCalled()
+
+    obterProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, pagamentos: [pix(4200)] }))
+    enviarProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, pagamentos: [pix(4200)], situacao: 'enviado', enviado_em: '2026-12-09T12:00:00Z', versoes: [{ numero: 1, enviado_em: '2026-12-09T12:00:00Z', total: 4200 }] }))
+    obterCliente.mockResolvedValue({ nome: 'Marina Costa', telefone: '(45) 99812-3315' })
+    const { w: w2 } = await montar('/orcamentos/o1')
+    await botao(w2, 'Enviar no WhatsApp').trigger('click')
+    await flushPromises()
+    expect(enviarProposta).toHaveBeenCalledWith('o1')
+    expect(janela.location.href).toMatch(/^https:\/\/wa\.me\/5545998123315\?text=Ol%C3%A1%2C%20Marina!/)
+    expect(janela.opener).toBeNull()
+    expect(w2.text()).toContain('v1 atual')
+    expect(botao(w2, '+ Nova versão')).toBeTruthy()
+  })
+
+  it('gerente vê custo e margem e aprova o desconto alto', async () => {
+    comMovel()
+    obterProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, desconto_pct: 10, desconto: 420, total: 3780, custo: 2500, margem: 33.9, desconto_alto: true, precisa_aprovacao: true, pagamentos: [pix(3780)] }))
+    aprovarProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, desconto_pct: 10, desconto: 420, total: 3780, custo: 2500, margem: 33.9, desconto_alto: true, precisa_aprovacao: true, aprovado: true, aprovado_por: 'Marcos', pagamentos: [pix(3780)] }))
+    const { w } = await montar('/orcamentos/o1', ['ver_orcamentos', 'salvar_orcamento', 'ver_custos', 'aprovar_orcamento'])
+    const resumo = w.find('.proposta').text()
+    expect(resumo).toContain('Custo dos móveis')
+    expect(resumo).toContain('33,9%')
+    expect(resumo).toContain('Acima de 8% precisa de aprovação')
+    await botao(w, 'Aprovar desconto e margem').trigger('click')
+    await flushPromises()
+    expect(aprovarProposta).toHaveBeenCalledWith('o1')
+    expect(w.find('.proposta').text()).toContain('Aprovado por Marcos')
+  })
+
+  it('enviado fica só leitura e Nova versão reabre', async () => {
+    comMovel()
+    obterOrcamento.mockResolvedValue({ ...orcamento([comodo('c1', { tipo: 'Cozinha', nome: 'Cozinha' })]), situacao: 'enviado' })
+    obterProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, situacao: 'enviado', enviado_em: '2026-12-09T12:00:00Z', pagamentos: [pix(4200)], versoes: [{ numero: 1, enviado_em: '2026-12-09T12:00:00Z', total: 4200 }] }))
+    novaVersao.mockResolvedValue(proposta({ versao: 2 }))
+    const { w } = await montar('/orcamentos/o1')
+    expect(w.find('#proposta-desconto').element.closest('fieldset').disabled).toBe(true)
+    await botao(w, '+ Nova versão').trigger('click')
+    await flushPromises()
+    expect(novaVersao).toHaveBeenCalledWith('o1')
   })
 })
 

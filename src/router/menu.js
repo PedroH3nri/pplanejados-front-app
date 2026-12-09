@@ -12,6 +12,7 @@ export const MENU = [
       { chave: 'orcamentos', rotulo: 'Orçamentos', rota: '/orcamentos', acao: 'ver_orcamentos', secao: 'Comercial' },
     ],
   },
+  { chave: 'ajustes', rotulo: 'Ajustes', rota: '/ajustes', acao: 'editar_formas_pagamento' },
 ]
 
 const liberado = (item, acoes) => !item.acao || acoes.includes(item.acao)
