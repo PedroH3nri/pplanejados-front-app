@@ -84,18 +84,18 @@ function digitarAngulo(i, ev) {
 
 <template>
   <div class="pbt" :class="{ 'pbt--sem-painel': !painel }">
-    <DesenhoPlanta ref="desenho" class="pbt__desenho" cheia :reserva-direita="painel ? 340 : 0" :planta="pl.planta" :esquadro="pl.esquadro" :pausado="pl.pausado" :sel="pl.sel" :rascunho="pl.rascunho" :ramos="pl.ramos" :ativo="pl.ativo" :so-internas="pl.soInternas" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @mover-ponto="pl.moverPonto" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
+    <DesenhoPlanta ref="desenho" class="pbt__desenho" cheia :reserva-direita="painel ? 340 : 0" :planta="pl.planta" :esquadro="pl.esquadro" :pausado="pl.pausado" :sel="pl.sel" :rascunho="pl.rascunho" :ramos="pl.ramos" :ativo="pl.ativo" :so-internas="pl.soInternas" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @mover-ponto="pl.moverPonto" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-canto="pl.arrastarCanto" @arraste-interna="pl.arrastarInterna" @dividir="pl.dividirParede" @arraste-item="pl.arrastarItem" />
     <div class="pbt__vista">
       <button type="button" class="pbt__botao" title="Mostrar o cômodo inteiro" @click="desenho?.enquadrar()">⤢ Centralizar</button>
       <button type="button" class="pbt__botao" :aria-pressed="painel" @click="painel = !painel">{{ painel ? 'Ocultar painel' : 'Mostrar painel' }}</button>
     </div>
-    <p class="pbt__dica" role="status">{{ pl.desenhando ? dicaDesenho : `Área do piso: ${areaM2} m². Arraste o fundo para mover o desenho e role o mouse para aproximar. Arraste pilar, porta ou janela da paleta até a parede; os pontos azuis nos cantos giram a parede (ímã a cada 45°, Shift solta o ímã).` }}</p>
+    <p class="pbt__dica" role="status">{{ pl.desenhando ? dicaDesenho : `Área do piso: ${areaM2} m². Arraste o fundo para mover o desenho e role o mouse para aproximar. Arraste os cantos para ajustar as paredes (ímã a cada 45°, Shift solta) e dê duplo clique numa parede para pôr um canto novo. Arraste pilar, porta ou janela da paleta até a parede.` }}</p>
 
     <aside v-show="painel" class="etapa__painel pbt__painel" aria-label="Planta baixa">
       <section v-if="pl.interna" class="grupo">
         <h3>Parede interna</h3>
         <CampoMedida rotulo="Espessura" :model-value="pl.interna.espessura" :minimo="50" @update:model-value="pl.mudarItem({ espessura: Math.min(600, Math.max(50, $event)) })" @passo="(d, p) => pl.mudarItem({ espessura: Math.min(600, Math.max(50, pl.interna.espessura + d * p)) })" />
-        <p class="grupo__nota">Vai do chão ao teto. Para mudar o traço, use "Desenhar paredes internas" e arraste os pontos.</p>
+        <p class="grupo__nota">Vai do chão ao teto. Arraste os pontos dela no desenho para mudar o traço.</p>
         <BotaoMontador @click="pl.removerItem()">Remover a parede interna</BotaoMontador>
         <BotaoMontador @click="pl.selecionarParede(0)">Voltar</BotaoMontador>
       </section>
@@ -142,13 +142,14 @@ function digitarAngulo(i, ev) {
 
         <section class="grupo">
           <h3>Cantos</h3>
-          <label v-for="c in cantos" :key="c.i" class="canto">
+          <div v-for="c in cantos" :key="c.i" class="canto">
             <span>Canto {{ c.rotulo }}</span>
             <input v-if="c.editavel" class="canto__input" type="text" inputmode="decimal" :value="c.graus" :aria-label="`Ângulo do canto ${c.rotulo}`" @change="digitarAngulo(c.i, $event)">
             <span v-else class="canto__calc" :title="`A parede ${LETRAS[n - 1]} fecha o cômodo: este ângulo sai das outras paredes`">{{ c.graus.toLocaleString('pt-BR') }}° calculado</span>
             <span class="canto__un" aria-hidden="true">{{ c.editavel ? '°' : '' }}</span>
-          </label>
-          <p class="grupo__nota">Ângulo medido por dentro do cômodo (90° é esquadro). A parede {{ LETRAS[n - 1] }} fecha o cômodo.</p>
+            <button type="button" class="canto__tirar" :disabled="n <= 3" :title="n <= 3 ? 'O cômodo precisa de pelo menos 3 paredes' : `Tirar o canto ${c.rotulo} (as duas paredes viram uma)`" :aria-label="`Tirar o canto ${c.rotulo}`" @click="pl.removerCanto(c.i)">×</button>
+          </div>
+          <p class="grupo__nota">Ângulo medido por dentro do cômodo (90° é esquadro). A parede {{ LETRAS[n - 1] }} fecha o cômodo. Também dá para arrastar os cantos no desenho; duplo clique numa parede põe um canto novo.</p>
         </section>
 
         <section class="grupo">
@@ -186,7 +187,12 @@ function digitarAngulo(i, ev) {
 }
 .op--arrasta { cursor: grab; touch-action: none; }
 .op--arrasta:active { cursor: grabbing; }
-.canto { display: grid; grid-template-columns: 1fr 80px 14px; align-items: center; gap: 6px; font-size: 13px; }
+.canto { display: grid; grid-template-columns: 1fr 80px 14px 26px; align-items: center; gap: 6px; font-size: 13px; }
+.canto__tirar { font: inherit; font-size: 15px; line-height: 1; width: 26px; height: 26px; color: var(--texto-suave); background: transparent; border: 1px solid transparent; border-radius: var(--raio-pequeno); cursor: pointer; transition: background var(--tempo) ease, color var(--tempo) ease, border-color var(--tempo) ease; }
+.canto__tirar:hover:not(:disabled) { color: var(--erro); background: var(--erro-suave); border-color: var(--erro); }
+.canto__tirar:active:not(:disabled) { transform: scale(0.94); }
+.canto__tirar:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); }
+.canto__tirar:disabled { opacity: 0.35; cursor: not-allowed; }
 .canto__input { font: inherit; font-size: 13px; text-align: right; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 5px 8px; transition: background var(--tempo) ease, border-color var(--tempo) ease, box-shadow var(--tempo) ease; }
 .canto__input:hover { background: var(--superficie); border-color: var(--texto-suave); }
 .canto__input:focus-visible { outline: none; border-color: var(--destaque); box-shadow: 0 0 0 3px var(--anel-foco); }
