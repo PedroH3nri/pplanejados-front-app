@@ -10,6 +10,7 @@ vi.mock('../services/estoque', async (original) => ({
   resumoEstoque: vi.fn(),
   listarMovimentos: vi.fn(),
   listarNotas: vi.fn(),
+  listarRetalhos: vi.fn(),
   obterNota: vi.fn(),
 }))
 vi.mock('@/modules/catalogo/services/catalogo', () => ({
@@ -19,7 +20,7 @@ vi.mock('@/modules/catalogo/services/catalogo', () => ({
   todosOsProdutos: vi.fn().mockResolvedValue([]),
 }))
 import { listarProdutos } from '@/modules/catalogo/services/catalogo'
-import { listarMovimentos, resumoEstoque } from '../services/estoque'
+import { listarMovimentos, listarRetalhos, resumoEstoque } from '../services/estoque'
 
 enableAutoUnmount(afterEach)
 
@@ -69,5 +70,21 @@ describe('EstoqueView', () => {
     await flushPromises()
     expect(listarMovimentos).toHaveBeenCalled()
     expect(tela.text()).toContain('Nenhum movimento')
+  })
+
+  it('a aba Retalhos mostra as sobras do corte com a situação', async () => {
+    listarRetalhos.mockResolvedValue({
+      itens: [{ id: 'r1', codigo: 'R-0001', material: 'mdf', espessura: '18.0', textura_id: 'padrao', largura: 1240, altura: 610, origem: 'OP-2026-0001', local: '', situacao: 'livre', ordem_id: null }],
+      total: 1,
+    })
+    const tela = await montar(['ver_inventario'])
+    await tela.findAll('.seg button').find((b) => b.text() === 'Retalhos').trigger('click')
+    await flushPromises()
+    expect(listarRetalhos).toHaveBeenCalledWith({ limite: 10, deslocamento: 0 })
+    const linha = tela.find('tbody tr').text()
+    expect(linha).toContain('R-0001')
+    expect(linha).toContain('MDF 18 mm')
+    expect(linha).toContain('1.240 × 610 mm')
+    expect(linha).toContain('Livre')
   })
 })
