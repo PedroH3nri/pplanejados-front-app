@@ -26,15 +26,13 @@ describe('painel do ambiente gerado', () => {
     expect(a.cancelarIa).toHaveBeenCalled()
   })
 
-  it('gerado com IA: selo, resumo e pedir ajuste com o mesmo pedido', async () => {
+  it('gerado com IA: selo, resumo e ajuste pelo chat da IA', async () => {
     a.gerado = { ...GERADO, origem: 'ia', resumoIa: 'Cama na parede da janela.', pedido: 'mais gavetas' }
-    a.gerarIa = vi.fn()
     const w = mount(PainelGerado)
     expect(w.find('.gerado__selo--ia').text()).toBe('Gerado com IA')
     expect(w.text()).toContain('Cama na parede da janela.')
-    await w.find('#gerado-ajuste').setValue('troca as portas para giro')
-    await w.findAll('button').find((b) => b.text() === 'Ajustar').trigger('click')
-    expect(a.gerarIa).toHaveBeenCalledWith('mais gavetas', 'troca as portas para giro')
+    await w.findAll('button').find((b) => b.text() === 'Pedir ajuste no chat da IA').trigger('click')
+    expect(a.chat.aberto).toBe(true)
   })
 
   it('quando a IA falha, avisa que foi gerado por regras e não mostra ajuste', () => {

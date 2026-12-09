@@ -1,6 +1,6 @@
 <script setup>
 // Topo do menu Ambiente: nome, tipo de cômodo e estilo; gerar pelo tipo e estilo, salvar, copiar e colar.
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
@@ -18,8 +18,6 @@ const opcoesTipo = TIPOS_COMODO.map(([valor, rotulo]) => ({ valor, rotulo }))
 const tipo = computed({ get: () => amb.value.tipo || null, set: (v) => store.atualizarAmbiente({ tipo: v || undefined }) })
 const estiloId = computed(() => amb.value.estilo || ambientes.estilos[0]?.id)
 const podeColar = computed(() => ambientes.copiado && ambientes.copiado.id !== ambientes.salvo?.id)
-const pedido = ref('')
-const janelaIa = ref(false)
 const nomeTipo = computed(() => opcoesTipo.find((o) => o.valor === amb.value.tipo)?.rotulo || '')
 const nomeEstilo = computed(() => ambientes.estilos.find((e) => e.id === estiloId.value)?.nome || '')
 const gerandoIa = computed(() => !!ambientes.ia.etapa)
@@ -43,14 +41,6 @@ async function gerar() {
   const tem = store.projeto.elementos.length > 0
   if (tem && !(await confirmar({ titulo: 'Gerar o ambiente de novo?', texto: 'Os móveis atuais saem do desenho. Dá para voltar com “Desfazer”.', botao: 'Gerar' }))) return
   ambientes.gerar(0)
-}
-
-/** Gera com a IA (pergunta antes se já há móveis; dá para desfazer). */
-async function gerarIa() {
-  const tem = store.projeto.elementos.length > 0
-  if (tem && !(await confirmar({ titulo: 'Gerar o ambiente com IA?', texto: 'Os móveis atuais saem do desenho. Dá para voltar com “Desfazer”.', botao: 'Gerar com IA' }))) return
-  janelaIa.value = false
-  await ambientes.gerarIa(pedido.value)
 }
 
 /** Cola o ambiente copiado; se o cômodo já tem planta ou móveis, confirma antes de substituir. */
@@ -88,18 +78,13 @@ async function colar() {
     </div>
     <div class="este__acoes">
       <BotaoMontador :disabled="!amb.tipo || gerandoIa" @click="gerar">Gerar ambiente</BotaoMontador>
-      <BotaoMontador primario class="este__botao-ia" :disabled="!amb.tipo || gerandoIa || semIa" :title="semIa ? dicaIa : 'A IA escolhe o que vai em cada parede; o montador desenha as peças e confere tudo.'" :aria-expanded="janelaIa" @click="janelaIa = !janelaIa">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>
-        Gerar com IA…
-      </BotaoMontador>
       <BotaoMontador :disabled="ambientes.salvando" @click="ambientes.salvar()">{{ ambientes.salvo ? `Salvar (versão ${ambientes.salvo.versao + 1})` : 'Salvar ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!ambientes.salvo" title="Salve antes de copiar" @click="ambientes.copiar()">Copiar</BotaoMontador>
       <BotaoMontador v-if="podeColar" @click="colar">Colar “{{ ambientes.copiado.nome }}”</BotaoMontador>
     </div>
-    <p v-if="semIa" class="m-nota">{{ dicaIa }}</p>
     <p v-if="ambientes.salvo" class="m-nota">Salvo como “{{ ambientes.salvo.nome }}”, versão {{ ambientes.salvo.versao }}.</p>
     <Teleport defer to="#montador-submenu">
-      <PainelIa v-if="janelaIa" v-model="pedido" :tipo="nomeTipo" :estilo="nomeEstilo" :dica="dicaIa" :bloqueada="semIa || gerandoIa" @fechar="janelaIa = false" @gerar="gerarIa" />
+      <PainelIa v-if="ambientes.chat.aberto" :tipo="nomeTipo" :estilo="nomeEstilo" :dica="dicaIa" :bloqueada="semIa" @fechar="ambientes.chat.aberto = false" />
     </Teleport>
   </section>
 </template>
