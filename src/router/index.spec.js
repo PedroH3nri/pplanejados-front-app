@@ -19,7 +19,7 @@ describe('guarda de rota', () => {
 
   it('não abre tela cuja ação o perfil não tem', async () => {
     entrarComo(['listar_usuarios'])
-    expect(await guardaDeRota({ meta: { acao: 'ver_auditoria' }, fullPath: '/auditoria' })).toBe('/inicio')
+    expect(await guardaDeRota({ meta: { acao: 'ver_auditoria' }, fullPath: '/auditoria' })).toBe('/painel')
     expect(await guardaDeRota({ meta: { acao: 'listar_usuarios' }, fullPath: '/x' })).toBe(true)
   })
 

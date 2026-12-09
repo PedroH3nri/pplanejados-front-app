@@ -11,16 +11,17 @@ import montador from '@/modules/montador/routes'
 import montagens from '@/modules/montagens/routes'
 import negociacoes from '@/modules/negociacoes/routes'
 import orcamentos from '@/modules/orcamentos/routes'
+import painel from '@/modules/painel/routes'
 import portfolio from '@/modules/portfolio/routes'
 import producao from '@/modules/producao/routes'
-import usuarios, { rotaInicio } from '@/modules/usuarios/routes'
+import usuarios from '@/modules/usuarios/routes'
 import vendas from '@/modules/vendas/routes'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { MENU, telasDasAcoes } from './menu'
 
 // Cada módulo exporta suas rotas em src/modules/<modulo>/routes.js e é registrado aqui.
 // Tela cheia (montador) fica fora do layout, mas continua exigindo login e a ação da rota.
-const modulos = [...usuarios, ...negociacoes, ...orcamentos, ...clientes, ...montador, ...vendas, ...catalogo, ...fornecedores, ...estoque, ...compras, ...producao, ...montagens, ...avaliacoes, ...portfolio, ...ajustes]
+const modulos = [...usuarios, ...painel, ...negociacoes, ...orcamentos, ...clientes, ...montador, ...vendas, ...catalogo, ...fornecedores, ...estoque, ...compras, ...producao, ...montagens, ...avaliacoes, ...portfolio, ...ajustes]
 const publicas = modulos.filter((r) => r.meta?.publica)
 const telaCheia = modulos.filter((r) => r.meta?.telaCheia)
 const internas = modulos.filter((r) => !r.meta?.publica && !r.meta?.telaCheia)
@@ -31,14 +32,14 @@ export const routes = [
   {
     path: '/',
     component: LayoutSistema,
-    children: [{ path: '', name: 'raiz', redirect: () => paginaInicial() }, rotaInicio, ...internas],
+    children: [{ path: '', name: 'raiz', redirect: () => paginaInicial() }, ...internas],
   },
   { path: '/:caminho(.*)*', redirect: '/' },
 ]
 
 export function paginaInicial() {
   const sessao = useSessaoStore()
-  return telasDasAcoes(MENU, sessao.acoes)[0]?.rota ?? '/inicio'
+  return telasDasAcoes(MENU, sessao.acoes)[0]?.rota ?? '/painel'
 }
 
 export async function guardaDeRota(destino) {
