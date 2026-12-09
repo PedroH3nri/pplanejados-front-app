@@ -8,7 +8,7 @@ import { abrirMovelSalvo } from '../services/moveisSalvos.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from '../nucleo/camera.js'
-import { arrastarComIma, caixaDe, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
+import { arrastarComIma, caixaDe, facesDeEncosto, imaNaParede, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
 import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
@@ -119,7 +119,18 @@ function aoApertar(ev) {
   else if (ev.shiftKey) store.selecionar(hit.el, true)
   else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
-  gesto = { modo: 'mover', id: hit.el, x: ev.clientX, y: ev.clientY, origem, eixo: null, fundo: ev.shiftKey }
+  const caixa = store.modoAmbiente ? caixaDasPecas(store.pecas.filter((p) => origem[p.el] && !SEM_ENCOSTO.includes(p.g))) : null
+  const faces = caixa ? facesDeEncosto(store.projeto.amb?.planta, store.ambiente) : null
+  gesto = { modo: 'mover', id: hit.el, x: ev.clientX, y: ev.clientY, origem, eixo: null, fundo: ev.shiftKey, caixa, faces }
+}
+
+const SEM_ENCOSTO = ['cooktop', 'queimador', 'cuba', 'rodabanca']
+
+/** Caixa que envolve as peças que vão se mover (null sem peças). */
+function caixaDasPecas(ps) {
+  if (!ps.length) return null
+  const r = (k, f) => f(...ps.map((p) => p[k]))
+  return { x0: r('x0', Math.min), x1: r('x1', Math.max), z0: r('z0', Math.min), z1: r('z1', Math.max) }
 }
 
 /** Eixo do ambiente mais próximo do movimento do mouse na tela (com Shift, inclui a profundidade). */
@@ -161,12 +172,14 @@ function aoMover(ev) {
   const { nome, ax, ay } = gesto.eixo
   const mm = (dx * ax + dy * ay) / (ax * ax + ay * ay)
   const base = gesto.origem[gesto.id][nome]
-  const alvo = arrastarComIma(store.projeto.elementos, gesto.id, nome, base + mm)
+  let alvo = arrastarComIma(store.projeto.elementos, gesto.id, nome, base + mm)
+  const encosto = gesto.caixa && imaNaParede(gesto.caixa, nome, alvo - base, gesto.faces)
+  if (encosto) alvo = base + encosto.delta
   const delta = alvo - base
   store.aplicar((p) => {
     for (const el of p.elementos) if (gesto.origem[el.id]) el[nome] = Math.max(nome === 'y' ? 0 : -50000, gesto.origem[el.id][nome] + delta)
   })
-  store.avisar(`${{ x: 'Da esquerda', y: 'Do chão', z: 'Da parede' }[nome]}: ${alvo} mm`)
+  store.avisar(encosto ? 'Encostado na parede' : `${{ x: 'Da esquerda', y: 'Do chão', z: 'Da parede' }[nome]}: ${alvo} mm`)
 }
 
 /** Termina o gesto; um clique na seta da guia (sem arrastar) faz as setas do teclado andarem naquele eixo. */
@@ -240,7 +253,8 @@ function abrirAR() {
   store.selecionar(null)
   redesenhar()
   render()
-  store.abrirAR(cena?.foto() || null)
+  const fotoDe = (movel) => cena?.foto({ semParedes: true, movel }) || null
+  store.abrirAR(fotoDe(store.moveis.length > 1 ? store.movelSel || store.moveis[0].id : null), fotoDe)
 }
 
 /** Atalhos do teclado (ignorados quando o foco está num campo). */

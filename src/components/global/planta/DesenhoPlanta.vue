@@ -117,6 +117,9 @@ const corpoParedes = computed(() => ps.value.map((w, i) => ({
   letra: somar(somar(w.a, w.u, w.comprimento / 2), w.n, -fs.value * 2.2),
 })))
 
+// Anel das paredes num traço só (contorno de fora e de dentro): as quinas saem limpas, sem emenda entre paredes.
+const anel = computed(() => `M${pts(ext.value)} Z M${pts(props.planta.cantos)} Z`)
+
 const cotas = computed(() => ps.value.map((w) => {
   const off = t.value + 380, a = somar(w.a, w.n, off), b = somar(w.b, w.n, off), tk = [w.n[0] * 90, w.n[1] * 90]
   const d = `M${a} L${b} M${somar(a, tk, -1)} L${somar(a, tk)} M${somar(b, tk, -1)} L${somar(b, tk)} M${somar(w.a, w.n, t.value + 60)} L${somar(a, tk)} M${somar(w.b, w.n, t.value + 60)} L${somar(b, tk)}`
@@ -346,11 +349,12 @@ const pegar = (fn) => (ev) => {
         <rect :x="m.x0" :y="m.z0" :width="m.x1 - m.x0" :height="m.z1 - m.z0" />
         <text v-if="m.cabe" :x="m.cx" :y="m.cy" :font-size="fs * 0.8" text-anchor="middle" dominant-baseline="middle">{{ m.nome }}</text>
       </g>
-      <polygon v-for="w in corpoParedes" :key="`w${w.i}`" :points="w.pontos" class="pl__parede" :class="{ 'pl__parede--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('parede', w.i))($event)" @dblclick="pegar(() => emit('dividir', w.i, noDesenho($event)))($event)"><title v-if="arrastavel">Parede {{ LETRAS[w.i] }}: duplo clique põe um canto novo aqui</title></polygon>
       <g v-for="w in internas" :key="w.id" class="pl__interna" :class="{ 'pl__interna--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('item', 'interna', w.id))($event)">
         <path :d="w.d" :stroke-width="w.e" />
         <template v-if="verMedidas"><text v-for="(m, k) in w.medidas" :key="k" :x="m.x" :y="m.y" :font-size="fs * 0.85" class="pl__interna-medida" text-anchor="middle" dominant-baseline="middle" :transform="`rotate(${m.giro} ${m.x} ${m.y})`">{{ m.txt }}</text></template>
       </g>
+      <path :d="anel" class="pl__anel" fill-rule="evenodd" />
+      <polygon v-for="w in corpoParedes" :key="`w${w.i}`" :points="w.pontos" class="pl__parede" :class="{ 'pl__parede--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('parede', w.i))($event)" @dblclick="pegar(() => emit('dividir', w.i, noDesenho($event)))($event)"><title v-if="arrastavel">Parede {{ LETRAS[w.i] }}: duplo clique põe um canto novo aqui</title></polygon>
       <g v-for="o in aberturas" :key="o.id" :class="{ 'pl__clica': interativo, 'pl__arrasta': arrastavel }" @pointerdown="apertar($event, { tipo: 'abertura', id: o.id })" @click="arrastavel || pegar(() => emit('item', 'abertura', o.id))($event)">
         <polygon :points="o.pontos" class="pl__vao" :class="{ 'pl__vao--on': o.on }" />
         <path v-if="o.d" :d="o.d" class="pl__traco" />
@@ -401,10 +405,11 @@ const pegar = (fn) => (ev) => {
 .pl__canto--ativo { stroke: var(--anel-foco); stroke-width: 8; vector-effect: non-scaling-stroke; }
 .pl__grade { fill: none; stroke: var(--montador-grade); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .pl__piso { fill: var(--montador-piso); opacity: 0.45; }
-.pl__parede { fill: var(--texto-suave); stroke: var(--texto-suave); stroke-width: 4; transition: fill var(--tempo) ease; }
+.pl__anel { fill: var(--texto-suave); }
+.pl__parede { fill: transparent; transition: fill var(--tempo) ease; }
 .pl__clica { cursor: pointer; }
-.pl__parede.pl__clica:hover { fill: var(--texto); stroke: var(--texto); }
-.pl__parede--on, .pl__parede--on.pl__clica:hover { fill: var(--destaque); stroke: var(--destaque); }
+.pl__parede.pl__clica:hover { fill: var(--texto); }
+.pl__parede--on, .pl__parede--on.pl__clica:hover { fill: var(--destaque); }
 .pl__vao { fill: var(--cartao); stroke: var(--texto-suave); stroke-width: 10; transition: fill var(--tempo) ease; }
 .pl__clica:hover .pl__vao { fill: var(--destaque-suave); }
 .pl__vao--on { fill: var(--destaque-suave); stroke: var(--destaque); }

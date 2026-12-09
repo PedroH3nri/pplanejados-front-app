@@ -221,3 +221,58 @@ export function juntarMovel(projeto, salvo) {
   }
   return { projeto: novo, ids }
 }
+
+export const IMA_PAREDE_MM = 80
+
+/**
+ * Faces de parede onde o móvel pode encostar, vistas de cima: { eixo, t, de, ate }.
+ * eixo 'x' é uma parede em pé no eixo z (o móvel encosta movendo em x), e vice-versa.
+ * Com planta, vêm das paredes em esquadro e das faces das paredes internas; sem planta, do retângulo L × P.
+ */
+export function facesDeEncosto(planta, amb) {
+  if (!planta) {
+    const { L, P } = amb
+    return [{ eixo: 'x', t: 0, de: 0, ate: P }, { eixo: 'x', t: L, de: 0, ate: P }, { eixo: 'z', t: 0, de: 0, ate: L }, { eixo: 'z', t: P, de: 0, ate: L }]
+  }
+  const faces = []
+  /** Junta a face do trecho a-b deslocada 'd' mm (só trechos em esquadro com os eixos). */
+  const trecho = (a, b, d = 0) => {
+    if (Math.abs(a[0] - b[0]) < 0.5) faces.push({ eixo: 'x', t: a[0] + d, de: Math.min(a[1], b[1]), ate: Math.max(a[1], b[1]) })
+    else if (Math.abs(a[1] - b[1]) < 0.5) faces.push({ eixo: 'z', t: a[1] + d, de: Math.min(a[0], b[0]), ate: Math.max(a[0], b[0]) })
+  }
+  const cs = planta.cantos
+  cs.forEach((a, i) => trecho(a, cs[(i + 1) % cs.length]))
+  for (const w of planta.internas || []) {
+    const e = (w.espessura || 100) / 2
+    for (let k = 0; k + 1 < w.pontos.length; k++) {
+      trecho(w.pontos[k], w.pontos[k + 1], e)
+      trecho(w.pontos[k], w.pontos[k + 1], -e)
+    }
+  }
+  return faces
+}
+
+export const PAREDE_SEGURA_MM = 250
+
+/**
+ * Ímã e batente das paredes ao arrastar o móvel no eixo: a borda da caixa que chega a IMA_PAREDE_MM de uma face
+ * que passa na frente dela encosta; a que atravessaria a face para no encosto, até passar PAREDE_SEGURA_MM dela.
+ */
+export function imaNaParede(caixa, eixo, delta, faces, ima = IMA_PAREDE_MM) {
+  if (eixo === 'y') return null
+  const [b0, b1] = eixo === 'x' ? [caixa.x0, caixa.x1] : [caixa.z0, caixa.z1]
+  const [o0, o1] = eixo === 'x' ? [caixa.z0, caixa.z1] : [caixa.x0, caixa.x1]
+  let melhor = null, batente = null
+  for (const f of faces) {
+    if (f.eixo !== eixo || f.ate <= o0 + 1 || f.de >= o1 - 1 || (b0 < f.t - 0.5 && b1 > f.t + 0.5)) continue
+    const lado = (b0 + b1) / 2 > f.t ? 1 : -1, borda = lado > 0 ? b0 : b1
+    const entra = lado * (f.t - (borda + delta))
+    if (entra > 0 && entra <= PAREDE_SEGURA_MM && (!batente || entra > batente.entra)) batente = { entra, dd: f.t - borda - delta, face: f }
+    for (const bd of [b0, b1]) {
+      const dd = f.t - (bd + delta)
+      if (Math.abs(dd) <= ima && (!melhor || Math.abs(dd) < Math.abs(melhor.dd))) melhor = { dd, face: f }
+    }
+  }
+  const r = batente || melhor
+  return r && { delta: Math.round(delta + r.dd), face: r.face }
+}

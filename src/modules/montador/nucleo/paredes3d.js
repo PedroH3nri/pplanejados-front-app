@@ -2,7 +2,7 @@
 // Cada malha leva userData.ve(direcao): a parede entre a câmera e o cômodo some (corte de maquete).
 import * as THREE from 'three'
 import { alturaCanto, paredes } from './planta.js'
-import { COR_PONTO } from './desenhoPlanta.js'
+import { COR_PONTO, externo } from './desenhoPlanta.js'
 
 const PISO = 60
 const FUNDO_DETALHE = { viga: 150, rebaixo: 400, cano: 100 }
@@ -20,7 +20,7 @@ function base(w, t) {
 /** Vista de frente da parede (com o teto inclinado) e os furos das portas e janelas. */
 function forma(w, planta, t) {
   const h0 = alturaCanto(planta, w.i), h1 = alturaCanto(planta, w.i + 1), L = w.comprimento
-  const s = new THREE.Shape([new THREE.Vector2(-t, 0), new THREE.Vector2(L + t, 0), new THREE.Vector2(L + t, h1), new THREE.Vector2(-t, h0)])
+  const s = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(L, 0), new THREE.Vector2(L, h1), new THREE.Vector2(0, h0)])
   for (const o of planta.aberturas.filter((o) => o.parede === w.i)) {
     const y0 = o.tipo === 'janela' ? o.peitoril || 0 : 0, y1 = Math.min(y0 + o.altura, Math.min(h0, h1) - 1)
     const x0 = Math.max(1, o.x), x1 = Math.min(L - 1, o.x + o.largura)
@@ -42,6 +42,39 @@ function caixaNaParede(w, x, largura, y0, y1, fundo, material, linha) {
   return malha
 }
 
+/**
+ * Corta as pontas da parede em meia-esquadria: a face de dentro vai de canto a canto e a de fora vai
+ * até o ponto onde encontra a face de fora da parede vizinha (xs no início, xe no fim), em qualquer ângulo.
+ */
+function esquadriar(geo, L, t, xs, xe) {
+  const pos = geo.attributes.position
+  for (let k = 0; k < pos.count; k++) {
+    const x = pos.getX(k), fora = 1 - pos.getZ(k) / t
+    if (Math.abs(x) < 0.01) pos.setX(k, xs * fora)
+    else if (Math.abs(x - L) < 0.01) pos.setX(k, L + (xe - L) * fora)
+  }
+  pos.needsUpdate = true
+  geo.computeVertexNormals()
+}
+
+/** Arestas da parede sem os traços da emenda em meia-esquadria (fica só a quina em pé). */
+function arestasSemEmenda(geo, L, t, xs, xe) {
+  const ponta = (x, z) => {
+    const fora = 1 - z / t
+    if (Math.abs(x - xs * fora) < 0.5) return 'inicio'
+    return Math.abs(x - (L + (xe - L) * fora)) < 0.5 ? 'fim' : null
+  }
+  const arestas = new THREE.EdgesGeometry(geo, 30), p = arestas.attributes.position.array, fica = []
+  for (let k = 0; k < p.length; k += 6) {
+    const emPe = Math.abs(p[k] - p[k + 3]) < 0.5 && Math.abs(p[k + 2] - p[k + 5]) < 0.5
+    const pa = ponta(p[k], p[k + 2])
+    if (!emPe && pa && pa === ponta(p[k + 3], p[k + 5])) continue
+    fica.push(...p.slice(k, k + 6))
+  }
+  arestas.setAttribute('position', new THREE.Float32BufferAttribute(fica, 3))
+  return arestas
+}
+
 /** Monta as malhas do cômodo; cor(nome do token) devolve a cor do tema. */
 export function paredesDaPlanta(planta, cor) {
   const grupo = [], t = planta.espessura || 150, ps = paredes(planta.cantos)
@@ -53,11 +86,18 @@ export function paredesDaPlanta(planta, cor) {
   const malhaPiso = new THREE.Mesh(geoPiso, new THREE.MeshStandardMaterial({ color: cor('--montador-piso'), roughness: 1 }))
   malhaPiso.userData = { ve: () => true }
   grupo.push(malhaPiso)
+  const ext = externo(planta.cantos, t)
   for (const w of ps) {
+    const L = w.comprimento, fa = [w.a[0] + w.n[0] * t, w.a[1] + w.n[1] * t], fb = [w.b[0] + w.n[0] * t, w.b[1] + w.n[1] * t]
+    const e0 = ext[w.i], e1 = ext[(w.i + 1) % ps.length]
+    const xs = (e0[0] - fa[0]) * w.u[0] + (e0[1] - fa[1]) * w.u[1], xe = L + (e1[0] - fb[0]) * w.u[0] + (e1[1] - fb[1]) * w.u[1]
     const geo = new THREE.ExtrudeGeometry(forma(w, planta, t), { depth: t, bevelEnabled: false })
+    esquadriar(geo, L, t, xs, xe)
+    const arestas = arestasSemEmenda(geo, L, t, xs, xe)
     geo.applyMatrix4(base(w, t))
+    arestas.applyMatrix4(base(w, t))
     const malha = new THREE.Mesh(geo, matParede)
-    malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), linha))
+    malha.add(new THREE.LineSegments(arestas, linha))
     malha.userData = { ve: visivel(w) }
     grupo.push(malha)
   }

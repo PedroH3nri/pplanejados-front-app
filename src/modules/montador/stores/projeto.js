@@ -491,12 +491,12 @@ export const useProjetoStore = defineStore('montador-projeto', {
       }
     },
     /** Abre a janela AR na obra com a foto da vista atual. */
-    abrirAR(foto) {
+    abrirAR(foto, fotoDe = null) {
       if (this.montagem.aberta) this.sairMontagem()
       this.producao.aberta = false
       this.bibliotecaAberta = false
       this.selecao = []
-      this.ar = { aberta: true, foto }
+      this.ar = { aberta: true, foto, fotoDe }
     },
     /** Fecha a janela AR na obra. */
     fecharAR() {

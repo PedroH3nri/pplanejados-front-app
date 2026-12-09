@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apagar, arrastarComIma, colar, copiar, deitar, dimsEl, encostar, girar, moverComTrava, novoElemento, pontosGuia, travado } from './edicao.js'
+import { apagar, arrastarComIma, colar, copiar, deitar, dimsEl, encostar, facesDeEncosto, girar, imaNaParede, moverComTrava, novoElemento, pontosGuia, travado } from './edicao.js'
 
 const lat = (id, x) => ({ id, tipo: 'painel', orient: 'lateral', x, y: 0, z: 0, rot: 0, L: 600, A: 700, P: 350, e: 18 })
 const proj = (elementos, ov = {}) => ({ versao_esquema: 1, nome: 't', moveis: [], elementos, ov, ocultas: {} })
@@ -88,5 +88,40 @@ describe('dimsEl confere com a geometria', () => {
     const pecas = pecasNoAmbiente(el)
     const [L, A, P] = dimsEl(el)
     expect([Math.max(...pecas.map((p) => p.x1)) - 100, Math.max(...pecas.map((p) => p.y1)), Math.max(...pecas.map((p) => p.z1))]).toEqual([L, A, P])
+  })
+})
+
+describe('ímã das paredes do ambiente', () => {
+  const L = { cantos: [[0, 0], [4000, 0], [4000, 2000], [2000, 2000], [2000, 3000], [0, 3000]], internas: [{ id: 'i1', pontos: [[3000, 0], [3000, 1000]], espessura: 100 }] }
+  const faces = facesDeEncosto(L)
+
+  it('sem planta usa o retângulo do ambiente', () => {
+    expect(facesDeEncosto(null, { L: 3000, P: 600 })).toHaveLength(4)
+  })
+
+  it('pega as paredes em esquadro e as duas faces da parede interna', () => {
+    expect(faces.filter((f) => f.eixo === 'x').map((f) => f.t).sort((a, b) => a - b)).toEqual([0, 2000, 2950, 3050, 4000])
+  })
+
+  it('encosta no fundo quando chega perto', () => {
+    const caixa = { x0: 100, x1: 900, z0: 60, z1: 660 }
+    expect(imaNaParede(caixa, 'z', -10, faces)).toMatchObject({ delta: -60 })
+  })
+
+  it('encosta na face da parede interna e não no eixo dela', () => {
+    const caixa = { x0: 2000, x1: 2900, z0: 0, z1: 600 }
+    expect(imaNaParede(caixa, 'x', 20, faces).delta).toBe(50)
+  })
+
+  it('a parede segura o móvel até ele passar 250 mm dela', () => {
+    const caixa = { x0: 0, x1: 600, z0: 500, z1: 1100 }
+    expect(imaNaParede(caixa, 'x', -200, faces).delta).toBe(0)
+    expect(imaNaParede(caixa, 'x', -300, faces)).toBeNull()
+  })
+
+  it('ignora parede que não passa na frente do móvel e distância maior que o ímã', () => {
+    const caixa = { x0: 2100, x1: 2900, z0: 2100, z1: 2700 }
+    expect(imaNaParede(caixa, 'x', 0, faces)).toBeNull()
+    expect(imaNaParede({ x0: 300, x1: 900, z0: 0, z1: 600 }, 'x', 0, faces)).toBeNull()
   })
 })
