@@ -14,7 +14,6 @@ const pl = usePlantaStore()
 const desenho = ref(null)
 const novo = ref(null)
 const LARGURA_NOVO = { pilar: 300, janela: 1200, vao: 900, correr: 1600, porta: 800 }
-const FORMAS = [['retangular', 'Retangular'], ['L', 'Em L'], ['desenhar', 'Desenhar à mão']]
 const NA_PAREDE = [...Object.entries(ABERTURAS), ['pilar', 'Pilar']]
 
 const ps = computed(() => paredes(pl.planta.cantos))
@@ -76,9 +75,9 @@ function digitarAngulo(i, ev) {
 <template>
   <div class="etapa">
     <div class="etapa__desenho">
-      <DesenhoPlanta ref="desenho" :planta="pl.planta" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
+      <DesenhoPlanta ref="desenho" :planta="pl.planta" :esquadro="pl.esquadro" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
       <p v-if="pl.desenhando" class="etapa__dica" role="status">
-        Clique para marcar cada canto (grade de 50 mm). Feche clicando perto do primeiro ponto, em verde.
+        {{ pl.rascunho.length ? `${pl.rascunho.length} ${pl.rascunho.length > 1 ? 'cantos marcados' : 'canto marcado'}. Clique no próximo canto, ou no primeiro (verde) para fechar. Esc desfaz o último ponto.` : 'Clique no primeiro canto do cômodo para começar a desenhar.' }}
       </p>
       <p v-else class="etapa__dica">Área do piso: {{ areaM2 }} m². Arraste pilar, porta ou janela da paleta até a parede; arraste o que já está para mudar de lugar. Os pontos azuis nos cantos giram a parede (ímã a cada 45°, Shift solta o ímã).</p>
     </div>
@@ -87,17 +86,20 @@ function digitarAngulo(i, ev) {
       <PainelItemPlanta v-if="pl.item" />
       <template v-else>
         <section class="grupo">
-          <h3>Forma do cômodo</h3>
-          <div class="grupo__opcoes">
-            <button v-for="[k, r] in FORMAS" :key="k" type="button" class="op" :aria-pressed="k === 'desenhar' && pl.desenhando" @click="pl.forma(k)">{{ r }}</button>
-          </div>
+          <h3>Desenho do cômodo</h3>
           <template v-if="pl.desenhando">
+            <p class="grupo__nota">Clique em cada canto, na grade de 50 mm. A medida da parede aparece enquanto você desenha. Feche clicando no primeiro ponto, em verde. Esc desfaz o último ponto.</p>
             <label class="grupo__marca"><input v-model="pl.esquadro" type="checkbox"> Esquadro (paredes a 90°)</label>
-            <BotaoMontador @click="pl.pararDesenho()">Desistir do desenho</BotaoMontador>
+            <BotaoMontador v-if="pl.rascunho.length" @click="pl.voltarPonto()">Desfazer o último ponto</BotaoMontador>
+            <BotaoMontador v-if="!pl.nova" @click="pl.pararDesenho()">Desistir e manter a planta</BotaoMontador>
           </template>
-          <p v-else class="grupo__nota">Trocar a forma recomeça as paredes; o que não couber sai.</p>
+          <template v-else>
+            <BotaoMontador @click="pl.redesenhar()">Redesenhar à mão</BotaoMontador>
+            <p class="grupo__nota">Redesenhar recomeça as paredes; o que não couber sai.</p>
+          </template>
         </section>
 
+        <template v-if="!pl.desenhando">
         <section class="grupo">
           <h3>{{ paredeSel !== null ? `Na parede ${LETRAS[paredeSel]}` : 'Portas, janelas e pilares' }}</h3>
           <div class="grupo__opcoes">
@@ -129,6 +131,7 @@ function digitarAngulo(i, ev) {
           <CampoMedida rotulo="Pé-direito padrão" :model-value="pl.planta.pe_direito" :minimo="500" @update:model-value="pl.geral('pe_direito', Math.min(10000, $event))" @passo="(d, p) => pl.geral('pe_direito', Math.min(10000, Math.max(500, pl.planta.pe_direito + d * p)))" />
           <CampoMedida rotulo="Espessura das paredes" :model-value="pl.planta.espessura" :minimo="50" @update:model-value="pl.geral('espessura', Math.min(600, $event))" @passo="(d, p) => pl.geral('espessura', Math.min(600, Math.max(50, pl.planta.espessura + d * p)))" />
         </section>
+        </template>
       </template>
     </aside>
   </div>

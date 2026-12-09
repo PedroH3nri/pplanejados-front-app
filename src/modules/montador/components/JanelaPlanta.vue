@@ -44,12 +44,15 @@ async function salvar() {
 function tecla(ev) {
   if (ev.target.closest?.('input, textarea, select')) return
   const z = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z'
-  if (z) {
+  if (z && pl.desenhando) {
+    ev.preventDefault()
+    pl.voltarPonto()
+  } else if (z) {
     ev.preventDefault()
     if (ev.shiftKey) pl.refazer()
     else pl.desfazer()
   } else if (ev.key === 'Escape') {
-    if (pl.desenhando) pl.pararDesenho()
+    if (pl.desenhando) pl.voltarPonto()
     else if (pl.colocando) pl.colocando = null
     else if (pl.sel && pl.sel.tipo !== 'parede') pl.sel = null
   }
@@ -63,7 +66,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
     <header class="jp__topo">
       <h2 class="jp__titulo">{{ titulo }}</h2>
       <nav class="jp__passos" aria-label="Etapas da planta">
-        <button v-for="([k, r], i) in ETAPAS" :key="k" type="button" class="jp__passo" :aria-current="pl.etapa === k ? 'step' : undefined" @click="pl.irPara(k)"><i>{{ i + 1 }}</i>{{ r }}</button>
+        <button v-for="([k, r], i) in ETAPAS" :key="k" type="button" class="jp__passo" :disabled="pl.nova && k !== 'baixa'" :title="pl.nova && k !== 'baixa' ? 'Feche o desenho do cômodo primeiro' : undefined" :aria-current="pl.etapa === k ? 'step' : undefined" @click="pl.irPara(k)"><i>{{ i + 1 }}</i>{{ r }}</button>
       </nav>
       <div class="jp__acoes">
         <BotaoMontador :disabled="!pl.passado.length" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" @click="pl.desfazer()">↶</BotaoMontador>
@@ -88,7 +91,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
 .jp__passos { display: flex; gap: 4px; background: var(--superficie); border-radius: var(--raio-cartao); padding: 3px; }
 .jp__passo { display: inline-flex; gap: 6px; align-items: center; font: inherit; font-size: 13px; color: var(--texto-suave); background: transparent; border: 0; border-radius: var(--raio-pequeno); padding: 6px 12px; cursor: pointer; transition: background var(--tempo) ease, color var(--tempo) ease; }
 .jp__passo i { font-style: normal; font-size: 11px; font-weight: 700; width: 18px; height: 18px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--linha); color: var(--texto); transition: background var(--tempo) ease; }
-.jp__passo:hover { color: var(--texto); background: var(--cartao); }
+.jp__passo:hover:not(:disabled) { color: var(--texto); background: var(--cartao); }
+.jp__passo:disabled { opacity: 0.5; cursor: not-allowed; }
 .jp__passo:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); }
 .jp__passo[aria-current='step'] { color: var(--texto); background: var(--cartao); box-shadow: var(--sombra-cartao); font-weight: 600; }
 .jp__passo[aria-current='step'] i { background: var(--destaque); color: var(--sobre-destaque); }

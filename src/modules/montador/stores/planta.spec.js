@@ -44,7 +44,7 @@ describe('editor da planta do cômodo', () => {
   it('desenho à mão fecha no primeiro ponto, no sentido horário', () => {
     const pl = usePlantaStore()
     pl.abrir(null, AMB)
-    pl.forma('desenhar')
+    pl.redesenhar()
     for (const p of [[0, 0], [0, 3010], [4020, 3000], [4000, 0], [60, 40]]) pl.cliqueDesenho(p)
     expect(pl.desenhando).toBe(false)
     expect(pl.planta.cantos).toEqual([[4000, 0], [4000, 3000], [0, 3000], [0, 0]])
@@ -82,15 +82,34 @@ describe('editor da planta do cômodo', () => {
     expect(pl.planta.alturas).toEqual({ 1: 2400 })
   })
 
-  it('trocar a forma tira o que não cabe', () => {
+  it('planta nova começa no desenho à mão; Esc tira o último ponto e não dá para desistir', () => {
     const pl = usePlantaStore()
     pl.abrir(null, AMB)
-    pl.adicionarNaParede('janela', 3)
-    pl.forma('retangular')
-    expect(pl.planta.aberturas).toHaveLength(1)
-    pl.adicionarNaParede('porta', 3)
-    pl.forma('L')
-    expect(pl.planta.cantos).toHaveLength(6)
+    expect(pl.desenhando).toBe(true)
+    expect(pl.nova).toBe(true)
+    pl.cliqueDesenho([0, 0])
+    pl.cliqueDesenho([3000, 20])
+    pl.cliqueDesenho([3000, 2000])
+    expect(pl.rascunho).toEqual([[0, 0], [3000, 0], [3000, 2000]])
+    pl.voltarPonto()
+    expect(pl.rascunho).toEqual([[0, 0], [3000, 0]])
+    pl.pararDesenho()
+    expect(pl.desenhando).toBe(true)
+    for (const p of [[3000, 2500], [0, 2500], [0, 0]]) pl.cliqueDesenho(p)
+    expect(pl.desenhando).toBe(false)
+    expect(pl.nova).toBe(false)
+    expect(pl.planta.cantos).toEqual([[0, 0], [3000, 0], [3000, 2500], [0, 2500]])
+  })
+
+  it('redesenhar uma planta que já existe pode ser desistido e mantém a planta', () => {
+    const pl = usePlantaStore()
+    pl.abrir({ cantos: [[0, 0], [3600, 0], [3600, 2800], [0, 2800]] }, AMB)
+    expect(pl.desenhando).toBe(false)
+    pl.redesenhar()
+    pl.cliqueDesenho([0, 0])
+    pl.pararDesenho()
+    expect(pl.desenhando).toBe(false)
+    expect(pl.planta.cantos).toHaveLength(4)
   })
 
   it('arrastar a alça do canto gira a parede seguinte, com ímã em 45° e um passo só para desfazer', () => {
