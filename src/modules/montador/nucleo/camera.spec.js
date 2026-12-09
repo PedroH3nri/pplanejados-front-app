@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from './camera.js'
 
 describe('câmera do montador', () => {
-  it('zoom anda ~11% por clique e fica entre 50% e 800%', () => {
+  it('zoom anda ~20% por clique e fica entre 50% e 800%', () => {
     const c = cameraInicial()
-    expect(aplicarZoom(c, 1).zoom).toBeCloseTo(1.11)
+    expect(aplicarZoom(c, 1).zoom).toBeCloseTo(1.2)
     expect(aplicarZoom(c, 100).zoom).toBe(8)
     expect(aplicarZoom(c, -100).zoom).toBe(0.5)
   })
