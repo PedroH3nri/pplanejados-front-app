@@ -11,6 +11,12 @@ export const RELATORIOS = [
   { chave: 'origem', titulo: 'Origem dos clientes', grupo: 'Comercial', acoes: COMERCIAL },
   { chave: 'previsao', titulo: 'Previsão de fechamento', grupo: 'Comercial', acoes: COMERCIAL },
   { chave: 'perdas', titulo: 'Perdas', grupo: 'Comercial', acoes: COMERCIAL },
+  { chave: 'mapa', titulo: 'Mapa de montagens', grupo: 'Montagens', acoes: [...COMERCIAL, 'ver_montagens'] },
+  { chave: 'obras', titulo: 'Prazos e notas', grupo: 'Montagens', acoes: ['ver_relatorios', 'ver_montagens'] },
+  { chave: 'marcenaria', titulo: 'Marcenaria', grupo: 'Produção', acoes: ['ver_relatorios', 'editar_producao'] },
+  { chave: 'aproveitamento', titulo: 'Aproveitamento', grupo: 'Produção', acoes: ['ver_relatorios', 'editar_producao'] },
+  { chave: 'estoque', titulo: 'Estoque e giro', grupo: 'Inventário e margem', acoes: ['ver_relatorios', 'editar_inventario'] },
+  { chave: 'compras', titulo: 'Compras e fornecedores', grupo: 'Inventário e margem', acoes: ['ver_relatorios', 'editar_inventario'] },
   { chave: 'margem', titulo: 'Margem e descontos', grupo: 'Inventário e margem', acoes: [...COMERCIAL, 'ver_custos'] },
 ]
 
