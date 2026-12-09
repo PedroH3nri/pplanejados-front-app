@@ -14,6 +14,7 @@ import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
 import * as orc from '../services/orcamento.js'
 import { guardarFotoDaObra, salvarMovel } from '@/modules/orcamentos/services/orcamentos'
+import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 
 const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
@@ -84,6 +85,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
   },
   actions: {
+    // Chapas livres do estoque real (Inventário); sem acesso ou sem rede, segue com o exemplo.
+    async carregarEstoque() {
+      try {
+        this.estoque = await chapasDoEstoque()
+      } catch {
+        this.estoque = ESTOQUE_EXEMPLO
+      }
+    },
     /** Abre um projeto, limpando o histórico e a seleção. */
     abrir(projeto) {
       this.projeto = copia(projeto)

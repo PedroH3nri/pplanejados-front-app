@@ -275,6 +275,7 @@ function voltarAoOrcamento() {
 
 onMounted(() => {
   carregarDestino()
+  store.carregarEstoque()
   cena = criarCena(canvas.value)
   cena.paredes(store.modoAmbiente ? store.ambiente : null)
   redesenhar()
