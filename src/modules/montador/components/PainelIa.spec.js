@@ -74,7 +74,8 @@ describe('chat do gerar com IA', () => {
     a.ia.etapa = 'Montando os móveis'
     a.ia.moveis = [{ nome: 'Roupeiro', estado: 'pronto', elementos: 4 }, { nome: 'Estante', estado: 'corrigindo', elementos: 0 }]
     const w = mount(PainelIa)
-    expect(w.text()).toContain('Roupeiro: pronto (4 elementos)')
+    expect(w.text()).toContain('Arranjo pronto: 2 móveis')
+    expect(w.text()).toContain('Roupeiro: conferido (4 elementos)')
     expect(w.text()).toContain('Estante: corrigindo')
   })
 

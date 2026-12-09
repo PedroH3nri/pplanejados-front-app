@@ -19,7 +19,7 @@ const emit = defineEmits(['fechar'])
 
 const store = useProjetoStore()
 const ambientes = useAmbientesStore()
-const ESTADOS = { montando: 'montando', corrigindo: 'corrigindo', pronto: 'pronto', falhou: 'não deu' }
+const ESTADOS = { montando: 'montando', corrigindo: 'corrigindo', pronto: 'conferido', falhou: 'vai pelas regras' }
 const NOME_PRIORIDADE = Object.fromEntries(PRIORIDADES_IA)
 const texto = ref('')
 const campo = ref(null)
@@ -160,6 +160,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
       <div v-if="pensando" class="ia__msg ia__msg--ia ia__pensando">
         <span class="ia__autor"><span class="ia__gira" aria-hidden="true" />IA</span>
         <p>{{ ambientes.ia.etapa }}…</p>
+        <p v-if="ambientes.ia.moveis.length" class="m-nota">Arranjo pronto: {{ ambientes.ia.moveis.length }} {{ ambientes.ia.moveis.length === 1 ? 'móvel' : 'móveis' }}</p>
         <ul v-if="ambientes.ia.moveis.length" class="ia__etapas" aria-label="Móveis">
           <li v-for="mv in ambientes.ia.moveis" :key="mv.nome" :class="`ia__movel--${mv.estado}`">
             {{ mv.nome }}: {{ ESTADOS[mv.estado] }}<template v-if="mv.estado === 'pronto'"> ({{ mv.elementos }} {{ mv.elementos === 1 ? 'elemento' : 'elementos' }})</template>

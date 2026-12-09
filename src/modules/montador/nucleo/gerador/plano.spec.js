@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { caixaDe } from '../edicao.js'
+import { caixaDe, dimsEl } from '../edicao.js'
+import { movelPorRegras } from './pecas.js'
 import { dentro, normalizar } from '../planta.js'
 import { ESTILOS_PADRAO, montarMoveisIa, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
 
@@ -38,9 +39,9 @@ describe('montar os móveis que a IA compôs', () => {
     conferir(planta, r.projeto)
   })
 
-  it('deixa de fora o móvel sem elementos, em parede diagonal ou que bate em outro, com um aviso cada', () => {
+  it('móvel que a IA não montou vai pelo gerador de regras; parede diagonal e canto batido ficam de fora', () => {
     const arranjo = { moveis: [
-      movel({ nome: 'Vazio', parede: 'A', inicio_mm: 0, largura_mm: 600 }),
+      movel({ nome: 'Sem IA', parede: 'A', inicio_mm: 0, largura_mm: 1200 }),
       movel({ nome: 'Torto', parede: 'D', inicio_mm: 0, largura_mm: 600 }),
       movel({ nome: 'Canto 1', parede: 'A', inicio_mm: 3600, largura_mm: 600 }),
       movel({ nome: 'Canto 2', parede: 'B', inicio_mm: 0, largura_mm: 600 }),
@@ -48,11 +49,31 @@ describe('montar os móveis que a IA compôs', () => {
     const um = [caixa(0, 600, 2400)]
     const r = montarMoveisIa({ planta: EM_L, estilo: CLARO, arranjo, moveis: [[], um, um, um] })
     expect(r.avisos).toHaveLength(3)
-    expect(r.avisos[0]).toContain('não conseguiu montar')
+    expect(r.avisos[0]).toContain('pelo gerador por regras')
     expect(r.avisos[1]).toContain('não serve')
     expect(r.avisos[2]).toContain('bate em Canto 1')
-    expect(r.projeto.moveis.map((m) => m.nome)).toEqual(['Canto 1'])
+    expect(r.projeto.moveis.map((m) => m.nome)).toEqual(['Sem IA', 'Canto 1'])
+    expect(r.motivos[0]).toContain('(pelas regras)')
     conferir(EM_L, r.projeto)
+  })
+
+  it('o móvel pelas regras fica dentro do volume pedido: guarda-roupa, estante, aéreo e balcão', () => {
+    const casos = [
+      [{ largura_mm: 2000, altura_mm: 2600, profundidade_mm: 600 }, 'caixa'],
+      [{ largura_mm: 900, altura_mm: 2000, profundidade_mm: 350 }, 'nicho'],
+      [{ largura_mm: 1500, altura_mm: 400, profundidade_mm: 350, altura_do_chao_mm: 1800 }, 'caixa'],
+      [{ largura_mm: 1800, altura_mm: 900, profundidade_mm: 580 }, 'gaveteiro'],
+    ]
+    for (const [vol, tipo] of casos) {
+      const els = movelPorRegras(CLARO, vol)
+      expect(els.some((el) => el.tipo === tipo)).toBe(true)
+      for (const el of els) {
+        const [L, A, P] = dimsEl(el)
+        expect(el.x + L).toBeLessThanOrEqual(vol.largura_mm)
+        expect(el.y + A).toBeLessThanOrEqual(vol.altura_mm)
+        expect((el.z || 0) + P).toBeLessThanOrEqual(vol.profundidade_mm)
+      }
+    }
   })
 
   it('sem nenhum móvel que coube, não há projeto', () => {

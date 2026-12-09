@@ -150,7 +150,7 @@ describe('ambientes do montador', () => {
       expect(a.gerado.avisos.some((t) => t.startsWith('Roupeiro:'))).toBe(true)
     })
 
-    it('móvel que falha fica de fora com aviso; os outros entram', async () => {
+    it('móvel que falha vai pelo gerador de regras no mesmo lugar, com aviso', async () => {
       const { p, a } = preparar()
       arranjoIa.mockResolvedValue(arranjo())
       montarMovelIa.mockImplementation(async (_, i) => {
@@ -158,9 +158,10 @@ describe('ambientes do montador', () => {
         return composicao([caixa(0, 600)])
       })
       await a.gerarIa(RESP)
-      expect(p.moveis.map((m) => m.nome)).toEqual(['Roupeiro'])
+      expect(p.moveis.map((m) => m.nome)).toEqual(['Roupeiro', 'Estante'])
       expect(a.ia.moveis[1].estado).toBe('falhou')
-      expect(a.gerado.avisos.some((t) => t.includes('Estante'))).toBe(true)
+      expect(a.gerado.origem).toBe('ia')
+      expect(a.gerado.avisos.some((t) => t.startsWith('Estante:') && t.includes('regras'))).toBe(true)
     })
 
     it('pedir ajuste leva o arranjo anterior e o texto do ajuste', async () => {

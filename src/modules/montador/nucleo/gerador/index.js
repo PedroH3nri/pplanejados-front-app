@@ -374,8 +374,9 @@ const cruzaPlanta = (a, b) => cruza([a.x0, a.x1], [b.x0, b.x1]) && cruza([a.z0, 
 
 /**
  * Monta no cômodo os móveis que a IA compôs elemento por elemento: cada móvel vai para a parede e o
- * início do arranjo, sobe pela altura do chão e ganha as texturas do estilo. Móvel sem elementos ou
- * que bate em outro no canto fica de fora com aviso. Devolve o mesmo formato de gerarAmbiente.
+ * início do arranjo, sobe pela altura do chão e ganha as texturas do estilo. Móvel que a IA não
+ * conseguiu montar vai pelo gerador de regras no mesmo volume; o que bate em outro no canto fica de
+ * fora com aviso. Devolve o mesmo formato de gerarAmbiente.
  */
 export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
@@ -383,17 +384,18 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis }) {
   const ps = paredesDoComodo(pl)
   const postos = [], motivos = [], avisos = []
   arranjo.moveis.forEach((mv, i) => {
-    const els = moveis[i]
     const p = ps.find((x) => x.letra === mv.parede)
-    if (!els?.length) return avisos.push(`${mv.nome}: a IA não conseguiu montar este móvel.`)
     if (!p?.esquadro) return avisos.push(`${mv.nome}: a parede ${mv.parede} não serve para móvel.`)
+    const porRegras = !moveis[i]?.length
+    const els = porRegras ? P.movelPorRegras(est, mv) : moveis[i]
+    if (porRegras) avisos.push(`${mv.nome}: a IA não conseguiu montar este móvel; montei pelo gerador por regras no mesmo lugar.`)
     const chao = mv.altura_do_chao_mm || 0, faixa = [chao, chao + mv.altura_mm]
     const locais = els.map(({ cor, id, movel, ...el }) => ({ ...el, y: (el.y || 0) + chao, ...(PAPEL_DA_COR[cor] ? { papel: PAPEL_DA_COR[cor] } : {}) }))
     const r = levarAoMundo(p, mv.inicio_mm, locais)
     const bate = postos.find((o) => cruzaPlanta(o.ocupa, r.ocupa) && cruza(o.faixa, faixa))
     if (bate) return avisos.push(`${mv.nome}: bate em ${bate.nome} no canto e ficou de fora.`)
     postos.push({ nome: mv.nome, elementos: r.elementos, ocupa: r.ocupa, faixa })
-    motivos.push(`${mv.nome} na parede ${mv.parede}: ${mv.porque || mv.intencao}`)
+    motivos.push(`${mv.nome} na parede ${mv.parede}${porRegras ? ' (pelas regras)' : ''}: ${mv.porque || mv.intencao}`)
   })
   if (postos.length) motivos.push(`Estilo ${est.nome}: frentes ${nomeTextura(est.frente)}, interno ${nomeTextura(est.interno)}, puxador ${nomePuxador(est.puxador)}.`)
   return { projeto: postos.length ? fechar(postos, est) : null, motivos, avisos, opcoes: 1, resumo: arranjo.resumo || '' }
