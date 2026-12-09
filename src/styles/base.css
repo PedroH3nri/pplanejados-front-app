@@ -916,3 +916,38 @@ a.btn.tracejado { text-decoration: none; }
 .cartao-ajuste h2 { margin: 0 0 4px; font-size: 16px; }
 .col-parcelas { min-width: 150px; }
 .col-pct { width: 120px; }
+/* Fechar venda e Pagamentos (fase 4) */
+.janela.extra { max-width: 760px; }
+.valor-venda { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; background: var(--superficie); border-radius: var(--raio-cartao); padding: 12px 14px; }
+.valor-venda span { font-size: 14px; color: var(--texto-suave); }
+.valor-venda strong { font-size: 22px; white-space: nowrap; margin-left: auto; }
+.legenda-linha { display: flex; width: 100%; align-items: baseline; gap: 8px; }
+.legenda-linha span { margin-left: auto; font-size: 12px; }
+.fv-linha { display: grid; grid-template-columns: 24px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 30px; gap: 8px; align-items: end; padding-bottom: 12px; border-bottom: 1px solid var(--linha); }
+.fv-linha .pg-parcelas { grid-column: auto; }
+.fv-linha .pg-taxa { grid-column: 2 / -1; }
+.fv-num { align-self: center; justify-self: center; width: 22px; height: 22px; border-radius: 50%; background: var(--superficie); font-size: 12px; font-weight: 600; display: grid; place-items: center; color: var(--texto-suave); }
+.pg-venc { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sem-sombra { box-shadow: none; overflow: hidden; }
+.tbl-compacta td { padding: 8px 14px; }
+.tbl-compacta td.num { white-space: nowrap; }
+.sem-margem { margin: 0; }
+@media (max-width: 700px) {
+  .fv-linha { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 30px; }
+  .fv-linha .pg-parcelas { grid-column: 2; }
+  .fv-linha .pg-venc { grid-column: 3; }
+}
+.abas-pg { display: flex; gap: 6px; flex-wrap: wrap; }
+.vcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: stretch; }
+.vcard { padding: 18px; display: flex; flex-direction: column; gap: 12px; height: 100%; box-sizing: border-box; }
+.vcard-cab { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.vcard-valor { display: flex; justify-content: space-between; align-items: baseline; }
+.vcard-valor strong { font-size: 18px; }
+.progresso { height: 6px; border-radius: 3px; background: var(--superficie); overflow: hidden; }
+.progresso span { display: block; height: 100%; background: var(--botao); border-radius: 3px; }
+.dl-venda { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 13px; }
+.dl-venda dt { color: var(--texto-suave); }
+.dl-venda dd { margin: 0; min-width: 0; }
+.venda-orc { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.venda-orc h2 { margin: 0; font-size: 16px; }
+.kpi-d.texto-alerta { color: var(--alerta); }

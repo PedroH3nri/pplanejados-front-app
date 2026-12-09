@@ -6,12 +6,13 @@ import montador from '@/modules/montador/routes'
 import negociacoes from '@/modules/negociacoes/routes'
 import orcamentos from '@/modules/orcamentos/routes'
 import usuarios, { rotaInicio } from '@/modules/usuarios/routes'
+import vendas from '@/modules/vendas/routes'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { MENU, telasDasAcoes } from './menu'
 
 // Cada módulo exporta suas rotas em src/modules/<modulo>/routes.js e é registrado aqui.
 // Tela cheia (montador) fica fora do layout, mas continua exigindo login e a ação da rota.
-const modulos = [...usuarios, ...negociacoes, ...orcamentos, ...clientes, ...montador, ...ajustes]
+const modulos = [...usuarios, ...negociacoes, ...orcamentos, ...clientes, ...montador, ...vendas, ...ajustes]
 const publicas = modulos.filter((r) => r.meta?.publica)
 const telaCheia = modulos.filter((r) => r.meta?.telaCheia)
 const internas = modulos.filter((r) => !r.meta?.publica && !r.meta?.telaCheia)
