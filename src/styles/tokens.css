@@ -61,12 +61,20 @@
   --montador-grade: #e4e4e7;
   --montador-grade-forte: #a1a1aa;
   --montador-selecao: #8cb4f0;
-  --montador-ia: #8250df;
-  --montador-ia-fundo: #fbf7ff;
+  --montador-ia: var(--destaque);
+  --montador-ia-fundo: var(--destaque-suave);
   --montador-guia: #f08c2e;
   --montador-destaque: var(--botao);
   --montador-destaque-hover: var(--botao-hover);
-  --montador-sombra: var(--sombra-flutuante);
+  --montador-sombra: 0 0 0 1px rgb(209 217 224 / 50%), 0 6px 12px -3px rgb(37 41 46 / 4%), 0 6px 18px 0 rgb(37 41 46 / 12%);
+  /* Estilo GitHub (Primer) do montador, aprovado em 09/12: laterais presas, faixa de ferramentas, menus ActionList */
+  --montador-hover: rgb(208 215 222 / 32%);
+  --montador-sutil: #eff2f5;
+  --montador-botao: #f6f8fa;
+  --montador-aba: #fd8c73;
+  --montador-lateral: 300px;
+  --montador-lateral-dir: 264px;
+  --montador-faixa: 48px;
   --montador-vidro: #a8d4e6;
   --montador-parede: #e8e4dc;
   --montador-piso: #d9d3c7;
@@ -128,11 +136,15 @@
   --montador-grade: #27272a;
   --montador-grade-forte: #3f3f46;
   --montador-selecao: #3b6fc4;
-  --montador-ia: #a371f7;
-  --montador-ia-fundo: #231a33;
+  --montador-ia: var(--destaque);
+  --montador-ia-fundo: var(--destaque-suave);
   --montador-guia: #f5a04a;
   --montador-vidro: #4f8ca3;
   --montador-parede: #3a3a3e;
   --montador-piso: #2c2b2e;
+  --montador-sombra: 0 0 0 1px #3d444d, 0 6px 12px -3px rgb(1 4 9 / 40%), 0 6px 18px 0 rgb(1 4 9 / 40%);
+  --montador-hover: rgb(101 108 118 / 20%);
+  --montador-sutil: #2a2a2f;
+  --montador-botao: #232327;
   color-scheme: dark;
 }

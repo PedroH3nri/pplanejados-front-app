@@ -26,6 +26,8 @@ import JanelaSalvar from '../components/JanelaSalvar.vue'
 import JanelaAR from '../components/JanelaAR.vue'
 import { planoDaOrdem } from '@/modules/producao/services/producao'
 import MenuMoveisSalvos from '../components/MenuMoveisSalvos.vue'
+import { useTemaStore } from '@/stores/tema'
+import '../montador.css'
 
 const store = useProjetoStore()
 const planta = usePlantaStore()
@@ -33,6 +35,9 @@ const canvas = ref(null)
 const cam = ref(cameraInicial())
 const menu = ref(null)
 const rotuloGuia = ref(null)
+const tema = useTemaStore()
+const atalhos = ref(false)
+let observador = null
 let cena = null
 let gesto = null
 let apagaAviso = null
@@ -200,6 +205,20 @@ function aoRolar(ev) {
   render()
 }
 
+/** Aproxima (1) ou afasta (-1) a vista um passo, pelos botões da faixa. */
+function zoomPasso(cliques) {
+  cam.value = aplicarZoom(cam.value, cliques)
+  render()
+}
+
+/** Recria a cena 3D com as cores do tema novo (a cena lê os tokens ao nascer). */
+function recriarCena() {
+  cena?.destruir()
+  cena = criarCena(canvas.value)
+  cena.paredes(store.comParedes ? store.ambiente : null)
+  redesenhar()
+}
+
 /** Volta ao enquadramento das peças. */
 function enquadrarAgora() {
   cam.value = enquadrar(cam.value, pecasVista())
@@ -225,7 +244,7 @@ function aoMenu(ev) {
       { rotulo: 'Copiar', atalho: 'Ctrl+C', separar: true, desabilitado: !tem, fazer: store.copiarSelecao },
       { rotulo: 'Colar ao lado', atalho: 'Ctrl+V', desabilitado: !store.clip, fazer: store.colarClip },
       { rotulo: 'Duplicar', atalho: 'Ctrl+D', desabilitado: !tem, fazer: store.duplicarSelecao },
-      { rotulo: 'Apagar elemento', atalho: 'Del', separar: true, desabilitado: !tem, fazer: store.apagarSelecao, dica: 'Apaga o(s) elemento(s) selecionado(s)' },
+      { rotulo: 'Apagar elemento', atalho: 'Del', separar: true, perigo: true, desabilitado: !tem, fazer: store.apagarSelecao, dica: 'Apaga o(s) elemento(s) selecionado(s)' },
     ],
   }
 }
@@ -268,6 +287,10 @@ function aoTeclar(ev) {
   }
   if (store.salvar.aberta) {
     if (ev.key === 'Escape') store.fecharSalvar()
+    return
+  }
+  if (atalhos.value && ev.key === 'Escape') {
+    atalhos.value = false
     return
   }
   if (store.bibliotecaAberta && ev.key === 'Escape') {
@@ -449,11 +472,16 @@ onMounted(() => {
   render()
   window.addEventListener('resize', render)
   window.addEventListener('keydown', aoTeclar)
+  observador = new ResizeObserver(() => render())
+  observador.observe(canvas.value)
 })
+
+watch(() => tema.tema, recriarCena)
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', render)
   window.removeEventListener('keydown', aoTeclar)
+  observador?.disconnect()
   clearTimeout(apagaAviso)
   cena?.destruir()
 })
@@ -461,37 +489,106 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="montador">
-    <canvas
-      ref="canvas"
-      class="montador__cena"
-      aria-label="Vista 3D do móvel"
-      @pointerdown="aoApertar"
-      @pointermove="aoMover"
-      @pointerup="aoSoltar"
-      @pointercancel="aoSoltar"
-      @wheel="aoRolar"
-      @contextmenu="aoMenu"
-      @dblclick="aoDuploClique"
-    />
-    <div v-if="rotuloGuia" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
-    <BotaoMontador class="montador__sair" :title="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" @click="sair">← Sair<span v-if="store.destino"> · {{ store.destino.codigo }} · {{ store.destino.comodoNome }}</span></BotaoMontador>
-    <div class="montador__barra">
-      <MenuAdicionar @adicionar="store.adicionar" />
-      <MenuMoveisSalvos />
-      <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>
-      <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
-      <BotaoMontador :aria-pressed="store.modoAmbiente" @click="alternarAmbiente">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
-      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
-      <BotaoMontador :disabled="!store.projeto.elementos.length" @click="abrirAR">AR na obra</BotaoMontador>
-      <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
+    <header class="montador__topo">
+      <BotaoMontador icone invisivel :aria-label="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" :title="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" @click="sair">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.06 1.06L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z" /></svg>
+      </BotaoMontador>
+      <nav class="montador__trilha" aria-label="Você está em">
+        <template v-if="store.destino">
+          <button type="button" class="montador__elo" @click="sair">{{ store.destino.codigo }}</button>
+          <span class="montador__sep" aria-hidden="true">/</span>
+          <span class="montador__meio">{{ store.destino.comodoNome }}</span>
+          <span class="montador__sep" aria-hidden="true">/</span>
+        </template>
+        <template v-else>
+          <span class="montador__meio">Montador</span>
+          <span class="montador__sep" aria-hidden="true">/</span>
+        </template>
+        <span class="montador__aqui">{{ store.modoAmbiente ? 'Ambiente' : store.projeto.nome }}</span>
+      </nav>
+      <span class="montador__espaco" />
+      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" title="Plano de corte, marcenaria e plano de montagem" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length" title="Ver o móvel no local, pelo celular" @click="abrirAR">AR na obra</BotaoMontador>
+      <BotaoMontador icone invisivel :aria-label="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :title="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :aria-pressed="tema.tema === 'dark'" @click="tema.alternar()">
+        <svg v-if="tema.tema === 'dark'" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z" /></svg>
+        <svg v-else viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z" /></svg>
+      </BotaoMontador>
       <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
+    </header>
+
+    <div class="montador__corpo">
+      <PainelMontagem v-if="store.montagem.aberta" />
+      <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
+      <PainelElemento v-else />
+
+      <section class="montador__centro">
+        <div class="montador__faixa">
+          <MenuAdicionar @adicionar="store.adicionar" />
+          <MenuMoveisSalvos />
+          <div class="montador__grupo" role="group" aria-label="Histórico">
+            <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" /></svg>
+            </BotaoMontador>
+            <BotaoMontador icone aria-label="Refazer" title="Refazer (Ctrl+Y)" :disabled="!store.podeRefazer" @click="store.refazer()">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z" /></svg>
+            </BotaoMontador>
+          </div>
+          <div class="montador__seg" role="group" aria-label="O que editar">
+            <button type="button" :aria-pressed="!store.modoAmbiente" @click="store.modoAmbiente && alternarAmbiente()">Móvel</button>
+            <button type="button" :aria-pressed="store.modoAmbiente" @click="!store.modoAmbiente && alternarAmbiente()">Ambiente</button>
+          </div>
+          <span class="montador__espaco" />
+          <div class="montador__grupo" role="group" aria-label="Zoom">
+            <BotaoMontador icone aria-label="Afastar" title="Afastar" @click="zoomPasso(-1)">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 7.75A.75.75 0 0 1 2.75 7h10a.75.75 0 0 1 0 1.5h-10A.75.75 0 0 1 2 7.75Z" /></svg>
+            </BotaoMontador>
+            <BotaoMontador class="montador__zoom" title="Enquadrar o móvel" @click="enquadrarAgora">{{ Math.round(cam.zoom * 100) }}%</BotaoMontador>
+            <BotaoMontador icone aria-label="Aproximar" title="Aproximar" @click="zoomPasso(1)">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z" /></svg>
+            </BotaoMontador>
+          </div>
+          <BotaoMontador icone invisivel aria-label="Enquadrar o móvel" title="Enquadrar o móvel" @click="enquadrarAgora">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 10a.75.75 0 0 1 .75.75v2.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 1 13.25v-2.5a.75.75 0 0 1 .75-.75Zm12.5 0a.75.75 0 0 1 .75.75v2.5A1.75 1.75 0 0 1 13.25 15h-2.5a.75.75 0 0 1 0-1.5h2.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 .75-.75ZM2.75 2.5a.25.25 0 0 0-.25.25v2.5a.75.75 0 0 1-1.5 0v-2.5C1 1.784 1.784 1 2.75 1h2.5a.75.75 0 0 1 0 1.5ZM10 1.75a.75.75 0 0 1 .75-.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a.75.75 0 0 1-1.5 0v-2.5a.25.25 0 0 0-.25-.25h-2.5a.75.75 0 0 1-.75-.75Z" /></svg>
+          </BotaoMontador>
+          <div class="montador__ajuda">
+            <BotaoMontador icone invisivel aria-label="Atalhos do mouse e do teclado" title="Atalhos do mouse e do teclado" :aria-expanded="atalhos" @click="atalhos = !atalhos">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.92 6.085a.749.749 0 1 1-1.342-.67c.169-.339.436-.701.849-.977C6.845 4.16 7.369 4 8 4a2.756 2.756 0 0 1 1.637.525c.503.377.863.965.863 1.725 0 .448-.115.83-.329 1.15-.205.307-.47.513-.692.662-.109.072-.22.138-.313.195l-.006.004a6.24 6.24 0 0 0-.26.16.952.952 0 0 0-.276.245.75.75 0 0 1-1.248-.832c.184-.264.42-.489.692-.661.103-.067.207-.132.313-.195l.007-.004c.1-.061.182-.11.258-.161a.969.969 0 0 0 .277-.245C8.96 6.514 9 6.427 9 6.25a.612.612 0 0 0-.262-.525A1.27 1.27 0 0 0 8 5.5c-.369 0-.595.09-.74.187a1.01 1.01 0 0 0-.34.398ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
+            </BotaoMontador>
+            <div v-if="atalhos" class="m-menu montador__atalhos" role="dialog" aria-label="Atalhos">
+              <p class="m-menu__titulo">Mouse e teclado</p>
+              <dl>
+                <dt><kbd class="m-tecla">Clique</kbd></dt><dd>seleciona a peça</dd>
+                <dt><kbd class="m-tecla">Arrastar</kbd></dt><dd>move a peça; no fundo, gira a vista</dd>
+                <dt><kbd class="m-tecla">Setas da guia</kbd></dt><dd>vermelha largura, verde altura, azul profundidade</dd>
+                <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>abre ou fecha porta e gaveta</dd>
+                <dt><kbd class="m-tecla">Botão direito</kbd></dt><dd>ações do elemento</dd>
+                <dt><kbd class="m-tecla">Shift</kbd></dt><dd>seleciona vários</dd>
+                <dt><kbd class="m-tecla">Esc</kbd></dt><dd>limpa a seleção</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <div class="montador__vista">
+          <canvas
+            ref="canvas"
+            class="montador__cena"
+            aria-label="Vista 3D do móvel"
+            @pointerdown="aoApertar"
+            @pointermove="aoMover"
+            @pointerup="aoSoltar"
+            @pointercancel="aoSoltar"
+            @wheel="aoRolar"
+            @contextmenu="aoMenu"
+            @dblclick="aoDuploClique"
+          />
+          <div v-if="rotuloGuia" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
+          <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
+        </div>
+      </section>
+
+      <PainelTexturas />
     </div>
-    <PainelMontagem v-if="store.montagem.aberta" />
-    <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
-    <PainelElemento v-else />
-    <PainelTexturas />
-    <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
-    <p class="montador__dica">Clique seleciona · arraste a peça ou as setas coloridas da guia para mover (vermelha largura, verde altura, azul profundidade) · clique numa seta para o teclado andar nela · fundo gira · 2 cliques abre porta/gaveta · botão direito: ações</p>
+
     <MenuContexto v-if="menu" v-bind="menu" @fechar="menu = null" />
     <JanelaProducao v-if="store.producao.aberta" />
     <ImpressaoProducao v-if="store.impressao" />
@@ -505,6 +602,171 @@ onBeforeUnmount(() => {
 .montador {
   position: fixed;
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--fundo);
+}
+.montador__topo {
+  height: var(--altura-topo);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  background: var(--trilho);
+  border-bottom: 1px solid var(--linha);
+}
+.montador__trilha {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.montador__elo {
+  font: inherit;
+  color: var(--texto-suave);
+  background: transparent;
+  border: 0;
+  border-radius: var(--raio);
+  padding: 2px 4px;
+  cursor: pointer;
+  transition: background-color var(--tempo) ease, color var(--tempo) ease;
+}
+.montador__elo:hover {
+  color: var(--destaque);
+  background: var(--montador-hover);
+}
+.montador__elo:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+.montador__meio {
+  color: var(--texto-suave);
+}
+.montador__sep {
+  color: var(--linha);
+  font-size: 20px;
+  font-weight: 300;
+}
+.montador__aqui {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.montador__espaco {
+  flex: 1;
+}
+.montador__corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.montador__centro {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.montador__faixa {
+  height: var(--montador-faixa);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--cartao);
+  border-bottom: 1px solid var(--linha);
+  position: relative;
+  z-index: 3;
+}
+.montador__grupo {
+  display: inline-flex;
+}
+.montador__grupo > :deep(.botao) {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.montador__grupo > :deep(.botao:first-child) {
+  margin-left: 0;
+  border-radius: var(--raio) 0 0 var(--raio);
+}
+.montador__grupo > :deep(.botao:last-child) {
+  border-radius: 0 var(--raio) var(--raio) 0;
+}
+.montador__grupo > :deep(.botao:hover:not(:disabled)) {
+  position: relative;
+  transform: none;
+  box-shadow: none;
+}
+.montador__zoom {
+  width: 56px;
+  padding: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.montador__seg {
+  display: inline-flex;
+  height: 32px;
+  background: var(--montador-sutil);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+.montador__seg button {
+  margin: -1px 0;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  background: transparent;
+  border: 0;
+  border-radius: var(--raio);
+  cursor: pointer;
+  transition: background-color var(--tempo) var(--curva), box-shadow var(--tempo) var(--curva);
+}
+.montador__seg button:hover:not([aria-pressed='true']) {
+  background: var(--montador-hover);
+}
+.montador__seg button:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+.montador__seg button[aria-pressed='true'] {
+  font-weight: 600;
+  background: var(--cartao);
+  box-shadow: 0 0 0 1px var(--linha);
+}
+.montador__ajuda {
+  position: relative;
+}
+.montador__atalhos {
+  top: calc(100% + 4px);
+  right: 0;
+  width: 320px;
+}
+.montador__atalhos dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 0;
+  padding: 4px 16px 8px;
+  font-size: 13px;
+}
+.montador__atalhos dd {
+  margin: 0;
+  color: var(--texto-suave);
+}
+.montador__vista {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
   background: var(--cartao);
 }
 .montador__cena {
@@ -517,66 +779,44 @@ onBeforeUnmount(() => {
 .montador__cena:active {
   cursor: grabbing;
 }
-.montador__barra {
-  position: absolute;
-  top: var(--montador-espaco);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  display: flex;
-  gap: calc(var(--montador-espaco) / 2);
-  padding: calc(var(--montador-espaco) / 2);
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--montador-sombra);
-}
-.montador__barra :deep(.botao) {
-  white-space: nowrap;
-}
-.montador__sair {
-  position: absolute;
-  top: var(--montador-espaco);
-  left: var(--montador-espaco);
-  box-shadow: var(--montador-sombra);
-}
 .montador__rotulo {
   position: absolute;
   transform: translateX(-50%);
   pointer-events: none;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--texto);
-  background: var(--superficie);
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
-  padding: 2px 8px;
+  font: 12px var(--fonte-mono);
+  line-height: 20px;
+  color: var(--texto-suave);
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 0 6px;
   white-space: nowrap;
 }
 .montador__aviso {
   position: absolute;
-  bottom: calc(var(--montador-espaco) * 3);
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100% - 32px);
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--texto);
-  background: var(--superficie);
-  border-left: 3px solid var(--montador-guia);
-  border-radius: var(--raio-cartao);
-  padding: 6px 12px;
+  background: var(--cartao);
+  border-radius: var(--raio);
+  padding: 8px 16px;
   box-shadow: var(--montador-sombra);
+  animation: m-abrir var(--tempo) var(--curva) both;
 }
 .montador__aviso:empty {
   display: none;
 }
-.montador__dica {
-  position: absolute;
-  bottom: calc(var(--montador-espaco) / 2);
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-  font-size: 11px;
-  color: var(--texto-suave);
-  white-space: nowrap;
+@media (prefers-reduced-motion: reduce) {
+  .montador__elo,
+  .montador__seg button {
+    transition: none;
+  }
+  .montador__aviso {
+    animation: none;
+  }
 }
 </style>

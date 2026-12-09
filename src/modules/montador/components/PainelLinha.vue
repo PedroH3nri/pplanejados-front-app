@@ -7,11 +7,13 @@ import { mm } from '../nucleo/conexoes.js'
 import CampoMedida from './CampoMedida.vue'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 import BotaoMontador from './BotaoMontador.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 
 const store = useProjetoStore()
 const linha = reactive({ mods: [], acab: { ...ACABAMENTO_PADRAO } })
 const alturas = reactive({ ...ALTURAS_PADRAO })
 const sel = ref(-1)
+const OPCOES_ANDARES = Object.entries(NOMES_ANDARES).map(([valor, rotulo]) => ({ valor, rotulo }))
 const ALTURAS = [['pes', 'Pés ou rodapé'], ['corpo', 'Corpo do balcão'], ['tampo', 'Tampo'], ['topo', 'Topo dos aéreos'], ['aereo', 'Altura do aéreo'], ['profB', 'Prof. do balcão'], ['profA', 'Prof. do aéreo']]
 const usada = computed(() => linha.mods.reduce((a, m) => a + Math.max(100, Math.round(m.L || 0)), 0))
 const sobra = computed(() => store.ambiente.L - usada.value)
@@ -63,9 +65,7 @@ const montar = () => store.montarLinha(JSON.parse(JSON.stringify(linha)), { ...a
       <OpcoesBotoes v-if="!['torre', 'livre'].includes(mod.tipo)" rotulo="Aéreo" :opcoes="[[true, 'Com aéreo em cima'], [false, 'Sem aéreo']]" :model-value="!!mod.aereo" @update:model-value="mod.aereo = $event" />
       <div v-if="mod.tipo === 'torre'" class="linha__andares">
         <div v-for="(a, j) in mod.andares" :key="j" class="linha__andar">
-          <select :value="a.t" :aria-label="`Andar ${j + 1}`" @change="a.t = $event.target.value">
-            <option v-for="(t, k) in NOMES_ANDARES" :key="k" :value="k">{{ t }}</option>
-          </select>
+          <SelectBusca :id="`linha-andar-${j}`" v-model="a.t" :rotulo="`Andar ${j + 1}`" :opcoes="OPCOES_ANDARES" />
           <CampoMedida v-if="j < mod.andares.length - 1" rotulo="Altura" :model-value="a.A" :minimo="150" @update:model-value="a.A = $event" @passo="(d, p) => (a.A = Math.max(150, a.A + d * p))" />
           <span v-else class="linha__info">vai até o topo</span>
         </div>
@@ -91,19 +91,18 @@ const montar = () => store.montarLinha(JSON.parse(JSON.stringify(linha)), { ...a
 <style scoped>
 .linha {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .linha h3 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
   margin: 6px 0 0;
 }
 .linha__campos,
 .linha__andares {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .linha__mods,
 .linha__add,
@@ -116,41 +115,34 @@ const montar = () => store.montarLinha(JSON.parse(JSON.stringify(linha)), { ...a
   font: inherit;
   font-size: 12px;
   color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
+  background: var(--montador-botao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   padding: 4px 8px;
   cursor: pointer;
   transition: border-color var(--tempo) ease, background-color var(--tempo) ease, transform var(--tempo) ease;
 }
 .linha__mod:hover {
-  border-color: var(--montador-destaque);
+  background: var(--montador-sutil);
   transform: translateY(-1px);
 }
 .linha__mod:active {
-  transform: scale(0.97);
+  transform: none;
 }
 .linha__mod[aria-pressed='true'] {
-  border-color: var(--montador-destaque);
-  background: var(--montador-selecao);
+  color: var(--destaque);
+  border-color: var(--destaque);
+  background: var(--destaque-suave);
 }
 .linha__andar {
   display: grid;
   gap: 4px;
   padding: 6px;
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-}
-.linha__andar select {
-  font: inherit;
-  font-size: 12px;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .linha__info {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-suave);
   margin: 0;
 }

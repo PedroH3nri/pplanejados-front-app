@@ -22,6 +22,7 @@ watch(() => store.producao.aba, (aba, antes) => {
   store.producao.aba = antes
   store.abrirMontagem()
 })
+const contagem = computed(() => ({ corte: store.calculo.pecas.length, marcenaria: store.calculo.pecas.length }))
 const grupoSel = ref(null)
 const textos = ref({})
 
@@ -95,16 +96,23 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
     <div class="producao__janela" role="dialog" aria-modal="true" aria-labelledby="producao-titulo">
       <header class="producao__topo">
         <div class="producao__titulo">
-          <b id="producao-titulo">Produção e montagem</b>
+          <h2 id="producao-titulo">Produção e montagem</h2>
           <span class="producao__nota">Calculado a partir do móvel desenhado, do estoque e do cadastro de preços.</span>
         </div>
-        <OpcoesBotoes v-model="store.producao.aba" rotulo="Ver" :opcoes="abas" />
-        <label class="producao__chave">
-          <span>Usar estoque</span>
-          <input v-model="store.producao.usarEstoque" type="checkbox" role="switch" />
-        </label>
-        <BotaoMontador ref="fechar" @click="store.mostrarProducao(false)">Fechar</BotaoMontador>
+        <div class="producao__chave">
+          <span id="pp-estoque">Usar estoque</span>
+          <button type="button" role="switch" class="m-chave" :aria-checked="store.producao.usarEstoque" aria-labelledby="pp-estoque" @click="store.producao.usarEstoque = !store.producao.usarEstoque" />
+        </div>
+        <BotaoMontador ref="fechar" icone invisivel aria-label="Fechar" title="Fechar" @click="store.mostrarProducao(false)">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" /></svg>
+        </BotaoMontador>
       </header>
+      <nav class="m-abas producao__abas" role="tablist" aria-label="Ver">
+        <button v-for="[k, t] in abas" :key="k" type="button" role="tab" :aria-selected="store.producao.aba === k" @click="store.producao.aba = k">
+          <span>{{ t }}</span>
+          <span v-if="contagem[k]" class="m-contador">{{ contagem[k] }}</span>
+        </button>
+      </nav>
 
       <template v-if="!calc.pecas.length && !calc.linhas.length">
         <p class="producao__vazio">Adicione elementos ao móvel para ver o plano de corte e o preço.</p>
@@ -214,29 +222,31 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--montador-espaco) * 2);
-  background: color-mix(in srgb, var(--texto) 30%, transparent);
+  padding: 24px;
+  background: var(--veu);
 }
 .producao__janela {
   width: min(1180px, 100%);
   height: min(820px, 100%);
   display: grid;
   grid-template-columns: 300px 1fr;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   overflow: hidden;
   color: var(--texto);
   background: var(--cartao);
-  border: 1px solid var(--montador-linha);
-  border-radius: calc(var(--raio-cartao) * 1.6);
+  border-radius: 12px;
   box-shadow: var(--montador-sombra);
+  animation: m-abrir var(--tempo) var(--curva) both;
+}
+.producao__abas {
+  grid-column: 1 / -1;
 }
 .producao__topo {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--montador-linha);
+  padding: 16px 16px 8px;
 }
 .producao__titulo {
   display: flex;
@@ -244,8 +254,10 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   gap: 2px;
   margin-right: auto;
 }
-.producao__titulo b {
-  font-size: 17px;
+.producao__titulo h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
 }
 .producao__nota {
   font-size: 12px;
@@ -256,13 +268,7 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  cursor: pointer;
-}
-.producao__chave input {
-  accent-color: var(--montador-destaque);
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
+  font-weight: 600;
 }
 .producao__vazio {
   grid-column: 1 / -1;
@@ -272,77 +278,75 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
 .producao__resumo {
   grid-column: 1 / -1;
   display: flex;
-  gap: 10px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--montador-linha);
+  gap: 8px;
+  padding: 16px;
+  border-bottom: 1px solid var(--linha);
 }
 .producao__cartao {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 14px;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
+  padding: 12px 16px;
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .producao__cartao b {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .producao__cartao span {
   font-size: 12px;
   color: var(--texto-suave);
 }
 .producao__cartao--on {
-  background: color-mix(in srgb, var(--montador-destaque) 14%, var(--cartao));
+  border-color: var(--destaque);
+}
+.producao__cartao--on b {
+  color: var(--destaque);
 }
 .producao__lado {
   overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 14px 12px;
-  border-right: 1px solid var(--montador-linha);
+  padding: 16px;
+  background: var(--montador-sutil);
+  border-right: 1px solid var(--linha);
 }
 .producao__rotulo {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  color: var(--texto);
 }
 .producao__rotulo--espaco {
   margin-top: 14px;
 }
 .producao__grupo {
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
   text-align: left;
   color: var(--texto);
   background: transparent;
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
-  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--raio);
+  padding: 6px 8px;
   cursor: pointer;
-  transition: border-color var(--tempo) ease, background var(--tempo) ease, transform var(--tempo) ease;
+  transition: background-color var(--tempo) ease;
 }
 .producao__grupo:hover {
-  border-color: var(--montador-destaque);
-  transform: translateY(-1px);
+  background: var(--montador-hover);
 }
-.producao__grupo:active {
-  transform: scale(0.98);
-}
-.producao__grupo:focus-visible,
-.producao__campo input:focus-visible {
-  outline: 2px solid var(--montador-destaque);
-  outline-offset: 2px;
+.producao__grupo:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
 }
 .producao__grupo[aria-pressed='true'] {
-  border-color: var(--montador-destaque);
-  background: color-mix(in srgb, var(--montador-destaque) 10%, var(--cartao));
+  font-weight: 600;
+  background: var(--montador-hover);
+  box-shadow: inset 2px 0 0 var(--destaque);
 }
 .producao__estoque {
   display: flex;
@@ -350,8 +354,8 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   gap: 8px;
   padding: 8px 10px;
   font-size: 12px;
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .producao__estoque div {
   display: flex;
@@ -383,7 +387,7 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   margin: 0;
   padding: 10px 12px;
   font-size: 13px;
-  border-radius: var(--raio-cartao);
+  border-radius: var(--raio);
   border: 1px solid var(--montador-alerta);
   color: var(--montador-alerta);
   background: color-mix(in srgb, var(--montador-alerta) 10%, var(--cartao));
@@ -398,11 +402,11 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--montador-linha);
-  border-radius: calc(var(--raio-cartao) * 1.2);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .producao__chapa--comprar {
-  border-color: var(--montador-destaque);
+  box-shadow: inset 3px 0 0 var(--destaque);
 }
 .producao__linha-titulo {
   display: flex;
@@ -413,7 +417,7 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
 .producao__desenho {
   position: relative;
   background: var(--superficie);
-  border: 1px solid var(--montador-linha);
+  border: 1px solid var(--linha);
   border-radius: 3px;
 }
 .producao__peca {
@@ -427,20 +431,20 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   font-weight: 600;
   color: var(--texto);
   background: color-mix(in srgb, var(--montador-selecao) 45%, var(--cartao));
-  border: 1px solid var(--montador-destaque);
+  border: 1px solid var(--destaque);
   border-radius: 2px;
   transition: background var(--tempo) ease, color var(--tempo) ease;
 }
 .producao__peca:hover {
-  background: var(--montador-destaque);
+  background: var(--destaque);
   color: var(--cartao);
 }
 .producao__tabela {
   flex: none;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   overflow: hidden;
 }
 .producao__tr {
@@ -449,13 +453,13 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   gap: 12px;
   padding: 8px 12px;
   font-size: 13px;
-  border-top: 1px solid var(--montador-linha);
+  border-top: 1px solid var(--linha);
 }
 .producao__tr:first-child {
   border-top: 0;
 }
 .producao__tr--cabeca {
-  background: var(--superficie);
+  background: var(--montador-sutil);
 }
 .producao__nome {
   flex: 1;
@@ -484,10 +488,11 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-family: var(--fonte-mono);
   font-size: 12px;
   font-weight: 600;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--montador-selecao) 35%, var(--cartao));
+  border-radius: var(--raio);
+  background: var(--montador-sutil);
 }
 .producao__campo {
   display: grid;
@@ -497,18 +502,25 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   font-size: 14px;
 }
 .producao__campo input {
+  height: 32px;
   font: inherit;
   font-size: 14px;
   text-align: right;
   color: var(--texto);
   background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 5px 8px;
-  transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 0 8px;
+  transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease, background-color var(--tempo) ease;
 }
 .producao__campo input:hover {
-  border-color: var(--montador-destaque);
+  background: var(--montador-botao);
+}
+.producao__campo input:focus {
+  outline: none;
+  border-color: var(--destaque);
+  box-shadow: inset 0 0 0 1px var(--destaque);
+  background: var(--cartao);
 }
 .producao__campo input[aria-invalid='true'] {
   border-color: var(--montador-erro);
@@ -528,9 +540,8 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
   .producao__campo input {
     transition: none;
   }
-  .producao__grupo:hover,
-  .producao__grupo:active {
-    transform: none;
+  .producao__janela {
+    animation: none;
   }
 }
 </style>

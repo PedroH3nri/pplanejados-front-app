@@ -49,13 +49,13 @@ function outra() {
       <li v-for="(a, i) in g.avisos" :key="i">{{ a }}</li>
     </ul>
     <form v-if="daIa" class="gerado__ajuste" @submit.prevent="pedirAjuste">
-      <label for="gerado-ajuste">Pedir ajuste</label>
+      <label class="m-rotulo" for="gerado-ajuste">Pedir ajuste</label>
       <div>
-        <input id="gerado-ajuste" v-model="ajuste" maxlength="300" placeholder="Ex.: troca as portas para giro" :disabled="semIa">
+        <input id="gerado-ajuste" class="m-entrada" v-model="ajuste" maxlength="300" placeholder="Ex.: troca as portas para giro" :disabled="semIa">
         <BotaoMontador :disabled="!ajuste.trim() || semIa" @click="pedirAjuste">Ajustar</BotaoMontador>
       </div>
     </form>
-    <p class="gerado__nota">Tudo continua editável: mova, troque ou apague qualquer móvel.</p>
+    <p class="m-nota">Tudo continua editável: mova, troque ou apague qualquer móvel.</p>
     <div class="gerado__acoes">
       <BotaoMontador primario :disabled="!g.projeto" @click="ambientes.usarGerado()">Usar este</BotaoMontador>
       <BotaoMontador v-if="daIa" :disabled="semIa" @click="outra">Outra opção</BotaoMontador>
@@ -70,23 +70,18 @@ function outra() {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: var(--raio-cartao);
-  border-left: 3px solid var(--montador-destaque);
-  background: var(--cartao);
-}
-.gerado--ia {
-  border-left-color: var(--montador-ia);
+  gap: 8px;
+  padding: 16px;
+  border-bottom: 1px solid var(--linha);
+  background: var(--montador-sutil);
 }
 .gerado h3 {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
   margin: 0;
 }
 .gerado ul {
@@ -94,14 +89,15 @@ function outra() {
   padding-left: 16px;
   display: grid;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .gerado__selo {
   justify-self: start;
   margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 8px;
+  line-height: 20px;
   border-radius: 999px;
   color: var(--montador-alerta);
   border: 1px solid currentColor;
@@ -112,7 +108,7 @@ function outra() {
 }
 .gerado__resumo {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .gerado__avisos {
   color: var(--montador-alerta);
@@ -122,7 +118,7 @@ function outra() {
   padding-left: 18px;
   display: grid;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 .gerado__etapa--feita {
@@ -133,10 +129,10 @@ function outra() {
   font-weight: 600;
 }
 .gerado__gira {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 2px solid var(--montador-ia-fundo);
+  border: 2px solid var(--linha);
   border-top-color: var(--montador-ia);
   animation: gira 0.8s linear infinite;
 }
@@ -148,50 +144,19 @@ function outra() {
 .gerado__ajuste {
   display: grid;
   gap: 4px;
-  font-size: 11px;
-  color: var(--texto-suave);
 }
 .gerado__ajuste div {
   display: flex;
-  gap: 6px;
-}
-.gerado__ajuste input {
-  flex: 1 1 0;
-  width: 100%;
-  min-width: 0;
-  font: inherit;
-  font-size: 12px;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 5px 8px;
-  transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
-}
-.gerado__ajuste input:hover {
-  border-color: var(--montador-ia);
-}
-.gerado__ajuste input:focus-visible {
-  outline: none;
-  border-color: var(--montador-ia);
-  box-shadow: 0 0 0 3px var(--anel-foco);
-}
-.gerado__nota {
-  margin: 0;
-  font-size: 11px;
-  color: var(--texto-suave);
+  gap: 8px;
 }
 .gerado__acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
   .gerado__gira {
     animation-duration: 2.4s;
-  }
-  .gerado__ajuste input {
-    transition: none;
   }
 }
 </style>

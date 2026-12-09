@@ -1,5 +1,5 @@
 <script setup>
-// Campo de medida com setinhas ▲▼: clique anda 10 mm (Shift 1 mm), segurar repete.
+// Campo de medida no padrão GitHub, com setinhas que aparecem no hover/foco: clique anda 10 mm (Shift 1 mm), segurar repete.
 // Guarda em mm; mostra e recebe na unidade da equipe (Ajustes).
 import { onBeforeUnmount } from 'vue'
 import { emMm, naUnidade, unidade } from '@/services/medidas'
@@ -56,8 +56,8 @@ onBeforeUnmount(parar)
       <input class="campo__input" type="number" :step="unidade === 'cm' ? 0.1 : 1" :value="naUnidade(modelValue)" @change="digitar" @keydown="tecla" />
       <span class="campo__mm">{{ unidade }}</span>
       <span class="campo__setas">
-        <button type="button" tabindex="-1" aria-label="Mais" @pointerdown.prevent="apertar(1, $event)" @pointerup="parar" @pointerleave="parar">▲</button>
-        <button type="button" tabindex="-1" aria-label="Menos" @pointerdown.prevent="apertar(-1, $event)" @pointerup="parar" @pointerleave="parar">▼</button>
+        <button type="button" tabindex="-1" aria-label="Mais" @pointerdown.prevent="apertar(1, $event)" @pointerup="parar" @pointerleave="parar"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.22 10.53a.749.749 0 0 1 0-1.06l4.25-4.25a.749.749 0 0 1 1.06 0l4.25 4.25a.749.749 0 1 1-1.06 1.06L8 6.811 4.28 10.53a.749.749 0 0 1-1.06 0Z" /></svg></button>
+        <button type="button" tabindex="-1" aria-label="Menos" @pointerdown.prevent="apertar(-1, $event)" @pointerup="parar" @pointerleave="parar"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z" /></svg></button>
       </span>
     </span>
   </label>
@@ -67,35 +67,45 @@ onBeforeUnmount(parar)
 .campo {
   display: grid;
   gap: 4px;
-  font-size: 12px;
+  min-width: 0;
 }
 .campo__rotulo {
-  color: var(--texto-suave);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .campo__caixa {
+  position: relative;
+  height: 32px;
   display: flex;
   align-items: center;
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
   background: var(--cartao);
-  transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
+  transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease, background-color var(--tempo) ease;
 }
 .campo__caixa:hover {
-  border-color: var(--texto);
+  background: var(--montador-botao);
 }
 .campo__caixa:focus-within {
-  border-color: var(--montador-destaque);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--montador-destaque) 25%, transparent);
+  border-color: var(--destaque);
+  box-shadow: inset 0 0 0 1px var(--destaque);
+  background: var(--cartao);
 }
 .campo__input {
   width: 100%;
   min-width: 0;
+  height: 100%;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   color: var(--texto);
   background: transparent;
   border: 0;
-  padding: 6px 8px;
+  padding: 0 8px;
   outline: none;
   -moz-appearance: textfield;
 }
@@ -103,32 +113,51 @@ onBeforeUnmount(parar)
   -webkit-appearance: none;
 }
 .campo__mm {
+  font-size: 12px;
   color: var(--texto-suave);
-  padding-right: 4px;
+  padding-right: 8px;
 }
 .campo__setas {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  right: 1px;
   display: grid;
-  border-left: 1px solid var(--texto-suave);
+  background: var(--cartao);
+  border-left: 1px solid var(--linha);
+  border-radius: 0 5px 5px 0;
+  opacity: 0;
+  transition: opacity var(--tempo) ease;
+}
+.campo__caixa:hover .campo__setas,
+.campo__caixa:focus-within .campo__setas {
+  opacity: 1;
 }
 .campo__setas button {
-  font-size: 8px;
-  line-height: 1;
-  padding: 2px 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  padding: 0;
   color: var(--texto-suave);
   background: transparent;
   border: 0;
   cursor: pointer;
-  transition: color var(--tempo) ease, background var(--tempo) ease;
+  transition: color var(--tempo) ease, background-color var(--tempo) ease;
+}
+.campo__setas svg {
+  width: 12px;
+  height: 12px;
 }
 .campo__setas button:hover {
   color: var(--texto);
-  background: var(--superficie);
+  background: var(--montador-hover);
 }
 .campo__setas button:active {
-  color: var(--montador-destaque);
+  color: var(--destaque);
 }
 @media (prefers-reduced-motion: reduce) {
   .campo__caixa,
+  .campo__setas,
   .campo__setas button {
     transition: none;
   }

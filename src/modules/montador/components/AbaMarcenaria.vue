@@ -88,7 +88,7 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
 <style scoped>
 .mc {
   grid-column: 1 / -1;
-  grid-row: 2 / -1;
+  grid-row: 3 / -1;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -97,8 +97,8 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--montador-linha);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--linha);
 }
 .mc__espaco {
   flex: 1;
@@ -109,7 +109,7 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 16px;
 }
 .mc__cabeca {
   display: flex;
@@ -130,12 +130,14 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  padding: 8px 14px;
-  background: color-mix(in srgb, var(--montador-destaque) 14%, var(--cartao));
-  border-radius: var(--raio-cartao);
+  padding: 8px 16px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .mc__total b {
-  font-size: 22px;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .mc__total span {
   font-size: 12px;
@@ -146,16 +148,16 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   padding: 0;
   list-style: none;
   counter-reset: etapa;
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .mc__etapa {
   counter-increment: etapa;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--montador-linha);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--linha);
 }
 .mc__etapa:last-child {
   border-bottom: 0;
@@ -168,9 +170,10 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   display: grid;
   place-items: center;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--cartao);
-  background: var(--montador-destaque);
+  font-weight: 600;
+  color: var(--texto);
+  background: var(--montador-sutil);
+  border: 1px solid var(--linha);
   border-radius: 50%;
 }
 .mc__nome {
@@ -209,7 +212,7 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   flex-direction: column;
   gap: 10px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--montador-linha);
+  border-bottom: 1px solid var(--linha);
 }
 .mc__notas {
   margin: 0;
@@ -217,8 +220,8 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   font-size: 13px;
 }
 .mc__tabela {
-  border: 1px solid var(--montador-linha);
-  border-radius: var(--raio-cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
 }
 .mc__tr {
   display: grid;
@@ -226,7 +229,7 @@ watch(() => saida.value.marmoraria.length, (n) => { if (!n && vista.value === 'm
   gap: 12px;
   padding: 8px 12px;
   font-size: 13px;
-  border-bottom: 1px solid var(--montador-linha);
+  border-bottom: 1px solid var(--linha);
 }
 .mc__tr:last-child {
   border-bottom: 0;

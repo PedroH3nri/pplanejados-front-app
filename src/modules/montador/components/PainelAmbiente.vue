@@ -6,6 +6,7 @@ import { mm } from '../nucleo/conexoes.js'
 import { area, LETRAS, paredes } from '../nucleo/planta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import PainelLinha from './PainelLinha.vue'
 import EsteAmbiente from './EsteAmbiente.vue'
 import PainelGerado from './PainelGerado.vue'
@@ -58,14 +59,22 @@ function editar() {
 </script>
 
 <template>
-  <aside class="amb" :class="{ 'amb--fechado': !aberto }" aria-label="Ambiente">
-    <button type="button" class="amb__aba" :aria-expanded="aberto" @click="aberto = !aberto">{{ aberto ? '‹' : '›' }}</button>
-    <div v-if="aberto" class="amb__corpo">
-      <header>
-        <h2 class="amb__titulo">Ambiente</h2>
-        <p class="amb__resumo" :class="conf?.pontos_para_conferir ? 'amb__resumo--aviso' : 'amb__resumo--ok'" role="status">{{ conf?.resumo }}</p>
-      </header>
-
+  <aside v-if="!aberto" class="m-lateral amb amb--fechado" aria-label="Ambiente">
+    <BotaoMontador icone invisivel aria-label="Abrir o painel do ambiente" title="Abrir o painel do ambiente" @click="aberto = true">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.06-1.06L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z" /></svg>
+    </BotaoMontador>
+  </aside>
+  <aside v-else class="m-lateral amb" aria-label="Ambiente">
+    <header class="m-lateral__cab">
+      <div class="amb__titulos">
+        <h2>Ambiente</h2>
+        <p class="amb__resumo" :class="conf?.pontos_para_conferir ? 'amb__resumo--aviso' : 'amb__resumo--ok'" role="status"><span class="amb__ponto" aria-hidden="true" />{{ conf?.resumo }}</p>
+      </div>
+      <BotaoMontador icone invisivel pequeno aria-label="Recolher o painel" title="Recolher o painel" @click="aberto = false">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.78 12.78a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L6.06 8l3.72 3.72a.75.75 0 0 1 0 1.06Z" /></svg>
+      </BotaoMontador>
+    </header>
+    <div class="m-lateral__corpo amb__corpo">
       <PainelGerado />
       <EsteAmbiente />
 
@@ -85,7 +94,7 @@ function editar() {
 
       <section class="amb__grupo">
         <h3>Móveis</h3>
-        <p class="amb__desc">Clique para selecionar, ou clique numa peça do desenho.</p>
+        <p class="m-nota">Clique para selecionar, ou clique numa peça do desenho.</p>
         <button v-for="m in store.moveis" :key="m.id" type="button" class="amb__movel" :aria-pressed="store.movelSel === m.id" @click="store.selecionarMovel(store.movelSel === m.id ? null : m.id)">
           <b>{{ m.nome }}</b><span>{{ medidas(m.id) }}{{ m.solto ? ` · ${{ ilha: 'ilha', teto: 'no teto', chao: 'solto' }[m.solto]}` : '' }}</span>
         </button>
@@ -93,20 +102,16 @@ function editar() {
 
       <section v-if="movel && caixa" class="amb__grupo">
         <h3>Posição: {{ movel.nome }}</h3>
-        <label class="amb__linha">Nome <input :value="movel.nome" maxlength="80" @change="store.renomearMovel(movel.id, $event.target.value)"></label>
+        <label class="amb__campo"><span class="amb__rotulo">Nome</span><input class="m-entrada" :value="movel.nome" maxlength="80" @change="store.renomearMovel(movel.id, $event.target.value)"></label>
         <CampoMedida v-for="[eixo, t, k] in POSICAO" :key="eixo" :rotulo="t" :model-value="Math.round(caixa[k])" :minimo="eixo === 'y' ? 0 : -50000" @update:model-value="store.posicionarMovel(movel.id, eixo, $event)" @passo="(d, p) => store.moverMovel(movel.id, eixo === 'x' ? d * p : 0, eixo === 'y' ? d * p : 0, eixo === 'z' ? d * p : 0)" />
-        <label v-if="outros.length" class="amb__linha">Alinhar a esquerda com
-          <select value="" @change="store.alinharMovel(movel.id, $event.target.value); $event.target.value = ''">
-            <option value="" disabled>escolha</option>
-            <option v-for="o in outros" :key="o.id" :value="o.id">{{ o.nome }}</option>
-          </select>
-        </label>
-        <label v-if="apoios.length" class="amb__linha">Apoiar em cima de
-          <select value="" @change="store.apoiarMovel(movel.id, $event.target.value); $event.target.value = ''">
-            <option value="" disabled>escolha</option>
-            <option v-for="o in apoios" :key="o.id" :value="o.id">{{ o.nome }}</option>
-          </select>
-        </label>
+        <div v-if="outros.length" class="amb__campo">
+          <label class="amb__rotulo" for="amb-alinhar">Alinhar a esquerda com</label>
+          <SelectBusca id="amb-alinhar" :model-value="null" :opcoes="outros.map((o) => ({ valor: o.id, rotulo: o.nome }))" @update:model-value="store.alinharMovel(movel.id, $event)" />
+        </div>
+        <div v-if="apoios.length" class="amb__campo">
+          <label class="amb__rotulo" for="amb-apoiar">Apoiar em cima de</label>
+          <SelectBusca id="amb-apoiar" :model-value="null" :opcoes="apoios.map((o) => ({ valor: o.id, rotulo: o.nome }))" @update:model-value="store.apoiarMovel(movel.id, $event)" />
+        </div>
         <div class="amb__opcoes">
           <BotaoMontador @click="store.encostarMovel(movel.id)">Encostar na parede</BotaoMontador>
           <BotaoMontador @click="editar">Editar no montador</BotaoMontador>
@@ -129,8 +134,8 @@ function editar() {
 
       <section v-if="planta" class="amb__grupo">
         <h3>Planta do cômodo</h3>
-        <p class="amb__desc">{{ resumoPlanta }}</p>
-        <p class="amb__desc">{{ paredesPlanta }} mm</p>
+        <p class="m-nota">{{ resumoPlanta }}</p>
+        <p class="m-nota">{{ paredesPlanta }} mm</p>
         <div class="amb__opcoes">
           <BotaoMontador @click="emit('planta', 'baixa')">Editar a planta</BotaoMontador>
           <BotaoMontador @click="emit('planta', 'paredes')">Pontos e paredes</BotaoMontador>
@@ -149,149 +154,135 @@ function editar() {
 
 <style scoped>
 .amb {
-  position: absolute;
-  top: calc(var(--montador-espaco) * 5);
-  left: var(--montador-espaco);
-  bottom: calc(var(--montador-espaco) * 4);
-  width: 300px;
-  display: flex;
-  background: var(--superficie);
-  border-radius: var(--raio-cartao);
-  box-shadow: var(--montador-sombra);
-  transition: width var(--tempo) ease;
+  width: var(--montador-lateral);
+  flex: none;
+  border-right: 1px solid var(--linha);
 }
 .amb--fechado {
-  width: 28px;
-  bottom: auto;
+  width: 48px;
+  align-items: center;
+  padding-top: 8px;
 }
-.amb__aba {
-  order: 2;
-  width: 28px;
-  border: 0;
-  background: transparent;
-  color: var(--texto-suave);
-  cursor: pointer;
-  transition: color var(--tempo) ease;
-}
-.amb__aba:hover {
-  color: var(--montador-destaque);
+.amb__titulos {
+  flex: 1;
+  min-width: 0;
 }
 .amb__corpo {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--montador-espaco);
   display: grid;
   align-content: start;
-  gap: var(--montador-espaco);
-}
-.amb__titulo {
-  font-size: 16px;
-  margin: 0;
 }
 .amb__resumo {
-  margin: 6px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: var(--raio-cartao);
-  border-left: 3px solid;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--texto-suave);
 }
-.amb__resumo--ok {
+.amb__ponto {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.amb__resumo--ok .amb__ponto {
   color: var(--montador-ok);
 }
-.amb__resumo--aviso {
+.amb__resumo--aviso .amb__ponto {
   color: var(--montador-alerta);
 }
-.amb__faixa,
+.amb__faixa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--linha);
+}
 .amb__opcoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .amb__grupo {
   display: grid;
-  gap: 6px;
+  gap: 8px;
+  padding: 16px;
+  border-bottom: 1px solid var(--linha);
 }
 .amb__grupo h3 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--texto-suave);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
   margin: 0;
 }
-.amb__desc {
-  font-size: 12px;
-  color: var(--texto-suave);
-  margin: 0;
+.amb__campo {
+  display: grid;
+  gap: 4px;
+}
+.amb__rotulo {
+  font-size: 13px;
+  font-weight: 600;
 }
 .amb__opcao,
 .amb__movel {
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
   color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 5px 8px;
+  background: var(--montador-botao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 5px 12px;
   cursor: pointer;
-  transition: border-color var(--tempo) ease, background-color var(--tempo) ease, transform var(--tempo) ease;
+  transition: background-color var(--tempo) ease, border-color var(--tempo) ease, box-shadow var(--tempo) ease, transform var(--tempo) ease;
 }
 .amb__movel {
   display: grid;
   gap: 2px;
+  padding: 8px 12px;
+  background: transparent;
 }
 .amb__movel span {
   color: var(--texto-suave);
-  font-size: 11px;
+  font-size: 12px;
 }
-.amb__opcao:hover,
-.amb__movel:hover {
-  border-color: var(--montador-destaque);
+.amb__opcao:hover {
+  background: var(--montador-sutil);
   transform: translateY(-1px);
+  box-shadow: var(--sombra-botao);
+}
+.amb__movel:hover {
+  background: var(--montador-hover);
 }
 .amb__opcao:active,
 .amb__movel:active {
-  transform: scale(0.98);
+  transform: translateY(0);
+  box-shadow: none;
+}
+.amb__opcao:focus-visible,
+.amb__movel:focus-visible,
+.amb__conexao:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
 }
 .amb__movel[aria-pressed='true'] {
-  border-color: var(--montador-destaque);
-  background: var(--montador-selecao);
-}
-.amb__linha {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-.amb__linha input,
-.amb__linha select {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  color: var(--texto);
-  background: var(--cartao);
-  border: 1px solid var(--texto-suave);
-  border-radius: var(--raio-cartao);
-  padding: 3px 6px;
-  transition: border-color var(--tempo) ease;
-}
-.amb__linha input:hover,
-.amb__linha input:focus-visible,
-.amb__linha select:hover,
-.amb__linha select:focus-visible {
-  border-color: var(--montador-destaque);
+  border-color: var(--destaque);
+  background: var(--destaque-suave);
 }
 .amb__conexao {
   display: grid;
   gap: 4px;
   font-size: 12px;
-  padding: 6px 8px;
-  border-radius: var(--raio-cartao);
+  padding: 8px 12px;
+  border: 1px solid var(--linha);
   border-left: 3px solid var(--montador-ok);
-  background: var(--cartao);
+  border-radius: var(--raio);
   cursor: pointer;
   transition: background-color var(--tempo) ease;
+}
+.amb__conexao b {
+  font-size: 13px;
 }
 .amb__conexao span {
   color: var(--texto-suave);
@@ -304,15 +295,11 @@ function editar() {
 }
 .amb__conexao--sel,
 .amb__conexao:hover {
-  background: var(--montador-selecao);
+  background: var(--montador-hover);
 }
 @media (prefers-reduced-motion: reduce) {
-  .amb,
-  .amb__aba,
   .amb__opcao,
   .amb__movel,
-  .amb__linha input,
-  .amb__linha select,
   .amb__conexao {
     transition: none;
   }
