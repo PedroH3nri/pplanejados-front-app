@@ -15,6 +15,8 @@ import MenuAdicionar from '../components/MenuAdicionar.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
 import PainelAmbiente from '../components/PainelAmbiente.vue'
+import JanelaPlanta from '../components/JanelaPlanta.vue'
+import { usePlantaStore } from '../stores/planta.js'
 import JanelaProducao from '../components/JanelaProducao.vue'
 import PainelMontagem from '../components/PainelMontagem.vue'
 import ImpressaoProducao from '../components/ImpressaoProducao.vue'
@@ -24,6 +26,7 @@ import { planoDaOrdem } from '@/modules/producao/services/producao'
 import MenuMoveisSalvos from '../components/MenuMoveisSalvos.vue'
 
 const store = useProjetoStore()
+const planta = usePlantaStore()
 const canvas = ref(null)
 const cam = ref(cameraInicial())
 const menu = ref(null)
@@ -36,7 +39,11 @@ const SETAS = { ArrowUp: ['y', 1], ArrowDown: ['y', -1], ArrowLeft: ['x', -1], A
 /** Peças que a vista precisa enquadrar (no Ambiente, as paredes também). */
 function pecasVista() {
   if (!store.modoAmbiente) return store.pecas
-  const { L, P, A } = store.ambiente
+  const { L, P, A, planta } = store.ambiente
+  if (planta) {
+    const xs = planta.cantos.map((c) => c[0]), zs = planta.cantos.map((c) => c[1])
+    return [...store.pecas, { x0: Math.min(...xs) - 60, x1: Math.max(...xs) + 60, y0: 0, y1: A, z0: Math.min(...zs) - 60, z1: Math.max(...zs) }]
+  }
   return [...store.pecas, { x0: -60, x1: L + 60, y0: 0, y1: A, z0: -60, z1: P }]
 }
 
@@ -208,6 +215,18 @@ function aoMenu(ev) {
   }
 }
 
+/** Ambiente: sem planta do cômodo, desenha a planta antes do 3D. */
+function alternarAmbiente() {
+  if (store.modoAmbiente) return store.sairAmbiente()
+  if (store.plantaDoAmbiente()) return store.entrarAmbiente()
+  planta.abrir(null, store.ambiente)
+}
+
+/** Abre o editor da planta do cômodo (com a vista atual para a folha da proposta). */
+function abrirPlanta(etapa = 'baixa') {
+  planta.abrir(store.plantaDoAmbiente(), store.ambiente, etapa, store.modoAmbiente ? cena?.foto() || null : null)
+}
+
 /** Abre a janela Salvar no orçamento com a foto da vista atual. */
 function salvarNoOrcamento() {
   store.selecionar(null)
@@ -226,6 +245,7 @@ function abrirAR() {
 
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
+  if (planta.aberta) return
   if (store.ar.aberta) {
     if (ev.key === 'Escape') store.fecharAR()
     return
@@ -359,10 +379,11 @@ async function abrirDestino() {
     const c = orc.comodos.find((x) => x.id === comodo)
     if (!c) throw new Error('Cômodo não encontrado neste orçamento.')
     store.abrir(salvo ? salvo.projeto : { ...projetoVazio(), nome: c.nome })
-    store.definirDestino({ orcamentoId: orc.id, codigo: orc.codigo, comodoId: c.id, comodoNome: c.nome, item: salvo?.item ?? null, nome: salvo?.nome ?? null, quantidade: salvo?.quantidade ?? 1 })
+    store.definirDestino({ orcamentoId: orc.id, codigo: orc.codigo, comodoId: c.id, comodoNome: c.nome, planta: c.planta || null, item: salvo?.item ?? null, nome: salvo?.nome ?? null, quantidade: salvo?.quantidade ?? 1 })
     redesenhar()
     cam.value = enquadrar(cam.value, pecasVista())
     render()
+    if (route.query.planta) abrirPlanta('baixa')
   } catch (e) {
     store.definirDestino(null)
     store.avisar(e.status === 404 ? 'Orçamento ou móvel não encontrado.' : e.message)
@@ -422,14 +443,14 @@ onBeforeUnmount(() => {
       <MenuMoveisSalvos />
       <BotaoMontador :disabled="!store.podeDesfazer" title="Desfazer (Ctrl+Z)" @click="store.desfazer()">↶</BotaoMontador>
       <BotaoMontador :disabled="!store.podeRefazer" title="Refazer (Ctrl+Y)" @click="store.refazer()">↷</BotaoMontador>
-      <BotaoMontador :aria-pressed="store.modoAmbiente" @click="store.modoAmbiente ? store.sairAmbiente() : store.entrarAmbiente()">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
+      <BotaoMontador :aria-pressed="store.modoAmbiente" @click="alternarAmbiente">{{ store.modoAmbiente ? 'Voltar ao móvel' : 'Ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" @click="abrirAR">AR na obra</BotaoMontador>
       <BotaoMontador @click="enquadrarAgora">Zoom {{ Math.round(cam.zoom * 100) }}% · enquadrar</BotaoMontador>
       <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
     </div>
     <PainelMontagem v-if="store.montagem.aberta" />
-    <PainelAmbiente v-else-if="store.modoAmbiente" />
+    <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
     <PainelElemento v-else />
     <PainelTexturas />
     <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
@@ -439,6 +460,7 @@ onBeforeUnmount(() => {
     <ImpressaoProducao v-if="store.impressao" />
     <JanelaSalvar v-if="store.salvar.aberta" />
     <JanelaAR v-if="store.ar.aberta" />
+    <JanelaPlanta v-if="planta.aberta" />
   </main>
 </template>
 

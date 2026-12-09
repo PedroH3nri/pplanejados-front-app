@@ -4,6 +4,8 @@ import { computed, ref } from 'vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { moeda } from '@/services/formatos'
 import FotoProtegida from './FotoProtegida.vue'
+import DesenhoPlanta from '@/components/global/planta/DesenhoPlanta.vue'
+import { area } from '@/modules/montador/nucleo/planta.js'
 import { PARTES, resumoMateriais } from '../services/rotulos'
 
 const comodo = defineModel({ type: Object, required: true })
@@ -20,6 +22,13 @@ const emit = defineEmits(['remover', 'fotos', 'remover-foto', 'remover-movel'])
 const montador = (extra = {}) => ({ name: 'montador', query: { orcamento: props.orcamentoId, comodo: comodo.value.id, ...extra } })
 
 const entradaFotos = ref(null)
+const planta = computed(() => comodo.value.planta || null)
+const resumoPlanta = computed(() => {
+  const p = planta.value
+  if (!p) return ''
+  const m2 = (area(p.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+  return `${p.cantos.length} paredes · ${m2} m² · ${p.aberturas?.length || 0} aberturas · ${p.pontos?.length || 0} pontos · ${p.moveis?.length || 0} móveis desenhados`
+})
 const prefixo = computed(() => `comodo-${comodo.value.id}`)
 const outro = computed(() => comodo.value.tipo === 'Outro')
 const opcoesTipo = computed(() => props.opcoes.tipos_comodo.map((t) => ({ valor: t, rotulo: t })))
@@ -127,6 +136,17 @@ function escolherFotos(evento) {
         <span class="nota">As opções vêm dos cadastros da empresa.</span>
       </section>
 
+      <section class="comodo-secao campo-largo" :aria-labelledby="`${prefixo}-planta`">
+        <div class="secao-titulo">
+          <h3 :id="`${prefixo}-planta`">Planta do cômodo</h3>
+          <span class="nota">{{ planta ? resumoPlanta : 'Paredes, portas, janelas e pontos da obra, desenhados antes do 3D' }}</span>
+        </div>
+        <div v-if="planta" class="planta-mini">
+          <DesenhoPlanta :planta="planta" :moveis="planta.moveis || []" :ver-pontos="false" :interativo="false" />
+        </div>
+        <RouterLink v-if="editavel && comodo.tipo" class="btn bg bs" :class="{ tracejado: !planta }" :to="montador({ planta: 1 })">{{ planta ? 'Editar a planta' : '+ Desenhar a planta' }}</RouterLink>
+      </section>
+
       <section class="comodo-secao campo-largo" :aria-labelledby="`${prefixo}-moveis`">
         <div class="secao-titulo">
           <h3 :id="`${prefixo}-moveis`">Móveis</h3>
@@ -162,3 +182,7 @@ function escolherFotos(evento) {
     </div>
   </article>
 </template>
+
+<style scoped>
+.planta-mini { height: 220px; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio-cartao); padding: 8px; }
+</style>

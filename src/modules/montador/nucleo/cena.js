@@ -2,6 +2,7 @@
 // Fica fora dos componentes Vue para poder ser trocada ou testada à parte.
 import * as THREE from 'three'
 import { direcao } from './camera.js'
+import { paredesDaPlanta } from './paredes3d.js'
 
 /** Lê uma cor dos tokens de tema (nada de cor solta no código). */
 function token(nome) {
@@ -294,7 +295,9 @@ export function criarCena(canvas) {
   function paredes(amb) {
     limparGrupo(paredesGrupo)
     chao.visible = !amb
-    if (amb) {
+    if (amb?.planta) {
+      for (const malha of paredesDaPlanta(amb.planta, token)) paredesGrupo.add(malha)
+    } else if (amb) {
       const { L, P, A } = amb, t = 60
       const matParede = new THREE.MeshStandardMaterial({ color: token('--montador-parede'), roughness: 0.95, side: THREE.DoubleSide })
       const linha = new THREE.LineBasicMaterial({ color: token('--montador-aresta') })
