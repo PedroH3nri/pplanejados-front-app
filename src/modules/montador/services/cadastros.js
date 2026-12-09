@@ -81,12 +81,14 @@ export function idDoNome(nome, existentes = []) {
   return id
 }
 
-/** Valores da empresa no formato dos parâmetros de custo do montador. */
-export const parametrosDaEmpresa = (v) => ({
-  valorHora: v.hora_marcenaria,
-  horaInstalacao: v.hora_instalacao,
-  recorte: v.usinagem_recorte,
-  frete: v.frete,
-  margem: v.margem_padrao,
-  minima: v.margem_minima,
-})
+const CAMPOS_EMPRESA = { valorHora: 'hora_marcenaria', horaInstalacao: 'hora_instalacao', recorte: 'usinagem_recorte', frete: 'frete', margem: 'margem_padrao', minima: 'margem_minima' }
+
+/** Valores da empresa no formato dos parâmetros de custo do montador (ignora os que faltam ou não são número). */
+export function parametrosDaEmpresa(v) {
+  const saida = {}
+  for (const [chave, campo] of Object.entries(CAMPOS_EMPRESA)) {
+    const n = v?.[campo] == null || v[campo] === '' ? NaN : Number(v[campo])
+    if (Number.isFinite(n) && n >= 0) saida[chave] = n
+  }
+  return saida
+}
