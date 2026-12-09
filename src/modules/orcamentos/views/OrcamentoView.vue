@@ -1,24 +1,37 @@
 <script setup>
-// Novo orçamento (rascunho, protótipo aprovado): cômodos com fotos, medidas, materiais e pedido, e o resumo ao lado.
-// Os móveis do montador por cômodo (passo 2) e a proposta (passo 3) entram nas próximas entregas da fase 3.
+// Orçamento (protótipo aprovado): cômodos com fotos, medidas, materiais e pedido (passo 1), móveis do montador
+// por cômodo (passo 2) e a proposta com desconto, indicação, pagamento, aprovação, envio e versões (passo 3).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { useAvisosStore } from '@/stores/avisos'
+import { obterCliente } from '@/modules/clientes/services/clientes'
+import { listarFormas } from '@/modules/vendas/services/formasPagamento'
 import ComodoCartao from '../components/ComodoCartao.vue'
+import PropostaImpressa from '../components/PropostaImpressa.vue'
+import PropostaResumo from '../components/PropostaResumo.vue'
+import VersaoEnviadaModal from '../components/VersaoEnviadaModal.vue'
 import {
   adicionarComodo,
+  aprovarProposta,
   atualizarComodo,
+  atualizarProposta,
   enviarFoto,
+  enviarProposta,
   listarMoveis,
+  novaVersao,
   obterOrcamento,
+  obterProposta,
   opcoesOrcamento,
+  pedirAprovacao,
   removerComodo,
   removerFoto,
   removerMovel,
+  versaoEnviada,
 } from '../services/orcamentos'
-import { moeda } from '@/services/formatos'
+import { diaMes, linkWhatsApp } from '@/services/formatos'
+import { condicao, mensagemWhatsApp } from '../services/proposta'
 import { PARTES, SITUACAO, falta, guardarMedida, mostrarMedida } from '../services/rotulos'
 
 const props = defineProps({ id: { type: String, required: true } })
@@ -34,13 +47,15 @@ const erro = ref('')
 const salvando = ref(false)
 const enviandoEm = ref(null)
 const moveis = ref([])
-const veCustos = sessao.pode('ver_custos')
+const proposta = ref(null)
+const formas = ref([])
+const ocupado = ref(false)
+const imprimindo = ref(false)
+const versaoAberta = ref(null)
+let salvandoProposta = Promise.resolve()
+const podeAprovar = sessao.pode('aprovar_orcamento')
 const moveisDo = (comodoId) => moveis.value.filter((m) => m.comodo_id === comodoId)
-const totais = computed(() => {
-  const soma = (campo) => moveis.value.reduce((t, m) => t + (m[campo] ?? 0), 0)
-  const preco = soma('preco_total'), custo = soma('custo_total')
-  return { preco, custo, margem: preco ? ((preco - custo) / preco) * 100 : 0, abaixo: moveis.value.some((m) => m.abaixo_minima) }
-})
+const passo = computed(() => (!moveis.value.length ? 1 : proposta.value?.pagamentos.length ? 3 : 2))
 
 const editavel = computed(() => orcamento.value?.situacao === 'rascunho' && sessao.pode('salvar_orcamento'))
 const mudados = computed(() => comodos.value.filter((c) => JSON.stringify(paraEnvio(c)) !== originais.value[c.id]))
@@ -94,10 +109,18 @@ function aceitar(c) {
 async function carregar() {
   erro.value = ''
   try {
-    const [o, op, mv] = await Promise.all([obterOrcamento(props.id), opcoes.value ?? opcoesOrcamento(), listarMoveis(props.id)])
+    const [o, op, mv, pr, fp] = await Promise.all([
+      obterOrcamento(props.id),
+      opcoes.value ?? opcoesOrcamento(),
+      listarMoveis(props.id),
+      obterProposta(props.id),
+      listarFormas(),
+    ])
     orcamento.value = o
     opcoes.value = op
     moveis.value = mv
+    proposta.value = pr
+    formas.value = fp
     comodos.value = o.comodos.map(aceitar)
   } catch (e) {
     erro.value = e.status === 404 ? 'Orçamento não encontrado ou fora da sua carteira.' : e.message
@@ -124,6 +147,7 @@ async function tirarComodo(c) {
     await removerComodo(props.id, c.id)
     comodos.value = comodos.value.filter((x) => x.id !== c.id)
     moveis.value = moveis.value.filter((m) => m.comodo_id !== c.id)
+    proposta.value = await obterProposta(props.id)
   } catch (e) {
     avisos.erro(e.message)
   }
@@ -135,6 +159,7 @@ async function tirarMovel(m) {
   try {
     await removerMovel(props.id, m.item)
     moveis.value = moveis.value.filter((x) => x.item !== m.item)
+    proposta.value = await obterProposta(props.id)
   } catch (e) {
     avisos.erro(e.message)
   }
@@ -183,6 +208,121 @@ async function salvar() {
   }
 }
 
+// ---- Proposta (passo 3) ----
+function salvarProposta(dados) {
+  salvandoProposta = atualizarProposta(props.id, dados)
+    .then((p) => (proposta.value = p))
+    .catch(async (e) => {
+      avisos.erro(e.message)
+      proposta.value = await obterProposta(props.id)
+    })
+  return salvandoProposta
+}
+
+async function comOcupado(acao) {
+  ocupado.value = true
+  try {
+    return await acao()
+  } catch (e) {
+    avisos.erro(e.message)
+    return null
+  } finally {
+    ocupado.value = false
+  }
+}
+
+async function pedirAoGerente() {
+  await salvandoProposta
+  const p = await comOcupado(() => pedirAprovacao(props.id))
+  if (p) {
+    proposta.value = p
+    avisos.mostrar('Pedido de aprovação enviado ao gerente.')
+  }
+}
+
+async function aprovar() {
+  await salvandoProposta
+  const pr = proposta.value
+  const margem = pr.margem === null ? '' : ` e margem de ${String(pr.margem).replace('.', ',')}%`
+  const ok = await confirmar({ titulo: 'Aprovar desconto e margem?', texto: `Desconto de ${String(pr.desconto_pct).replace('.', ',')}%${margem}. Se algum valor mudar, a aprovação deixa de valer.`, botao: 'Sim, aprovar' })
+  if (!ok) return
+  const p = await comOcupado(() => aprovarProposta(props.id))
+  if (p) proposta.value = p
+}
+
+// Rascunho vira enviado (congela a versão) antes do PDF ou do WhatsApp; enviado só repete o envio.
+async function garantirEnvio() {
+  await salvandoProposta
+  if (proposta.value.situacao !== 'rascunho') return true
+  if (proposta.value.pendencias.length) {
+    avisos.erro(proposta.value.pendencias.join(' '))
+    return false
+  }
+  const ok = await confirmar({
+    titulo: `Enviar a v${proposta.value.versao} ao cliente?`,
+    texto: 'A proposta fica congelada como está. Para mudar depois, crie uma nova versão.',
+    botao: 'Sim, enviar',
+  })
+  if (!ok) return false
+  const p = await comOcupado(() => enviarProposta(props.id))
+  if (!p) return false
+  proposta.value = p
+  orcamento.value = { ...orcamento.value, situacao: p.situacao }
+  return true
+}
+
+async function baixarPdf() {
+  if (await garantirEnvio()) imprimindo.value = true
+}
+
+async function enviarWhatsApp() {
+  const janela = window.open('', '_blank')
+  if (!(await garantirEnvio())) {
+    janela?.close()
+    return
+  }
+  try {
+    const cliente = await obterCliente(orcamento.value.cliente.id)
+    const pr = proposta.value
+    const texto = mensagemWhatsApp({
+      cliente: cliente.nome,
+      codigo: orcamento.value.codigo,
+      versao: pr.versao,
+      total: pr.total,
+      condicaoTexto: condicao(pr.pagamentos, [...formas.value, ...pr.pagamentos.map((l) => ({ id: l.forma_id, frase: l.frase }))]),
+      validade: diaMes(pr.validade_ate),
+      prazo: pr.prazo_dias,
+    })
+    const url = linkWhatsApp(cliente.telefone, texto)
+    if (janela) {
+      janela.opener = null
+      janela.location.href = url
+    } else {
+      window.location.href = url
+    }
+  } catch (e) {
+    janela?.close()
+    avisos.erro(e.message)
+  }
+}
+
+async function criarNovaVersao() {
+  const n = proposta.value.versao
+  const ok = await confirmar({
+    titulo: `Criar a v${n + 1}?`,
+    texto: `A v${n} continua guardada como foi enviada. A nova versão volta a ser rascunho para mudar móveis, desconto e pagamento.`,
+    botao: `Criar v${n + 1}`,
+  })
+  if (!ok) return
+  const p = await comOcupado(() => novaVersao(props.id))
+  if (p) await carregar()
+}
+
+async function abrirVersao(numero) {
+  const v = await comOcupado(() => versaoEnviada(props.id, numero))
+  if (v) versaoAberta.value = v
+}
+
 function avisarSaida(evento) {
   if (mudados.value.length) evento.preventDefault()
 }
@@ -208,17 +348,25 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
       <div class="cab">
         <div>
           <div class="chips">
-            <h1>{{ orcamento.situacao === 'rascunho' ? 'Novo orçamento' : orcamento.codigo }}</h1>
+            <h1>{{ orcamento.situacao === 'rascunho' && !proposta?.versoes.length ? 'Novo orçamento' : orcamento.codigo }}</h1>
             <span :class="SITUACAO[orcamento.situacao].classe">{{ SITUACAO[orcamento.situacao].rotulo }}</span>
           </div>
-          <p>{{ orcamento.codigo }} · {{ orcamento.cliente.nome }} · <strong>{{ orcamento.endereco.apelido || 'Endereço' }}</strong> · {{ orcamento.endereco.linha }}</p>
+          <p>
+            {{ orcamento.codigo }} · {{ orcamento.cliente.nome }} · <strong>{{ orcamento.endereco.apelido || 'Endereço' }}</strong> · {{ orcamento.endereco.linha }}
+            <template v-if="proposta?.enviado_em"> · enviado em {{ diaMes(proposta.enviado_em.slice(0, 10)) }}</template>
+          </p>
+        </div>
+        <div v-if="proposta && (proposta.versoes.length || proposta.versao > 1)" class="cab-acoes versoes" aria-label="Versões do orçamento">
+          <button v-for="v in proposta.versoes.filter((x) => x.numero !== proposta.versao)" :key="v.numero" class="btn bg bs" type="button" :disabled="ocupado" @click="abrirVersao(v.numero)">v{{ v.numero }}</button>
+          <button class="btn bs" type="button" :disabled="ocupado || proposta.situacao === 'rascunho'" @click="abrirVersao(proposta.versao)">v{{ proposta.versao }} atual</button>
+          <button v-if="proposta.situacao === 'enviado' && sessao.pode('salvar_orcamento')" class="btn bg bs" type="button" :disabled="ocupado" @click="criarNovaVersao">+ Nova versão</button>
         </div>
       </div>
 
       <ol class="passos" aria-label="Passos do orçamento">
-        <li class="tag" :class="{ ac: !moveis.length }" :aria-current="moveis.length ? null : 'step'">1 · Cômodos, fotos e medidas</li>
-        <li class="tag" :class="{ ac: moveis.length }" :aria-current="moveis.length ? 'step' : null">2 · Móveis no montador</li>
-        <li class="tag">3 · Proposta</li>
+        <li class="tag" :class="{ ac: passo === 1 }" :aria-current="passo === 1 ? 'step' : null">1 · Cômodos, fotos e medidas</li>
+        <li class="tag" :class="{ ac: passo === 2 }" :aria-current="passo === 2 ? 'step' : null">2 · Móveis no montador</li>
+        <li class="tag" :class="{ ac: passo === 3 }" :aria-current="passo === 3 ? 'step' : null">3 · Proposta</li>
       </ol>
 
       <div class="duas-colunas">
@@ -244,8 +392,22 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
           <button v-if="editavel" class="btn bg tracejado" type="button" @click="novoComodo">+ Adicionar cômodo</button>
         </div>
 
+        <div class="pilha-lateral">
+        <PropostaResumo
+          v-if="proposta && moveis.length"
+          :proposta="proposta"
+          :formas="formas"
+          :editavel="editavel"
+          :pode-aprovar="podeAprovar"
+          :ocupado="ocupado"
+          @salvar="salvarProposta"
+          @pedir-aprovacao="pedirAoGerente"
+          @aprovar="aprovar"
+          @pdf="baixarPdf"
+          @whatsapp="enviarWhatsApp"
+        />
         <aside class="card resumo-orc">
-          <h2>Resumo</h2>
+          <h2>{{ moveis.length ? 'Cômodos' : 'Resumo' }}</h2>
           <dl class="linhas-resumo">
             <div><dt>Cliente</dt><dd>{{ orcamento.cliente.nome }}</dd></div>
             <div><dt>Endereço</dt><dd>{{ orcamento.endereco.apelido || orcamento.endereco.bairro }}</dd></div>
@@ -258,21 +420,24 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
             <div><dt>Materiais escolhidos</dt><dd>{{ contagem.materiais }} de {{ comodos.length * PARTES.length }}</dd></div>
             <div><dt>Móveis</dt><dd>{{ moveis.length }}</dd></div>
           </dl>
-          <dl v-if="moveis.length" class="linhas-resumo">
-            <div><dt>Total dos móveis</dt><dd class="num">{{ moeda(totais.preco) }}</dd></div>
-            <template v-if="veCustos">
-              <div><dt>Custo</dt><dd class="num">{{ moeda(totais.custo) }}</dd></div>
-              <div><dt>Margem</dt><dd class="num">{{ totais.margem.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }}%</dd></div>
-            </template>
-          </dl>
-          <span v-if="totais.abaixo" class="tag wn quebra">Tem móvel com margem abaixo da mínima: a proposta vai precisar do gerente.</span>
           <span v-if="aviso" class="tag wn quebra">{{ aviso }}</span>
-          <p class="nota">Cada cômodo recebe os móveis feitos no montador, com preço e lista de materiais congelados. A proposta (desconto, indicação e pagamento) vem depois.</p>
+          <p v-if="!moveis.length" class="nota">Cada cômodo recebe os móveis feitos no montador, com preço e lista de materiais congelados. Com o primeiro móvel, a proposta aparece aqui.</p>
           <button v-if="editavel" class="btn bp" type="button" :disabled="salvando" @click="salvar">
             {{ salvando ? 'Salvando…' : mudados.length ? 'Salvar rascunho' : 'Rascunho salvo' }}
           </button>
         </aside>
+        </div>
       </div>
+      <VersaoEnviadaModal v-if="versaoAberta" :codigo="orcamento.codigo" :versao="versaoAberta" @fechar="versaoAberta = null" />
+      <PropostaImpressa
+        v-if="imprimindo && proposta"
+        :orcamento="orcamento"
+        :proposta="proposta"
+        :comodos="comodos"
+        :moveis="moveis"
+        :formas="formas"
+        @fim="imprimindo = false"
+      />
     </template>
   </section>
 </template>

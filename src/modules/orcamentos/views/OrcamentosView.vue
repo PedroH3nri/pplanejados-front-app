@@ -7,7 +7,7 @@ import Paginacao from '@/components/global/tabelas/Paginacao.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { vendedoresAtivos } from '@/modules/usuarios/services/usuarios'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
-import { diaRelativo } from '@/services/formatos'
+import { diaRelativo, moeda } from '@/services/formatos'
 import { useAvisosStore } from '@/stores/avisos'
 import { listarOrcamentos } from '../services/orcamentos'
 import { SITUACAO, SITUACOES } from '../services/rotulos'
@@ -89,7 +89,7 @@ onMounted(() => {
     <div class="card rolagem-x">
       <table class="tbl tbl-clicavel" :aria-busy="estado === 'carregando'">
         <thead>
-          <tr><th>Número</th><th>Cliente</th><th>Cômodos</th><th>Situação</th><th>Atualizado</th></tr>
+          <tr><th>Número</th><th>Cliente</th><th>Cômodos</th><th>Versão</th><th class="num">Valor</th><th>Situação</th><th>Atualizado</th></tr>
         </thead>
         <tbody>
           <tr v-for="o in resultado.itens" :key="o.id" tabindex="0" @click="abrir(o.id)" @keydown.enter="abrir(o.id)">
@@ -99,11 +99,18 @@ onMounted(() => {
               <span class="sub-linha bloco">{{ o.endereco.apelido || o.endereco.bairro }} · {{ o.vendedor.nome }}</span>
             </td>
             <td class="sub-linha">{{ comodos(o.comodos) }}</td>
-            <td><span :class="SITUACAO[o.situacao].classe">{{ SITUACAO[o.situacao].rotulo }}</span></td>
+            <td class="num">v{{ o.versao }}</td>
+            <td class="num">{{ o.total ? moeda(o.total) : '–' }}</td>
+            <td>
+              <span class="chips">
+                <span :class="SITUACAO[o.situacao].classe">{{ SITUACAO[o.situacao].rotulo }}</span>
+                <span v-if="o.aprovacao_pedida" class="tag wn">Aprovação pedida</span>
+              </span>
+            </td>
             <td class="sub-linha">{{ diaRelativo(o.atualizado_em) }}</td>
           </tr>
           <tr v-if="estado === 'pronto' && !resultado.itens.length">
-            <td colspan="5" class="sub-linha">
+            <td colspan="7" class="sub-linha">
               {{ filtros.busca || filtros.situacao || filtros.vendedor_id ? 'Nenhum orçamento com esses filtros.' : 'Nenhum orçamento ainda. Abra o primeiro pela página do cliente, no endereço da obra.' }}
             </td>
           </tr>
