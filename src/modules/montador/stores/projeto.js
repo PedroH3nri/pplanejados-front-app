@@ -12,9 +12,9 @@ import { corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
-import * as orc from '../services/orcamento.js'
 import { guardarFotoDaObra, salvarMovel } from '@/modules/orcamentos/services/orcamentos'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
+import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
 
 const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
 
@@ -452,20 +452,24 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.bibliotecaAberta = aberta
     },
     /** Usa um móvel salvo: os elementos entram ao lado do que existe; o salvo não muda. */
-    usarMovel(id) {
-      const salvo = orc.abrirMovel(id)
-      if (!salvo) return this.avisar('Móvel salvo não encontrado')
+    async usarMovel(id, nome = 'Móvel') {
+      let salvo
+      try {
+        salvo = await usarMovelSalvo(id)
+      } catch (e) {
+        return this.avisar(e.status === 404 ? 'Móvel salvo não encontrado' : e.message)
+      }
       const tinha = this.projeto.elementos.length
       const r = ed.juntarMovel(this.projeto, salvo)
       this.mudar((p) => Object.assign(p, r.projeto))
       this.selecao = []
       this.bibliotecaAberta = false
-      this.avisar(`${orc.listarMoveis().find((m) => m.id === id)?.nome || 'Móvel'} entrou${tinha ? ' ao lado' : ''}. O original não muda.`)
+      this.avisar(`${nome} entrou${tinha ? ' ao lado' : ''}. O original não muda.`)
     },
     /** Guarda o móvel atual na biblioteca. */
-    salvarNaBiblioteca(nome) {
+    async salvarNaBiblioteca(nome, ambiente = 'Outros') {
       try {
-        orc.salvarMovel({ nome, projeto: this.projeto, orcamento: this.vinculo?.orcamento || null })
+        await salvarMovelSalvo({ nome, ambiente, projeto: toRaw(this.projeto), orcamento: this.destino?.codigo || this.vinculo?.orcamento || null })
         this.avisar(`${nome} guardado nos móveis salvos`)
         return true
       } catch (e) {

@@ -1052,3 +1052,19 @@ fieldset.sem-borda { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pr-passos li { display: flex; flex-direction: column; gap: 5px; }
 .pr-passos span { height: 6px; border-radius: 3px; background: var(--superficie); }
 .pr-passos li.feito span { background: var(--botao); }
+
+/* Móveis salvos (biblioteca do montador): cards da mesma linha com a mesma altura. */
+.ms-filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.ms-busca { flex: 0 1 280px; }
+.ms-busca .in { width: 100%; }
+.ms-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; align-items: stretch; }
+.ms-card { overflow: hidden; display: flex; flex-direction: column; height: 100%; padding: 0; }
+.ms-foto { background: var(--superficie); display: flex; justify-content: center; align-items: center; height: 140px; }
+.ms-foto img { width: 100%; height: 100%; object-fit: contain; }
+.ms-corpo { padding: 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; font-size: 14px; }
+.ms-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.ms-pe { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: auto; padding-top: 6px; }
+.ms-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.ms-acoes .btn { flex: 1 1 auto; }
+.ms-filtros .seg { max-width: 100%; overflow-x: auto; }
+@media (max-width: 860px) { .ms-busca { flex-basis: 100%; } }

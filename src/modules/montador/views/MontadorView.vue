@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
+import { abrirMovelSalvo } from '../services/moveisSalvos.js'
 import { criarCena } from '../nucleo/cena.js'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from '../nucleo/camera.js'
 import { arrastarComIma, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
@@ -251,7 +252,28 @@ const router = useRouter()
 
 // Aberto pelo cômodo do orçamento (?orcamento=&comodo=, e &versao= para editar um móvel salvo):
 // o móvel salvo vai para aquele cômodo. Sem isso, o montador abre solto e não salva no orçamento.
+/** Abre o destino (cômodo do orçamento) e, com ?movel=, já traz um móvel salvo. */
 async function carregarDestino() {
+  await abrirDestino()
+  const movel = route.query.movel
+  if (!movel) return
+  if (store.destino) await store.usarMovel(String(movel), 'Móvel salvo')
+  else await abrirSalvo(String(movel))
+  redesenhar()
+  cam.value = enquadrar(cam.value, pecasVista())
+  render()
+}
+
+/** Abre o móvel salvo como projeto (sem contar como uso em orçamento). */
+async function abrirSalvo(id) {
+  try {
+    store.abrir(await abrirMovelSalvo(id))
+  } catch (e) {
+    store.avisar(e.status === 404 ? 'Móvel salvo não encontrado.' : e.message)
+  }
+}
+
+async function abrirDestino() {
   const { orcamento, comodo, versao } = route.query
   if (!orcamento || !comodo) return store.definirDestino(null)
   try {
