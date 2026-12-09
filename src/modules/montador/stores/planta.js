@@ -1,8 +1,8 @@
 // Editor da planta do cômodo (planta baixa, paredes e prévia da proposta): rascunho, seleção e desfazer.
 // A planta só vai para o projeto e para o cômodo do orçamento quando o editor salva.
 import { defineStore } from 'pinia'
-import { anguloEditavel, mudarAngulo, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
-import { formaL, formaRetangular, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
+import { anguloEditavel, anguloInterno, mudarAngulo, paredes, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
+import { anguloPeloPonto, paredeMaisPerta, formaL, formaRetangular, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
 
 const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes' }
 const copia = (o) => JSON.parse(JSON.stringify(o))
@@ -29,9 +29,11 @@ export const usePlantaStore = defineStore('planta', {
       this.$patch({ etapa, colocando: null, desenhando: false, rascunho: [], sel: etapa === 'baixa' ? { tipo: 'parede', i: this.parede } : null })
     },
     /** Muda a planta guardando o passo para desfazer. */
-    mudar(fn) {
-      this.passado = [...this.passado.slice(-49), copia(this.planta)]
-      this.futuro = []
+    mudar(fn, historico = true) {
+      if (historico) {
+        this.passado = [...this.passado.slice(-49), copia(this.planta)]
+        this.futuro = []
+      }
       const nova = copia(this.planta)
       fn(nova)
       this.planta = nova
@@ -103,11 +105,44 @@ export const usePlantaStore = defineStore('planta', {
       this.mudar((p) => { p.cantos = cantos })
     },
     /** Muda o ângulo de um canto (as paredes seguintes giram; a última fecha o cômodo). */
-    angulo(i, graus) {
-      if (!anguloEditavel(this.planta.cantos.length, i) || !(graus > 10 && graus < 350)) return
+    angulo(i, graus, historico = true) {
+      if (!anguloEditavel(this.planta.cantos.length, i) || !(graus > 10 && graus < 350)) return false
       const cantos = mudarAngulo(this.planta.cantos, i, graus)
-      if (problema({ ...this.planta, cantos, aberturas: [], pilares: [], pontos: [], detalhes: [] })) return
-      this.mudar((p) => { p.cantos = cantos })
+      if (problema({ ...this.planta, cantos, aberturas: [], pilares: [], pontos: [], detalhes: [] })) return false
+      this.mudar((p) => { p.cantos = cantos }, historico)
+      return true
+    },
+    /** Começo de um arraste: guarda um passo só para desfazer o arraste inteiro. */
+    comecarArraste() {
+      this.passado = [...this.passado.slice(-49), copia(this.planta)]
+      this.futuro = []
+    },
+    /** Arrastando a alça do canto i até o ponto p (mm): gira a parede seguinte, com ímã em 45°. */
+    arrastarAngulo(i, p, ima = true) {
+      const graus = anguloPeloPonto(this.planta.cantos, i, p, ima)
+      if (graus === null || Math.abs(graus - anguloInterno(this.planta.cantos, i)) < 0.05) return
+      this.angulo(i, graus, false)
+    },
+    /** Arrastando porta, janela, vão ou pilar: vai para a parede mais perto do ponto p (mm). */
+    arrastarItem(tipo, id, p) {
+      const lista = LISTAS[tipo], item = this.planta[lista].find((o) => o.id === id)
+      const alvo = item && paredeMaisPerta(this.planta.cantos, p, item.largura || 0)
+      if (!alvo || (alvo.parede === item.parede && alvo.x === item.x)) return
+      this.mudar((pl) => { pl[lista] = pl[lista].map((o) => (o.id === id ? { ...o, ...alvo } : o)) }, false)
+      if (this.sel?.tipo === 'parede') this.sel = { tipo: 'parede', i: alvo.parede }
+    },
+    /** Solta um item novo da paleta no ponto p (mm); fora do alcance das paredes, não faz nada. */
+    soltarNovo(tipo, p) {
+      const largura = tipo === 'pilar' ? 300 : { janela: 1200, vao: 900, correr: 1600, porta: 800 }[tipo]
+      const alvo = paredeMaisPerta(this.planta.cantos, p, largura)
+      if (!alvo) return false
+      this.adicionarNaParede(tipo, alvo.parede)
+      this.mudar((pl) => {
+        const lista = pl[tipo === 'pilar' ? 'pilares' : 'aberturas'], novo = lista[lista.length - 1]
+        const c = paredes(pl.cantos)[alvo.parede].comprimento
+        novo.x = Math.max(0, Math.min(alvo.x, Math.floor(c - novo.largura)))
+      }, false)
+      return true
     },
     /** Pé-direito padrão, espessura das paredes ou altura de um canto. */
     geral(campo, valor) {
