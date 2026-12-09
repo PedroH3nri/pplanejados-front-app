@@ -437,7 +437,7 @@ async function abrirDestino() {
     const c = orc.comodos.find((x) => x.id === comodo)
     if (!c) throw new Error('Cômodo não encontrado neste orçamento.')
     store.abrir(salvo ? salvo.projeto : { ...projetoVazio(), nome: c.nome })
-    store.definirDestino({ orcamentoId: orc.id, codigo: orc.codigo, comodoId: c.id, comodoNome: c.nome, planta: c.planta || null, item: salvo?.item ?? null, nome: salvo?.nome ?? null, quantidade: salvo?.quantidade ?? 1 })
+    store.definirDestino({ orcamentoId: orc.id, codigo: orc.codigo, comodoId: c.id, comodoNome: c.nome, pedido: c.pedido || '', planta: c.planta || null, item: salvo?.item ?? null, nome: salvo?.nome ?? null, quantidade: salvo?.quantidade ?? 1 })
     redesenhar()
     cam.value = enquadrar(cam.value, pecasVista())
     render()

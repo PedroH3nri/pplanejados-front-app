@@ -167,3 +167,21 @@ export function estante(est, largura, alturaLivre, { vidro = false } = {}) {
   if (vidro) return [caixa(est, { x: 0, y: 0, L: largura, A, P: 400, N: 4, R: 100, n: largura >= 700 ? 2 : 1, cfgPortas: portas(largura >= 700 ? 2 : 1, A, null, { folha: 'vidro' }), led: 'prateleiras', ledCor: 'quente', ledAcion: 'sensor' })]
   return [nicho({ x: 0, y: 0, L: largura, A, P: 350, N: 5, D: largura > 700 ? 1 : 0, R: 100 })]
 }
+
+/**
+ * Móvel pelo gerador de regras dentro do volume que a IA pediu (quando a IA não conseguiu montá-lo):
+ * alto e fundo vira guarda-roupa, alto e raso vira estante, suspenso vira aéreo de portas e baixo
+ * vira balcão de gaveteiro e portas.
+ */
+export function movelPorRegras(est, { largura_mm: L, altura_mm: A, profundidade_mm: P, altura_do_chao_mm: chao = 0 }) {
+  const ws = modulos(L, 900)
+  const em = (fazer) => ws.map((w, i) => fazer(w, ws.slice(0, i).reduce((s, v) => s + v, 0), i))
+  if (chao > 0) {
+    const cima = A <= 450 ? 'cima' : null
+    return em((w, x) => caixa(est, { x, y: 0, L: w, A, P, N: cima ? 0 : 1, n: cima || w < 600 ? 1 : 2, cfgPortas: portas(cima || w < 600 ? 1 : 2, A, cima) }))
+  }
+  if (A >= 1800 && P >= 500) return guardaRoupa({ ...est, base: 'rodape' }, L, A + 30, { prof: P })
+  if (A >= 1500) return em((w, x) => nicho({ x, y: 0, L: w, A, P, N: Math.max(1, Math.floor(A / 380) - 1), R: 100 }))
+  const R = A > 300 ? 100 : 0
+  return em((w, x, i) => (i % 2 === 0 ? gaveteiro(est, { x, y: 0, L: w, A, P, R, G: Math.min(4, Math.max(1, Math.floor((A - R) / 180))) }) : caixa(est, { x, y: 0, L: w, A, P, R, N: 1, n: w < 600 ? 1 : 2, cfgPortas: portas(w < 600 ? 1 : 2, A - R) })))
+}

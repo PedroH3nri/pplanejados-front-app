@@ -7,10 +7,11 @@ vi.mock('../services/ambientes.js', async (original) => ({
   salvarAmbiente: vi.fn(),
   atualizarAmbiente: vi.fn(),
   abrirAmbiente: vi.fn(),
-  gerarComIa: vi.fn(),
+  arranjoIa: vi.fn(),
+  montarMovelIa: vi.fn(),
   situacaoIa: vi.fn(),
 }))
-import { abrirAmbiente, atualizarAmbiente, gerarComIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
+import { abrirAmbiente, arranjoIa, atualizarAmbiente, montarMovelIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
 import { useAmbientesStore } from './ambientes.js'
 import { useProjetoStore } from './projeto.js'
 
@@ -87,67 +88,102 @@ describe('ambientes do montador', () => {
   })
 
   describe('gerar com IA', () => {
-    const peca = (p) => ({ opcoes: {}, porque: 'Cabe bem.', ...p })
-    const BOM = { resumo: 'Cama na parede da janela.', pecas: [peca({ peca: 'guarda_roupa', parede: 'A', inicio_mm: 0, largura_mm: 2400 }), peca({ peca: 'cama_casal', parede: 'D', inicio_mm: 300, largura_mm: 1800 })] }
-    const RUIM = { resumo: 'r', pecas: [BOM.pecas[0], peca({ peca: 'cama_casal', parede: 'A', inicio_mm: 1000, largura_mm: 1800 })] }
-    const resposta = (plano, extra = {}) => ({ plano, descartadas: [], modelo: 'claude-sonnet-5-5', restantes_hoje: 28, ...extra })
+    const RESP = { precisa: ['guarda-roupa', 'cama <b>casal</b>'], precisa_outros: '', prioridade: 'guardar', preferencias: 'portas de correr' }
+    const movel = (m) => ({ altura_do_chao_mm: 0, profundidade_mm: 600, altura_mm: 2400, intencao: 'guardar', porque: 'Cabe bem.', ...m })
+    const ARRANJO = { resumo: 'Roupeiro na parede sem janela.', moveis: [movel({ nome: 'Roupeiro', parede: 'A', inicio_mm: 0, largura_mm: 1200 }), movel({ nome: 'Estante', parede: 'D', inicio_mm: 300, largura_mm: 600 })] }
+    const caixa = (x, L) => ({ id: 'x', tipo: 'caixa', x, y: 0, z: 0, L, A: 2400, P: 580, e: 18, D: 0, N: 1, n: 1, R: 0, fundo: true, cor: 'frente' })
+    const arranjo = (extra = {}) => ({ geracao_id: 'g1', arranjo: ARRANJO, descartados: [], modelo: 'claude-sonnet-5-5', restantes_hoje: 28, ...extra })
+    const composicao = (elementos, problemas = []) => ({ elementos, problemas, observacao: '', composicao: { elementos: [], observacao: '' } })
 
-    it('manda a planta resumida sem dados do cliente e monta o plano com o selo da IA', async () => {
+    it('manda planta, estilo e respostas sem dados do cliente e monta cada móvel com o selo da IA', async () => {
       const { p, a } = preparar()
-      gerarComIa.mockResolvedValue(resposta(BOM))
-      await a.gerarIa('cantinho do <b>café</b>')
-      const enviado = gerarComIa.mock.calls[0][0]
-      expect(Object.keys(enviado).sort()).toEqual(['ajuste', 'avisos', 'estilo', 'pedido', 'plano_anterior', 'planta', 'tipo'])
+      arranjoIa.mockResolvedValue(arranjo())
+      montarMovelIa.mockImplementation(async (_, i) => composicao(i === 0 ? [caixa(0, 600), caixa(600, 600)] : [caixa(0, 600)]))
+      await a.gerarIa(RESP)
+      const enviado = arranjoIa.mock.calls[0][0]
+      expect(Object.keys(enviado).sort()).toEqual(['ajuste', 'anterior', 'estilo', 'planta', 'respostas', 'tipo'])
       expect(enviado.planta.paredes.map((w) => w.letra)).toEqual(['A', 'B', 'C', 'D'])
-      expect(enviado.pedido).toBe('cantinho do  b café /b')
+      expect(enviado.respostas.precisa[1]).not.toContain('<')
       expect(enviado.estilo).not.toHaveProperty('ativo')
+      expect(montarMovelIa.mock.calls.map((c) => c[1])).toEqual([0, 1])
+      expect(montarMovelIa.mock.calls[0][0]).toBe('g1')
       expect(a.gerado.origem).toBe('ia')
-      expect(a.gerado.resumoIa).toBe('Cama na parede da janela.')
-      expect(p.moveis.map((m) => m.nome)).toEqual(['Guarda-roupa', 'Cama e criados'])
+      expect(a.gerado.resumoIa).toBe('Roupeiro na parede sem janela.')
+      expect(p.moveis.map((m) => m.nome)).toEqual(['Roupeiro', 'Estante'])
+      expect(p.projeto.elementos).toHaveLength(3)
+      expect(p.ambiente.respostasIa.prioridade).toBe('guardar')
+      expect(a.ia.moveis.map((m) => m.estado)).toEqual(['pronto', 'pronto'])
       expect(a.ia.restantes).toBe(28)
       expect(a.ia.etapa).toBe('')
     })
 
-    it('devolve os avisos da conferência para a IA corrigir e fica com o plano sem aviso', async () => {
-      const { a } = preparar()
-      gerarComIa.mockResolvedValueOnce(resposta(RUIM)).mockResolvedValueOnce(resposta(BOM, { restantes_hoje: 27 }))
-      await a.gerarIa('')
-      expect(gerarComIa).toHaveBeenCalledTimes(2)
-      const segunda = gerarComIa.mock.calls[1][0]
-      expect(segunda.plano_anterior).toEqual(RUIM)
-      expect(segunda.avisos.length).toBeGreaterThan(0)
-      expect(a.gerado.avisos).toEqual([])
-      expect(a.ia.restantes).toBe(27)
+    it('manda a origem do cômodo do orçamento quando o projeto é de um orçamento', async () => {
+      const { p, a } = preparar()
+      p.destino = { orcamentoId: 'o1', comodoId: 'c1', codigo: 'ORC-1', comodoNome: 'Quarto', pedido: 'cama box' }
+      arranjoIa.mockResolvedValue(arranjo())
+      montarMovelIa.mockResolvedValue(composicao([caixa(0, 600)]))
+      await a.gerarIa(RESP)
+      expect(arranjoIa.mock.calls[0][0].origem).toEqual({ orcamento_id: 'o1', comodo_id: 'c1' })
     })
 
-    it('tenta corrigir no máximo 2 vezes e fica com o melhor', async () => {
+    it('arranjo com móvel descartado pede uma correção ao back', async () => {
       const { a } = preparar()
-      gerarComIa.mockResolvedValue(resposta(RUIM))
-      await a.gerarIa('')
-      expect(gerarComIa).toHaveBeenCalledTimes(3)
+      arranjoIa.mockResolvedValueOnce(arranjo({ descartados: ['Cama: passa da parede.'] })).mockResolvedValueOnce(arranjo({ restantes_hoje: 28 }))
+      montarMovelIa.mockResolvedValue(composicao([caixa(0, 600)]))
+      await a.gerarIa(RESP)
+      expect(arranjoIa).toHaveBeenCalledTimes(2)
+      const segunda = arranjoIa.mock.calls[1][0]
+      expect(segunda.corrige).toBe('g1')
+      expect(segunda.avisos).toEqual(['Cama: passa da parede.'])
+      expect(segunda.anterior).toEqual(ARRANJO)
+    })
+
+    it('móvel com problema volta para a IA no máximo 2 vezes e fica com o que foi aceito', async () => {
+      const { a } = preparar()
+      arranjoIa.mockResolvedValue(arranjo())
+      montarMovelIa.mockImplementation(async (_, i) => (i === 0 ? composicao([caixa(0, 600)], ['Elemento 2 (caixa): passa da largura do móvel.']) : composicao([caixa(0, 600)])))
+      await a.gerarIa(RESP)
+      expect(montarMovelIa.mock.calls.filter((c) => c[1] === 0)).toHaveLength(3)
+      const correcao = montarMovelIa.mock.calls.filter((c) => c[1] === 0)[1][2]
+      expect(correcao.avisos[0]).toContain('passa da largura')
       expect(a.gerado.origem).toBe('ia')
-      expect(a.gerado.avisos.length).toBeGreaterThan(0)
+      expect(a.gerado.avisos.some((t) => t.startsWith('Roupeiro:'))).toBe(true)
     })
 
-    it('pedir ajuste leva o plano anterior e o texto do ajuste', async () => {
+    it('móvel que falha vai pelo gerador de regras no mesmo lugar, com aviso', async () => {
+      const { p, a } = preparar()
+      arranjoIa.mockResolvedValue(arranjo())
+      montarMovelIa.mockImplementation(async (_, i) => {
+        if (i === 1) throw Object.assign(new Error('falhou'), { status: 503 })
+        return composicao([caixa(0, 600)])
+      })
+      await a.gerarIa(RESP)
+      expect(p.moveis.map((m) => m.nome)).toEqual(['Roupeiro', 'Estante'])
+      expect(a.ia.moveis[1].estado).toBe('falhou')
+      expect(a.gerado.origem).toBe('ia')
+      expect(a.gerado.avisos.some((t) => t.startsWith('Estante:') && t.includes('regras'))).toBe(true)
+    })
+
+    it('pedir ajuste leva o arranjo anterior e o texto do ajuste', async () => {
       const { a } = preparar()
-      gerarComIa.mockResolvedValue(resposta(BOM))
-      await a.gerarIa('mais gavetas')
-      await a.gerarIa('mais gavetas', 'troca as portas para giro')
-      const ajuste = gerarComIa.mock.calls[1][0]
+      arranjoIa.mockResolvedValue(arranjo())
+      montarMovelIa.mockResolvedValue(composicao([caixa(0, 600)]))
+      await a.gerarIa(RESP)
+      await a.gerarIa(RESP, 'troca as portas para giro')
+      const ajuste = arranjoIa.mock.calls[1][0]
       expect(ajuste.ajuste).toBe('troca as portas para giro')
-      expect(ajuste.plano_anterior).toEqual(BOM)
+      expect(ajuste.anterior).toEqual(ARRANJO)
     })
 
     it('falha da IA ou limite do dia caem no gerador por regras', async () => {
       const { p, a } = preparar()
-      gerarComIa.mockRejectedValue(Object.assign(new Error('O servidor não respondeu.'), { status: 503 }))
-      await a.gerarIa('')
+      arranjoIa.mockRejectedValue(Object.assign(new Error('O servidor não respondeu.'), { status: 503 }))
+      await a.gerarIa(RESP)
       expect(a.gerado.origem).toBe('regras')
       expect(a.gerado.falhaIa).toContain('não conseguiu')
       expect(p.moveis.length).toBeGreaterThan(0)
-      gerarComIa.mockRejectedValue(Object.assign(new Error('Limite de 30 gerações com IA por dia atingido.'), { status: 429 }))
-      await a.gerarIa('')
+      arranjoIa.mockRejectedValue(Object.assign(new Error('Limite de 30 gerações com IA por dia atingido.'), { status: 429 }))
+      await a.gerarIa(RESP)
       expect(a.gerado.falhaIa).toContain('Limite')
       expect(a.ia.restantes).toBe(0)
     }, 20000)
@@ -156,13 +192,14 @@ describe('ambientes do montador', () => {
       const { p, a } = preparar()
       let responder
       const antes = p.moveis.length
-      gerarComIa.mockReturnValue(new Promise((r) => { responder = r }))
-      const geracao = a.gerarIa('')
+      arranjoIa.mockReturnValue(new Promise((r) => { responder = r }))
+      const geracao = a.gerarIa(RESP)
       expect(a.ia.etapa).toBe('Pensando o arranjo')
       a.cancelarIa()
-      responder(resposta(BOM))
+      responder(arranjo())
       await geracao
       expect(a.gerado).toBeNull()
+      expect(montarMovelIa).not.toHaveBeenCalled()
       expect(p.moveis).toHaveLength(antes)
     })
 
