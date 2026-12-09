@@ -38,6 +38,11 @@ defineProps({ nome: { type: String, required: true } })
     <template v-else-if="nome === 'equipe' || nome === 'equipes'">
       <circle cx="7" cy="6.5" r="2.5" /><circle cx="13.5" cy="7.5" r="2" /><path d="M2.5 16c.6-2.7 2.3-4 4.5-4s3.9 1.3 4.5 4" /><path d="M12 12.3c.5-.2 1-.3 1.5-.3 1.8 0 3.2 1.1 3.7 3.5" />
     </template>
+    <template v-else-if="nome === 'pagamentos'"><rect x="2.5" y="5" width="15" height="10.5" rx="1.5" /><path d="M2.5 8.5h15M5.5 12.5h3" /></template>
+    <template v-else-if="nome === 'produtos'"><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 12.5l4-3.5 3.5 3 2.5-2 4 3.5" /></template>
+    <template v-else-if="nome === 'sugestoes'"><path d="M10 2.5a5 5 0 0 0-3 9v2h6v-2a5 5 0 0 0-3-9zM7.5 16.5h5" /></template>
+    <template v-else-if="nome === 'mais'"><circle cx="4.5" cy="10" r="1.3" /><circle cx="10" cy="10" r="1.3" /><circle cx="15.5" cy="10" r="1.3" /></template>
     <template v-else-if="nome === 'sair'"><path d="M8 3.5H4.5v13H8" /><path d="M12 6.5L15.5 10 12 13.5M15.5 10H8" /></template>
+    <template v-else-if="nome.startsWith('rel-')"><path d="M3 17h14" /><path d="M5.5 14V9M10 14V4.5M14.5 14v-7" /></template>
   </svg>
 </template>

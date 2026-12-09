@@ -27,7 +27,7 @@ const telas = computed(() => {
 })
 
 const itens = computed(() => [
-  ...clientes.value.map((c) => ({ tipo: 'cliente', chave: `c-${c.id}`, titulo: c.nome, sub: [c.telefone, c.cidade].filter(Boolean).join(' · '), destino: { name: 'clientes', query: { busca: c.nome } } })),
+  ...clientes.value.map((c) => ({ tipo: 'cliente', chave: `c-${c.id}`, titulo: c.nome, sub: [c.telefone, c.cidade].filter(Boolean).join(' · '), destino: { name: 'cliente', params: { id: c.id } } })),
   ...telas.value.map((t) => ({ tipo: 'tela', chave: `t-${t.chave}`, titulo: t.rotulo, sub: 'Tela', icone: t.icone ?? t.chave, destino: t.rota })),
 ])
 
@@ -52,6 +52,13 @@ watch(termo, (texto) => {
   escolhido.value = 0
   clearTimeout(espera)
   espera = setTimeout(() => buscarClientes(texto.trim()), 200)
+})
+
+// A lista rola junto com as setas para o item escolhido nunca ficar fora da vista.
+watch(escolhido, async (i) => {
+  await nextTick()
+  const item = itens.value[i]
+  if (item) document.getElementById(`cmdk-${item.chave}`)?.scrollIntoView?.({ block: 'nearest' })
 })
 
 function abrir(item) {

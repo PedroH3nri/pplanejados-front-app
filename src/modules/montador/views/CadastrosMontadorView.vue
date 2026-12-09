@@ -5,6 +5,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import { reais } from '@/modules/orcamentos/services/proposta'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import CadastroModal from '../components/CadastroModal.vue'
@@ -166,7 +167,9 @@ onMounted(carregar)
               <td v-for="perfil in ['gerente', 'marceneiro', 'vendas']" :key="perfil"><span :class="p[perfil] ? 'tag ok' : 'tag'">{{ p[perfil] ? 'Sim' : 'Não' }}</span></td>
             </tr>
           </template>
-          <tr v-if="estado === 'pronto' && !linhas.length"><td colspan="8" class="sub-linha">Nada cadastrado ainda.</td></tr>
+          <LinhaVazia v-if="estado === 'pronto' && !linhas.length" :colunas="8" icone="cadastros" :titulo="`Ainda não há ${atual.rotulo.toLowerCase()}`" texto="O que for cadastrado aqui aparece no montador para desenhar e calcular.">
+            <template v-if="ehCatalogo && podeEditar" #acoes><button class="btn bp" type="button" @click="editando = { item: null }">{{ atual.novo }}</button></template>
+          </LinhaVazia>
         </tbody>
       </table>
       <Paginacao v-if="linhas.length > 10" v-model:pagina="pagina" :total="linhas.length" />

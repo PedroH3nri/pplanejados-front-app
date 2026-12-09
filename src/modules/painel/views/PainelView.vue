@@ -4,6 +4,7 @@
 // Cada bloco só aparece para quem tem a ação dele (o back já manda só o que pode).
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { moeda } from '@/services/formatos'
 import {
@@ -181,7 +182,7 @@ onMounted(carregar)
                     <span v-else :class="v.margem < c.margem.minima ? 'tag wn' : 'tag ok'">{{ Math.round(v.margem) }}%</span>
                   </td>
                 </tr>
-                <tr v-if="!c.vendedores.length"><td :colspan="c.margem ? 5 : 4" class="sub-linha">Nenhuma venda ou negociação ainda.</td></tr>
+                <LinhaVazia v-if="!c.vendedores.length" :colunas="c.margem ? 5 : 4" compacto icone="vendas" titulo="Ainda não há vendas nem negociações" />
               </tbody>
             </table>
           </div>

@@ -1,6 +1,6 @@
 <script setup>
 // Trilho de 72 px só com ícones (o nome aparece numa dica); grupo abre painel de 248 px com seções.
-// No celular vira barra no rodapé. Protótipo aprovado em 08/12.
+// Logo na altura da barra do topo e ícones no meio do trilho; no celular quem navega é a BarraCelular.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MENU, itensDoPainel, menuDasAcoes } from '@/router/menu'
@@ -63,34 +63,36 @@ onBeforeUnmount(() => {
 
 <template>
   <nav class="rail" aria-label="Navegação">
-    <MarcaRP class="rail-logo" :tamanho="32" />
-    <template v-for="item in menu" :key="item.chave">
-      <button
-        v-if="item.filhos"
-        :id="`${item.chave}-btn`"
-        class="rl gr"
-        :class="{ on: ativo(item), ab: grupoAberto === item.chave }"
-        type="button"
-        :aria-expanded="grupoAberto === item.chave"
-        :aria-controls="`${item.chave}-fly`"
-        :aria-label="item.rotulo"
-        @click="alternarGrupo(item)"
-      >
-        <IconeMenu :nome="item.icone ?? item.chave" />
-        <span class="rl-t" aria-hidden="true">{{ item.rotulo }}</span>
-      </button>
-      <RouterLink
-        v-else
-        :to="item.rota"
-        class="rl"
-        :class="{ on: ativo(item) }"
-        :aria-current="ativo(item) ? 'page' : undefined"
-        :aria-label="item.rotulo"
-      >
-        <IconeMenu :nome="item.icone ?? item.chave" />
-        <span class="rl-t" aria-hidden="true">{{ item.rotulo }}</span>
-      </RouterLink>
-    </template>
+    <div class="rail-topo"><MarcaRP class="rail-logo" :tamanho="32" /></div>
+    <div class="rail-itens">
+      <template v-for="item in menu" :key="item.chave">
+        <button
+          v-if="item.filhos"
+          :id="`${item.chave}-btn`"
+          class="rl gr"
+          :class="{ on: ativo(item), ab: grupoAberto === item.chave }"
+          type="button"
+          :aria-expanded="grupoAberto === item.chave"
+          :aria-controls="`${item.chave}-fly`"
+          :aria-label="item.rotulo"
+          @click="alternarGrupo(item)"
+        >
+          <IconeMenu :nome="item.icone ?? item.chave" />
+          <span class="rl-t" aria-hidden="true">{{ item.rotulo }}</span>
+        </button>
+        <RouterLink
+          v-else
+          :to="item.rota"
+          class="rl"
+          :class="{ on: ativo(item) }"
+          :aria-current="ativo(item) ? 'page' : undefined"
+          :aria-label="item.rotulo"
+        >
+          <IconeMenu :nome="item.icone ?? item.chave" />
+          <span class="rl-t" aria-hidden="true">{{ item.rotulo }}</span>
+        </RouterLink>
+      </template>
+    </div>
     <div class="rail-pe">
       <button
         id="conta-btn"

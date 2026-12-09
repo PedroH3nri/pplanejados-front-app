@@ -7,7 +7,7 @@ import { RELATORIOS } from '@/modules/relatorios/services/relatorios'
 export const MENU = [
   { chave: 'painel', rotulo: 'Painel', rota: '/painel' },
   { chave: 'clientes', rotulo: 'Clientes', rota: '/clientes', acao: 'ver_clientes' },
-  { chave: 'agenda', rotulo: 'Agenda da equipe', rota: '/agenda', acao: 'ver_agenda' },
+  { chave: 'agenda', rotulo: 'Agenda da equipe', curto: 'Agenda', rota: '/agenda', acao: 'ver_agenda' },
   {
     chave: 'vendas',
     rotulo: 'Vendas',
@@ -68,6 +68,25 @@ export function menuDasAcoes(itens, acoes) {
 
 // Todas as telas do menu, com os filhos dos grupos no lugar do grupo.
 export const telasDasAcoes = (itens, acoes) => menuDasAcoes(itens, acoes).flatMap((item) => item.filhos ?? [item])
+
+// Barra do celular: três telas principais por perfil (completa com as próximas do menu) e o resto em "Mais".
+const PRINCIPAIS = { marceneiro: ['painel', 'producao', 'obras'] }
+const PRINCIPAIS_PADRAO = ['painel', 'clientes', 'agenda']
+
+export function atalhosDoCelular(itens, acoes, perfil) {
+  const telas = telasDasAcoes(itens, acoes)
+  const preferidas = (PRINCIPAIS[perfil] ?? PRINCIPAIS_PADRAO).map((chave) => telas.find((t) => t.chave === chave)).filter(Boolean)
+  return [...preferidas, ...telas.filter((t) => !preferidas.includes(t))].slice(0, 3)
+}
+
+// Menu do "Mais": o mesmo menu agrupado, sem os atalhos; grupo que esvazia some.
+export function menuDoMais(itens, acoes, atalhos) {
+  const fora = new Set(atalhos.map((a) => a.chave))
+  return menuDasAcoes(itens, acoes)
+    .filter((item) => !fora.has(item.chave))
+    .map((item) => (item.filhos ? { ...item, filhos: item.filhos.filter((f) => !fora.has(f.chave)) } : item))
+    .filter((item) => !item.filhos || item.filhos.length)
+}
 
 // Painel de um grupo com os títulos de seção no lugar: [{ secao, primeira }, filho, ...].
 export function itensDoPainel(filhos) {

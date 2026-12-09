@@ -9,7 +9,7 @@ const pagina = defineModel('pagina', { type: Number, default: 0 })
 
 const ultima = computed(() => Math.max(0, Math.ceil(props.total / POR_PAGINA) - 1))
 const faixa = computed(() => {
-  if (!props.total) return 'Nenhum registro'
+  if (!props.total) return '0 registros'
   const inicio = pagina.value * POR_PAGINA + 1
   const fim = Math.min(props.total, inicio + POR_PAGINA - 1)
   return `${inicio}–${fim} de ${props.total.toLocaleString('pt-BR')}`
