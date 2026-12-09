@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import { reais } from '@/modules/orcamentos/services/proposta'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import FotoProduto from '../components/FotoProduto.vue'
@@ -50,6 +51,12 @@ function recarregarDoInicio() {
 function escolherCategoria(id) {
   categoria.value = id
   recarregarDoInicio()
+}
+
+function limparBusca() {
+  categoria.value = ''
+  if (busca.value) busca.value = ''
+  else recarregarDoInicio()
 }
 
 watch(busca, () => {
@@ -117,11 +124,20 @@ onMounted(async () => {
         </span>
       </button>
     </div>
-    <div v-if="estado === 'pronto' && !resultado.itens.length" class="card vazio">
-      <strong>Nenhum produto {{ busca || categoria ? 'encontrado' : 'cadastrado' }}.</strong>
-      <p v-if="podeEditar && !busca">Cadastre as chapas, fitas e ferragens; o saldo entra pelas notas de compra em Estoque.</p>
+    <div class="card">
+      <EstadoVazio
+        v-if="estado === 'pronto' && !resultado.itens.length"
+        icone="catalogo"
+        :titulo="busca || categoria ? 'Nenhum produto encontrado' : 'Ainda não há produtos'"
+        :texto="busca ? `Nada com “${busca}”. Confira o nome ou o código.` : categoria ? 'Nenhum produto nesta categoria ainda.' : 'Cadastre as chapas, fitas e ferragens. O saldo entra pelas notas de compra em Estoque.'"
+      >
+        <template #acoes>
+          <button v-if="busca || categoria" class="btn bg" type="button" @click="limparBusca">Limpar busca</button>
+          <button v-if="podeEditar" class="btn bp" type="button" @click="editando = {}">Novo produto</button>
+        </template>
+      </EstadoVazio>
+      <Paginacao v-model:pagina="pagina" :total="resultado.total" />
     </div>
-    <div class="card"><Paginacao v-model:pagina="pagina" :total="resultado.total" /></div>
 
     <ProdutoModal v-if="aberto" :produto-id="aberto.id" :pode-editar="podeEditar" @fechar="aberto = null" @editar="(p) => { editando = p; aberto = null }" />
     <ProdutoFormModal v-if="editando" :produto="editando.id ? editando : null" :categorias="categorias" @fechar="editando = null" @salvo="salvo" />

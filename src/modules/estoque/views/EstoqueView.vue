@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import FotoProduto from '@/modules/catalogo/components/FotoProduto.vue'
 import { listarCategorias, listarProdutos } from '@/modules/catalogo/services/catalogo'
 import { compraPor, quantidade as qtd } from '@/modules/catalogo/services/unidades'
@@ -86,6 +87,12 @@ function trocarAba(id) {
 function escolherCategoria(id) {
   categoria.value = id
   recarregarDoInicio()
+}
+
+function limparBusca() {
+  categoria.value = ''
+  if (busca.value) busca.value = ''
+  else recarregarDoInicio()
 }
 
 const atualizarResumo = async () => (resumo.value = await resumoEstoque().catch(() => resumo.value))
@@ -171,7 +178,18 @@ onMounted(async () => {
               <td class="direita num sem-quebra">{{ reais(p.valor_estoque) }}</td>
             </tr>
           </template>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="9" class="sub-linha">Nenhum produto {{ busca || categoria ? 'encontrado' : 'cadastrado' }}.</td></tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="9"
+            icone="estoque"
+            :titulo="busca || categoria ? 'Nenhum produto encontrado' : 'Ainda não há produtos no estoque'"
+            :texto="busca || categoria ? 'Nada com essa busca ou categoria. Tente outros termos.' : 'Cadastre os produtos em Produtos. O saldo entra pelas notas de compra.'"
+          >
+            <template #acoes>
+              <button v-if="busca || categoria" class="btn bg" type="button" @click="limparBusca">Limpar busca</button>
+              <button v-else-if="podeEditar" class="btn bp" type="button" @click="modal = 'nota'">Registrar entrada</button>
+            </template>
+          </LinhaVazia>
         </tbody>
       </table>
 
@@ -187,7 +205,7 @@ onMounted(async () => {
             <td class="sub-linha">{{ r.local || '–' }}</td>
             <td><span :class="SITUACOES_RETALHO[r.situacao]?.classe ?? 'tag'">{{ SITUACOES_RETALHO[r.situacao]?.rotulo ?? r.situacao }}</span></td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="5" class="sub-linha">Nenhum retalho ainda. Eles nascem das sobras ao concluir o corte de uma ordem.</td></tr>
+          <LinhaVazia v-if="estado === 'pronto' && !resultado.itens.length" :colunas="5" icone="producao" titulo="Ainda não há retalhos" texto="Eles nascem das sobras ao concluir o corte de uma ordem de produção." />
         </tbody>
       </table>
 
@@ -205,7 +223,15 @@ onMounted(async () => {
             <td class="sub-linha">{{ m.referencia || '–' }}</td>
             <td class="sub-linha sem-quebra">{{ m.autor?.nome ?? 'sistema' }}</td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="7" class="sub-linha">Nenhum movimento {{ busca ? 'encontrado' : 'ainda' }}.</td></tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="7"
+            icone="relatorios"
+            :titulo="busca ? 'Nenhum movimento encontrado' : 'Ainda não há movimentos'"
+            :texto="busca ? 'Nada com essa busca. Tente o nome do produto ou a referência.' : 'Entradas de nota, ajustes, reservas e baixas das ordens aparecem aqui.'"
+          >
+            <template v-if="busca" #acoes><button class="btn bg" type="button" @click="limparBusca">Limpar busca</button></template>
+          </LinhaVazia>
         </tbody>
       </table>
 
@@ -223,7 +249,18 @@ onMounted(async () => {
             <td class="sub-linha">{{ n.autor?.nome ?? '–' }}</td>
             <td class="direita"><button class="btn bg bs" type="button" @click="notaAberta = n.id">Detalhes</button></td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="7" class="sub-linha">Nenhuma nota {{ busca ? 'encontrada' : 'lançada ainda' }}.</td></tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="7"
+            icone="compras"
+            :titulo="busca ? 'Nenhuma nota encontrada' : 'Ainda não há notas de entrada'"
+            :texto="busca ? 'Nada com essa busca. Tente o número da nota ou o fornecedor.' : 'Cada nota de compra lançada soma ao saldo e atualiza o custo médio.'"
+          >
+            <template #acoes>
+              <button v-if="busca" class="btn bg" type="button" @click="limparBusca">Limpar busca</button>
+              <button v-else-if="podeEditar" class="btn bp" type="button" @click="modal = 'nota'">Registrar entrada</button>
+            </template>
+          </LinhaVazia>
         </tbody>
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />

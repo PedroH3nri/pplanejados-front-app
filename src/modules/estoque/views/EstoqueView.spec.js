@@ -69,7 +69,7 @@ describe('EstoqueView', () => {
     await tela.findAll('.seg button').find((b) => b.text() === 'Movimentos').trigger('click')
     await flushPromises()
     expect(listarMovimentos).toHaveBeenCalled()
-    expect(tela.text()).toContain('Nenhum movimento')
+    expect(tela.text()).toContain('Ainda não há movimentos')
   })
 
   it('a aba Retalhos mostra as sobras do corte com a situação', async () => {

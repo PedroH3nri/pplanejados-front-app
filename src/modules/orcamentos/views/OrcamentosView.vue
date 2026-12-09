@@ -4,6 +4,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { vendedoresAtivos } from '@/modules/usuarios/services/usuarios'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -41,6 +42,9 @@ function novo() {
   avisos.mostrar('Escolha o cliente. O orçamento abre pelo endereço dele.')
   router.push({ name: 'clientes' })
 }
+
+const filtrando = computed(() => Boolean(filtros.busca || filtros.situacao || filtros.vendedor_id))
+const limparFiltros = () => Object.assign(filtros, { busca: '', situacao: '', vendedor_id: '' })
 
 const opcoesSituacao = [{ valor: '', rotulo: 'Todas as situações' }, ...SITUACOES]
 const opcoesVendedor = computed(() => [{ valor: '', rotulo: 'Todos os vendedores' }, ...vendedores.value.map((v) => ({ valor: v.id, rotulo: v.nome }))])
@@ -109,11 +113,18 @@ onMounted(() => {
             </td>
             <td class="sub-linha">{{ diaRelativo(o.atualizado_em) }}</td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length">
-            <td colspan="7" class="sub-linha">
-              {{ filtros.busca || filtros.situacao || filtros.vendedor_id ? 'Nenhum orçamento com esses filtros.' : 'Nenhum orçamento ainda. Abra o primeiro pela página do cliente, no endereço da obra.' }}
-            </td>
-          </tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="7"
+            icone="orcamentos"
+            :titulo="filtrando ? 'Nenhum orçamento encontrado' : 'Ainda não há orçamentos'"
+            :texto="filtrando ? 'Nenhum orçamento bate com a busca e os filtros. Tente outros termos.' : 'O orçamento nasce na página do cliente, no endereço da obra.'"
+          >
+            <template #acoes>
+              <button v-if="filtrando" class="btn bg" type="button" @click="limparFiltros">Limpar filtros</button>
+              <button v-if="sessao.pode('salvar_orcamento')" class="btn bp" type="button" @click="novo">Novo orçamento</button>
+            </template>
+          </LinhaVazia>
         </tbody>
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />

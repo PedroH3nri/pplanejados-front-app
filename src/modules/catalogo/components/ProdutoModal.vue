@@ -1,6 +1,7 @@
 <script setup>
 // Detalhes do produto (protótipo aprovado): abas Geral, Fiscal, Fornecedores e Estoque.
 import { computed, onMounted, ref } from 'vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import { dadosFiscais, regime } from '@/modules/empresa/services/empresa'
 import { cnpjFormatado } from '@/modules/fornecedores/services/fornecedores'
@@ -115,7 +116,7 @@ onMounted(async () => {
                 <td>{{ f.ultima_compra ? diaMes(f.ultima_compra) : '–' }}</td>
                 <td class="direita"><RouterLink class="btn bg bs" :to="{ name: 'fornecedor', params: { id: f.fornecedor_id } }">Detalhes</RouterLink></td>
               </tr>
-              <tr v-if="fornecedores && !fornecedores.length"><td colspan="5" class="sub-linha">Nenhum fornecedor ainda.</td></tr>
+              <LinhaVazia v-if="fornecedores && !fornecedores.length" :colunas="5" compacto icone="fornecedores" titulo="Ainda não há fornecedores" texto="O fornecedor se liga ao produto na primeira nota de compra." />
             </tbody>
           </table>
         </div>
@@ -139,7 +140,7 @@ onMounted(async () => {
                 <td class="direita num">{{ Number(m.quantidade) > 0 ? '+' : '' }}{{ quantidade(m.quantidade, produto.unidade) }}</td>
                 <td class="sub-linha">{{ m.referencia || '–' }}</td>
               </tr>
-              <tr v-if="movimentos && !movimentos.length"><td colspan="4" class="sub-linha">Nenhum movimento ainda. O saldo entra pelas notas de compra.</td></tr>
+              <LinhaVazia v-if="movimentos && !movimentos.length" :colunas="4" compacto icone="estoque" titulo="Ainda não há movimentos" texto="O saldo entra pelas notas de compra." />
             </tbody>
           </table>
         </div>

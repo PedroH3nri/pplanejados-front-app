@@ -117,7 +117,7 @@ describe('OrcamentosView', () => {
     listarOrcamentos.mockResolvedValue({ itens: [], total: 0 })
     const { w } = await montar('/orcamentos', ['ver_orcamentos'])
     expect(w.findAll('button').some((b) => b.text() === 'Novo orçamento')).toBe(false)
-    expect(w.text()).toContain('Nenhum orçamento ainda')
+    expect(w.text()).toContain('Ainda não há orçamentos')
   })
 })
 

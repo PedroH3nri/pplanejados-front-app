@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import CartaoMovelSalvo from '../components/CartaoMovelSalvo.vue'
 import UsarNoOrcamentoModal from '../components/UsarNoOrcamentoModal.vue'
 import { AMBIENTES_MOVEL, listarMoveisSalvos } from '../services/moveisSalvos.js'
@@ -45,6 +46,12 @@ function trocarAmbiente(id) {
   doInicio()
 }
 
+function limparBusca() {
+  ambiente.value = ''
+  if (busca.value) busca.value = ''
+  else doInicio()
+}
+
 watch(pagina, carregar)
 watch(busca, () => {
   clearTimeout(espera)
@@ -78,9 +85,15 @@ onMounted(carregar)
         @usar="usando = m"
       />
     </div>
-    <p v-if="estado === 'pronto' && !resultado.itens.length" class="card pr-vazio sub-linha">
-      {{ busca || ambiente ? 'Nenhum móvel salvo com esse filtro.' : 'Nenhum móvel salvo ainda. No montador, use "Móvel salvo" > Guardar.' }}
-    </p>
+    <div v-if="estado === 'pronto' && !resultado.itens.length" class="card">
+      <EstadoVazio
+        icone="moveis"
+        :titulo="busca || ambiente ? 'Nenhum móvel salvo encontrado' : 'Ainda não há móveis salvos'"
+        :texto="busca || ambiente ? 'Nada com essa busca ou ambiente. Tente outros termos.' : 'No montador, use “Móvel salvo” e depois Guardar para reaproveitar o móvel em outros orçamentos.'"
+      >
+        <template v-if="busca || ambiente" #acoes><button class="btn bg" type="button" @click="limparBusca">Limpar busca</button></template>
+      </EstadoVazio>
+    </div>
     <Paginacao v-if="resultado.total > 10" v-model:pagina="pagina" :total="resultado.total" />
     <UsarNoOrcamentoModal v-if="usando" :movel="usando" @fechar="usando = null" />
   </section>

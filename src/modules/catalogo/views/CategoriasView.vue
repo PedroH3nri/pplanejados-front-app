@@ -1,6 +1,7 @@
 <script setup>
 // Categorias (protótipo aprovado): unidade, perda, NCM padrão, quantos produtos têm fiscal próprio e o valor em estoque.
 import { onMounted, ref } from 'vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import { reais } from '@/modules/orcamentos/services/proposta'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { useAvisosStore } from '@/stores/avisos'
@@ -69,7 +70,9 @@ onMounted(carregar)
               <button class="btn bg bs" type="button" @click="aberta = c">Detalhes</button>
             </td>
           </tr>
-          <tr v-if="estado === 'pronto' && !categorias.length"><td colspan="8" class="sub-linha">Nenhuma categoria.</td></tr>
+          <LinhaVazia v-if="estado === 'pronto' && !categorias.length" :colunas="8" icone="categorias" titulo="Ainda não há categorias" texto="As categorias agrupam os produtos: chapas, fitas, ferragens, iluminação.">
+            <template v-if="podeEditar" #acoes><button class="btn bp" type="button" @click="aberta = {}">Nova categoria</button></template>
+          </LinhaVazia>
         </tbody>
       </table>
     </div>

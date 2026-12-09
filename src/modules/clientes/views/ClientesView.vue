@@ -3,6 +3,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { vendedoresAtivos } from '@/modules/usuarios/services/usuarios'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -47,6 +48,9 @@ function criado(cliente) {
   avisos.mostrar(`${cliente.nome} cadastrado. Agora inclua um endereço para abrir orçamentos.`)
   abrir(cliente.id)
 }
+
+const filtrando = computed(() => Boolean(filtros.busca || filtros.tipo || filtros.situacao || filtros.vendedor_id))
+const limparFiltros = () => Object.assign(filtros, { busca: '', tipo: '', situacao: '', vendedor_id: '' })
 
 const opcoesSituacao = [{ valor: '', rotulo: 'Todas as situações' }, ...SITUACOES]
 const opcoesVendedor = computed(() => [{ valor: '', rotulo: 'Todos os vendedores' }, ...vendedores.value.map((v) => ({ valor: v.id, rotulo: v.nome }))])
@@ -125,11 +129,18 @@ onMounted(() => {
               </button>
             </td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length">
-            <td colspan="7" class="sub-linha">
-              {{ filtros.busca || filtros.tipo || filtros.situacao || filtros.vendedor_id ? 'Nenhum cliente com esses filtros.' : 'Nenhum cliente ainda. Comece pelo botão Novo cliente.' }}
-            </td>
-          </tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="7"
+            icone="clientes"
+            :titulo="filtrando ? 'Nenhum cliente encontrado' : 'Ainda não há clientes'"
+            :texto="filtrando ? 'Nenhum cliente bate com a busca e os filtros. Tente outros termos.' : 'Cadastre o primeiro cliente. Depois inclua o endereço para abrir orçamentos.'"
+          >
+            <template #acoes>
+              <button v-if="filtrando" class="btn bg" type="button" @click="limparFiltros">Limpar filtros</button>
+              <button v-if="sessao.pode('negociar')" class="btn bp" type="button" @click="novo = true">Novo cliente</button>
+            </template>
+          </LinhaVazia>
         </tbody>
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />
