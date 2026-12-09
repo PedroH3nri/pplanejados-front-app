@@ -1,3 +1,5 @@
+import { RELATORIOS } from '@/modules/relatorios/services/relatorios'
+
 // Itens da barra lateral, na ordem do protótipo aprovado (sidebar agrupada):
 // Painel, Clientes, Vendas, Montagens, Fábrica, Inventário, Relatórios, Ajustes.
 // Cada tela entra aqui na fase em que é implementada, com a ação que o back exige.
@@ -45,10 +47,16 @@ export const MENU = [
       { chave: 'compras', rotulo: 'Pedidos de compra', rota: '/compras', acao: 'ver_inventario', secao: 'Compras' },
     ],
   },
+  {
+    chave: 'relatorios',
+    rotulo: 'Relatórios',
+    filhos: RELATORIOS.map((r) => ({ chave: `rel-${r.chave}`, rotulo: r.titulo, rota: `/relatorios/${r.chave}`, acoes: r.acoes, secao: r.grupo })),
+  },
   { chave: 'ajustes', rotulo: 'Ajustes', rota: '/ajustes', acao: 'editar_formas_pagamento' },
 ]
 
-const liberado = (item, acoes) => !item.acao || acoes.includes(item.acao)
+// Item com `acao` exige essa ação; com `acoes`, exige todas.
+const liberado = (item, acoes) => (!item.acao || acoes.includes(item.acao)) && (item.acoes ?? []).every((a) => acoes.includes(a))
 
 // Menu que o usuário enxerga: filhos filtrados e grupos vazios fora.
 export function menuDasAcoes(itens, acoes) {
