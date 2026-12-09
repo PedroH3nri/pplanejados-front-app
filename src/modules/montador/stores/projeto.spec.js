@@ -69,6 +69,20 @@ describe('ações de edição', () => {
     expect(s.projeto.moveis.map((m) => m.nome)).toEqual(['Novo móvel', 'Geladeira'])
   })
 
+  it('mantém as paredes ao editar um móvel do ambiente e põe a peça nova nele', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push(chapa))
+    expect(s.comParedes).toBe(false)
+    s.entrarAmbiente()
+    s.adicionar('aparelho')
+    const mid = s.movelSel
+    s.sairAmbiente()
+    expect(s.comParedes).toBe(true)
+    s.selecionar(s.projeto.elementos.find((e) => e.movel === mid).id)
+    s.adicionar('painel')
+    expect(s.projeto.elementos.at(-1).movel).toBe(mid)
+  })
+
   it('abre um exemplo, corrige um vão e volta ao projeto de antes', () => {
     const s = useProjetoStore()
     s.mudar((p) => p.elementos.push(chapa))

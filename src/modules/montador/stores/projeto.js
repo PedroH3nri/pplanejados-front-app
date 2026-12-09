@@ -58,6 +58,8 @@ export const useProjetoStore = defineStore('montador-projeto', {
     podeRefazer: (s) => s.futuro.length > 0,
     /** Paredes medidas e vãos do projeto (padrão quando o projeto ainda não tem ambiente). */
     ambiente: (s) => ({ ...AMBIENTE_PADRAO, ...(s.projeto.amb || {}) }),
+    /** Paredes do cômodo ficam na cena também ao editar um móvel do ambiente. */
+    comParedes: (s) => !!s.projeto.amb,
     /** Móveis do projeto; sem lista, tudo é um móvel só. */
     moveis: (s) => (s.projeto.moveis?.length ? s.projeto.moveis : [{ id: 'm1', nome: s.projeto.nome }]),
     /** Conferência do ambiente (só no modo Ambiente). */
@@ -179,6 +181,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
           p.moveis.push({ id: el.movel, nome: tipo === 'aparelho' ? NOMES_APARELHOS[el.ap] : ed.TIPOS[tipo].nome })
           this.movelSel = el.movel
         }
+        else if (!el.movel && this.ativo?.movel) el.movel = this.ativo.movel
         p.elementos.push(el)
       })
       this.selecao = [el.id]
