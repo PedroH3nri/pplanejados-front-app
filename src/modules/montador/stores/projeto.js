@@ -7,6 +7,7 @@ import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
 import { gerarLinha } from '../nucleo/cozinha.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
+import { cubaNoTampo, ehCuba, FURO_DA_CUBA, ligarCubas, migrarCubas } from '../nucleo/cubas.js'
 import EXEMPLOS from '../nucleo/exemplos.json'
 import { aplicarCadastros, corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
@@ -39,13 +40,13 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0 }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0 }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
-    pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
+    pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
       const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
       const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : undefined)
-      return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor }
+      return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor, ...(p.g === 'led' ? { rot: el.rot || 0 } : {}) }
     })),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
     ativo() {
@@ -112,7 +113,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Abre um projeto, limpando o histórico e a seleção. */
     abrir(projeto) {
-      this.projeto = copia(projeto)
+      this.projeto = ligarCubas(migrarCubas(copia(projeto)))
       this.passado = []
       this.futuro = []
       this.selecao = []
@@ -133,7 +134,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     aplicar(fn) {
       const novo = copia(this.projeto)
       const r = fn(novo)
-      this.projeto = r && r.elementos ? r : novo
+      this.projeto = ligarCubas(r && r.elementos ? r : novo)
     },
     /** Volta à versão anterior do projeto. */
     desfazer() {
@@ -153,7 +154,13 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.aviso = texto
     },
     /** Seleciona um elemento; com somar, alterna na seleção. */
+    /** Escolhe o eixo das setas do teclado pela seta da guia (null volta ao normal). */
+    escolherEixo(eixo) {
+      this.eixoTeclado = eixo
+      if (eixo) this.avisar(`Teclado: ${{ x: 'largura', y: 'altura', z: 'profundidade' }[eixo]}. Setas movem só nesse eixo; Esc volta ao normal.`)
+    },
     selecionar(id, somar = false) {
+      if (!id || !this.selecao.includes(id)) this.eixoTeclado = null
       if (!id) this.selecao = []
       else if (somar) this.selecao = this.selecao.includes(id) ? this.selecao.filter((x) => x !== id) : [...this.selecao, id]
       else this.selecao = [id]
@@ -161,8 +168,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Adiciona um elemento novo e o seleciona; no Ambiente ele vira um móvel novo. */
     adicionar(tipo, extra = {}) {
       const el = ed.novoElemento(this.projeto, tipo, extra)
+      const naPia = ehCuba(el) ? cubaNoTampo(this.projeto.elementos, el.ap, this.ativo) : null
+      if (naPia) Object.assign(el, naPia)
       this.mudar((p) => {
-        if (this.modoAmbiente) {
+        if (this.modoAmbiente && !naPia?.movel) {
           const n = p.moveis.reduce((m, o) => Math.max(m, Number(/^m(\d+)$/.exec(o.id)?.[1] || 0)), 0) + 1
           el.movel = `m${n}`
           p.moveis.push({ id: el.movel, nome: tipo === 'aparelho' ? NOMES_APARELHOS[el.ap] : ed.TIPOS[tipo].nome })
@@ -171,7 +180,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
         p.elementos.push(el)
       })
       this.selecao = [el.id]
-      this.avisar(`${ed.TIPOS[tipo].nome} adicionada. Arraste para posicionar.`)
+      this.eixoTeclado = null
+      const nome = tipo === 'aparelho' ? NOMES_APARELHOS[el.ap] : ed.TIPOS[tipo].nome
+      if (ehCuba(el)) this.avisar(naPia ? `${nome} apoiada no tampo: o recorte ${FURO_DA_CUBA[el.ap]} entrou no tampo.` : `${nome} adicionada. Apoie em cima de um tampo deitado para ele ganhar o recorte.`)
+      else this.avisar(`${nome} adicionado. Arraste para posicionar ou use as setas da guia.`)
     },
     /** Muda campos de um elemento. */
     atualizar(id, patch) {
@@ -235,7 +247,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const r = montarVao(this.projeto, el, oque, n, celulas)
       if (r.erro) return this.avisar(r.erro)
       this.guardar()
-      this.projeto = r.projeto
+      this.projeto = ligarCubas(r.projeto)
       this.selecao = [r.ficou]
       this.avisar(r.msg)
     },
@@ -273,7 +285,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (!this.clip) return
       const r = ed.colar(this.projeto, this.clip)
       this.guardar()
-      this.projeto = r.projeto
+      this.projeto = ligarCubas(r.projeto)
       this.clip = this.clip.map((c, i) => ({ ...c, el: { ...c.el, x: r.projeto.elementos.find((e) => e.id === r.ids[i]).x } }))
       this.selecao = r.ids
       this.avisar('Colado ao lado. Arraste para posicionar.')
@@ -283,7 +295,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (!this.selecao.length) return
       const r = ed.colar(this.projeto, ed.copiar(this.projeto, this.selecao))
       this.guardar()
-      this.projeto = r.projeto
+      this.projeto = ligarCubas(r.projeto)
       this.selecao = r.ids
     },
     /** Entra no Ambiente: paredes, vários móveis e a conferência das conexões. */
@@ -330,7 +342,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const c = this.caixaMovel(mid)
       if (c && c.y0 + dy < 0) dy = -c.y0
       this.guardar()
-      this.projeto = aplicarCorrecao(this.projeto, { movel: mid, dx, dy, dz })
+      this.projeto = ligarCubas(aplicarCorrecao(this.projeto, { movel: mid, dx, dy, dz }))
     },
     /** Põe o canto do móvel numa posição: x da parede esquerda, y do chão, z da parede do fundo. */
     posicionarMovel(mid, eixo, valor) {
@@ -360,7 +372,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     corrigir(conexao) {
       if (!conexao.correcao) return
       this.guardar()
-      this.projeto = aplicarCorrecao(this.projeto, conexao.correcao)
+      this.projeto = ligarCubas(aplicarCorrecao(this.projeto, conexao.correcao))
       this.avisar(`Ajustado: ${conexao.correcao.texto.toLowerCase()}`)
     },
     /** Guarda o projeto atual antes de abrir um exemplo ou montar a linha. */

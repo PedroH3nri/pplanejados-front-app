@@ -26,6 +26,18 @@ export function criarCena(canvas) {
   cena.add(guiaGrupo)
   const paredesGrupo = new THREE.Group()
   cena.add(paredesGrupo)
+  const luzesGrupo = new THREE.Group()
+  cena.add(luzesGrupo)
+  const linhasGuia = new THREE.Group()
+  cena.add(linhasGuia)
+  const gizmo = new THREE.Group()
+  gizmo.renderOrder = 999
+  cena.add(gizmo)
+  const texLinear = texturaBrilho(false)
+  const texRedonda = texturaBrilho(true)
+  const luz = new Map()
+  let refsLuz = []
+  let eixoRealcado = null
   const raio = new THREE.Raycaster()
   let selecionados = new Set()
   let ultimaCam = null
@@ -35,8 +47,11 @@ export function criarCena(canvas) {
   const semMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   /** Troca as peças desenhadas pelas informadas (em mm, no ambiente); abertas diz se a porta/gaveta está aberta e destaque pinta a peça com a cor de seleção. */
-  function desenhar(pecas, abertas = () => false, destaque = () => false) {
+  function desenhar(pecas, abertas = () => false, destaque = () => false, acesa = () => true) {
     limparGrupo(pecasGrupo)
+    limparGrupo(luzesGrupo, false)
+    refsLuz = []
+    const matMetal = new THREE.MeshStandardMaterial({ color: token('--montador-metal'), roughness: 0.45, metalness: 0.15, side: THREE.DoubleSide })
     const mat = new THREE.MeshStandardMaterial({ color: token('--montador-peca'), roughness: 0.8, side: THREE.DoubleSide })
     const matSel = new THREE.MeshStandardMaterial({ color: token('--montador-selecao'), roughness: 0.6, side: THREE.DoubleSide })
     const matVidro = new THREE.MeshStandardMaterial({ color: token('--montador-vidro'), roughness: 0.1, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
@@ -47,9 +62,14 @@ export function criarCena(canvas) {
       const centro = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2]
       const geo = p.solidos ? geometriaSolida(p.solidos, centro) : new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
       const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro'
-      const malha = new THREE.Mesh(geo, selecionados.has(p.el) || destaque(p) ? matSel : vidro ? matVidro : p.cor ? matCor(p.cor) : mat)
+      const sel = selecionados.has(p.el) || destaque(p)
+      const ehLed = p.g === 'led' && !sel
+      const material = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : p.g === 'dobradica' ? matMetal : p.cor ? matCor(p.cor) : mat
+      const malha = new THREE.Mesh(geo, material)
       malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
-      malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
+      if (p.g !== 'dobradica' && !ehLed) malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
+      if (p.metal?.length) malha.add(new THREE.Mesh(geometriaSolida(p.metal, centro), matMetal))
+      if (ehLed) acenderFita(p, material, acesa(p))
       if (p.abre) {
         const chave = `${p.el}/${p.id}`, alvo = abertas(p) ? 1 : 0
         const atual = abertura.get(chave) ?? { t: alvo, alvo }
@@ -58,7 +78,69 @@ export function criarCena(canvas) {
       posicionar(malha)
       pecasGrupo.add(malha)
     }
-    if (!animando && [...abertura.values()].some((a) => a.t !== a.alvo)) animar(performance.now())
+    for (const [k, a] of luz) if (!refsLuz.some((r) => r.chave === k)) luz.delete(k)
+    aplicarLuzes()
+    if (!animando && [...abertura.values(), ...luz.values()].some((a) => a.t !== a.alvo)) animar(performance.now())
+  }
+
+  /** Material da fita de LED: acende (emissivo) conforme a animação da luz. */
+  function materialLed(p) {
+    const cor = new THREE.Color(token(p.luz === 'neutra' ? '--montador-led-neutra' : '--montador-led-quente'))
+    return new THREE.MeshStandardMaterial({ color: token('--montador-peca'), emissive: cor, emissiveIntensity: 0, roughness: 0.4 })
+  }
+
+  /** Brilho da fita: cortina de luz até a superfície de baixo (ou para o lado) e a mancha de luz nela. */
+  function acenderFita(p, matFita, ligada) {
+    const chave = `${p.el}/${p.id}`
+    const alvo = ligada ? 1 : 0
+    const atual = luz.get(chave) ?? { t: 0, alvo }
+    luz.set(chave, { t: semMovimento ? alvo : atual.t, alvo })
+    const cor = new THREE.Color(token(p.luz === 'neutra' ? '--montador-led-neutra' : '--montador-led-quente'))
+    const brilho = (tex, base) => {
+      const m = new THREE.MeshBasicMaterial({ color: cor, map: tex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      refsLuz.push({ chave, m, base })
+      return m
+    }
+    refsLuz.push({ chave, fita: matFita })
+    const rot = (p.rot || 0) % 360, frente = FRENTE[rot] || FRENTE[0]
+    const cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2
+    if (p.lado) {
+      const aoX = rot % 180 === 0, sinal = p.lado * SINAL_LADO[rot]
+      const alcance = Math.max(60, Math.min(400, p.alcance || 150))
+      const plano = new THREE.Mesh(new THREE.PlaneGeometry(p.y1 - p.y0, alcance), brilho(texLinear, 0.5))
+      const borda = aoX ? (sinal > 0 ? p.x1 : p.x0) : sinal > 0 ? p.z1 : p.z0
+      const frenteDaFita = aoX ? (frente[1] > 0 ? p.z1 : p.z0) : frente[0] > 0 ? p.x1 : p.x0
+      if (aoX) {
+        plano.rotation.z = sinal > 0 ? Math.PI / 2 : -Math.PI / 2
+        plano.position.set(borda + (sinal * alcance) / 2, (p.y0 + p.y1) / 2, frenteDaFita)
+      } else {
+        plano.rotation.set(0, Math.PI / 2, sinal > 0 ? -Math.PI / 2 : Math.PI / 2)
+        plano.position.set(frenteDaFita, (p.y0 + p.y1) / 2, borda + (sinal * alcance) / 2)
+      }
+      luzesGrupo.add(plano)
+      return
+    }
+    const desce = Math.max(40, Math.min(900, p.alcance || 300))
+    const aoX = p.x1 - p.x0 >= p.z1 - p.z0, comp = aoX ? p.x1 - p.x0 : p.z1 - p.z0
+    const borda = aoX ? (frente[1] > 0 ? p.z1 : p.z0) : frente[0] > 0 ? p.x1 : p.x0
+    const cortina = new THREE.Mesh(new THREE.PlaneGeometry(comp, desce), brilho(texLinear, 0.35))
+    if (!aoX) cortina.rotation.y = Math.PI / 2
+    cortina.position.set(aoX ? cx : borda, p.y0 - desce / 2, aoX ? borda : cz)
+    luzesGrupo.add(cortina)
+    const fundo = 360, recuo = fundo / 2 - 80
+    const mancha = new THREE.Mesh(new THREE.PlaneGeometry(aoX ? comp * 1.1 : fundo, aoX ? fundo : comp * 1.1), brilho(texRedonda, 0.7))
+    mancha.rotation.x = -Math.PI / 2
+    mancha.position.set(aoX ? cx : borda - frente[0] * recuo, p.y0 - desce + 1, aoX ? borda - frente[1] * recuo : cz)
+    luzesGrupo.add(mancha)
+  }
+
+  /** Aplica o estado da animação das luzes nos materiais. */
+  function aplicarLuzes() {
+    for (const r of refsLuz) {
+      const t = luz.get(r.chave)?.t ?? 0
+      if (r.fita) r.fita.emissiveIntensity = 1.4 * t
+      else r.m.opacity = r.base * t
+    }
   }
 
   /** Coloca a peça no lugar, girando no pivô ou deslizando conforme a abertura atual. */
@@ -78,14 +160,17 @@ export function criarCena(canvas) {
   function animar(antes) {
     animando = true
     requestAnimationFrame((agora) => {
-      const passo = (agora - antes) / 180
+      const passo = (agora - antes) / 180, passoLuz = (agora - antes) / 600
       let falta = false
-      for (const a of abertura.values()) {
-        if (a.t === a.alvo) continue
-        a.t = a.alvo > a.t ? Math.min(a.alvo, a.t + passo) : Math.max(a.alvo, a.t - passo)
-        falta ||= a.t !== a.alvo
+      for (const [mapa, p] of [[abertura, passo], [luz, passoLuz]]) {
+        for (const a of mapa.values()) {
+          if (a.t === a.alvo) continue
+          a.t = a.alvo > a.t ? Math.min(a.alvo, a.t + p) : Math.max(a.alvo, a.t - p)
+          falta ||= a.t !== a.alvo
+        }
       }
       pecasGrupo.children.forEach(posicionar)
+      aplicarLuzes()
       if (ultimaCam) aplicarCamera(ultimaCam)
       if (falta) animar(agora)
       else animando = false
@@ -127,6 +212,84 @@ export function criarCena(canvas) {
     if (ultimaCam) aplicarCamera(ultimaCam)
   }
 
+  /**
+   * Guia de movimentação do elemento: setas coloridas no centro da base (vermelho largura,
+   * verde altura, azul profundidade), linhas tracejadas nos três eixos e a pegada no chão.
+   */
+  function guiaMovimento(caixa) {
+    limparGrupo(gizmo)
+    limparGrupo(linhasGuia)
+    if (caixa) {
+      const c = [(caixa.x0 + caixa.x1) / 2, caixa.y0, (caixa.z0 + caixa.z1) / 2]
+      gizmo.position.set(...c)
+      for (const [eixo, dir, cor] of [['x', [1, 0, 0], '--montador-eixo-x'], ['y', [0, 1, 0], '--montador-eixo-y'], ['z', [0, 0, 1], '--montador-eixo-z']]) {
+        gizmo.add(seta(eixo, new THREE.Vector3(...dir), token(cor)))
+        const ponta = 8000
+        const tr = (k) => c.map((v, i) => v + dir[i] * k)
+        const l = linhaTracejada([tr(-ponta), tr(ponta)], token(cor), 0.45)
+        linhasGuia.add(l)
+      }
+      const { x0, x1, z0, z1, y0 } = caixa
+      linhasGuia.add(linhaTracejada([[x0, 1, z0], [x1, 1, z0], [x1, 1, z1], [x0, 1, z1], [x0, 1, z0]], token('--montador-guia'), 0.9))
+      if (y0 > 0) linhasGuia.add(linhaTracejada([[c[0], 1, c[2]], [c[0], y0, c[2]]], token('--montador-eixo-y'), 0.8))
+      const bola = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), new THREE.MeshBasicMaterial({ color: token('--superficie') || '#ffffff', depthTest: false }))
+      bola.renderOrder = 1000
+      const aro = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), new THREE.MeshBasicMaterial({ color: token('--texto'), depthTest: false }))
+      aro.renderOrder = 999
+      gizmo.add(aro, bola)
+    }
+    realcarEixo(eixoRealcado)
+    if (ultimaCam) aplicarCamera(ultimaCam)
+  }
+
+  /** Seta de duas pontas num eixo, com uma área de clique mais larga e invisível. */
+  function seta(eixo, dir, cor) {
+    const g = new THREE.Group()
+    g.userData = { eixo }
+    const mat = new THREE.MeshBasicMaterial({ color: cor, depthTest: false, transparent: true, opacity: 0.85 })
+    const haste = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 200, 10), mat)
+    g.add(haste)
+    for (const s of [1, -1]) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(9, 26, 16), mat)
+      cone.position.y = s * 112
+      if (s < 0) cone.rotation.z = Math.PI
+      g.add(cone)
+    }
+    const alvo = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 250, 8), new THREE.MeshBasicMaterial({ visible: false }))
+    alvo.userData = { eixo }
+    g.add(alvo)
+    g.children.forEach((m) => { m.renderOrder = 1001 })
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+    return g
+  }
+
+  /** Realça a seta do eixo escolhido (as outras ficam mais apagadas). */
+  function realcarEixo(eixo) {
+    eixoRealcado = eixo
+    for (const g of gizmo.children) {
+      if (!g.userData.eixo) continue
+      const mat = g.children[0].material
+      mat.opacity = !eixo || g.userData.eixo === eixo ? 0.95 : 0.3
+      g.scale.setScalar(g.userData.eixo === eixo ? 1.15 : 1)
+    }
+  }
+
+  /** Eixo da seta da guia sob o ponteiro, ou null. */
+  function pegarGuia(clientX, clientY) {
+    if (!gizmo.children.length) return null
+    const r = canvas.getBoundingClientRect()
+    raio.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera)
+    const hit = raio.intersectObjects(gizmo.children, true).find((h) => h.object.userData.eixo)
+    return hit ? hit.object.userData.eixo : null
+  }
+
+  /** Posição na tela (px dentro do canvas) de um ponto do ambiente. */
+  function projetar(pt) {
+    const r = canvas.getBoundingClientRect()
+    const v = new THREE.Vector3(...pt).project(camera)
+    return { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height }
+  }
+
   /** Paredes e piso do ambiente (null tira). As paredes entre a câmera e o ambiente somem (corte de maquete). */
   function paredes(amb) {
     limparGrupo(paredesGrupo)
@@ -166,6 +329,7 @@ export function criarCena(canvas) {
     for (const m of paredesGrupo.children) m.visible = m.userData.ve(d)
     camera.position.set(cam.centro[0] + d[0] * dist, cam.centro[1] + d[1] * dist, cam.centro[2] + d[2] * dist)
     camera.lookAt(...cam.centro)
+    gizmo.scale.setScalar(meia / 900)
     renderer.render(cena, camera)
   }
 
@@ -187,10 +351,15 @@ export function criarCena(canvas) {
   function destruir() {
     limparGrupo(pecasGrupo)
     limparGrupo(paredesGrupo)
+    limparGrupo(luzesGrupo, false)
+    limparGrupo(gizmo)
+    limparGrupo(linhasGuia)
+    texLinear.dispose()
+    texRedonda.dispose()
     renderer.dispose()
   }
 
-  return { desenhar, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes }
+  return { desenhar, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
 }
 
 /** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */
@@ -205,11 +374,41 @@ function geometriaSolida(solidos, centro) {
   return geo
 }
 
-/** Remove os filhos de um grupo liberando a memória da placa de vídeo. */
-function limparGrupo(grupo) {
+/** Para onde fica a frente do elemento em cada giro (dx, dz). */
+const FRENTE = { 0: [0, 1], 90: [1, 0], 180: [0, -1], 270: [-1, 0] }
+
+/** Sinal, no ambiente, do lado +x do elemento em cada giro (largura em x nos giros 0 e 180, em z nos outros). */
+const SINAL_LADO = { 0: 1, 90: -1, 180: -1, 270: 1 }
+
+/** Linha tracejada pelos pontos, na cor pedida. */
+function linhaTracejada(pontos, cor, opacidade = 1) {
+  const geo = new THREE.BufferGeometry().setFromPoints(pontos.map((q) => new THREE.Vector3(...q)))
+  const l = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: cor, dashSize: 24, gapSize: 16, transparent: true, opacity: opacidade }))
+  l.computeLineDistances()
+  return l
+}
+
+/** Textura de brilho em tons de branco: degradê de cima para baixo ou mancha redonda. */
+function texturaBrilho(redonda) {
+  const tela = document.createElement('canvas')
+  tela.width = 64
+  tela.height = 64
+  const ctx = tela.getContext('2d')
+  const g = redonda ? ctx.createRadialGradient(32, 32, 0, 32, 32, 32) : ctx.createLinearGradient(0, 0, 0, 64)
+  g.addColorStop(0, 'rgba(255,255,255,1)')
+  g.addColorStop(redonda ? 0.45 : 0.35, 'rgba(255,255,255,0.45)')
+  g.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 64, 64)
+  return new THREE.CanvasTexture(tela)
+}
+
+/** Remove os filhos de um grupo liberando a memória da placa de vídeo (texturas compartilhadas ficam). */
+function limparGrupo(grupo, comTextura = true) {
   for (const m of [...grupo.children]) {
     m.traverse((o) => {
       o.geometry?.dispose()
+      if (o.material && !comTextura) o.material.map = null
       o.material?.dispose()
     })
     grupo.remove(m)

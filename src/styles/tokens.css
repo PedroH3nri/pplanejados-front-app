@@ -69,6 +69,12 @@
   --montador-alerta: var(--alerta);
   --montador-erro: var(--erro);
   --montador-linha: var(--linha);
+  --montador-eixo-x: #e5484d;
+  --montador-eixo-y: #30a46c;
+  --montador-eixo-z: #3e7bfa;
+  --montador-metal: #b9bec5;
+  --montador-led-quente: #ffc46b;
+  --montador-led-neutra: #fff1d6;
   color-scheme: light;
 }
 
