@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { usePlantaStore } from './planta.js'
+import { anguloInterno, paredes } from '../nucleo/planta.js'
+
+const AMB = { L: 3600, P: 2800, A: 2700 }
+
+describe('editor da planta do cômodo', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('abre com o retângulo das medidas do ambiente', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    expect(pl.planta.cantos).toEqual([[0, 0], [3600, 0], [3600, 2800], [0, 2800]])
+    expect(pl.planta.pe_direito).toBe(2700)
+    expect(pl.erro).toBeNull()
+  })
+
+  it('muda comprimento e ângulo, e desfaz e refaz', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.comprimento(0, 4000)
+    expect(paredes(pl.planta.cantos)[2].comprimento).toBe(4000)
+    pl.angulo(1, 100)
+    expect(Math.round(anguloInterno(pl.planta.cantos, 1))).toBe(100)
+    pl.angulo(3, 100)
+    expect(pl.passado).toHaveLength(2)
+    pl.desfazer()
+    expect(Math.round(anguloInterno(pl.planta.cantos, 1))).toBe(90)
+    pl.refazer()
+    expect(Math.round(anguloInterno(pl.planta.cantos, 1))).toBe(100)
+  })
+
+  it('ignora comprimento zerado e ângulo fora de 10° a 350°', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    const antes = pl.planta.cantos
+    pl.comprimento(0, 0)
+    pl.angulo(1, 5)
+    expect(pl.planta.cantos).toEqual(antes)
+    expect(pl.passado).toHaveLength(0)
+  })
+
+  it('desenho à mão fecha no primeiro ponto, no sentido horário', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.forma('desenhar')
+    for (const p of [[0, 0], [0, 3010], [4020, 3000], [4000, 0], [60, 40]]) pl.cliqueDesenho(p)
+    expect(pl.desenhando).toBe(false)
+    expect(pl.planta.cantos).toEqual([[4000, 0], [4000, 3000], [0, 3000], [0, 0]])
+    expect(pl.erro).toBeNull()
+  })
+
+  it('põe porta, pilar, ponto e viga e tira o item selecionado', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.adicionarNaParede('porta', 2)
+    expect(pl.item).toMatchObject({ tipo: 'porta', parede: 2, largura: 800, x: 1400 })
+    pl.mudarItem({ lado: 'dir' })
+    expect(pl.item.lado).toBe('dir')
+    pl.adicionarNaParede('pilar', 0)
+    expect(pl.planta.pilares[0]).toMatchObject({ x: 3300, largura: 300 })
+    pl.irPara('paredes')
+    pl.escolherPonto('tomada')
+    pl.colocarPonto(704, 297)
+    expect(pl.planta.pontos[0]).toMatchObject({ tipo: 'tomada', parede: 0, x: 700, y: 300 })
+    pl.adicionarDetalhe('viga')
+    expect(pl.item).toMatchObject({ tipo: 'viga', altura: 250, largura: 1000 })
+    pl.removerItem()
+    expect(pl.planta.detalhes).toEqual([])
+    expect(pl.erro).toBeNull()
+  })
+
+  it('aponta item que passou do fim da parede e altura de teto por canto', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.adicionarNaParede('janela', 0)
+    pl.mudarItem({ x: 3000 })
+    expect(pl.erro).toMatch('passa do fim')
+    pl.mudarItem({ x: 1000 })
+    pl.alturaCanto(1, 2400)
+    expect(pl.planta.alturas).toEqual({ 1: 2400 })
+  })
+
+  it('trocar a forma tira o que não cabe', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.adicionarNaParede('janela', 3)
+    pl.forma('retangular')
+    expect(pl.planta.aberturas).toHaveLength(1)
+    pl.adicionarNaParede('porta', 3)
+    pl.forma('L')
+    expect(pl.planta.cantos).toHaveLength(6)
+  })
+})

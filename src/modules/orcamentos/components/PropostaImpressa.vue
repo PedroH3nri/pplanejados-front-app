@@ -4,6 +4,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { diaMes, hojeIso } from '@/services/formatos'
 import { condicao, reais } from '../services/proposta'
+import FolhaPlanta from '@/components/global/planta/FolhaPlanta.vue'
 
 const props = defineProps({
   orcamento: { type: Object, required: true },
@@ -19,6 +20,7 @@ const grupos = computed(() =>
     .map((c) => ({ nome: c.nome, itens: props.moveis.filter((m) => m.comodo_id === c.id) }))
     .filter((g) => g.itens.length),
 )
+const plantas = computed(() => props.comodos.filter((c) => c.planta))
 const linhas = computed(() => props.proposta.pagamentos.map((p) => ({ forma_id: p.forma_id, valor: p.valor, parcelas: p.parcelas })))
 const formasDaProposta = computed(() => [
   ...props.formas,
@@ -83,6 +85,9 @@ onBeforeUnmount(() => {
         <div>Prazo: {{ proposta.prazo_dias }} dias úteis após aprovar o projeto executivo.</div>
         <div>Proposta válida até {{ diaMes(proposta.validade_ate) }}.</div>
         <div>Cada móvel segue o projeto do montador desta versão. Não inclusos: eletrodomésticos e cubas.</div>
+      </section>
+      <section v-for="c in plantas" :key="`planta-${c.id}`" class="ip-planta">
+        <FolhaPlanta :planta="c.planta" :titulo="`Planta do cômodo · ${c.nome}`" :subtitulo="`Proposta ${orcamento.codigo}`" />
       </section>
     </div>
   </Teleport>
@@ -150,6 +155,11 @@ onBeforeUnmount(() => {
   .ip-totais > div {
     display: flex;
     justify-content: space-between;
+  }
+  .ip-planta {
+    break-before: page;
+    break-inside: avoid;
+    height: 250mm;
   }
   .ip-total {
     font-size: 15px;

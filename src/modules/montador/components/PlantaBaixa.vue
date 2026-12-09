@@ -1,0 +1,113 @@
+<script setup>
+// Etapa 1 do editor da planta: forma do cômodo, comprimento das paredes, ângulos, portas, janelas e pilares.
+import { computed } from 'vue'
+import { medida, unidade } from '@/services/medidas'
+import { usePlantaStore } from '../stores/planta.js'
+import { LETRAS, anguloEditavel, anguloInterno, area, paredes } from '../nucleo/planta.js'
+import { ABERTURAS } from '../nucleo/desenhoPlanta.js'
+import CampoMedida from './CampoMedida.vue'
+import BotaoMontador from './BotaoMontador.vue'
+import DesenhoPlanta from '@/components/global/planta/DesenhoPlanta.vue'
+import PainelItemPlanta from './PainelItemPlanta.vue'
+
+const pl = usePlantaStore()
+const FORMAS = [['retangular', 'Retangular'], ['L', 'Em L'], ['desenhar', 'Desenhar à mão']]
+const NA_PAREDE = [...Object.entries(ABERTURAS), ['pilar', 'Pilar']]
+
+const ps = computed(() => paredes(pl.planta.cantos))
+const n = computed(() => ps.value.length)
+const cantos = computed(() => ps.value.map((_, i) => ({
+  i, rotulo: `${LETRAS[(i - 1 + n.value) % n.value]}/${LETRAS[i]}`, graus: Math.round(anguloInterno(pl.planta.cantos, i) * 10) / 10, editavel: anguloEditavel(n.value, i),
+})))
+const paredeSel = computed(() => (pl.sel?.tipo === 'parede' ? pl.sel.i : null))
+const itensDaParede = computed(() => {
+  const i = paredeSel.value
+  if (i === null) return []
+  return [
+    ...pl.planta.aberturas.filter((o) => o.parede === i).map((o) => ({ tipo: 'abertura', id: o.id, rotulo: ABERTURAS[o.tipo], det: `${medida(o.largura)} ${unidade.value}, a ${medida(o.x)} do canto` })),
+    ...pl.planta.pilares.filter((p) => p.parede === i).map((p) => ({ tipo: 'pilar', id: p.id, rotulo: 'Pilar', det: `${medida(p.largura)} × ${medida(p.prof)} ${unidade.value}` })),
+  ]
+})
+const areaM2 = computed(() => (area(pl.planta.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
+
+/** Digitação do ângulo de um canto (aceita vírgula). */
+function digitarAngulo(i, ev) {
+  const v = Number(String(ev.target.value).replace(',', '.'))
+  if (ev.target.value !== '' && v > 10 && v < 350) pl.angulo(i, v)
+  ev.target.value = String(Math.round(anguloInterno(pl.planta.cantos, i) * 10) / 10)
+}
+</script>
+
+<template>
+  <div class="etapa">
+    <div class="etapa__desenho">
+      <DesenhoPlanta :planta="pl.planta" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" />
+      <p v-if="pl.desenhando" class="etapa__dica" role="status">
+        Clique para marcar cada canto (grade de 50 mm). Feche clicando perto do primeiro ponto, em verde.
+      </p>
+      <p v-else class="etapa__dica">Área do piso: {{ areaM2 }} m². Clique numa parede para pôr porta, janela ou pilar.</p>
+    </div>
+
+    <aside class="etapa__painel" aria-label="Planta baixa">
+      <PainelItemPlanta v-if="pl.item" />
+      <template v-else>
+        <section class="grupo">
+          <h3>Forma do cômodo</h3>
+          <div class="grupo__opcoes">
+            <button v-for="[k, r] in FORMAS" :key="k" type="button" class="op" :aria-pressed="k === 'desenhar' && pl.desenhando" @click="pl.forma(k)">{{ r }}</button>
+          </div>
+          <template v-if="pl.desenhando">
+            <label class="grupo__marca"><input v-model="pl.esquadro" type="checkbox"> Esquadro (paredes a 90°)</label>
+            <BotaoMontador @click="pl.pararDesenho()">Desistir do desenho</BotaoMontador>
+          </template>
+          <p v-else class="grupo__nota">Trocar a forma recomeça as paredes; o que não couber sai.</p>
+        </section>
+
+        <section v-if="paredeSel !== null" class="grupo">
+          <h3>Na parede {{ LETRAS[paredeSel] }}</h3>
+          <div class="grupo__opcoes">
+            <button v-for="[k, r] in NA_PAREDE" :key="k" type="button" class="op" @click="pl.adicionarNaParede(k, paredeSel)">+ {{ r }}</button>
+          </div>
+          <button v-for="it in itensDaParede" :key="it.id" type="button" class="item" @click="pl.selecionar(it.tipo, it.id)"><b>{{ it.rotulo }}</b><span>{{ it.det }}</span></button>
+        </section>
+
+        <section class="grupo">
+          <h3>Paredes</h3>
+          <CampoMedida v-for="w in ps" :key="w.i" :rotulo="`Parede ${LETRAS[w.i]}`" :model-value="Math.round(w.comprimento)" :minimo="10" @update:model-value="pl.comprimento(w.i, $event)" @passo="(d, p) => pl.comprimento(w.i, w.comprimento + d * p)" />
+          <p class="grupo__nota">A parede paralela do outro lado acompanha, para o cômodo continuar fechado.</p>
+        </section>
+
+        <section class="grupo">
+          <h3>Cantos</h3>
+          <label v-for="c in cantos" :key="c.i" class="canto">
+            <span>Canto {{ c.rotulo }}</span>
+            <input v-if="c.editavel" class="canto__input" type="text" inputmode="decimal" :value="c.graus" :aria-label="`Ângulo do canto ${c.rotulo}`" @change="digitarAngulo(c.i, $event)">
+            <span v-else class="canto__calc" :title="`A parede ${LETRAS[n - 1]} fecha o cômodo: este ângulo sai das outras paredes`">{{ c.graus.toLocaleString('pt-BR') }}° calculado</span>
+            <span class="canto__un" aria-hidden="true">{{ c.editavel ? '°' : '' }}</span>
+          </label>
+          <p class="grupo__nota">Ângulo medido por dentro do cômodo (90° é esquadro). A parede {{ LETRAS[n - 1] }} fecha o cômodo.</p>
+        </section>
+
+        <section class="grupo">
+          <h3>Geral</h3>
+          <CampoMedida rotulo="Pé-direito padrão" :model-value="pl.planta.pe_direito" :minimo="500" @update:model-value="pl.geral('pe_direito', Math.min(10000, $event))" @passo="(d, p) => pl.geral('pe_direito', Math.min(10000, Math.max(500, pl.planta.pe_direito + d * p)))" />
+          <CampoMedida rotulo="Espessura das paredes" :model-value="pl.planta.espessura" :minimo="50" @update:model-value="pl.geral('espessura', Math.min(600, $event))" @passo="(d, p) => pl.geral('espessura', Math.min(600, Math.max(50, pl.planta.espessura + d * p)))" />
+        </section>
+      </template>
+    </aside>
+  </div>
+</template>
+
+<style scoped src="./planta-etapa.css"></style>
+
+<style scoped>
+.canto { display: grid; grid-template-columns: 1fr 80px 14px; align-items: center; gap: 6px; font-size: 13px; }
+.canto__input { font: inherit; font-size: 13px; text-align: right; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 5px 8px; transition: background var(--tempo) ease, border-color var(--tempo) ease, box-shadow var(--tempo) ease; }
+.canto__input:hover { background: var(--superficie); border-color: var(--texto-suave); }
+.canto__input:focus-visible { outline: none; border-color: var(--destaque); box-shadow: 0 0 0 3px var(--anel-foco); }
+.canto__calc { grid-column: 2 / 4; font-size: 12px; color: var(--texto-suave); text-align: right; }
+.canto__un { color: var(--texto-suave); }
+@media (prefers-reduced-motion: reduce) {
+  .canto__input { transition: none; }
+}
+</style>

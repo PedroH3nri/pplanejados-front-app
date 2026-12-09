@@ -1,0 +1,106 @@
+// Contas do editor da planta (desenho, formas prontas, ids e itens novos). Sem Vue, sem DOM.
+import { area, paredes } from './planta.js'
+
+export const GRADE = 50
+export const ABERTURAS = { porta: 'Porta', correr: 'Porta de correr', janela: 'Janela', vao: 'Vão livre' }
+export const DETALHES = { viga: 'Viga', rebaixo: 'Rebaixo de gesso', cano: 'Cano aparente', revestimento: 'Revestimento' }
+export const PONTOS = {
+  tomada: { rotulo: 'Tomada', sigla: 'T', y: 300 },
+  interruptor: { rotulo: 'Interruptor', sigla: 'I', y: 1100 },
+  luz: { rotulo: 'Ponto de luz', sigla: 'L', y: 2100 },
+  agua: { rotulo: 'Água fria', sigla: 'AF', y: 600 },
+  quente: { rotulo: 'Água quente', sigla: 'AQ', y: 600 },
+  esgoto: { rotulo: 'Esgoto', sigla: 'E', y: 500 },
+  gas: { rotulo: 'Gás', sigla: 'G', y: 500 },
+  ar: { rotulo: 'Ar-condicionado', sigla: 'AC', y: 2200 },
+  quadro: { rotulo: 'Quadro de luz', sigla: 'Q', y: 1500 },
+}
+
+/** Cor (token do tema) de cada tipo de ponto, na planta e no 3D. */
+export const COR_PONTO = { tomada: '--destaque', interruptor: '--texto-suave', luz: '--alerta', agua: '--pessoa-3', quente: '--erro', esgoto: '--etapa-projeto', gas: '--pessoa-1', ar: '--pessoa-2', quadro: '--etapa-proposta' }
+
+/** Cantos do cômodo retangular. */
+export const formaRetangular = (largura = 3600, profundidade = 2800) => [[0, 0], [largura, 0], [largura, profundidade], [0, profundidade]]
+
+/** Cantos do cômodo em L (o recorte fica no canto da frente à direita). */
+export const formaL = (largura = 4200, profundidade = 3600, braco = 2000, fundoBraco = 1800) => [
+  [0, 0], [largura, 0], [largura, fundoBraco], [braco, fundoBraco], [braco, profundidade], [0, profundidade],
+]
+
+/** Contorno de fora das paredes (cada parede empurrada 'e' mm para fora e cruzada com a anterior). */
+export function externo(cantos, e) {
+  const ps = paredes(cantos)
+  return ps.map((w, i) => {
+    const p = ps[(i - 1 + ps.length) % ps.length]
+    const p1 = [p.a[0] + p.n[0] * e, p.a[1] + p.n[1] * e], p2 = [w.a[0] + w.n[0] * e, w.a[1] + w.n[1] * e]
+    const d = p.u[0] * w.u[1] - p.u[1] * w.u[0]
+    if (Math.abs(d) < 1e-6) return p2
+    const t = ((p2[0] - p1[0]) * w.u[1] - (p2[1] - p1[1]) * w.u[0]) / d
+    return [p1[0] + p.u[0] * t, p1[1] + p.u[1] * t]
+  })
+}
+
+/** Id novo que ainda não existe na planta (letra do tipo + número). */
+export function novoId(planta, prefixo) {
+  const usados = new Set(['aberturas', 'pilares', 'pontos', 'detalhes'].flatMap((k) => (planta[k] || []).map((o) => o.id)))
+  let n = 1
+  while (usados.has(`${prefixo}${n}`)) n++
+  return `${prefixo}${n}`
+}
+
+/** Ponto clicado no desenho livre: na grade de 50 mm e, com esquadro, alinhado ao anterior. */
+export function pontoDoDesenho(p, anterior, esquadro) {
+  let q = p.map((v) => Math.round(v / GRADE) * GRADE)
+  if (anterior && esquadro) q = Math.abs(q[0] - anterior[0]) > Math.abs(q[1] - anterior[1]) ? [q[0], anterior[1]] : [anterior[0], q[1]]
+  return q
+}
+
+/** Junta o ponto ao rascunho; devolve { rascunho } ou { cantos } quando fecha no primeiro ponto. */
+export function somarPonto(rascunho, p, esquadro = true) {
+  const q = pontoDoDesenho(p, rascunho[rascunho.length - 1], esquadro)
+  if (rascunho.length >= 3 && Math.hypot(q[0] - rascunho[0][0], q[1] - rascunho[0][1]) < 300) {
+    return { cantos: area(rascunho) < 0 ? [...rascunho].reverse() : rascunho }
+  }
+  const ult = rascunho[rascunho.length - 1]
+  if (ult && Math.hypot(q[0] - ult[0], q[1] - ult[1]) < GRADE) return { rascunho }
+  return { rascunho: [...rascunho, q] }
+}
+
+/** Abertura nova no meio da parede, com as medidas mais comuns do tipo. */
+export function novaAbertura(planta, parede, tipo) {
+  const largura = { janela: 1200, vao: 900, correr: 1600, porta: 800 }[tipo]
+  const c = paredes(planta.cantos)[parede].comprimento, janela = tipo === 'janela'
+  return { id: novoId(planta, 'a'), parede, tipo, x: Math.max(0, Math.round((c - largura) / 2)), largura: Math.min(largura, Math.floor(c)), altura: janela ? 1000 : 2100, peitoril: janela ? 1100 : 0, lado: 'esq', abre: 'dentro' }
+}
+
+/** Pilar novo no fim da parede. */
+export function novoPilar(planta, parede) {
+  const c = paredes(planta.cantos)[parede].comprimento, largura = Math.min(300, Math.floor(c))
+  return { id: novoId(planta, 'p'), parede, x: Math.max(0, Math.floor(c - largura)), largura, prof: 250 }
+}
+
+/** Detalhe novo na parede (rebaixo e revestimento ocupam a parede toda). */
+export function novoDetalhe(planta, parede, tipo, peDireito) {
+  const c = Math.floor(paredes(planta.cantos)[parede].comprimento), cheio = tipo === 'rebaixo' || tipo === 'revestimento'
+  const largura = cheio ? c : Math.min(c, tipo === 'cano' ? 100 : 1000)
+  const altura = tipo === 'revestimento' ? 1600 : tipo === 'cano' ? peDireito : 250
+  return { id: novoId(planta, 'd'), parede, tipo, x: cheio ? 0 : Math.max(0, Math.round((c - largura) / 2)), largura, altura }
+}
+
+/** Ponto novo onde foi clicado na vista da parede (centro do ponto, arredondado a 10 mm). */
+export const novoPonto = (planta, parede, tipo, x, y) => ({ id: novoId(planta, 'q'), parede, tipo, x: Math.max(0, Math.round(x / 10) * 10), y: Math.max(0, Math.round(y / 10) * 10), obs: '' })
+
+/** Tira itens que ficaram em paredes que não existem mais ou passam do fim delas (ao trocar a forma). */
+export function semItensSoltos(planta) {
+  const ps = paredes(planta.cantos)
+  const cabe = (o) => ps[o.parede] && o.x + (o.largura || 0) <= ps[o.parede].comprimento + 1
+  const alturas = Object.fromEntries(Object.entries(planta.alturas || {}).filter(([k]) => Number(k) < ps.length))
+  return { ...planta, alturas, aberturas: planta.aberturas.filter(cabe), pilares: planta.pilares.filter(cabe), pontos: planta.pontos.filter(cabe), detalhes: planta.detalhes.filter(cabe) }
+}
+
+/** Retrato dos móveis vistos de cima (para a planta da proposta). */
+export const moveisNaPlanta = (moveis, caixaMovel) => moveis
+  .map((m) => ({ m, c: caixaMovel(m.id) }))
+  .filter(({ c }) => c && c.x1 > c.x0 && c.z1 > c.z0)
+  .slice(0, 60)
+  .map(({ m, c }) => ({ nome: String(m.nome || 'Móvel').slice(0, 80), x0: Math.round(c.x0), z0: Math.round(c.z0), x1: Math.round(c.x1), z1: Math.round(c.z1) }))
