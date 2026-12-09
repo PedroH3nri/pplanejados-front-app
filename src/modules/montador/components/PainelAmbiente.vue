@@ -7,8 +7,12 @@ import { area, LETRAS, paredes } from '../nucleo/planta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import PainelLinha from './PainelLinha.vue'
+import EsteAmbiente from './EsteAmbiente.vue'
+import PainelGerado from './PainelGerado.vue'
+import { useAmbientesStore } from '../stores/ambientes.js'
 
 const store = useProjetoStore()
+const ambientes = useAmbientesStore()
 const emit = defineEmits(['planta'])
 const aberto = ref(true)
 const linhaAberta = ref(false)
@@ -62,7 +66,10 @@ function editar() {
         <p class="amb__resumo" :class="conf?.pontos_para_conferir ? 'amb__resumo--aviso' : 'amb__resumo--ok'" role="status">{{ conf?.resumo }}</p>
       </header>
 
-      <div v-if="store.antesDoExemplo" class="amb__faixa">
+      <PainelGerado />
+      <EsteAmbiente />
+
+      <div v-if="store.antesDoExemplo && !ambientes.gerado" class="amb__faixa">
         <BotaoMontador @click="store.voltarDoExemplo()">Voltar ao meu projeto</BotaoMontador>
         <BotaoMontador @click="store.manterExemplo()">Ficar com este</BotaoMontador>
       </div>
