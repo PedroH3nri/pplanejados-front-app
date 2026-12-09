@@ -78,15 +78,10 @@ async function colar() {
     </div>
     <div class="este__acoes">
       <BotaoMontador :disabled="!amb.tipo || gerandoIa" @click="gerar">Gerar ambiente</BotaoMontador>
-      <BotaoMontador primario class="este__botao-ia" :disabled="!amb.tipo" title="Conversa com a IA: peça o ambiente e depois os ajustes." :aria-expanded="ambientes.chat.aberto" @click="ambientes.chat.aberto = !ambientes.chat.aberto">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>
-        Gerar com IA…
-      </BotaoMontador>
       <BotaoMontador :disabled="ambientes.salvando" @click="ambientes.salvar()">{{ ambientes.salvo ? `Salvar (versão ${ambientes.salvo.versao + 1})` : 'Salvar ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!ambientes.salvo" title="Salve antes de copiar" @click="ambientes.copiar()">Copiar</BotaoMontador>
       <BotaoMontador v-if="podeColar" @click="colar">Colar “{{ ambientes.copiado.nome }}”</BotaoMontador>
     </div>
-    <p v-if="semIa" class="m-nota">{{ dicaIa }}</p>
     <p v-if="ambientes.salvo" class="m-nota">Salvo como “{{ ambientes.salvo.nome }}”, versão {{ ambientes.salvo.versao }}.</p>
     <Teleport defer to="#montador-submenu">
       <PainelIa v-if="ambientes.chat.aberto" :tipo="nomeTipo" :estilo="nomeEstilo" :dica="dicaIa" :bloqueada="semIa" @fechar="ambientes.chat.aberto = false" />

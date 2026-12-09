@@ -90,7 +90,7 @@ function teclaCampo(e) {
   }
 }
 
-/** Esc fecha o submenu. */
+/** Esc recolhe o submenu (a conversa continua guardada). */
 function teclas(e) {
   if (e.key === 'Escape' && !pensando.value) emit('fechar')
 }
@@ -114,8 +114,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
       <BotaoMontador v-if="mensagens.length" icone invisivel pequeno aria-label="Nova conversa" title="Nova conversa" :disabled="pensando" @click="nova">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z" /></svg>
       </BotaoMontador>
-      <BotaoMontador icone invisivel pequeno aria-label="Fechar" title="Fechar (Esc)" @click="emit('fechar')">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" /></svg>
+<BotaoMontador icone invisivel pequeno aria-label="Recolher o chat" title="Recolher o chat (Esc)" @click="emit('fechar')">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.78 12.78a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L6.06 8l3.72 3.72a.75.75 0 0 1 0 1.06Z" /></svg>
       </BotaoMontador>
     </header>
 

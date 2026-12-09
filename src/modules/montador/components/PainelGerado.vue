@@ -1,24 +1,15 @@
 <script setup>
 // Resultado do "Gerar ambiente" (regras ou IA): selo, por que ficou assim, avisos, ajuste, outra opção, usar ou desfazer.
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import BotaoMontador from './BotaoMontador.vue'
 
 const ambientes = useAmbientesStore()
 const ETAPAS = ['Pensando o arranjo', 'Montando e conferindo', 'Corrigindo o que não coube']
-const ajuste = ref('')
 const g = computed(() => ambientes.gerado)
 const daIa = computed(() => g.value?.origem === 'ia')
 const semIa = computed(() => !ambientes.ia.configurada || ambientes.ia.restantes === 0)
 const etapaAtual = computed(() => ETAPAS.indexOf(ambientes.ia.etapa))
-
-/** Pede à IA para mudar o ambiente gerado mantendo o resto. */
-async function pedirAjuste() {
-  const texto = ajuste.value.trim()
-  if (!texto) return
-  await ambientes.gerarIa(g.value.pedido || '', texto)
-  ajuste.value = ''
-}
 
 /** Outra opção: a IA tenta de novo com o mesmo pedido; nas regras, a próxima variante. */
 function outra() {
@@ -48,13 +39,7 @@ function outra() {
     <ul v-if="g.avisos.length" class="gerado__avisos">
       <li v-for="(a, i) in g.avisos" :key="i">{{ a }}</li>
     </ul>
-    <form v-if="daIa" class="gerado__ajuste" @submit.prevent="pedirAjuste">
-      <label class="m-rotulo" for="gerado-ajuste">Pedir ajuste</label>
-      <div>
-        <input id="gerado-ajuste" class="m-entrada" v-model="ajuste" maxlength="300" placeholder="Ex.: troca as portas para giro" :disabled="semIa">
-        <BotaoMontador :disabled="!ajuste.trim() || semIa" @click="pedirAjuste">Ajustar</BotaoMontador>
-      </div>
-    </form>
+    <BotaoMontador v-if="daIa" class="gerado__chat" @click="ambientes.chat.aberto = true">Pedir ajuste no chat da IA</BotaoMontador>
     <p class="m-nota">Tudo continua editável: mova, troque ou apague qualquer móvel.</p>
     <div class="gerado__acoes">
       <BotaoMontador primario :disabled="!g.projeto" @click="ambientes.usarGerado()">Usar este</BotaoMontador>
@@ -141,13 +126,8 @@ function outra() {
     transform: rotate(360deg);
   }
 }
-.gerado__ajuste {
-  display: grid;
-  gap: 4px;
-}
-.gerado__ajuste div {
-  display: flex;
-  gap: 8px;
+.gerado__chat {
+  justify-self: start;
 }
 .gerado__acoes {
   display: flex;
