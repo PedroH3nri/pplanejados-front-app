@@ -5,6 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
 import { abrirMovelSalvo } from '../services/moveisSalvos.js'
+import { useAmbientesStore } from '../stores/ambientes.js'
+import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from '../nucleo/camera.js'
@@ -342,6 +344,7 @@ watch(() => store.aviso, (texto) => {
 })
 
 const route = useRoute()
+const ambientes = useAmbientesStore()
 const router = useRouter()
 
 // Aberto pelo cômodo do orçamento (?orcamento=&comodo=, e &versao= para editar um móvel salvo):
@@ -350,6 +353,7 @@ const router = useRouter()
 async function carregarDestino() {
   if (route.query.ordem) return abrirDaOrdem(String(route.query.ordem), Number(route.query.item) || 0)
   await abrirDestino()
+  if (route.query.ambiente) return abrirAmbienteSalvo(String(route.query.ambiente))
   const movel = route.query.movel
   if (!movel) return
   if (store.destino) await store.usarMovel(String(movel), 'Móvel salvo')
@@ -374,6 +378,23 @@ async function abrirDaOrdem(ordemId, item) {
   } catch (e) {
     store.avisar(e.status === 404 ? 'Ordem de produção não encontrada.' : e.message)
   }
+}
+
+/**
+ * ?ambiente=ID abre o ambiente salvo; com cômodo de orçamento, cola nele (pergunta se já tem planta).
+ * ?ambiente=novo só entra no Ambiente para dar nome, tipo e estilo.
+ */
+async function abrirAmbienteSalvo(id) {
+  if (id === 'novo') store.entrarAmbiente()
+  else if (!store.destino) await ambientes.abrir(Number(id))
+  else {
+    const tem = store.projeto.elementos.length > 0 || !!store.plantaDoAmbiente()
+    if (tem && !(await confirmar({ titulo: 'Substituir a planta deste cômodo?', texto: 'O cômodo já tem planta ou móveis; o ambiente colado fica no lugar.', botao: 'Substituir', perigo: true }))) return
+    await ambientes.colar(Number(id))
+  }
+  redesenhar()
+  cam.value = enquadrar(cam.value, pecasVista())
+  render()
 }
 
 /** Abre o móvel salvo como projeto (sem contar como uso em orçamento). */
@@ -416,6 +437,8 @@ function sair() {
 }
 
 onMounted(() => {
+  ambientes.$reset()
+  ambientes.carregarEstilos()
   carregarDestino()
   store.carregarEstoque()
   store.carregarCadastros(useSessaoStore().pode('ver_custos'))
