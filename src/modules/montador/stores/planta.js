@@ -2,31 +2,36 @@
 // A planta só vai para o projeto e para o cômodo do orçamento quando o editor salva.
 import { defineStore } from 'pinia'
 import { anguloEditavel, anguloInterno, mudarAngulo, paredes, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
-import { anguloPeloPonto, paredeMaisPerta, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
+import { anguloPeloPonto, internasDosRamos, linhaMaisPerta, pontoArrastado, somarNoRamo, paredeMaisPerta, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
 
-const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes' }
+const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes', interna: 'internas' }
+const semDesenho = () => ({ desenhando: false, rascunho: [], pausado: false, ramos: [], ativo: null, soInternas: false })
 const copia = (o) => JSON.parse(JSON.stringify(o))
 
 export const usePlantaStore = defineStore('planta', {
-  state: () => ({ aberta: false, etapa: 'baixa', planta: null, sel: null, parede: 0, colocando: null, desenhando: false, rascunho: [], pausado: false, esquadro: true, passado: [], futuro: [], mexeu: false, verMedidas: true, verPontos: false, nova: false, foto: null, imprimindo: false }),
+  state: () => ({ aberta: false, etapa: 'baixa', planta: null, sel: null, parede: 0, colocando: null, desenhando: false, rascunho: [], pausado: false, ramos: [], ativo: null, soInternas: false, esquadro: true, passado: [], futuro: [], mexeu: false, verMedidas: true, verPontos: false, nova: false, foto: null, imprimindo: false }),
   getters: {
     /** Problema que impede salvar a planta (null quando está tudo certo). */
     erro: (s) => (s.planta ? problema(s.planta) : null),
     /** Item selecionado (abertura, pilar, ponto ou detalhe). */
-    item: (s) => (s.sel && s.sel.tipo !== 'parede' ? s.planta[LISTAS[s.sel.tipo]].find((o) => o.id === s.sel.id) || null : null),
+    item: (s) => (s.sel && !['parede', 'interna'].includes(s.sel.tipo) ? s.planta[LISTAS[s.sel.tipo]].find((o) => o.id === s.sel.id) || null : null),
+    /** Parede interna selecionada. */
+    interna: (s) => (s.sel?.tipo === 'interna' ? s.planta.internas.find((o) => o.id === s.sel.id) || null : null),
+    /** Linhas do desenho livre onde dá para começar uma parede interna (contorno e paredes internas). */
+    linhas: (s) => [s.soInternas ? [...s.planta.cantos, s.planta.cantos[0]] : s.rascunho, ...s.ramos],
   },
   actions: {
     /** Abre o editor com a planta atual, ou um retângulo com as medidas do ambiente antigo. */
     abrir(planta, amb, etapa = 'baixa', foto = null) {
-      this.$patch({ aberta: true, etapa: planta ? etapa : 'baixa', foto, imprimindo: false, nova: !planta, planta: normalizar(planta ? copia(planta) : retangular(amb.L, amb.P, amb.A)), sel: planta ? { tipo: 'parede', i: 0 } : null, parede: 0, colocando: null, desenhando: !planta, rascunho: [], pausado: false, passado: [], futuro: [], mexeu: false })
+      this.$patch({ aberta: true, etapa: planta ? etapa : 'baixa', foto, imprimindo: false, nova: !planta, planta: normalizar(planta ? copia(planta) : retangular(amb.L, amb.P, amb.A)), sel: planta ? { tipo: 'parede', i: 0 } : null, parede: 0, colocando: null, ...semDesenho(), desenhando: !planta, passado: [], futuro: [], mexeu: false })
     },
     /** Fecha o editor sem guardar o rascunho. */
     fechar() {
-      this.$patch({ aberta: false, foto: null, imprimindo: false, planta: null, sel: null, colocando: null, desenhando: false, rascunho: [], pausado: false })
+      this.$patch({ aberta: false, foto: null, imprimindo: false, planta: null, sel: null, colocando: null, ...semDesenho() })
     },
     /** Troca de etapa (planta baixa, paredes, proposta). */
     irPara(etapa) {
-      this.$patch({ etapa, colocando: null, desenhando: false, rascunho: [], pausado: false, sel: etapa === 'baixa' ? { tipo: 'parede', i: this.parede } : null })
+      this.$patch({ etapa, colocando: null, ...semDesenho(), sel: etapa === 'baixa' ? { tipo: 'parede', i: this.parede } : null })
     },
     /** Muda a planta guardando o passo para desfazer. */
     mudar(fn, historico = true) {
@@ -60,7 +65,7 @@ export const usePlantaStore = defineStore('planta', {
       const n = this.planta.cantos.length
       this.parede = Math.min(this.parede, n - 1)
       if (this.sel?.tipo === 'parede' && this.sel.i >= n) this.sel = { tipo: 'parede', i: 0 }
-      if (this.sel && this.sel.tipo !== 'parede' && !this.item) this.sel = null
+      if (this.sel && this.sel.tipo !== 'parede' && !this.item && !this.interna) this.sel = null
     },
     /** Seleciona uma parede (e a usa na vista das paredes). */
     selecionarParede(i) {
@@ -74,41 +79,85 @@ export const usePlantaStore = defineStore('planta', {
     },
     /** Começa a desenhar o cômodo à mão (a planta atual só muda quando o desenho fecha). */
     redesenhar() {
-      this.$patch({ desenhando: true, rascunho: [], pausado: false, sel: null, colocando: null })
+      this.$patch({ ...semDesenho(), desenhando: true, sel: null, colocando: null })
     },
-    /** Clique no desenho livre (grade de 50 mm; fecha ao clicar perto do primeiro ponto; pausado, só continua no último ponto ou fecha no primeiro). */
-    cliqueDesenho(p) {
+    /** Desenha paredes internas numa planta já fechada: clique numa parede para começar. */
+    desenharInternas() {
+      this.$patch({ ...semDesenho(), desenhando: true, soInternas: true, pausado: true, ramos: copia(this.planta.internas.map((w) => w.pontos)), sel: null, colocando: null })
+    },
+    /** Guarda as paredes internas desenhadas na planta fechada. */
+    concluirInternas() {
+      const internas = internasDosRamos(this.ramos, this.planta.internas)
+      this.mudar((pl) => { pl.internas = internas })
+      this.$patch({ ...semDesenho() })
+    },
+    /**
+     * Clique no desenho livre (grade de 50 mm). Fecha ao clicar perto do primeiro ponto.
+     * Pausado (depois do Esc): o último ponto de uma linha continua ela, e um ponto no meio de uma linha começa uma parede interna.
+     */
+    cliqueDesenho(p, alcance = 300) {
+      const perto = (q) => q && Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.max(300, alcance)
       if (this.pausado) {
-        const perto = (q) => q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 300
-        if (perto(this.rascunho[this.rascunho.length - 1])) this.pausado = false
-        if (!perto(this.rascunho[0]) || this.rascunho.length < 3) return
+        if (!this.soInternas && perto(this.rascunho[this.rascunho.length - 1])) return this.$patch({ pausado: false, ativo: null })
+        const k = this.ramos.findIndex((r) => perto(r[r.length - 1]))
+        if (k >= 0) return this.$patch({ pausado: false, ativo: k })
+        const fecha = !this.soInternas && this.rascunho.length >= 3 && perto(this.rascunho[0])
+        if (!fecha) {
+          const l = linhaMaisPerta(this.linhas, p, Math.max(150, alcance))
+          if (l) this.$patch({ ramos: [...this.ramos, [l.ponto]], ativo: this.ramos.length, pausado: false })
+          return
+        }
         p = this.rascunho[0]
+      }
+      if (this.ativo !== null) {
+        this.ramos = this.ramos.map((r, k) => (k === this.ativo ? somarNoRamo(r, p, this.esquadro) : r))
+        return
       }
       const r = somarPonto(this.rascunho, p, this.pausado ? false : this.esquadro)
       if (r.rascunho) {
         this.rascunho = r.rascunho
         return
       }
-      this.mudar((pl) => Object.assign(pl, semItensSoltos({ ...pl, cantos: r.cantos, alturas: {} })))
-      this.$patch({ desenhando: false, nova: false, rascunho: [], pausado: false, sel: { tipo: 'parede', i: 0 }, parede: 0 })
+      const internas = internasDosRamos(this.ramos)
+      this.mudar((pl) => Object.assign(pl, semItensSoltos({ ...pl, cantos: r.cantos, alturas: r.cantos.length === pl.cantos.length ? pl.alturas : {}, internas })))
+      this.$patch({ ...semDesenho(), nova: false, sel: { tipo: 'parede', i: 0 }, parede: 0 })
     },
     /** Esc no desenho: cancela a parede que está sendo puxada até o mouse; as paredes já feitas ficam. */
     cancelarParede() {
-      if (this.rascunho.length > 1) this.pausado = true
+      if (this.ativo !== null) {
+        const curto = this.ramos[this.ativo].length < 2
+        this.$patch({ ramos: curto ? this.ramos.filter((_, k) => k !== this.ativo) : this.ramos, ativo: null, pausado: true })
+      } else if (this.soInternas) this.pausado = true
+      else if (this.rascunho.length > 1) this.pausado = true
       else this.rascunho = []
     },
     /** Continua o desenho pausado a partir do último ponto. */
     continuarDesenho() {
-      this.pausado = false
+      if (!this.soInternas) this.$patch({ pausado: false, ativo: null })
     },
-    /** Ctrl+Z no desenho: tira o último canto marcado. */
+    /** Ctrl+Z no desenho: tira o último canto marcado da linha que está sendo desenhada. */
     voltarPonto() {
-      this.$patch({ rascunho: this.rascunho.slice(0, -1), pausado: false })
+      if (this.ativo !== null) {
+        const r = this.ramos[this.ativo].slice(0, -1)
+        if (r.length) this.ramos = this.ramos.map((x, k) => (k === this.ativo ? r : x))
+        else this.$patch({ ramos: this.ramos.filter((_, k) => k !== this.ativo), ativo: null, pausado: true })
+        return
+      }
+      if (!this.soInternas) this.$patch({ rascunho: this.rascunho.slice(0, -1), pausado: false })
+    },
+    /** Arrasta um ponto do desenho (gira e estica a parede; ímã a cada 45° em relação ao vizinho). */
+    moverPonto(alvo, p, ima = true) {
+      const linha = alvo.ramo == null ? this.rascunho : this.ramos[alvo.ramo]
+      if (!linha?.[alvo.i]) return
+      const q = pontoArrastado(p, linha[alvo.i - 1] || linha[alvo.i + 1], ima)
+      const nova = linha.map((x, k) => (k === alvo.i ? q : x))
+      if (alvo.ramo == null) this.rascunho = nova
+      else this.ramos = this.ramos.map((x, k) => (k === alvo.ramo ? nova : x))
     },
     /** Desiste do desenho livre (só quando já existe uma planta para voltar). */
     pararDesenho() {
       if (this.nova) return
-      this.$patch({ desenhando: false, rascunho: [], pausado: false, sel: { tipo: 'parede', i: 0 } })
+      this.$patch({ ...semDesenho(), sel: { tipo: 'parede', i: 0 } })
     },
     /** Muda o comprimento de uma parede (a parede paralela oposta acompanha). */
     comprimento(i, mm) {
@@ -197,10 +246,10 @@ export const usePlantaStore = defineStore('planta', {
     },
     /** Tira o item selecionado da planta. */
     removerItem() {
-      const s = this.sel, item = this.item
+      const s = this.sel, item = this.item || this.interna
       if (!item) return
       this.mudar((p) => { p[LISTAS[s.tipo]] = p[LISTAS[s.tipo]].filter((o) => o.id !== s.id) })
-      this.sel = this.etapa === 'baixa' ? { tipo: 'parede', i: item.parede } : null
+      this.sel = this.etapa === 'baixa' ? { tipo: 'parede', i: item.parede ?? 0 } : null
     },
   },
 })

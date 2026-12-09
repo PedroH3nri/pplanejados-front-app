@@ -98,7 +98,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
 .jp__passo[aria-current='step'] i { background: var(--destaque); color: var(--sobre-destaque); }
 .jp__acoes { margin-left: auto; display: flex; gap: 8px; }
 .jp__erro { margin: 0; font-size: 13px; color: var(--erro); background: var(--erro-suave); border-radius: var(--raio-pequeno); padding: 6px 10px; }
-.jp__corpo { min-height: 0; }
+.jp__corpo { grid-row: 3; min-height: 0; }
 @keyframes jp-entra { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   .jp { animation: none; }

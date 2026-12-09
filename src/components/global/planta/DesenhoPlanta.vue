@@ -1,7 +1,7 @@
 <script setup>
 // Planta baixa (usada no montador e na proposta do orçamento) desenhada em SVG (vista de cima, parede do fundo em cima): paredes, portas, janelas,
 // pilares, pontos, medidas e, na proposta, os móveis. Também recebe os cliques do desenho livre.
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { LETRAS, anguloEditavel, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
 import { COR_PONTO, PONTOS, externo, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
@@ -19,8 +19,13 @@ const props = defineProps({
   fantasma: { type: Object, default: null },
   esquadro: { type: Boolean, default: true },
   pausado: { type: Boolean, default: false },
+  cheia: { type: Boolean, default: false },
+  ramos: { type: Array, default: () => [] },
+  ativo: { type: Number, default: null },
+  soInternas: { type: Boolean, default: false },
+  reservaDireita: { type: Number, default: 0 },
 })
-const emit = defineEmits(['parede', 'item', 'clique', 'inicio-arraste', 'arraste-angulo', 'arraste-item'])
+const emit = defineEmits(['parede', 'item', 'clique', 'inicio-arraste', 'arraste-angulo', 'arraste-item', 'mover-ponto'])
 const arraste = ref(null)
 const svg = ref(null)
 const mouse = ref(null)
@@ -29,41 +34,64 @@ const t = computed(() => props.planta.espessura || 150)
 const ps = computed(() => paredes(props.planta.cantos))
 const ext = computed(() => externo(props.planta.cantos, t.value))
 const vbParado = ref(null)
-const vbZoom = ref(null)
+const vista = ref(null)
+const tam = ref({ w: 0, h: 0 })
+let observador = null
+onMounted(() => {
+  if (!props.cheia || typeof ResizeObserver === 'undefined') return
+  observador = new ResizeObserver(([e]) => { tam.value = { w: e.contentRect.width, h: e.contentRect.height } })
+  observador.observe(svg.value)
+})
+onBeforeUnmount(() => observador?.disconnect())
+
 /** Área do desenho livre: sempre cabe o que foi marcado com folga proporcional, então o cômodo cresce sem limite. */
 const vbDesenho = computed(() => {
-  const pts = [[0, 0], [6000, 4500], ...props.rascunho]
+  const pts = [...(props.soInternas ? props.planta.cantos : [[0, 0], [6000, 4500], ...props.rascunho]), ...props.ramos.flat()]
   const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
   const x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, h = Math.max(...zs) - z0
   const folga = Math.max(1000, 0.35 * Math.max(w, h))
   return [x0 - folga, z0 - folga, w + 2 * folga, h + 2 * folga]
 })
-const vb = computed(() => {
-  if (vbParado.value) return vbParado.value
-  if (props.desenhando) return vbZoom.value || vbDesenho.value
+const vbConteudo = computed(() => {
+  if (props.desenhando) return vbDesenho.value
   const xs = ext.value.map((p) => p[0]), zs = ext.value.map((p) => p[1])
   return [Math.min(...xs) - 900, Math.min(...zs) - 900, Math.max(...xs) - Math.min(...xs) + 1800, Math.max(...zs) - Math.min(...zs) + 1800]
 })
-watch(() => props.desenhando, () => { vbZoom.value = null })
+/** Na tela cheia, a vista ocupa a tela toda (mm por pixel) e o conteúdo fica centrado na parte livre do painel. */
+const escalaAuto = computed(() => {
+  const c = vbConteudo.value, { w, h } = tam.value, livre = Math.max(200, w - props.reservaDireita)
+  const s = Math.max(c[2] / livre, c[3] / Math.max(1, h))
+  return { x: c[0] + c[2] / 2 - (livre / 2) * s, y: c[1] + c[3] / 2 - (h / 2) * s, s }
+})
+const vb = computed(() => {
+  if (vbParado.value) return vbParado.value
+  const { w, h } = tam.value
+  if (!props.cheia || !w || !h) return vbConteudo.value
+  const v = vista.value || escalaAuto.value
+  return [v.x, v.y, w * v.s, h * v.s]
+})
+/** Volta a vista para o cômodo inteiro (sem o arraste e o zoom feitos à mão). */
+function enquadrar() {
+  vista.value = null
+}
+watch(() => props.desenhando, enquadrar)
 watch(() => props.rascunho.length, () => {
-  const z = vbZoom.value, q = props.rascunho[props.rascunho.length - 1]
-  if (!z || !q) return
-  const m = 0.1 * Math.min(z[2], z[3])
-  if (q[0] > z[0] + m && q[0] < z[0] + z[2] - m && q[1] > z[1] + m && q[1] < z[1] + z[3] - m) return
-  const d = vbDesenho.value, x0 = Math.min(z[0], d[0]), z0 = Math.min(z[1], d[1])
-  vbZoom.value = [x0, z0, Math.max(z[0] + z[2], d[0] + d[2]) - x0, Math.max(z[1] + z[3], d[1] + d[3]) - z0]
+  const v = vista.value, q = props.rascunho[props.rascunho.length - 1]
+  if (!v || !q) return
+  const [x, y, w, h] = vb.value, m = 0.08 * Math.min(w, h)
+  if (q[0] < x + m || q[0] > x + w - m || q[1] < y + m || q[1] > y + h - m) vista.value = { ...v, x: v.x + (q[0] - (x + w / 2)) / 2, y: v.y + (q[1] - (y + h / 2)) / 2 }
 })
 
-/** Roda do mouse no desenho livre: aproxima ou afasta em torno do ponteiro, sem limite de tamanho. */
+/** Roda do mouse: aproxima ou afasta em torno do ponteiro, sem limite de tamanho. */
 function rolar(ev) {
-  if (!props.desenhando) return
+  if (!props.cheia || !tam.value.w) return
   ev.preventDefault()
   const p = noDesenho(ev)
   if (!p) return
-  const v = vb.value, d = vbDesenho.value
+  const v = vista.value || escalaAuto.value, c = vbConteudo.value
   const k = Math.exp(Math.max(-0.3, Math.min(0.3, ev.deltaY / 600)))
-  const w = Math.min(Math.max(1500, v[2] * k), Math.max(d[2], d[3]) * 4), h = (v[3] * w) / v[2]
-  vbZoom.value = [p[0] - ((p[0] - v[0]) * w) / v[2], p[1] - ((p[1] - v[1]) * h) / v[3], w, h]
+  const s = Math.min(Math.max(1, v.s * k), (Math.max(c[2], c[3]) * 4) / Math.min(tam.value.w, tam.value.h))
+  vista.value = { x: p[0] - (p[0] - v.x) * (s / v.s), y: p[1] - (p[1] - v.y) * (s / v.s), s }
 }
 /** Grade de 500 mm que fica mais larga (5 m, 50 m) quando o desenho é afastado. */
 const grade = computed(() => {
@@ -71,7 +99,7 @@ const grade = computed(() => {
   while (vb.value[2] / g > 60) g *= 10
   return g
 })
-const fs = computed(() => Math.max(vb.value[2] / 760, vb.value[3] / 600) * 13)
+const fs = computed(() => (props.cheia && tam.value.w ? (vb.value[2] / tam.value.w) * 13 : Math.max(vb.value[2] / 760, vb.value[3] / 600) * 13))
 const pts = (lista) => lista.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')
 const somar = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k]
 const texto = (mm) => `${medida(mm)} ${unidade.value}`
@@ -154,6 +182,22 @@ function apertar(ev, alvo) {
   svg.value?.setPointerCapture?.(ev.pointerId)
 }
 
+/** Aperta um ponto do desenho livre: arrastando, gira e estica a parede; sem mover, vale como clique. */
+function apertarPonto(ev, ramo, i) {
+  if (ev.button !== 0) return
+  ev.stopPropagation()
+  arraste.value = { tipo: 'ponto', ramo, i, x0: ev.clientX, y0: ev.clientY, movido: false }
+  vbParado.value = vb.value
+  svg.value?.setPointerCapture?.(ev.pointerId)
+}
+
+/** Aperta o fundo: arrastando, move a vista (o clique sem mover continua valendo). */
+function apertarFundo(ev) {
+  if (!props.cheia || ev.button !== 0 || arraste.value) return
+  arraste.value = { tipo: 'vista', x0: ev.clientX, y0: ev.clientY, movido: false, v0: vista.value || escalaAuto.value, id: ev.pointerId }
+}
+
+let semClique = false
 /** Move o que está sendo arrastado (precisa andar 4 px para contar como arraste). */
 function arrastar(ev) {
   const a = arraste.value
@@ -161,11 +205,17 @@ function arrastar(ev) {
   if (!a.movido) {
     if (Math.hypot(ev.clientX - a.x0, ev.clientY - a.y0) < 4) return
     a.movido = true
-    emit('inicio-arraste')
+    if (a.tipo === 'vista') svg.value?.setPointerCapture?.(a.id)
+    else if (a.tipo !== 'ponto') emit('inicio-arraste')
+  }
+  if (a.tipo === 'vista') {
+    vista.value = { ...a.v0, x: a.v0.x - (ev.clientX - a.x0) * a.v0.s, y: a.v0.y - (ev.clientY - a.y0) * a.v0.s }
+    return
   }
   const p = noDesenho(ev)
   if (!p) return
-  if (a.tipo === 'angulo') emit('arraste-angulo', a.i, p, !ev.shiftKey)
+  if (a.tipo === 'ponto') emit('mover-ponto', { ramo: a.ramo, i: a.i }, p, !ev.shiftKey)
+  else if (a.tipo === 'angulo') emit('arraste-angulo', a.i, p, !ev.shiftKey)
   else emit('arraste-item', a.tipo, a.id, p)
 }
 
@@ -174,30 +224,71 @@ function soltar(ev) {
   const a = arraste.value
   arraste.value = null
   vbParado.value = null
-  svg.value?.releasePointerCapture?.(ev.pointerId)
-  if (a && !a.movido && a.tipo !== 'angulo') emit('item', a.tipo, a.id)
-  if (a?.movido) ev.stopPropagation()
+  if (svg.value?.hasPointerCapture?.(ev.pointerId)) svg.value.releasePointerCapture(ev.pointerId)
+  if (a && !a.movido && !['angulo', 'ponto', 'vista'].includes(a.tipo)) emit('item', a.tipo, a.id)
+  if (a?.movido) {
+    semClique = true
+    ev.stopPropagation()
+  }
 }
+
+/** Ângulo mostrado enquanto um ponto do desenho livre é arrastado: entre as duas paredes do canto, ou da parede com a horizontal. */
+const anguloPonto = computed(() => {
+  const a = arraste.value, r = a?.ramo == null ? props.rascunho : props.ramos[a.ramo] || []
+  if (a?.tipo !== 'ponto' || !a.movido || !r[a.i]) return null
+  const p = r[a.i], viz = r[a.i - 1] || r[a.i + 1]
+  if (!viz) return null
+  const graus = (u, v) => Math.atan2(v[1] - u[1], v[0] - u[0]) * 180 / Math.PI
+  let ang
+  if (r[a.i - 1] && r[a.i + 1]) ang = Math.abs(((graus(p, r[a.i - 1]) - graus(p, r[a.i + 1]) + 540) % 360) - 180)
+  else {
+    const o = r[a.i - 2] || r[a.i + 2]
+    ang = o ? Math.abs(((graus(viz, p) - graus(viz, o) + 540) % 360) - 180) : ((Math.round(-graus(viz, p)) % 360) + 360) % 360
+  }
+  return { x: p[0], y: p[1] - fs.value * 1.7, txt: `${(Math.round(ang * 10) / 10).toLocaleString('pt-BR')}°` }
+})
 
 const moveisDesenho = computed(() => props.moveis.map((m, i) => ({ ...m, i, cx: (m.x0 + m.x1) / 2, cy: (m.z0 + m.z1) / 2, cabe: Math.min(m.x1 - m.x0, m.z1 - m.z0) > fs.value * 1.6 })))
 
-const rascunhoD = computed(() => {
-  const r = props.rascunho
-  if (!r.length) return ''
-  const fim = mouse.value && !props.pausado ? ` L${mouse.value.join(' ')}` : ''
-  return `M${r.map((p) => p.join(' ')).join(' L')}${fim}`
+/** Linhas do desenho livre: o contorno (ou a planta fechada, nas paredes internas) e cada parede interna. */
+const linhasDesenho = computed(() => {
+  const contorno = props.soInternas ? [...props.planta.cantos, props.planta.cantos[0]] : props.rascunho
+  return [
+    { ramo: null, pts: contorno, ativa: !props.soInternas && props.ativo === null && !props.pausado, fixa: props.soInternas },
+    ...props.ramos.map((pts, k) => ({ ramo: k, pts, ativa: props.ativo === k && !props.pausado, fixa: false })),
+  ].filter((l) => l.pts.length)
 })
+const linhaAtiva = computed(() => linhasDesenho.value.find((l) => l.ativa) || null)
+const caminho = (pts) => `M${pts.map((p) => p.join(' ')).join(' L')}`
+const tracos = computed(() => linhasDesenho.value.map((l) => ({ ...l, d: caminho(l.ativa && mouse.value ? [...l.pts, mouse.value] : l.pts) })))
+const pontosDesenho = computed(() => linhasDesenho.value.filter((l) => !l.fixa).flatMap((l) => l.pts.map((p, i) => {
+  const ultimo = i === l.pts.length - 1, inicio = l.ramo === null && i === 0
+  const continua = props.pausado && ultimo && (l.ramo !== null || !props.soInternas)
+  const ativo = arraste.value?.tipo === 'ponto' && arraste.value.ramo === l.ramo && arraste.value.i === i
+  return { key: `${l.ramo ?? 'c'}-${i}`, ramo: l.ramo, i, p, inicio, continua, ativo, interna: l.ramo !== null }
+})))
 
 /** Medida de cada parede do desenho livre, e da que está sendo desenhada até o mouse. */
-const medidasRascunho = computed(() => {
-  const r = props.rascunho, pts = mouse.value && r.length && !props.pausado ? [...r, mouse.value] : r
+const medidasRascunho = computed(() => linhasDesenho.value.flatMap((l) => {
+  const pts = l.ativa && mouse.value ? [...l.pts, mouse.value] : l.pts
+  if (l.fixa) return []
   return pts.slice(1).map((b, k) => {
     const a = pts[k], dx = b[0] - a[0], dz = b[1] - a[1], c = Math.hypot(dx, dz)
     if (c < 1) return null
     const nx = dz / c, nz = -dx / c, m = [(a[0] + b[0]) / 2 + nx * fs.value * 1.4, (a[1] + b[1]) / 2 + nz * fs.value * 1.4]
-    return { x: m[0], y: m[1], giro: giro([dx / c, dz / c]), txt: texto(c), atual: k === pts.length - 2 && !!mouse.value && !props.pausado }
+    return { x: m[0], y: m[1], giro: giro([dx / c, dz / c]), txt: texto(c), atual: l.ativa && k === pts.length - 2 && !!mouse.value }
   }).filter(Boolean)
-})
+}))
+
+/** Paredes internas da planta fechada, com a medida de cada trecho. */
+const internas = computed(() => (props.planta.internas || []).map((w) => ({
+  id: w.id, d: caminho(w.pontos), e: w.espessura || 100, on: props.sel?.tipo === 'interna' && props.sel.id === w.id,
+  medidas: w.pontos.slice(1).map((b, k) => {
+    const a = w.pontos[k], dx = b[0] - a[0], dz = b[1] - a[1], c = Math.hypot(dx, dz) || 1, off = (w.espessura || 100) / 2 + fs.value * 0.9
+    const m = [(a[0] + b[0]) / 2 + (dz / c) * off, (a[1] + b[1]) / 2 - (dx / c) * off]
+    return { x: m[0], y: m[1], giro: giro([dx / c, dz / c]), txt: texto(c) }
+  }),
+})))
 
 /** Ponto do mouse em mm no desenho. */
 function noDesenho(ev) {
@@ -209,20 +300,25 @@ function noDesenho(ev) {
 
 /** Clique no fundo: no desenho livre vira canto novo. */
 function clicar(ev) {
+  if (semClique) {
+    semClique = false
+    return
+  }
   if (!props.desenhando) return
   const p = noDesenho(ev)
-  if (p) emit('clique', p)
+  if (p) emit('clique', p, fs.value * 0.8)
 }
 
 /** Acompanha o mouse para mostrar a próxima parede do desenho livre (com a medida dela). */
 function mover(ev) {
-  if (!props.desenhando) return
+  if (!props.desenhando || arraste.value?.movido) return
   const p = noDesenho(ev)
   if (!p) return
-  mouse.value = pontoDoDesenho(p, props.rascunho[props.rascunho.length - 1], props.esquadro)
+  const l = linhaAtiva.value
+  mouse.value = pontoDoDesenho(p, l?.pts[l.pts.length - 1], props.esquadro)
 }
 
-defineExpose({ noDesenho })
+defineExpose({ noDesenho, enquadrar, manual: computed(() => !!vista.value) })
 
 /** Escolhe parede ou item, sem chegar ao fundo. */
 const pegar = (fn) => (ev) => {
@@ -233,11 +329,11 @@ const pegar = (fn) => (ev) => {
 </script>
 
 <template>
-  <svg ref="svg" class="pl" :class="{ 'pl--desenho': desenhando, 'pl--pausado': desenhando && pausado }" :viewBox="vb.join(' ')" role="img" aria-label="Planta baixa do cômodo" @click="clicar" @mousemove="mover" @mouseleave="mouse = null" @wheel="rolar" @pointermove="arrastar" @pointerup="soltar" @pointercancel="soltar">
+  <svg ref="svg" class="pl" :class="{ 'pl--desenho': desenhando, 'pl--pausado': desenhando && pausado, 'pl--cheia': cheia, 'pl--movendo': arraste?.tipo === 'vista' && arraste.movido }" :viewBox="vb.join(' ')" role="img" aria-label="Planta baixa do cômodo" @click="clicar" @mousemove="mover" @mouseleave="mouse = null" @wheel="rolar" @pointerdown="apertarFundo" @pointermove="arrastar" @pointerup="soltar" @pointercancel="soltar">
     <defs>
       <pattern id="pl-grade" :width="grade" :height="grade" patternUnits="userSpaceOnUse"><path :d="`M${grade} 0 L0 0 0 ${grade}`" class="pl__grade" /></pattern>
     </defs>
-    <rect v-if="desenhando" :x="vb[0]" :y="vb[1]" :width="vb[2]" :height="vb[3]" fill="url(#pl-grade)" />
+    <rect v-if="desenhando || cheia" :x="vb[0]" :y="vb[1]" :width="vb[2]" :height="vb[3]" fill="url(#pl-grade)" />
     <template v-if="!desenhando">
       <polygon :points="pts(planta.cantos)" class="pl__piso" />
       <g v-for="m in moveisDesenho" :key="`m${m.i}`" class="pl__movel">
@@ -245,6 +341,10 @@ const pegar = (fn) => (ev) => {
         <text v-if="m.cabe" :x="m.cx" :y="m.cy" :font-size="fs * 0.8" text-anchor="middle" dominant-baseline="middle">{{ m.nome }}</text>
       </g>
       <polygon v-for="w in corpoParedes" :key="`w${w.i}`" :points="w.pontos" class="pl__parede" :class="{ 'pl__parede--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('parede', w.i))($event)" />
+      <g v-for="w in internas" :key="w.id" class="pl__interna" :class="{ 'pl__interna--on': w.on, 'pl__clica': interativo }" @click="pegar(() => emit('item', 'interna', w.id))($event)">
+        <path :d="w.d" :stroke-width="w.e" />
+        <template v-if="verMedidas"><text v-for="(m, k) in w.medidas" :key="k" :x="m.x" :y="m.y" :font-size="fs * 0.85" class="pl__interna-medida" text-anchor="middle" dominant-baseline="middle" :transform="`rotate(${m.giro} ${m.x} ${m.y})`">{{ m.txt }}</text></template>
+      </g>
       <g v-for="o in aberturas" :key="o.id" :class="{ 'pl__clica': interativo, 'pl__arrasta': arrastavel }" @pointerdown="apertar($event, { tipo: 'abertura', id: o.id })" @click="arrastavel || pegar(() => emit('item', 'abertura', o.id))($event)">
         <polygon :points="o.pontos" class="pl__vao" :class="{ 'pl__vao--on': o.on }" />
         <path v-if="o.d" :d="o.d" class="pl__traco" />
@@ -271,8 +371,9 @@ const pegar = (fn) => (ev) => {
       <text v-if="anguloAtivo" :x="anguloAtivo.x" :y="anguloAtivo.y" :font-size="fs * 1.1" class="pl__angulo-ativo" text-anchor="middle">{{ anguloAtivo.txt }}</text>
     </template>
     <template v-else>
-      <path v-if="rascunhoD" :d="rascunhoD" class="pl__rascunho" />
-      <circle v-for="(p, i) in rascunho" :key="i" :cx="p[0]" :cy="p[1]" :r="fs * (i === 0 ? 0.8 : pausado && i === rascunho.length - 1 ? 0.75 : 0.4)" class="pl__canto" :class="{ 'pl__canto--inicio': i === 0, 'pl__canto--continua': pausado && i === rascunho.length - 1 }"><title v-if="pausado && i === rascunho.length - 1">Clique para continuar daqui</title></circle>
+      <path v-for="l in tracos" :key="`t${l.ramo ?? 'c'}`" :d="l.d" class="pl__rascunho" :class="{ 'pl__rascunho--fixo': l.fixa, 'pl__rascunho--interna': l.ramo !== null }" />
+      <circle v-for="q in pontosDesenho" :key="q.key" :cx="q.p[0]" :cy="q.p[1]" :r="fs * (q.inicio ? 0.8 : q.continua ? 0.75 : 0.5)" class="pl__canto" :class="{ 'pl__canto--inicio': q.inicio, 'pl__canto--interna': q.interna, 'pl__canto--continua': q.continua, 'pl__canto--ativo': q.ativo }" @pointerdown="apertarPonto($event, q.ramo, q.i)"><title>{{ q.continua ? 'Clique para continuar daqui; arraste para girar a parede' : 'Arraste para girar e esticar a parede (Shift solta o ímã)' }}</title></circle>
+      <text v-if="anguloPonto" :x="anguloPonto.x" :y="anguloPonto.y" :font-size="fs * 1.1" class="pl__angulo-ativo" text-anchor="middle">{{ anguloPonto.txt }}</text>
       <circle v-if="mouse && !pausado" :cx="mouse[0]" :cy="mouse[1]" :r="fs * 0.32" class="pl__mira" />
       <text v-for="(m, i) in medidasRascunho" :key="`r${i}`" :x="m.x" :y="m.y" :font-size="fs * (m.atual ? 1.3 : 1)" class="pl__medida" :class="{ 'pl__medida--atual': m.atual }" text-anchor="middle" dominant-baseline="middle" :transform="`rotate(${m.giro} ${m.x} ${m.y})`">{{ m.txt }}</text>
     </template>
@@ -283,6 +384,10 @@ const pegar = (fn) => (ev) => {
 .pl { width: 100%; height: 100%; display: block; user-select: none; }
 .pl--desenho { cursor: crosshair; }
 .pl--pausado { cursor: default; }
+.pl--cheia:not(.pl--desenho) { cursor: grab; }
+.pl--movendo, .pl--movendo.pl--desenho { cursor: grabbing; }
+.pl__canto { cursor: move; transition: r var(--tempo) ease; }
+.pl__canto--ativo { stroke: var(--anel-foco); stroke-width: 8; vector-effect: non-scaling-stroke; }
 .pl__grade { fill: none; stroke: var(--montador-grade); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .pl__piso { fill: var(--montador-piso); opacity: 0.45; }
 .pl__parede { fill: var(--texto-suave); stroke: var(--texto-suave); stroke-width: 4; transition: fill var(--tempo) ease; }
@@ -319,6 +424,11 @@ const pegar = (fn) => (ev) => {
 .pl__medida { fill: var(--texto); font-weight: 600; paint-order: stroke; stroke: var(--cartao); stroke-width: 24; pointer-events: none; }
 .pl__medida--atual { fill: var(--destaque); font-weight: 700; }
 .pl__canto--inicio { fill: var(--ok); }
+.pl__rascunho--fixo { stroke: var(--texto-suave); stroke-width: 6; }
+.pl__interna path { fill: none; stroke: var(--texto-suave); stroke-linecap: square; stroke-linejoin: miter; transition: stroke var(--tempo) ease; }
+.pl__interna.pl__clica:hover path { stroke: var(--texto); }
+.pl__interna--on path, .pl__interna--on.pl__clica:hover path { stroke: var(--destaque); }
+.pl__interna-medida { fill: var(--texto-suave); font-weight: 600; pointer-events: none; }
 .pl__canto--continua { cursor: pointer; stroke: var(--destaque-suave); stroke-width: 6; vector-effect: non-scaling-stroke; animation: pl-chama 1.2s ease-in-out infinite alternate; }
 @keyframes pl-chama { to { stroke-width: 12; } }
 @media (prefers-reduced-motion: reduce) { .pl__canto--continua { animation: none; } }
