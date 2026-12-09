@@ -25,7 +25,11 @@ const enviando = ref(false)
 const pagina = ref(0)
 const versaoFotos = ref(0)
 
-const ms = computed(() => malhas(store.projeto))
+// AR é só do móvel: no ambiente com vários móveis, vai o escolhido (sem paredes, piso e os outros móveis).
+const movelAR = ref(store.movelSel || store.moveis[0]?.id || null)
+const variosMoveis = computed(() => store.moveis.length > 1)
+const projetoAR = computed(() => (variosMoveis.value ? { ...store.projeto, elementos: store.projeto.elementos.filter((el) => (el.movel || 'm1') === movelAR.value) } : store.projeto))
+const ms = computed(() => malhas(projetoAR.value))
 const pecas = computed(() => ms.value.reduce((n, m) => n + m.caixas.length, 0))
 const vinculo = computed(() => store.vinculo)
 const fotos = ref([])
@@ -97,8 +101,17 @@ function irSalvar() {
 onMounted(async () => {
   nextTick(() => fechar.value?.$el?.focus())
   webxr.value = await temWebXR()
-  if (quickLook.value && pecas.value) usdzUrl.value = URL.createObjectURL(new Blob([await usdzAR(ms.value)], { type: 'model/vnd.usdz+zip' }))
+  await prepararUsdz()
 })
+watch(ms, prepararUsdz)
+watch(movelAR, (mid) => { if (store.ar.fotoDe) store.ar.foto = store.ar.fotoDe(mid) })
+
+/** Gera o USDZ do Quick Look para o móvel escolhido. */
+async function prepararUsdz() {
+  if (usdzUrl.value) URL.revokeObjectURL(usdzUrl.value)
+  usdzUrl.value = ''
+  if (quickLook.value && pecas.value) usdzUrl.value = URL.createObjectURL(new Blob([await usdzAR(ms.value)], { type: 'model/vnd.usdz+zip' }))
+}
 onBeforeUnmount(() => {
   emAR.value?.()
   if (usdzUrl.value) URL.revokeObjectURL(usdzUrl.value)
@@ -119,9 +132,12 @@ onBeforeUnmount(() => {
       <div class="ar__corpo">
         <section class="ar__coluna">
           <img v-if="store.ar.foto" :src="store.ar.foto" class="ar__foto" alt="Móvel na vista atual" />
-          <div class="ar__linha"><span>Medidas totais</span><b>{{ medidasTotais(store.projeto) }}</b></div>
+          <label v-if="variosMoveis" class="ar__linha"><span>Móvel</span>
+            <select v-model="movelAR" class="in ar__select" aria-label="Móvel que vai para a AR"><option v-for="m in store.moveis" :key="m.id" :value="m.id">{{ m.nome }}</option></select>
+          </label>
+          <div class="ar__linha"><span>Medidas totais</span><b>{{ medidasTotais(projetoAR) }}</b></div>
           <div class="ar__linha"><span>Peças no modelo</span><b>{{ pecas }}</b></div>
-          <span class="ar__nota">Eletrodomésticos, banquetas e pendentes ficam de fora: na obra aparece o que a marcenaria entrega. Vidro e espelho saem translúcidos, ferragens em metal.</span>
+          <span class="ar__nota">Vai só o móvel: paredes, piso e os outros móveis do ambiente ficam de fora. Eletrodomésticos, banquetas e pendentes ficam de fora: na obra aparece o que a marcenaria entrega. Vidro e espelho saem translúcidos, ferragens em metal.</span>
         </section>
 
         <section class="ar__coluna">
@@ -249,6 +265,10 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 8px;
   font-size: 14px;
+}
+.ar__linha .ar__select {
+  width: auto;
+  max-width: 60%;
 }
 .ar__rotulo {
   margin-top: 6px;
