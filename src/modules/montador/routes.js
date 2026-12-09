@@ -13,6 +13,18 @@ export default [
     meta: { acao: 'usar_montador', titulo: 'Móveis salvos', menu: 'moveis' },
   },
   {
+    path: '/ambientes',
+    name: 'ambientes-salvos',
+    component: () => import('./views/AmbientesSalvosView.vue'),
+    meta: { acao: 'usar_montador', titulo: 'Ambientes salvos', menu: 'ambientes' },
+  },
+  {
+    path: '/estilos',
+    name: 'estilos-montador',
+    component: () => import('./views/EstilosView.vue'),
+    meta: { acao: 'usar_montador', titulo: 'Estilos', menu: 'estilos' },
+  },
+  {
     path: '/cadastros-montador',
     name: 'cadastros-montador',
     component: () => import('./views/CadastrosMontadorView.vue'),

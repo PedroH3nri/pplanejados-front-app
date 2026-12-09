@@ -1,13 +1,18 @@
 <script setup>
-// "Usar no orçamento" (protótipo: Móveis salvos): escolhe um orçamento em rascunho e o cômodo,
-// depois abre o montador naquele cômodo já com a cópia do móvel salvo.
+// "Usar no orçamento" (Móveis salvos) e "Colar no cômodo" (Ambientes salvos): escolhe um orçamento em
+// rascunho e o cômodo, depois abre o montador naquele cômodo já com a cópia do móvel ou do ambiente.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { listarOrcamentos, obterOrcamento } from '@/modules/orcamentos/services/orcamentos'
 
-const props = defineProps({ movel: { type: Object, required: true } })
+const props = defineProps({
+  movel: { type: Object, required: true },
+  chave: { type: String, default: 'movel' }, // 'movel' ou 'ambiente' (vai na consulta do montador)
+  titulo: { type: String, default: '' },
+  subtitulo: { type: String, default: 'Entra como um móvel novo no cômodo; o original não muda.' },
+})
 const emit = defineEmits(['fechar'])
 const router = useRouter()
 const orcamentos = ref([])
@@ -41,14 +46,14 @@ watch(orcamentoId, async (id) => {
   }
 })
 
-/** Abre o montador no cômodo escolhido com a cópia do móvel. */
+/** Abre o montador no cômodo escolhido com a cópia do móvel ou do ambiente. */
 function usar() {
-  router.push({ name: 'montador', query: { orcamento: orcamentoId.value, comodo: comodoId.value, movel: props.movel.id } })
+  router.push({ name: 'montador', query: { orcamento: orcamentoId.value, comodo: comodoId.value, [props.chave]: props.movel.id } })
 }
 </script>
 
 <template>
-  <JanelaModal :titulo="`Usar “${movel.nome}” no orçamento`" subtitulo="Entra como um móvel novo no cômodo; o original não muda." @fechar="emit('fechar')">
+  <JanelaModal :titulo="titulo || `Usar “${movel.nome}” no orçamento`" :subtitulo="subtitulo" @fechar="emit('fechar')">
     <p v-if="erro" class="aviso-erro" role="alert">{{ erro }}</p>
     <div class="campo">
       <label for="uo-orcamento">Orçamento em rascunho</label>

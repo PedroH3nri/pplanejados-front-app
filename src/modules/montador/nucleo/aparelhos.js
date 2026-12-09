@@ -7,6 +7,7 @@ export const MEDIDAS_PADRAO = {
   sofa: { L: 2400, A: 850, P: 950 },
   parede: { L: 1500, A: 1000, P: 15 },
   tapete: { L: 2400, A: 12, P: 1700 },
+  cama: { L: 1580, A: 550, P: 1980 },
   geladeira: { L: 700, A: 1800, P: 700 },
   fogao: { L: 760, A: 900, P: 600 },
   forno: { L: 450, A: 300, P: 380 },
@@ -40,6 +41,7 @@ export const NOMES_APARELHOS = {
   sofa: 'Sofá',
   parede: 'Revestimento de parede',
   tapete: 'Tapete',
+  cama: 'Cama',
 }
 
 /** Espaço atrás da cuba para a torneira de bancada (a cuba começa depois dele). */
@@ -332,6 +334,15 @@ function parede(el, b) {
   b(el.rev === 'cimento' ? 'rev-cimento' : 'rev-tijolo', 0, el.L, 0, el.A, 0, el.P)
 }
 
+/** Cama box: base, colchão, travesseiros na cabeceira (z = 0) e manta nos pés. */
+function cama({ L, A, P }, b) {
+  const base = A * 0.55, n = L >= 1200 ? 2 : 1, w = (L - 60 - 40 * (n - 1)) / n
+  b('ap-tecido', 20, L - 20, 0, base, 20, P)
+  b('ap-papel', 0, L, base, A, 0, P)
+  for (let i = 0; i < n; i++) b('ap-papel', 30 + i * (w + 40), 30 + i * (w + 40) + w, A, A + 110, 40, 440)
+  b('ap-tapete2', 0, L, A - 200, A + 15, P * 0.45, P)
+}
+
 /** Tapete com a faixa interna em outro tom. */
 function tapete({ L, A, P }, b) {
   b('ap-tapete', 0, L, 0, A, 0, P)
@@ -362,4 +373,4 @@ function generico({ L, A, P }, b) {
   b('ap-escuro', 0, L, 0, 12, P - 70, P)
 }
 
-const DESENHOS = { cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente }
+const DESENHOS = { cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente, cama }

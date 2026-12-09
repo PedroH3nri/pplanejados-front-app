@@ -1,0 +1,334 @@
+// Gerador de ambiente por regras (sem IA): com a planta, o tipo de cômodo e o estilo, escolhe as
+// paredes livres, monta os móveis, pinta com o estilo e explica por que ficou assim.
+// "Outra opção" (variante) troca a parede da peça principal pela próxima que serve.
+import { gerarLinha, SEM_TEXTURA as SEM_TEXTURA_COZINHA } from '../cozinha.js'
+import { pecasDoElemento } from '../geometria.js'
+import { dimsEl } from '../edicao.js'
+import { PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
+import { normalizar, retangular } from '../planta.js'
+import { fundoLivre, levarAoMundo, obstaculosDaPlanta, paredesDoComodo, vagas } from './espaco.js'
+import * as P from './pecas.js'
+
+export const TIPOS_COMODO = [
+  ['quarto_casal', 'Quarto de casal'], ['quarto_solteiro', 'Quarto de solteiro'], ['quarto_infantil', 'Quarto infantil'],
+  ['cozinha', 'Cozinha'], ['sala', 'Sala'], ['home_office', 'Home office'], ['closet', 'Closet'],
+  ['banheiro', 'Banheiro'], ['lavanderia', 'Lavanderia'], ['area_gourmet', 'Área gourmet'],
+]
+export const NOME_TIPO = Object.fromEntries(TIPOS_COMODO)
+
+export const ESTILOS_PADRAO = [
+  { id: 'claro', nome: 'Claro monocromático', descricao: 'Carvalho claro, perfil de alumínio, granito claro e LED', frente: 'carvalho-claro', interno: 'carvalho-claro', tampo: 'branco-dallas', puxador: 'perfil-al', base: 'pes', personalidade: 'vidro', metalon: false, ativo: true },
+  { id: 'industrial', nome: 'Industrial', descricao: 'Freijó com grafite, metalon preto e alça barra', frente: 'grafite', interno: 'freijo', tampo: 'quartzo-cinza', puxador: 'alca-160', base: 'rodape', personalidade: 'metalon', metalon: true, ativo: true },
+]
+export const PERSONALIDADES = [['vidro', 'Vidro em sequência'], ['nicho', 'Nichos abertos'], ['metalon', 'Estante de metalon'], ['palhinha', 'Palhinha nas frentes'], ['ripado', 'Painel ripado']]
+export const BASES = [['pes', 'Pés palito'], ['rodape', 'Rodapé recuado'], ['suspenso', 'Suspenso']]
+
+const PASSAGEM = 600
+const PASSAGEM_ARMARIO = 700
+const FUNDO = 3
+const FRENTES = new Set(['porta', 'frente', 'quadro-porta'])
+
+/** Metros com até duas casas (3,2 m). */
+const metros = (v) => `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m`
+const nomeTextura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)?.nome || id
+const nomePuxador = (id) => PUXADORES_PADRAO.find((t) => t.id === id)?.nome || id
+const nomePedra = (id) => PEDRAS.find((t) => t.id === id)?.nome || id
+
+/** Estado da montagem: paredes, obstáculos (fixos e móveis já postos), móveis e explicações. */
+function novaMontagem(planta, estilo, variante) {
+  const ps = paredesDoComodo(planta)
+  return { planta, estilo, variante, ps, obs: obstaculosDaPlanta(planta, ps), moveis: [], motivos: [], avisos: [], opcoes: 1 }
+}
+
+/** Paredes que servem para a peça, a de maior trecho livre primeiro (um trecho por parede). */
+function candidatos(m, req) {
+  const out = []
+  for (const p of m.ps) {
+    const tr = vagas(m.planta, p, m.obs, req).filter(([a, b]) => b - a >= req.minimo)
+    const melhor = tr.sort((x, y) => y[1] - y[0] - (x[1] - x[0]))[0]
+    if (melhor && (!req.paralelaA || (p.giro + 180) % 360 === req.paralelaA.giro)) out.push({ p, trecho: melhor, livre: melhor[1] - melhor[0] })
+  }
+  const molhada = (c) => (req.agua && temAgua(m.planta, c.p) ? 1 : 0)
+  return out.sort((a, b) => molhada(b) - molhada(a) || b.livre - a.livre)
+}
+
+/** A parede tem ponto de água ou esgoto marcado na planta. */
+const temAgua = (planta, p) => (planta.pontos || []).some((q) => q.parede === p.i && (q.tipo === 'agua' || q.tipo === 'esgoto'))
+
+/** Frase sobre o ponto de água da parede escolhida (vazia se não tem). */
+const fraseAgua = (m, p) => (temAgua(m.planta, p) ? ', onde estão os pontos de água e esgoto' : '')
+
+/** Escolhe a parede: a peça principal anda com a variante ("Outra opção"). */
+function escolher(m, req, principal = false) {
+  const cs = candidatos(m, req)
+  if (principal) m.opcoes = Math.max(1, cs.length)
+  return cs.length ? cs[principal ? m.variante % cs.length : 0] : null
+}
+
+/** Põe os elementos na parede a partir de s; a frente ganha a faixa de passagem como obstáculo. */
+function colocar(m, nome, p, s, els, { prof, passagem }) {
+  const r = levarAoMundo(p, s, els.map((el) => ({ ...el, z: (el.z || 0) + (el.fundo ? FUNDO : 0) })))
+  const largura = Math.max(...els.map((el) => el.x + dimsEl(el)[0]))
+  m.obs.push(r.ocupa)
+  const frente = levarAoMundo(p, s, [{ tipo: 'nicho', x: 0, y: 0, z: prof, L: largura, A: 1, P: passagem }]).ocupa
+  m.obs.push({ ...frente, nome: 'passagem' })
+  const grupos = new Map()
+  for (const el of r.elementos) {
+    const g = el.movelNome || nome
+    if (!grupos.has(g)) grupos.set(g, [])
+    grupos.get(g).push(el)
+  }
+  for (const [g, lista] of grupos) m.moveis.push({ nome: g, elementos: lista })
+}
+
+/** Trecho centralizado de largura w dentro de [a, b]. */
+const centro = ([a, b], w) => Math.round(a + (b - a - w) / 2)
+
+/** Guarda-roupa na maior parede alta livre, encostado no canto; de correr se falta espaço na frente. */
+function receitaGuardaRoupa(m, maximo, principal) {
+  const req = { prof: 600, passagem: PASSAGEM_ARMARIO, alto: true, minimo: 1000 }
+  const c = escolher(m, req, principal)
+  if (!c) return m.avisos.push(`Não coube guarda-roupa: nenhuma parede com 1 m livre sem porta ou janela e ${metros(1300)} até o outro lado.`)
+  const largura = Math.min(c.livre, maximo), s = c.trecho[0]
+  const frente = fundoLivre(m.planta, c.p, s + largura / 2, m.obs) - 600
+  const correr = frente < 1000
+  const { personalidade } = m.estilo
+  const els = P.guardaRoupa(m.estilo, largura, c.p.livres.altura_livre, { correr, vidro: personalidade === 'vidro', palhinha: personalidade === 'palhinha' })
+  colocar(m, 'Guarda-roupa', c.p, s, els, req)
+  m.motivos.push(`Guarda-roupa de ${metros(largura)} na parede ${c.p.letra}: é o maior trecho sem porta nem janela (${metros(c.livre)}), vai até 30 mm do teto com maleiro em cima.`)
+  m.motivos.push(correr ? `Portas de correr porque sobram só ${metros(frente)} na frente do guarda-roupa; porta de giro precisaria de 1 m.` : `Portas de giro: sobram ${metros(frente)} na frente, mais que 1 m.`)
+}
+
+/** Cama de casal com criados e cabeceira, centralizada na parede livre com 600 mm nos pés. */
+function receitaCamaCasal(m, principal) {
+  const ripada = m.estilo.personalidade === 'ripado', prof = 1980 + (ripada ? 36 : 18), nichos = m.estilo.personalidade === 'nicho'
+  const req = { prof, passagem: PASSAGEM, alto: false, minimo: 1700, ate: nichos ? 1650 : 1250 }
+  const c = escolher(m, req, principal)
+  if (!c) return m.avisos.push('Não coube a cama de casal: falta uma parede com 1,7 m livre e 2,6 m até o outro lado.')
+  const largura = Math.min(c.livre, 2580)
+  const els = P.camaComCriados(m.estilo, largura, { ripada, nichos })
+  colocar(m, 'Cama e criados', c.p, centro(c.trecho, largura), els, req)
+  m.motivos.push(`Cama na parede ${c.p.letra}, no meio do trecho livre, com cabeceira${ripada ? ' ripada' : ''}${largura >= 2180 ? ' e criados dos dois lados' : ' (sem espaço para criados)'}; ficam 600 mm livres nos pés.`)
+}
+
+/** Cama de solteiro de lado na parede, com nicho em cima. */
+function receitaCamaSolteiro(m) {
+  const req = { prof: 900, passagem: PASSAGEM, alto: false, minimo: 1900, ate: 1450 }
+  const c = escolher(m, req)
+  if (!c) return m.avisos.push('Não coube a cama de solteiro: falta uma parede com 1,9 m livre.')
+  const els = [P.objeto('cama', { x: 0, z: 0, L: 880, P: 1880, rot: 90 }), P.nicho({ x: 340, y: 1100, z: 0, L: 1200, A: 300, P: 250, D: 2 })]
+  colocar(m, 'Cama', c.p, c.trecho[0], els, req)
+  m.motivos.push(`Cama de solteiro de lado na parede ${c.p.letra} (libera o meio do quarto), com nicho em cima.`)
+}
+
+/** Escrivaninha com gaveteiro e nichos; precisa de 800 mm atrás para a cadeira. */
+function receitaEscrivaninha(m, maximo, principal = false) {
+  const req = { prof: 600, passagem: 800, alto: false, minimo: 900, ate: 1650 }
+  const c = escolher(m, req, principal)
+  if (!c) return m.avisos.push('Não coube escrivaninha: falta uma parede com 0,9 m livre e 1,4 m até o outro lado.')
+  const largura = Math.min(c.livre, maximo)
+  colocar(m, 'Escrivaninha', c.p, centro(c.trecho, largura), P.escrivaninha(m.estilo, largura), req)
+  m.motivos.push(`Escrivaninha de ${metros(largura)} na parede ${c.p.letra}, com 800 mm livres para a cadeira.`)
+}
+
+/** Parede da TV com rack suspenso e o sofá de frente, na parede paralela. */
+function receitaSala(m) {
+  const { personalidade } = m.estilo, ripada = personalidade === 'ripado'
+  const req = { prof: 500, passagem: 1300, alto: true, minimo: 1800 }
+  const c = escolher(m, req, true)
+  if (!c) return m.avisos.push('Não coube a parede da TV: falta uma parede com 1,8 m livre sem porta ou janela.')
+  const largura = Math.min(c.livre, 3000)
+  colocar(m, 'Painel e rack', c.p, centro(c.trecho, largura), P.paredeDaTv(m.estilo, largura, c.p.livres.altura_livre, { ripada, palhinha: personalidade === 'palhinha' }), { prof: 500, passagem: 1200 })
+  m.motivos.push(`Painel${ripada ? ' ripado' : ''} e rack suspenso na parede ${c.p.letra}, o maior trecho fechado; TV a 1,05 m do chão.`)
+  const s = escolher(m, { prof: 950, passagem: 0, alto: false, minimo: 2000, paralelaA: c.p })
+  if (!s) m.avisos.push('O sofá não coube na parede da frente: posicione um sofá solto (Adicionar > Outros aparelhos e objetos).')
+  else {
+    const w = Math.min(s.livre, 2600)
+    colocar(m, 'Sofá', s.p, centro(s.trecho, w), [P.objeto('sofa', { x: 0, L: w })], { prof: 950, passagem: 0 })
+    m.motivos.push(`Sofá de ${metros(w)} na parede ${s.p.letra}, de frente para a TV.`)
+  }
+  if (personalidade === 'vidro' || personalidade === 'nicho') receitaEstante(m, personalidade === 'vidro')
+}
+
+/** Estante alta (de vidro ou aberta) numa parede que sobrou. */
+function receitaEstante(m, vidro) {
+  const req = { prof: 400, passagem: PASSAGEM, alto: true, minimo: 600 }
+  const c = escolher(m, req)
+  if (!c) return
+  const largura = Math.min(c.livre, 900)
+  colocar(m, vidro ? 'Cristaleira' : 'Estante', c.p, c.trecho[0], P.estante(m.estilo, largura, c.p.livres.altura_livre, { vidro }), req)
+  m.motivos.push(vidro ? `Cristaleira com portas de vidro e LED na parede ${c.p.letra}: o vidro fica num bloco só.` : `Estante aberta na parede ${c.p.letra}.`)
+}
+
+/** Módulos da linha de cozinha para a largura: geladeira, gaveteiro, pia, fogão e torre quente. */
+export function modulosDaCozinha(largura) {
+  const L = (tipo, l, extra = {}) => ({ tipo, L: l, aereo: tipo !== 'torre' && tipo !== 'livre', ...extra })
+  const torre = largura >= 4320, geladeira = largura >= 3320
+  const nucleo = largura >= 2580 ? [L('gav', 400, { G: 3 }), L('pia', 800), L('portas', 600), L('fogao', 780)] : largura >= 2180 ? [L('pia', 800), L('portas', 600), L('fogao', 780)] : [L('pia', 800)]
+  const mods = [...(geladeira ? [L('geladeira', 740)] : []), ...nucleo, ...(torre ? [L('portas', 400), L('torre', 600)] : [])]
+  let sobra = largura - mods.reduce((t, x) => t + x.L, 0)
+  const portas = mods.filter((x) => x.tipo === 'portas')
+  for (const x of portas) {
+    const mais = Math.min(sobra, 900 - x.L)
+    x.L += mais
+    sobra -= mais
+  }
+  const fim = torre ? mods.length - 1 : mods.length
+  while (sobra >= 300) {
+    const l = Math.min(900, sobra)
+    mods.splice(fim, 0, L('portas', l))
+    sobra -= l
+  }
+  if (sobra > 0) {
+    const alvo = [...mods].reverse().find((x) => x.tipo === 'portas' || x.tipo === 'pia')
+    alvo.L += sobra
+  }
+  return mods
+}
+
+/** Aéreos separados por janela viram móveis diferentes (Aéreos, Aéreos 2...). */
+function separarAereos(els) {
+  const aereos = els.filter((el) => el.movelNome === 'Aéreos').sort((a, b) => a.x - b.x)
+  let grupo = 1, fim = -Infinity
+  for (const el of aereos) {
+    if (el.x > fim + 1 && fim > -Infinity) grupo++
+    fim = Math.max(fim, el.x + el.L)
+    if (grupo > 1) el.movelNome = `Aéreos ${grupo}`
+  }
+  return els
+}
+
+/** Cozinha em linha na maior parede, com aéreos até perto do teto e sem aéreo sobre janela. */
+function receitaCozinha(m) {
+  const req = { prof: 700, passagem: PASSAGEM_ARMARIO, alto: false, minimo: 1200, agua: true }
+  const c = escolher(m, req, true)
+  if (!c) return m.avisos.push('Não coube a cozinha: falta uma parede com 1,2 m livre e 1,4 m até o outro lado.')
+  const largura = Math.min(c.livre, 6000), s = c.trecho[0]
+  const livre = c.p.livres.altura_livre, aereo = Math.max(400, Math.min(1100, livre - 30 - 1480))
+  const mods = modulosDaCozinha(largura)
+  let x = s
+  const tapado = (a, b) => !c.p.livres.aereo.some(([u, v]) => u <= a + 1 && v >= b - 1)
+  for (const md of mods) {
+    if (tapado(x, x + md.L)) {
+      if (md.tipo === 'torre' || md.tipo === 'geladeira') Object.assign(md, { tipo: 'portas', n: md.L > 600 ? 2 : 1 })
+      md.aereo = false
+    }
+    x += md.L
+  }
+  const est = m.estilo, vidro = est.personalidade === 'vidro'
+  const g = gerarLinha({ mods, acab: { base: est.base === 'suspenso' ? 'pes' : est.base, pux: est.puxador, pedra: est.tampo, tex: est.frente } }, { topo: 1480 + aereo, aereo })
+  const nomes = Object.fromEntries(g.moveis.map((mv) => [mv.id, mv.nome]))
+  const aereos = g.elementos.filter((el) => el.movel === 'm5' && el.tipo === 'caixa' && el.A === aereo)
+  if (vidro && aereos.length) {
+    const ultimo = aereos[aereos.length - 1]
+    ultimo.cfgPortas = ultimo.cfgPortas.map((p) => ({ ...p, folha: 'vidro' }))
+    Object.assign(ultimo, { led: 'prateleiras', ledCor: 'quente', ledAcion: 'sensor' })
+  }
+  if (est.personalidade === 'palhinha' && aereos.length) Object.assign(aereos[0], { frente: 'shaker', molMiolo: P.PALHINHA })
+  const els = separarAereos(g.elementos.map(({ id, movel, ...el }) => ({ ...el, movelNome: nomes[movel] })))
+  colocar(m, 'Cozinha', c.p, s, els, req)
+  m.motivos.push(`Cozinha em linha de ${metros(largura)} na parede ${c.p.letra}${fraseAgua(m, c.p) || ', a maior livre'}: geladeira numa ponta${mods.some((md) => md.tipo === 'torre') ? ' e torre quente na outra' : ''}, longe do fogão.`)
+  m.motivos.push('Cuba e fogão com pelo menos 600 mm de bancada entre eles; gaveteiro ao lado da pia.')
+  m.motivos.push(`Aéreos de ${aereo} mm com o vão de 600 mm sobre a bancada, até perto do teto${mods.some((md) => !md.aereo && md.tipo !== 'torre' && md.tipo !== 'livre') ? '; sem aéreo onde há janela' : ''}.`)
+  if (vidro && aereos.length) m.motivos.push('Último aéreo com portas de vidro e LED nas prateleiras: o vidro fica num bloco só, longe do fogão.')
+}
+
+/** Peça única encostada no canto do maior trecho: gabinete, lavanderia ou estante. */
+function receitaSimples(m, nome, req, maximo, montar, motivo) {
+  const c = escolher(m, req, true)
+  if (!c) return m.avisos.push(`Não coube ${nome.toLowerCase()}: falta uma parede com ${metros(req.minimo)} livre.`)
+  const largura = Math.min(c.livre, maximo)
+  colocar(m, nome, c.p, c.trecho[0], montar(largura, c.p.livres.altura_livre), req)
+  m.motivos.push(motivo(c.p.letra + fraseAgua(m, c.p), largura))
+}
+
+/** Closet aberto em até três paredes. */
+function receitaCloset(m) {
+  const req = { prof: 550, passagem: PASSAGEM_ARMARIO, alto: true, minimo: 600 }
+  for (let i = 0; i < 3; i++) {
+    const c = escolher(m, req, i === 0)
+    if (!c) break
+    const largura = Math.min(c.livre, 3200)
+    colocar(m, `Closet ${i + 1}`, c.p, c.trecho[0], P.closet(m.estilo, largura, c.p.livres.altura_livre), req)
+    m.motivos.push(`Módulos abertos de ${metros(largura)} na parede ${c.p.letra}, com gaveteiro no meio.`)
+  }
+  if (!m.moveis.length) m.avisos.push('Não coube closet: falta uma parede com 0,6 m livre e 1,25 m até o outro lado.')
+}
+
+/** Estante de metalon quando o estilo pede metalon à mostra. */
+function receitaMetalon(m) {
+  const req = { prof: 350, passagem: PASSAGEM, alto: true, minimo: 800 }
+  const c = escolher(m, req)
+  if (!c) return m.avisos.push('O estilo pede metalon, mas não sobrou parede para a estante.')
+  colocar(m, 'Estante de metalon', c.p, c.trecho[0], [P.estanteMetalon({ x: 0, A: Math.min(2100, c.p.livres.altura_livre - 300) })], req)
+  m.motivos.push(`Estante aberta de metalon na parede ${c.p.letra}: o estilo pede metalon à mostra como móvel.`)
+}
+
+const RECEITAS = {
+  quarto_casal: (m) => { receitaGuardaRoupa(m, 3600, true); receitaCamaCasal(m) },
+  quarto_solteiro: (m) => { receitaGuardaRoupa(m, 1800, true); receitaCamaSolteiro(m); receitaEscrivaninha(m, 1200) },
+  quarto_infantil: (m) => { receitaGuardaRoupa(m, 1500, true); receitaCamaSolteiro(m); receitaEscrivaninha(m, 1000) },
+  cozinha: receitaCozinha,
+  area_gourmet: receitaCozinha,
+  sala: receitaSala,
+  home_office: (m) => { receitaEscrivaninha(m, 1600, true); receitaEstante(m, m.estilo.personalidade === 'vidro') },
+  closet: receitaCloset,
+  banheiro: (m) => receitaSimples(m, 'Gabinete', { prof: 500, passagem: PASSAGEM, alto: true, minimo: 600, agua: true }, 1200, (l) => P.gabinete(m.estilo, l), (p, l) => `Gabinete suspenso de ${metros(l)} na parede ${p}, com cuba na pedra e espelheira com portas de espelho.`),
+  lavanderia: (m) => receitaSimples(m, 'Lavanderia', { prof: 600, passagem: PASSAGEM_ARMARIO, alto: true, minimo: 800, agua: true }, 2200, (l, h) => P.lavanderia(m.estilo, l, h), (p, l) => `Balcão do tanque de ${metros(l)} na parede ${p}${l >= 1500 ? ', com armário de vassouras na ponta' : ''} e aéreo em cima.`),
+}
+
+/** Textura de cada peça: frentes com a do estilo, interno com a outra; painel de papel definido. */
+function pintar(elementos, estilo) {
+  const ov = {}
+  for (const el of elementos) {
+    if (el.tipo === 'aparelho' || el.tipo === 'pes' || el.tipo === 'metalon' || el.tipo === 'barra' || el.mat === 'pedra') continue
+    for (const p of pecasDoElemento(el)) {
+      if (SEM_TEXTURA.has(p.g) || SEM_TEXTURA_COZINHA.has(p.g) || p.g.startsWith('gav-') || p.miolo || p.g === 'perfil-porta') continue
+      const tex = el.papel === 'preto' ? 'preto-tx' : el.papel === 'frente' || FRENTES.has(p.g) ? estilo.frente : el.nichoEscuro ? 'preto-tx' : estilo.interno
+      ov[`${el.id}/${p.id}`] = { tex }
+    }
+  }
+  return ov
+}
+
+/** Numera móveis e elementos e tira os campos que só o gerador usa. */
+function fechar(moveis, estilo) {
+  const els = [], lista = []
+  moveis.forEach((mv, i) => {
+    const id = `m${i + 1}`
+    lista.push({ id, nome: mv.nome.slice(0, 80) })
+    for (const el of mv.elementos) els.push({ ...el, id: `e${els.length + 1}`, movel: id })
+  })
+  const ov = pintar(els, estilo)
+  return { moveis: lista, elementos: els.map(({ papel, movelNome, ...el }) => el), ov }
+}
+
+/**
+ * Gera o ambiente planejado: { projeto: { moveis, elementos, ov }, motivos, avisos, opcoes }.
+ * Sem planta, usa o retângulo L × P × A do ambiente. Paredes diagonais ficam sem móveis.
+ */
+export function gerarAmbiente({ planta, amb, tipo, estilo, variante = 0 }) {
+  const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
+  const est = { ...ESTILOS_PADRAO[0], ...estilo }
+  if (!RECEITAS[tipo]) return { projeto: null, motivos: [], avisos: ['Escolha o tipo do cômodo.'], opcoes: 0 }
+  const primeira = montar(pl, est, tipo, 0)
+  const todas = [primeira, ...Array.from({ length: primeira.opcoes - 1 }, (_, k) => montar(pl, est, tipo, k + 1))]
+  const boas = todas.filter((r) => r.projeto).sort((a, b) => a.avisos.length - b.avisos.length || b.projeto.moveis.length - a.projeto.moveis.length)
+  if (!boas.length) return { ...primeira, opcoes: 0 }
+  return { ...boas[variante % boas.length], opcoes: boas.length }
+}
+
+/** Uma montagem com a peça principal na parede de índice 'variante' entre as que servem. */
+function montar(pl, est, tipo, variante) {
+  const m = novaMontagem(pl, est, variante)
+  RECEITAS[tipo](m)
+  if (est.metalon || est.personalidade === 'metalon') receitaMetalon(m)
+  const diagonais = m.ps.filter((p) => !p.esquadro).map((p) => p.letra)
+  if (diagonais.length) m.motivos.push(`Parede${diagonais.length > 1 ? 's' : ''} ${diagonais.join(', ')} em diagonal ficou sem móvel nesta versão.`)
+  if (m.moveis.length) {
+    m.motivos.push(`Passagem livre de pelo menos ${PASSAGEM} mm na frente de cada móvel (${PASSAGEM_ARMARIO} mm na frente de armários), sem fechar portas nem colunas.`)
+    const pedra = ['cozinha', 'area_gourmet', 'banheiro', 'lavanderia'].includes(tipo) ? `, tampo ${nomePedra(est.tampo)}` : ''
+    m.motivos.push(`Estilo ${est.nome}: frentes ${nomeTextura(est.frente)}, interno ${nomeTextura(est.interno)}, puxador ${nomePuxador(est.puxador)}${pedra}.`)
+  }
+  return { projeto: m.moveis.length ? fechar(m.moveis, est) : null, motivos: m.motivos, avisos: m.avisos, opcoes: m.opcoes }
+}
