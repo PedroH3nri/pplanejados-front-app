@@ -63,14 +63,14 @@ export function tipoPuxador(p) {
   return p.forma === 'toque' ? rotulo(FORMAS_PUXADOR, p.forma) : `${rotulo(FORMAS_PUXADOR, p.forma)} · ${detalhe}`
 }
 
-/** Medidas do puxador do jeito que o marceneiro fala. */
+/** Medidas do puxador do jeito que o marceneiro fala (C, H, Pj, furos e prof, como no contrato). */
 export function medidasPuxador(p) {
   if (p.forma === 'toque') return '—'
-  if (p.forma === 'perfil') return `${mm(p.altura)} × ${mm(p.projecao)} mm`
-  if (p.forma === 'embutido') return `rebaixo ${mm(p.altura)} mm`
-  if (p.forma === 'recorte') return `${mm(p.altura)} mm, ${mm(p.profundidade)} de fundo, a ${mm(p.recuo)} da borda`
-  if (p.contorno === 'redondo') return `ø ${mm(p.comprimento)} mm`
-  return p.entre_furos ? `${mm(p.entre_furos)} entre furos, projeção ${mm(p.projecao)}` : `${mm(p.comprimento)} × ${mm(p.altura)} mm`
+  if (p.forma === 'perfil') return `${mm(p.H)} × ${mm(p.Pj)} mm`
+  if (p.forma === 'embutido') return `rebaixo ${mm(p.H)} mm`
+  if (p.forma === 'recorte') return `${mm(p.H)} mm, ${mm(p.prof)} de fundo, a ${mm(p.recuo)} da borda`
+  if (p.contorno === 'redondo') return `ø ${mm(p.C)} mm`
+  return p.furos ? `${mm(p.furos)} entre furos, projeção ${mm(p.Pj)}` : `${mm(p.C)} × ${mm(p.H)} mm`
 }
 
 /** Id novo a partir do nome (minúsculas, sem acento), sem repetir os que existem. */
@@ -80,3 +80,13 @@ export function idDoNome(nome, existentes = []) {
   for (let n = 2; existentes.includes(id); n++) id = `${base}-${n}`
   return id
 }
+
+/** Valores da empresa no formato dos parâmetros de custo do montador. */
+export const parametrosDaEmpresa = (v) => ({
+  valorHora: v.hora_marcenaria,
+  horaInstalacao: v.hora_instalacao,
+  recorte: v.usinagem_recorte,
+  frete: v.frete,
+  margem: v.margem_padrao,
+  minima: v.margem_minima,
+})

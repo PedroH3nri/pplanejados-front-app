@@ -77,7 +77,7 @@ describe('CadastrosMontadorView', () => {
   })
 
   it('puxador vai com os nomes de medida do contrato', async () => {
-    listarCadastro.mockResolvedValue([{ id: 'alca-128', nome: 'Alça 128', forma: 'sobreposto', contorno: 'barra', comprimento: 150, altura: 12, projecao: 30, entre_furos: 128, profundidade: 0, inteiro: false, onde: 'centro', recuo: 40, preco: 22, unidade: 'un', codigo: 'PX-128', ativo: true, tem_foto: false }])
+    listarCadastro.mockResolvedValue([{ id: 'alca-128', nome: 'Alça 128', forma: 'sobreposto', contorno: 'barra', C: 150, H: 12, Pj: 30, furos: 128, prof: 0, inteiro: false, onde: 'centro', recuo: 40, preco: 22, unidade: 'un', codigo: 'PX-128', ativo: true, tem_foto: false }])
     const tela = await montar(['usar_montador', 'editar_cadastros'])
     await tela.findAll('.seg button').find((b) => b.text() === 'Modelos de puxador').trigger('click')
     await flushPromises()
@@ -88,7 +88,7 @@ describe('CadastrosMontadorView', () => {
     await flushPromises()
     const enviado = salvarCadastro.mock.calls[0][1]
     expect(enviado).toMatchObject({ id: 'alca-128', C: 150, H: 12, Pj: 30, furos: 128, prof: 0 })
-    expect(enviado).not.toHaveProperty('comprimento')
+    expect(enviado).not.toHaveProperty('tem_foto')
   })
 
   it('gerente edita mão de obra e margem', async () => {

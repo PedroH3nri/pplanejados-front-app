@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
 import { abrirMovelSalvo } from '../services/moveisSalvos.js'
+import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from '../nucleo/camera.js'
 import { arrastarComIma, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
@@ -298,6 +299,7 @@ function voltarAoOrcamento() {
 onMounted(() => {
   carregarDestino()
   store.carregarEstoque()
+  store.carregarCadastros(useSessaoStore().pode('ver_custos'))
   cena = criarCena(canvas.value)
   cena.paredes(store.modoAmbiente ? store.ambiente : null)
   redesenhar()

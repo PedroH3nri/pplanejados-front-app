@@ -2,7 +2,7 @@
 // Painel da direita: textura das peças dos elementos selecionados (lista com busca, ~350 px).
 import { computed, ref } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
-import { TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { emLinha, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 
 const store = useProjetoStore()
 const busca = ref('')
@@ -10,8 +10,9 @@ const aberto = ref(true)
 
 /** Texturas que batem com a busca, agrupadas. */
 const grupos = computed(() => {
+  void store.catalogo
   const termo = busca.value.trim().toLowerCase()
-  const lista = TEXTURAS_PADRAO.filter((t) => !termo || `${t.nome} ${t.grupo}`.toLowerCase().includes(termo))
+  const lista = emLinha(TEXTURAS_PADRAO).filter((t) => !termo || `${t.nome} ${t.grupo}`.toLowerCase().includes(termo))
   return [...new Set(lista.map((t) => t.grupo))].map((g) => ({ nome: g, itens: lista.filter((t) => t.grupo === g) }))
 })
 

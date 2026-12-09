@@ -16,12 +16,12 @@ describe('cadastros do montador', () => {
   })
 
   it('descreve o puxador como no protótipo', () => {
-    const alca = { forma: 'sobreposto', contorno: 'barra', entre_furos: 128, projecao: 30, comprimento: 150, altura: 12, inteiro: false }
+    const alca = { forma: 'sobreposto', contorno: 'barra', furos: 128, Pj: 30, C: 150, H: 12, inteiro: false }
     expect(tipoPuxador(alca)).toBe('Sobreposto · barra')
     expect(medidasPuxador(alca)).toBe('128 entre furos, projeção 30')
-    const rasgo = { forma: 'recorte', contorno: 'retangulo', altura: 20, profundidade: 10, recuo: 70, inteiro: true }
+    const rasgo = { forma: 'recorte', contorno: 'retangulo', H: 20, prof: 10, recuo: 70, inteiro: true }
     expect(tipoPuxador(rasgo)).toBe('Recorte na frente · borda inteira')
     expect(medidasPuxador(rasgo)).toBe('20 mm, 10 de fundo, a 70 da borda')
-    expect(medidasPuxador({ forma: 'sobreposto', contorno: 'redondo', comprimento: 28 })).toBe('ø 28 mm')
+    expect(medidasPuxador({ forma: 'sobreposto', contorno: 'redondo', C: 28 })).toBe('ø 28 mm')
   })
 })

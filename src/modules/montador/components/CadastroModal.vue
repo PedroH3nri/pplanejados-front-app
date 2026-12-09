@@ -28,10 +28,9 @@ const avisos = useAvisosStore()
 const NOMES = { texturas: 'textura', puxadores: 'modelo de puxador', pedras: 'pedra' }
 const NOVOS = {
   texturas: { nome: '', grupo: 'Unicolor', tipo: 'liso', base: '#d9d9d6', veio: '', metal: false, adicional: 10, espessuras: [15, 18], ativo: true },
-  puxadores: { nome: '', forma: 'sobreposto', contorno: 'barra', comprimento: 150, altura: 12, projecao: 30, entre_furos: 128, profundidade: 0, inteiro: false, onde: 'centro', recuo: 40, preco: 0, unidade: 'un', codigo: '', ativo: true },
+  puxadores: { nome: '', forma: 'sobreposto', contorno: 'barra', C: 150, H: 12, Pj: 30, furos: 128, prof: 0, inteiro: false, onde: 'centro', recuo: 40, preco: 0, unidade: 'un', codigo: '', ativo: true },
   pedras: { nome: '', espessuras: [20, 30], preco_m2: 0, recorte: 120, fornecedor: 'Marmoraria parceira', ativo: true },
 }
-const SEM_ALIAS = { comprimento: 'C', altura: 'H', projecao: 'Pj', entre_furos: 'furos', profundidade: 'prof' }
 
 const f = reactive({ ...NOVOS[props.tipo], ...(props.item ?? {}) })
 const espessuras = ref((f.espessuras ?? []).join(', '))
@@ -44,10 +43,10 @@ const titulo = computed(() => (props.item ? `Editar ${props.item.nome}` : `Nova 
 const opcoesGrupo = computed(() => [...new Set([...props.grupos, 'Unicolor', 'Madeirado'])].map((g) => ({ valor: g, rotulo: g })))
 const nomeOk = computed(() => f.nome.trim() && !/[<>]/.test(f.nome))
 const medidas = computed(() => {
-  const m = { sobreposto: ['comprimento', 'altura', 'projecao', 'entre_furos'], perfil: ['comprimento', 'altura', 'projecao'], embutido: ['comprimento', 'altura', 'profundidade'], recorte: ['comprimento', 'altura', 'profundidade', 'recuo'], toque: [] }
+  const m = { sobreposto: ['C', 'H', 'Pj', 'furos'], perfil: ['C', 'H', 'Pj'], embutido: ['C', 'H', 'prof'], recorte: ['C', 'H', 'prof', 'recuo'], toque: [] }
   return m[f.forma] ?? []
 })
-const ROTULO_MEDIDA = { comprimento: 'Comprimento (mm)', altura: 'Altura (mm)', projecao: 'Projeção (mm)', entre_furos: 'Entre furos (mm)', profundidade: 'Profundidade do rebaixo (mm)', recuo: 'Distância da borda (mm)' }
+const ROTULO_MEDIDA = { C: 'Comprimento (mm)', H: 'Altura (mm)', Pj: 'Projeção (mm)', furos: 'Entre furos (mm)', prof: 'Profundidade do rebaixo (mm)', recuo: 'Distância da borda (mm)' }
 
 /** Lê a imagem escolhida e reduz para no máximo 480 px (JPEG), para caber no cadastro. */
 function escolherFoto(evento) {
@@ -82,12 +81,7 @@ function corpo() {
   const dados = { ...resto, id, nome: f.nome.trim() }
   if (props.tipo !== 'puxadores') dados.espessuras = lerEspessuras(espessuras.value)
   if (props.tipo === 'texturas') dados.veio = temVeio.value ? f.veio || '#000000' : ''
-  if (props.tipo === 'puxadores') {
-    for (const [campo, apelido] of Object.entries(SEM_ALIAS)) {
-      dados[apelido] = Number(dados[campo]) || 0
-      delete dados[campo]
-    }
-  }
+  if (props.tipo === 'puxadores') for (const m of ['C', 'H', 'Pj', 'furos', 'prof', 'recuo']) dados[m] = Number(dados[m]) || 0
   return dados
 }
 

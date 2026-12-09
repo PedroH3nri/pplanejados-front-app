@@ -8,15 +8,16 @@ import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.j
 import { gerarLinha } from '../nucleo/cozinha.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import EXEMPLOS from '../nucleo/exemplos.json'
-import { corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { aplicarCadastros, corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
 import { guardarFotoDaObra, salvarMovel } from '@/modules/orcamentos/services/orcamentos'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
+import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/cadastros.js'
 
-const COR_TEXTURA = Object.fromEntries(TEXTURAS_PADRAO.map((t) => [t.id, t.base]))
+const corDaTextura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)?.base
 
 const LIMITE_HISTORICO = 100
 const BORDAS = { y: ['a base', 'o topo'], x: ['o lado esquerdo', 'o lado direito'], z: ['o fundo', 'a frente'] }
@@ -38,12 +39,12 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null } }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0 }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
-    pecas: (s) => s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
+    pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).map((p) => {
       const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
-      const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? COR_TEXTURA[tex] : undefined)
+      const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : undefined)
       return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor }
     })),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
@@ -91,6 +92,22 @@ export const useProjetoStore = defineStore('montador-projeto', {
         this.estoque = await chapasDoEstoque()
       } catch {
         this.estoque = ESTOQUE_EXEMPLO
+      }
+    },
+    /** Troca o catálogo pelo dos Cadastros do montador e, para quem vê custos, os valores da empresa. */
+    async carregarCadastros(veCustos = false) {
+      try {
+        const [texturas, puxadores, pedras, valores] = await Promise.all([
+          listarCadastro('texturas'),
+          listarCadastro('puxadores'),
+          listarCadastro('pedras'),
+          veCustos ? obterValores() : null,
+        ])
+        aplicarCadastros({ texturas, puxadores, pedras })
+        if (valores) Object.assign(this.producao.parametros, parametrosDaEmpresa(valores))
+        this.catalogo++
+      } catch {
+        // sem rede ou sem acesso: segue com o catálogo do protótipo
       }
     },
     /** Abre um projeto, limpando o histórico e a seleção. */
