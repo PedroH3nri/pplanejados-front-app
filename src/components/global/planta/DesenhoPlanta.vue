@@ -4,7 +4,7 @@
 import { computed, ref } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { LETRAS, anguloEditavel, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
-import { COR_PONTO, PONTOS, externo } from '@/modules/montador/nucleo/desenhoPlanta.js'
+import { COR_PONTO, PONTOS, externo, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
 
 const props = defineProps({
   planta: { type: Object, required: true },
@@ -17,6 +17,7 @@ const props = defineProps({
   interativo: { type: Boolean, default: true },
   arrastavel: { type: Boolean, default: false },
   fantasma: { type: Object, default: null },
+  esquadro: { type: Boolean, default: true },
 })
 const emit = defineEmits(['parede', 'item', 'clique', 'inicio-arraste', 'arraste-angulo', 'arraste-item'])
 const arraste = ref(null)
@@ -150,8 +151,19 @@ const moveisDesenho = computed(() => props.moveis.map((m, i) => ({ ...m, i, cx: 
 const rascunhoD = computed(() => {
   const r = props.rascunho
   if (!r.length) return ''
-  const fim = mouse.value ? ` L${mouse.value}` : ''
+  const fim = mouse.value ? ` L${mouse.value.join(' ')}` : ''
   return `M${r.map((p) => p.join(' ')).join(' L')}${fim}`
+})
+
+/** Medida de cada parede do desenho livre, e da que está sendo desenhada até o mouse. */
+const medidasRascunho = computed(() => {
+  const r = props.rascunho, pts = mouse.value && r.length ? [...r, mouse.value] : r
+  return pts.slice(1).map((b, k) => {
+    const a = pts[k], dx = b[0] - a[0], dz = b[1] - a[1], c = Math.hypot(dx, dz)
+    if (c < 1) return null
+    const nx = dz / c, nz = -dx / c, m = [(a[0] + b[0]) / 2 + nx * fs.value * 1.4, (a[1] + b[1]) / 2 + nz * fs.value * 1.4]
+    return { x: m[0], y: m[1], giro: giro([dx / c, dz / c]), txt: texto(c), atual: k === pts.length - 2 && !!mouse.value }
+  }).filter(Boolean)
 })
 
 /** Ponto do mouse em mm no desenho. */
@@ -169,13 +181,12 @@ function clicar(ev) {
   if (p) emit('clique', p)
 }
 
-/** Acompanha o mouse para mostrar a próxima parede do desenho livre. */
+/** Acompanha o mouse para mostrar a próxima parede do desenho livre (com a medida dela). */
 function mover(ev) {
-  if (!props.desenhando || !props.rascunho.length) return
+  if (!props.desenhando) return
   const p = noDesenho(ev)
   if (!p) return
-  const q = props.rascunho[props.rascunho.length - 1], g = p.map((v) => Math.round(v / 50) * 50)
-  mouse.value = Math.abs(g[0] - q[0]) > Math.abs(g[1] - q[1]) ? `${g[0]} ${q[1]}` : `${q[0]} ${g[1]}`
+  mouse.value = pontoDoDesenho(p, props.rascunho[props.rascunho.length - 1], props.esquadro)
 }
 
 defineExpose({ noDesenho })
@@ -229,6 +240,8 @@ const pegar = (fn) => (ev) => {
     <template v-else>
       <path v-if="rascunhoD" :d="rascunhoD" class="pl__rascunho" />
       <circle v-for="(p, i) in rascunho" :key="i" :cx="p[0]" :cy="p[1]" :r="i === 0 ? 120 : 60" class="pl__canto" :class="{ 'pl__canto--inicio': i === 0 }" />
+      <circle v-if="mouse" :cx="mouse[0]" :cy="mouse[1]" r="50" class="pl__mira" />
+      <text v-for="(m, i) in medidasRascunho" :key="`r${i}`" :x="m.x" :y="m.y" :font-size="fs * (m.atual ? 1.3 : 1)" class="pl__medida" :class="{ 'pl__medida--atual': m.atual }" text-anchor="middle" dominant-baseline="middle" :transform="`rotate(${m.giro} ${m.x} ${m.y})`">{{ m.txt }}</text>
     </template>
   </svg>
 </template>
@@ -268,6 +281,9 @@ const pegar = (fn) => (ev) => {
 .pl__angulo-ativo { fill: var(--destaque); font-weight: 700; paint-order: stroke; stroke: var(--cartao); stroke-width: 30; }
 .pl__rascunho { fill: none; stroke: var(--destaque); stroke-width: 30; stroke-linejoin: round; }
 .pl__canto { fill: var(--destaque); }
+.pl__mira { fill: none; stroke: var(--destaque); stroke-width: 12; pointer-events: none; }
+.pl__medida { fill: var(--texto); font-weight: 600; paint-order: stroke; stroke: var(--cartao); stroke-width: 24; pointer-events: none; }
+.pl__medida--atual { fill: var(--destaque); font-weight: 700; }
 .pl__canto--inicio { fill: var(--ok); }
 @media (prefers-reduced-motion: reduce) {
   .pl__parede, .pl__vao, .pl__pilar, .pl__alca-area, .pl__alca-ponto { transition: none; }

@@ -2,13 +2,13 @@
 // A planta só vai para o projeto e para o cômodo do orçamento quando o editor salva.
 import { defineStore } from 'pinia'
 import { anguloEditavel, anguloInterno, mudarAngulo, paredes, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
-import { anguloPeloPonto, paredeMaisPerta, formaL, formaRetangular, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
+import { anguloPeloPonto, paredeMaisPerta, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
 
 const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes' }
 const copia = (o) => JSON.parse(JSON.stringify(o))
 
 export const usePlantaStore = defineStore('planta', {
-  state: () => ({ aberta: false, etapa: 'baixa', planta: null, sel: null, parede: 0, colocando: null, desenhando: false, rascunho: [], esquadro: true, passado: [], futuro: [], mexeu: false, verMedidas: true, verPontos: false, foto: null, imprimindo: false }),
+  state: () => ({ aberta: false, etapa: 'baixa', planta: null, sel: null, parede: 0, colocando: null, desenhando: false, rascunho: [], esquadro: true, passado: [], futuro: [], mexeu: false, verMedidas: true, verPontos: false, nova: false, foto: null, imprimindo: false }),
   getters: {
     /** Problema que impede salvar a planta (null quando está tudo certo). */
     erro: (s) => (s.planta ? problema(s.planta) : null),
@@ -18,7 +18,7 @@ export const usePlantaStore = defineStore('planta', {
   actions: {
     /** Abre o editor com a planta atual, ou um retângulo com as medidas do ambiente antigo. */
     abrir(planta, amb, etapa = 'baixa', foto = null) {
-      this.$patch({ aberta: true, etapa, foto, imprimindo: false, planta: normalizar(planta ? copia(planta) : retangular(amb.L, amb.P, amb.A)), sel: { tipo: 'parede', i: 0 }, parede: 0, colocando: null, desenhando: false, rascunho: [], passado: [], futuro: [], mexeu: false })
+      this.$patch({ aberta: true, etapa: planta ? etapa : 'baixa', foto, imprimindo: false, nova: !planta, planta: normalizar(planta ? copia(planta) : retangular(amb.L, amb.P, amb.A)), sel: planta ? { tipo: 'parede', i: 0 } : null, parede: 0, colocando: null, desenhando: !planta, rascunho: [], passado: [], futuro: [], mexeu: false })
     },
     /** Fecha o editor sem guardar o rascunho. */
     fechar() {
@@ -72,16 +72,9 @@ export const usePlantaStore = defineStore('planta', {
       this.sel = { tipo, id }
       this.colocando = null
     },
-    /** Troca a forma do cômodo (os itens que não cabem mais saem). */
-    forma(qual) {
-      if (qual === 'desenhar') {
-        this.$patch({ desenhando: true, rascunho: [], sel: null })
-        return
-      }
-      const cantos = qual === 'L' ? formaL() : formaRetangular()
-      this.mudar((p) => Object.assign(p, semItensSoltos({ ...p, cantos })))
-      this.$patch({ desenhando: false, rascunho: [], sel: { tipo: 'parede', i: 0 }, parede: 0 })
-      this.validarSel()
+    /** Começa a desenhar o cômodo à mão (a planta atual só muda quando o desenho fecha). */
+    redesenhar() {
+      this.$patch({ desenhando: true, rascunho: [], sel: null, colocando: null })
     },
     /** Clique no desenho livre (grade de 50 mm; fecha ao clicar perto do primeiro ponto). */
     cliqueDesenho(p) {
@@ -91,10 +84,15 @@ export const usePlantaStore = defineStore('planta', {
         return
       }
       this.mudar((pl) => Object.assign(pl, semItensSoltos({ ...pl, cantos: r.cantos, alturas: {} })))
-      this.$patch({ desenhando: false, rascunho: [], sel: { tipo: 'parede', i: 0 }, parede: 0 })
+      this.$patch({ desenhando: false, nova: false, rascunho: [], sel: { tipo: 'parede', i: 0 }, parede: 0 })
     },
-    /** Desiste do desenho livre. */
+    /** Esc no desenho: desfaz até o último ponto marcado (tira o último canto). */
+    voltarPonto() {
+      this.rascunho = this.rascunho.slice(0, -1)
+    },
+    /** Desiste do desenho livre (só quando já existe uma planta para voltar). */
     pararDesenho() {
+      if (this.nova) return
       this.$patch({ desenhando: false, rascunho: [], sel: { tipo: 'parede', i: 0 } })
     },
     /** Muda o comprimento de uma parede (a parede paralela oposta acompanha). */
