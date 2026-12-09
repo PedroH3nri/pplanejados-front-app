@@ -1,6 +1,7 @@
 <script setup>
 // Um bloco do relatório: barras deitadas, colunas por mês ou tabela (as tabelas ocupam a largura toda).
 import { computed } from 'vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import { alturas, larguras } from '../services/relatorios'
 
 const props = defineProps({ bloco: { type: Object, required: true } })
@@ -36,7 +37,7 @@ const linhas = computed(() => {
     </div>
 
     <div v-else class="rolagem-x rel-tabela">
-      <table v-if="bloco.celulas.length" class="tbl tbl-compacta">
+      <table class="tbl tbl-compacta">
         <thead>
           <tr><th v-for="h in bloco.cabecalho" :key="h" scope="col">{{ h }}</th></tr>
         </thead>
@@ -44,9 +45,9 @@ const linhas = computed(() => {
           <tr v-for="(linha, i) in bloco.celulas" :key="i">
             <td v-for="(c, j) in linha" :key="j">{{ c }}</td>
           </tr>
+          <LinhaVazia v-if="!bloco.celulas.length" :colunas="bloco.cabecalho.length" compacto icone="relatorios" titulo="Nada no período" texto="Tente um período maior." />
         </tbody>
       </table>
-      <p v-else class="nota rel-vazio">Nada no período.</p>
     </div>
   </div>
 </template>

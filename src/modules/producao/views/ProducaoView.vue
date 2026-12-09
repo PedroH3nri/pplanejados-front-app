@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import { reais } from '@/modules/orcamentos/services/proposta'
 import { useAvisosStore } from '@/stores/avisos'
@@ -223,7 +224,13 @@ onMounted(() => {
             <span v-if="!o.proxima_etapa" class="tag ok">Pronta para entrega</span>
           </div>
         </article>
-        <p v-if="estado === 'pronto' && !ordens.length" class="card pr-vazio sub-linha">{{ concluidas ? 'Nenhuma ordem pronta ainda.' : 'Nenhuma ordem em produção.' }}</p>
+        <div v-if="estado === 'pronto' && !ordens.length" class="card">
+          <EstadoVazio
+            icone="producao"
+            :titulo="concluidas ? 'Ainda não há ordens prontas' : 'Nenhuma ordem em produção'"
+            :texto="concluidas ? 'Ordens com todas as etapas concluídas aparecem aqui.' : 'A ordem nasce da venda com a entrada paga.'"
+          />
+        </div>
       </template>
       <template v-else>
         <article v-for="m in resultado.itens" :key="m.id" class="card pr-card">
@@ -243,7 +250,13 @@ onMounted(() => {
             <span v-if="!m.proxima_etapa" class="tag ok">Instalado</span>
           </div>
         </article>
-        <p v-if="estado === 'pronto' && !resultado.itens.length" class="card pr-vazio sub-linha">{{ concluidas ? 'Nenhum tampo instalado ainda.' : 'Nenhum tampo na marmoraria.' }}</p>
+        <div v-if="estado === 'pronto' && !resultado.itens.length" class="card">
+          <EstadoVazio
+            icone="servicos"
+            :titulo="concluidas ? 'Ainda não há tampos instalados' : 'Nenhum tampo na marmoraria'"
+            :texto="concluidas ? 'Tampos instalados pela marmoraria parceira aparecem aqui.' : 'Móveis com pedra viram pedido para a marmoraria quando a ordem entra em produção.'"
+          />
+        </div>
       </template>
     </div>
     <Paginacao v-model:pagina="pagina" :total="resultado.total" />

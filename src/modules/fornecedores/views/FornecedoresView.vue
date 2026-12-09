@@ -3,6 +3,7 @@
 // A marmoraria parceira entra como fornecedora de serviço.
 import { computed, onMounted, ref, watch } from 'vue'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import { listarCategorias } from '@/modules/catalogo/services/catalogo'
 import { comprasPorFornecedor } from '@/modules/compras/services/compras'
 import { reais } from '@/modules/orcamentos/services/proposta'
@@ -102,7 +103,18 @@ onMounted(async () => {
             <td><span :class="!f.ativo ? 'tag er' : f.servico ? 'tag ac' : 'tag ok'">{{ !f.ativo ? 'Inativo' : f.servico ? 'Serviço' : 'Ativo' }}</span></td>
             <td class="direita"><RouterLink class="btn bg bs" :to="{ name: 'fornecedor', params: { id: f.id } }">Detalhes</RouterLink></td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="7" class="sub-linha">Nenhum fornecedor {{ busca ? 'encontrado' : 'cadastrado' }}.</td></tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="7"
+            icone="fornecedores"
+            :titulo="busca ? 'Nenhum fornecedor encontrado' : 'Ainda não há fornecedores'"
+            :texto="busca ? `Nada com “${busca}”. Confira o nome ou o CNPJ.` : 'Cadastre quem vende as chapas, fitas e ferragens. Os produtos se ligam a eles nas notas de compra.'"
+          >
+            <template #acoes>
+              <button v-if="busca" class="btn bg" type="button" @click="busca = ''">Limpar busca</button>
+              <button v-if="podeEditar" class="btn bp" type="button" @click="novo = true">Novo fornecedor</button>
+            </template>
+          </LinhaVazia>
         </tbody>
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />

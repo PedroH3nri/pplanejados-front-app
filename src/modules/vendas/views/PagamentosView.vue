@@ -4,6 +4,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import { reais } from '@/modules/orcamentos/services/proposta'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { diaMes, hojeIso } from '@/services/formatos'
@@ -196,9 +198,13 @@ onMounted(() => {
               <button v-if="p.tem_comprovante" class="lk pequeno" type="button" @click="abrirComprovante(p)">Comprovante</button>
             </td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length">
-            <td colspan="7" class="sub-linha">{{ aba === 'receber' ? 'Nada a receber. Cada venda fechada gera os pagamentos aqui.' : 'Nenhum recebimento registrado ainda.' }}</td>
-          </tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="7"
+            icone="vendas"
+            :titulo="aba === 'receber' ? 'Nada a receber' : 'Ainda não há recebimentos'"
+            :texto="aba === 'receber' ? 'Cada venda fechada gera os pagamentos aqui, com o vencimento de cada parcela.' : 'Quando um pagamento for registrado, ele aparece aqui com o comprovante.'"
+          />
         </tbody>
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />
@@ -224,9 +230,7 @@ onMounted(() => {
               <button v-if="v.indicacao_situacao === 'liberada' && podePagarIndicacao" class="btn bg bs" type="button" @click="marcarIndicacaoPaga(v)">Marcar como paga</button>
             </td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length">
-            <td colspan="7" class="sub-linha">Nenhuma venda com indicação.</td>
-          </tr>
+          <LinhaVazia v-if="estado === 'pronto' && !resultado.itens.length" :colunas="7" icone="clientes" titulo="Ainda não há indicações" texto="Vendas fechadas com indicação aparecem aqui, com o valor a pagar para quem indicou." />
         </tbody>
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />
@@ -257,8 +261,10 @@ onMounted(() => {
           </dl>
         </article>
       </div>
-      <p v-if="estado === 'pronto' && !resultado.itens.length" class="nota">Nenhuma venda fechada ainda.</p>
-      <div class="card"><Paginacao v-model:pagina="pagina" :total="resultado.total" /></div>
+      <div class="card">
+        <EstadoVazio v-if="estado === 'pronto' && !resultado.itens.length" icone="vendas" titulo="Ainda não há vendas fechadas" texto="A venda nasce ao fechar um orçamento aprovado, no funil de negociações." />
+        <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+      </div>
     </template>
 
     <p class="nota">{{ NOTAS[aba] }}</p>

@@ -37,6 +37,7 @@
   --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
   --tempo: 170ms;
   --largura-trilho: 72px;
+  --altura-topo: 56px;
   --largura-painel: 248px;
   --etapa-possivel: #8250df;
   --etapa-medicao: #0969da;

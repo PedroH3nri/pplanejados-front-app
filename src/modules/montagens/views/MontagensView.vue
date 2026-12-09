@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import { useAvisosStore } from '@/stores/avisos'
@@ -171,7 +172,13 @@ onMounted(carregar)
           <div v-else-if="m.avaliacao" class="mt-pri mt-ok"><span class="tag ok">Cliente avaliou</span></div>
         </footer>
       </article>
-      <p v-if="estado === 'pronto' && !montagens.length" class="card pr-vazio sub-linha">{{ entregues ? 'Nenhuma montagem entregue ainda.' : 'Nenhuma montagem em andamento. Elas aparecem aqui quando a produção termina a embalagem.' }}</p>
+      <div v-if="estado === 'pronto' && !montagens.length" class="card mt-vazio">
+        <EstadoVazio
+          icone="montagens"
+          :titulo="entregues ? 'Ainda não há montagens entregues' : 'Nenhuma montagem em andamento'"
+          :texto="entregues ? 'Montagens concluídas aparecem aqui, com as fotos e a avaliação do cliente.' : 'Elas aparecem aqui quando a produção termina a embalagem.'"
+        />
+      </div>
     </div>
     <Paginacao v-model:pagina="pagina" :total="resultado.total" />
 

@@ -3,6 +3,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import { quantidade as qtd } from '@/modules/catalogo/services/unidades'
 import NotaEntradaModal from '@/modules/estoque/components/NotaEntradaModal.vue'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -66,6 +67,12 @@ async function atualizarResumo() {
   const [r, sugestoes] = await Promise.all([resumoCompras().catch(() => resumo.value), sugestoesDeCompra().catch(() => [])])
   resumo.value = r
   produtosParaComprar.value = sugestoes.reduce((s, g) => s + g.itens.length, 0)
+}
+
+function limparBusca() {
+  situacao.value = ''
+  if (busca.value) busca.value = ''
+  else recarregarDoInicio()
 }
 
 function fecharNovo() {
@@ -158,7 +165,18 @@ onMounted(() => {
               <button v-else class="btn bg bs" type="button" @click="aberto = p.id">Detalhes</button>
             </td>
           </tr>
-          <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="7" class="sub-linha">Nenhum pedido {{ busca || situacao ? 'encontrado' : 'ainda' }}.</td></tr>
+          <LinhaVazia
+            v-if="estado === 'pronto' && !resultado.itens.length"
+            :colunas="7"
+            icone="compras"
+            :titulo="busca || situacao ? 'Nenhum pedido encontrado' : 'Ainda não há pedidos de compra'"
+            :texto="busca || situacao ? 'Nada com essa busca ou situação. Tente outros termos.' : 'Monte o pedido pelas sugestões de compra ou crie um direto para o fornecedor.'"
+          >
+            <template #acoes>
+              <button v-if="busca || situacao" class="btn bg" type="button" @click="limparBusca">Limpar busca</button>
+              <button v-else-if="podeEditar" class="btn bp" type="button" @click="novo = {}">Novo pedido</button>
+            </template>
+          </LinhaVazia>
         </tbody>
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />

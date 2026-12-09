@@ -2,6 +2,7 @@
 // Sugestões de compra (protótipo aprovado): o que falta, separado por fornecedor de costume.
 // Sugerido = 2 × mínimo − livre − a caminho. A quantidade pode ser ajustada antes de gerar o pedido.
 import { computed, onMounted, ref } from 'vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import FotoProduto from '@/modules/catalogo/components/FotoProduto.vue'
 import { quantidade as qtd, rotuloUnidade } from '@/modules/catalogo/services/unidades'
 import { prazoTexto } from '@/modules/fornecedores/services/fornecedores'
@@ -86,9 +87,8 @@ onMounted(carregar)
     </div>
 
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar as sugestões. Recarregue a página.</p>
-    <div v-if="estado === 'pronto' && !grupos.length" class="card vazio">
-      <strong>Nada para comprar agora.</strong>
-      <p>Tudo está acima do mínimo, descontando o que já está a caminho.</p>
+    <div v-if="estado === 'pronto' && !grupos.length" class="card">
+      <EstadoVazio icone="compras" titulo="Nada para comprar agora" texto="Tudo está acima do mínimo, descontando o que já está a caminho." />
     </div>
 
     <div v-for="g in grupos" :key="g.fornecedor?.id ?? 'sem'" class="card sem-padding">

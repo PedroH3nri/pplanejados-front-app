@@ -3,6 +3,7 @@
 import { onMounted, ref, watch } from 'vue'
 import ImagemProtegida from '@/components/global/cards/ImagemProtegida.vue'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import { useAvisosStore } from '@/stores/avisos'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -96,7 +97,11 @@ onMounted(carregar)
         </div>
       </article>
     </div>
-    <p v-if="estado === 'pronto' && !resultado.itens.length" class="sub-linha">Nenhum projeto ainda. Crie o primeiro a partir de uma montagem entregue.</p>
+    <div v-if="estado === 'pronto' && !resultado.itens.length" class="card">
+      <EstadoVazio icone="portfolio" titulo="Ainda não há projetos no portfólio" texto="Crie o primeiro a partir de uma montagem entregue, escolhendo as melhores fotos.">
+        <template v-if="podeGerir" #acoes><button class="btn bp" type="button" @click="abrir()">Novo projeto de uma montagem</button></template>
+      </EstadoVazio>
+    </div>
     <Paginacao v-model:pagina="pagina" :total="resultado.total" />
 
     <ProjetoModal v-if="editando && opcoes" :opcoes="opcoes" :projeto="editando.projeto" @fechar="editando = null" @salvo="salvo" />

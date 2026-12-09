@@ -2,6 +2,7 @@
 // Página do fornecedor (protótipo aprovado): indicadores, dados, histórico, produtos que fornece e notas.
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import LinhaVazia from '@/components/global/tabelas/LinhaVazia.vue'
 import CartaoFaixa from '@/components/global/cards/CartaoFaixa.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
@@ -190,7 +191,7 @@ onMounted(async () => {
                 <td class="direita num">{{ reais(v.produto.custo_medio) }}</td>
                 <td class="direita"><button v-if="podeEditar" class="btn bg bs" type="button" @click="desvincular(v)">Tirar</button></td>
               </tr>
-              <tr v-if="!fornecedor.produtos.length"><td colspan="4" class="sub-linha">Nenhum produto ainda. O vínculo nasce sozinho na primeira nota de compra.</td></tr>
+              <LinhaVazia v-if="!fornecedor.produtos.length" :colunas="4" compacto icone="catalogo" titulo="Ainda não há produtos" texto="O vínculo nasce sozinho na primeira nota de compra." />
             </tbody>
           </table>
         </div>
@@ -213,7 +214,7 @@ onMounted(async () => {
                 <td class="pequeno">{{ itensDaNota(n) }}</td>
                 <td class="direita num">{{ reais(n.total) }}</td>
               </tr>
-              <tr v-if="!notas.itens.length"><td colspan="4" class="sub-linha">Nenhuma nota lançada.</td></tr>
+              <LinhaVazia v-if="!notas.itens.length" :colunas="4" compacto icone="compras" titulo="Ainda não há notas de compra" texto="As notas lançadas em Estoque para este fornecedor aparecem aqui." />
             </tbody>
           </table>
         </div>
