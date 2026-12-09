@@ -1,4 +1,4 @@
-// Chamadas à API do estoque: resumo, movimentos, ajustes, notas e chapas para o montador.
+// Chamadas à API do estoque: resumo, movimentos, ajustes, notas, retalhos e chapas para o montador.
 import { api } from '@/services/api'
 
 export const resumoEstoque = () => api.get('/estoque/resumo')
@@ -15,6 +15,7 @@ export const TIPOS_MOVIMENTO = {
   entrada: { rotulo: 'Entrada de nota', classe: 'tag ok' },
   estorno: { rotulo: 'Estorno de nota', classe: 'tag er' },
   ajuste: { rotulo: 'Ajuste de inventário', classe: 'tag wn' },
+  baixa: { rotulo: 'Baixa no corte', classe: 'tag ac' },
 }
 
 // Rateio do frete pelo valor de cada item (igual ao back), para a prévia da nota.
@@ -27,4 +28,12 @@ export function ratearFrete(frete, itens) {
   const partes = pesos.map((p) => Math.round((centavos * p) / total))
   partes[partes.length - 1] += centavos - partes.reduce((a, b) => a + b, 0)
   return partes.map((c) => c / 100)
+}
+
+export const listarRetalhos = (filtro = {}) => api.get('/estoque/retalhos', filtro)
+
+export const SITUACOES_RETALHO = {
+  livre: { rotulo: 'Livre', classe: 'tag ok' },
+  reservado: { rotulo: 'Reservado', classe: 'tag ac' },
+  usado: { rotulo: 'Usado', classe: 'tag' },
 }

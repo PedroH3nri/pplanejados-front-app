@@ -1,6 +1,6 @@
 <script setup>
 // Estoque (protótipo aprovado): saldo por categoria, movimentos e notas de entrada.
-// Gerente e marceneiro registram entrada e ajustam; vendas só consulta. Retalhos chegam com a Fábrica.
+// Gerente e marceneiro registram entrada e ajustam; vendas só consulta. Retalhos vêm das sobras do corte.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
@@ -14,7 +14,8 @@ import { diaMes, quando } from '@/services/formatos'
 import AjusteModal from '../components/AjusteModal.vue'
 import NotaEntradaModal from '../components/NotaEntradaModal.vue'
 import NotaModal from '../components/NotaModal.vue'
-import { TIPOS_MOVIMENTO, listarMovimentos, listarNotas, resumoEstoque } from '../services/estoque'
+import { TEXTURAS_PADRAO } from '@/modules/montador/nucleo/catalogo'
+import { SITUACOES_RETALHO, TIPOS_MOVIMENTO, listarMovimentos, listarNotas, listarRetalhos, resumoEstoque } from '../services/estoque'
 
 const sessao = useSessaoStore()
 const avisos = useAvisosStore()
@@ -22,6 +23,7 @@ const rota = useRoute()
 const podeEditar = sessao.pode('editar_inventario')
 const ABAS = [
   { id: 'saldo', rotulo: 'Saldo' },
+  { id: 'retalhos', rotulo: 'Retalhos' },
   { id: 'movimentos', rotulo: 'Movimentos' },
   { id: 'notas', rotulo: 'Notas de entrada' },
 ]
@@ -52,13 +54,16 @@ const indicadores = computed(() => {
 const linhasSaldo = computed(() =>
   resultado.value.itens.map((p, n, todos) => ({ produto: p, cabecalho: n === 0 || todos[n - 1].categoria.id !== p.categoria.id })),
 )
-const placeholder = computed(() => ({ saldo: 'Produto ou código', movimentos: 'Produto ou referência', notas: 'Número da nota ou fornecedor' })[aba.value])
+const NOME_TEXTURA = new Map(TEXTURAS_PADRAO.map((t) => [t.id, t.nome]))
+const chapaDoRetalho = (r) => [r.material.toUpperCase(), `${Number(r.espessura).toLocaleString('pt-BR')} mm`, r.textura_id === 'padrao' ? '' : NOME_TEXTURA.get(r.textura_id) ?? r.textura_id].filter(Boolean).join(' ')
+const placeholder = computed(() => ({ saldo: 'Produto ou código', retalhos: '', movimentos: 'Produto ou referência', notas: 'Número da nota ou fornecedor' })[aba.value])
 
 async function carregar() {
   estado.value = 'carregando'
   const pag = { busca: busca.value.trim() || undefined, limite: 10, deslocamento: pagina.value * 10 }
   try {
     if (aba.value === 'saldo') resultado.value = await listarProdutos({ ...pag, categoria_id: categoria.value || undefined })
+    else if (aba.value === 'retalhos') resultado.value = await listarRetalhos({ limite: 10, deslocamento: pagina.value * 10 })
     else if (aba.value === 'movimentos') resultado.value = await listarMovimentos(pag)
     else resultado.value = await listarNotas(pag)
     estado.value = 'pronto'
@@ -110,7 +115,7 @@ onMounted(async () => {
     <div class="cab">
       <div>
         <h1>Estoque</h1>
-        <p>O saldo só muda por movimento: entrada de nota, estorno ou ajuste (com a Fábrica, também reserva e baixa das ordens de produção). O plano de corte do montador usa primeiro o que está livre aqui.</p>
+        <p>O saldo só muda por movimento: entrada de nota, estorno, ajuste, ou reserva e baixa das ordens de produção. O plano de corte do montador usa primeiro o que está livre aqui.</p>
       </div>
       <div class="cab-acoes">
         <template v-if="podeEditar">
@@ -133,7 +138,7 @@ onMounted(async () => {
       <button v-for="a in ABAS" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }}</button>
     </div>
 
-    <div class="filtros">
+    <div v-if="aba !== 'retalhos'" class="filtros">
       <label class="busca campo-filtro">
         <span class="sr-only">Buscar no estoque</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
@@ -167,6 +172,22 @@ onMounted(async () => {
             </tr>
           </template>
           <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="9" class="sub-linha">Nenhum produto {{ busca || categoria ? 'encontrado' : 'cadastrado' }}.</td></tr>
+        </tbody>
+      </table>
+
+      <table v-else-if="aba === 'retalhos'" class="tbl" :aria-busy="estado === 'carregando'">
+        <thead>
+          <tr><th>Retalho</th><th>Medida</th><th>Origem</th><th>Local</th><th>Situação</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in resultado.itens" :key="r.id">
+            <td><strong>{{ r.codigo }}</strong><span class="sub-linha bloco">{{ chapaDoRetalho(r) }}</span></td>
+            <td class="num sem-quebra">{{ r.largura.toLocaleString('pt-BR') }} × {{ r.altura.toLocaleString('pt-BR') }} mm</td>
+            <td class="sub-linha">{{ r.origem }}</td>
+            <td class="sub-linha">{{ r.local || '–' }}</td>
+            <td><span :class="SITUACOES_RETALHO[r.situacao]?.classe ?? 'tag'">{{ SITUACOES_RETALHO[r.situacao]?.rotulo ?? r.situacao }}</span></td>
+          </tr>
+          <tr v-if="estado === 'pronto' && !resultado.itens.length"><td colspan="5" class="sub-linha">Nenhum retalho ainda. Eles nascem das sobras ao concluir o corte de uma ordem.</td></tr>
         </tbody>
       </table>
 
@@ -207,7 +228,8 @@ onMounted(async () => {
       </table>
       <Paginacao v-model:pagina="pagina" :total="resultado.total" />
     </div>
-    <p class="nota">Livre é o saldo menos o reservado nas ordens de produção. Nota lançada não se edita: estorne e lance de novo.</p>
+    <p v-if="aba === 'retalhos'" class="nota">Sobra de corte de 300 × 200 mm ou mais volta como retalho. O plano de corte procura retalho do mesmo material, espessura e textura antes de abrir chapa nova.</p>
+    <p v-else class="nota">Livre é o saldo menos o reservado nas ordens de produção. Nota lançada não se edita: estorne e lance de novo.</p>
 
     <AjusteModal v-if="modal === 'ajuste'" @fechar="modal = null" @ajustado="depoisDeMudar('Saldo ajustado.')" />
     <NotaEntradaModal v-if="modal === 'nota'" @fechar="modal = null" @lancada="(n) => depoisDeMudar(`NF ${n.numero} lançada no estoque.`)" />
