@@ -53,7 +53,7 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
     <template v-if="pedra">
       <label class="aparelho__linha">Pedra
         <select :value="el.pedra" @change="mudar({ pedra: $event.target.value })">
-          <option v-for="p in PEDRAS" :key="p.id" :value="p.id">{{ p.nome }}</option>
+          <option v-for="p in PEDRAS.filter((x) => x.ativo !== false || x.id === el.pedra)" :key="p.id" :value="p.id">{{ p.nome }}</option>
         </select>
       </label>
       <OpcoesBotoes rotulo="Espessura" :opcoes="[[20, '20 mm'], [30, '30 mm']]" :model-value="el.e" @update:model-value="mudar({ e: $event })" />
