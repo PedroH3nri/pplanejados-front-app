@@ -3,8 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import FormasPagamentoCartao from './FormasPagamentoCartao.vue'
 
-vi.mock('../services/formasPagamento', () => ({ listarFormas: vi.fn(), atualizarForma: vi.fn(), criarForma: vi.fn() }))
-import { atualizarForma, criarForma, listarFormas } from '../services/formasPagamento'
+vi.mock('../services/formasPagamento', () => ({ listarFormas: vi.fn(), atualizarForma: vi.fn(), criarForma: vi.fn(), removerForma: vi.fn() }))
+vi.mock('@/components/global/feedback/confirmar', () => ({ confirmar: vi.fn() }))
+import { confirmar } from '@/components/global/feedback/confirmar'
+import { atualizarForma, criarForma, listarFormas, removerForma } from '../services/formasPagamento'
 
 const pix = { id: 'p', nome: 'Pix', frase: 'no Pix', ativa: true, parcelas_max: 1, taxa: 0, dias: 0 }
 const cheque = { id: 'ch', nome: 'Cheque', frase: 'em cheque', ativa: false, parcelas_max: 6, taxa: 0, dias: 0 }
@@ -41,9 +43,24 @@ describe('FormasPagamentoCartao', () => {
     await w.findAll('tbody tr')[0].find('input[type="checkbox"]').setValue(false)
     await flushPromises()
     expect(listarFormas).toHaveBeenCalledTimes(2)
-    await w.find('button.btn').trigger('click')
+    await w.find('button.btn.bg').trigger('click')
     await flushPromises()
     expect(criarForma).toHaveBeenCalledWith({ nome: 'Nova forma 1' })
     expect(w.findAll('tbody tr')).toHaveLength(3)
+  })
+  it('remove a forma só depois de confirmar', async () => {
+    removerForma.mockResolvedValue(null)
+    const w = mount(FormasPagamentoCartao)
+    await flushPromises()
+    confirmar.mockResolvedValue(false)
+    await w.find('button[aria-label="Remover Cheque"]').trigger('click')
+    await flushPromises()
+    expect(removerForma).not.toHaveBeenCalled()
+    confirmar.mockResolvedValue(true)
+    await w.find('button[aria-label="Remover Cheque"]').trigger('click')
+    await flushPromises()
+    expect(confirmar).toHaveBeenLastCalledWith(expect.objectContaining({ titulo: 'Remover Cheque?', perigo: true }))
+    expect(removerForma).toHaveBeenCalledWith('ch')
+    expect(w.findAll('tbody tr')).toHaveLength(1)
   })
 })

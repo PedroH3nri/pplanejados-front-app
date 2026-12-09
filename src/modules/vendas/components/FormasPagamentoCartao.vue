@@ -1,11 +1,12 @@
 <script setup>
-// Cartão "Formas de pagamento" dos Ajustes (protótipo aprovado): o gerente liga, desliga e ajusta parcelas,
+// Cartão "Formas de pagamento" dos Ajustes (protótipo aprovado): o gerente liga, desliga, remove e ajusta parcelas,
 // taxa e prazo. Cada mudança grava na hora; só as formas ativas aparecem no orçamento e ao fechar a venda.
 import { onMounted, ref } from 'vue'
+import { confirmar } from '@/components/global/feedback/confirmar'
 import CampoPercentual from '@/components/global/forms/CampoPercentual.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { useAvisosStore } from '@/stores/avisos'
-import { atualizarForma, criarForma, listarFormas } from '../services/formasPagamento'
+import { atualizarForma, criarForma, listarFormas, removerForma } from '../services/formasPagamento'
 
 const avisos = useAvisosStore()
 const formas = ref([])
@@ -62,6 +63,23 @@ async function nova() {
   }
 }
 
+async function remover(forma) {
+  const ok = await confirmar({
+    titulo: `Remover ${forma.nome}?`,
+    texto: 'Ela some do orçamento e do fechamento de venda. Vendas já fechadas com ela continuam como estão.',
+    botao: 'Remover',
+    perigo: true,
+  })
+  if (!ok) return
+  try {
+    await removerForma(forma.id)
+    formas.value = formas.value.filter((f) => f.id !== forma.id)
+    avisos.mostrar(`${forma.nome} removida.`)
+  } catch (e) {
+    avisos.erro(e.message)
+  }
+}
+
 onMounted(carregar)
 </script>
 
@@ -77,7 +95,7 @@ onMounted(carregar)
     <div class="rolagem-x">
       <table class="tbl" :aria-busy="carregando">
         <thead>
-          <tr><th>Forma</th><th>Ativa</th><th>Parcelas até</th><th>Taxa (%)</th><th>Cai na conta em (dias)</th></tr>
+          <tr><th>Forma</th><th>Ativa</th><th>Parcelas até</th><th>Taxa (%)</th><th>Cai na conta em (dias)</th><th><span class="sr-only">Ações</span></th></tr>
         </thead>
         <tbody>
           <tr v-for="f in formas" :key="f.id">
@@ -91,6 +109,11 @@ onMounted(carregar)
             <td class="col-parcelas"><SelectBusca :id="`parcelas-${f.id}`" :model-value="f.parcelas_max" :opcoes="PARCELAS" rotulo="Parcelas até" @update:model-value="gravar(f, { parcelas_max: $event })" /></td>
             <td class="col-pct"><CampoPercentual :id="`taxa-${f.id}`" :model-value="f.taxa" :maximo="30" aviso-teto="Taxa vai até 30%." @change="gravar(f, { taxa: f.taxa })" @update:model-value="f.taxa = $event" /></td>
             <td class="col-pct"><input class="in num" inputmode="numeric" :value="f.dias" aria-label="Dias até cair na conta" @change="trocarDias(f, $event)" /></td>
+            <td class="direita">
+              <button class="btn bd bs bi" type="button" :aria-label="`Remover ${f.nome}`" :title="`Remover ${f.nome}`" @click="remover(f)">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M5.5 6l.8 10h7.4l.8-10M8.5 9v4.5M11.5 9v4.5" /></svg>
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
