@@ -1,6 +1,7 @@
 <script setup>
 // Plano da ordem para a marcenaria (protótipo: Etiquetas, Plano de corte, Plano de montagem).
 // Vem do back com o estoque guardado no envio, sem custo nem preço. Imprime ou salva em PDF pelo navegador.
+import { medida, medidas } from '@/services/medidas'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import EtiquetaPeca from '@/modules/montador/components/EtiquetaPeca.vue'
@@ -78,11 +79,11 @@ onBeforeUnmount(() => {
         <section v-for="f in folhas" :key="f.chave" class="po-folha">
           <header class="po-cab">
             <strong>{{ f.grupo }} · chapa {{ f.i + 1 }} de {{ f.n }}</strong>
-            <span class="sub-linha">{{ ORIGEM[f.c.origem] }} · {{ mm(f.c.L) }} × {{ mm(f.c.A) }} mm<template v-if="f.c.local"> · {{ f.c.local }}</template> · {{ Math.round(f.c.aprov * 100) }}% aproveitado</span>
+            <span class="sub-linha">{{ ORIGEM[f.c.origem] }} · {{ medidas(f.c.L, f.c.A) }}<template v-if="f.c.local"> · {{ f.c.local }}</template> · {{ Math.round(f.c.aprov * 100) }}% aproveitado</span>
           </header>
           <div class="po-chapa" :style="{ aspectRatio: `${f.c.L} / ${f.c.A}` }" role="img" :aria-label="`Chapa ${f.i + 1} com ${f.pecas.length} peças`">
             <div v-for="q in f.pecas" :key="q.n" class="po-peca" :style="estilo(f.c, q)">
-              <b>{{ q.p?.n ? `P${String(q.p.n).padStart(2, '0')}` : '' }}</b><span>{{ mm(q.w) }} × {{ mm(q.h) }}</span>
+              <b>{{ q.p?.n ? `P${String(q.p.n).padStart(2, '0')}` : '' }}</b><span>{{ medida(q.w) }} × {{ medida(q.h) }}</span>
             </div>
           </div>
         </section>

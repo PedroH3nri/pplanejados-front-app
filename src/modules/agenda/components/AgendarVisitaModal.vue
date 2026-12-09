@@ -1,6 +1,7 @@
 <script setup>
 // Agendar visita (protótipo aprovado): cliente, o quê, responsável, dia, hora, duração, lembrete e endereço.
 // Gerente marca para qualquer pessoa; quem não é gerente marca só para si.
+import { useAjustesStore } from '@/stores/ajustes'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
@@ -28,7 +29,7 @@ const f = reactive({
   dia: props.inicial.dia,
   hora: props.inicial.hora,
   duracao_min: 60,
-  lembrete: 60,
+  lembrete: useAjustesStore().dados.lembrete_agenda_min ?? 0,
 })
 const salvando = ref(false)
 const erro = ref('')

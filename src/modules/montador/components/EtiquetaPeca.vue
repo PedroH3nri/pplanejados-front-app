@@ -1,9 +1,12 @@
 <script setup>
 // Etiqueta térmica 100 × 50 mm da peça (protótipo v16): código, medidas, material, chapa de origem,
 // lados com fita desenhados, usinagem e a miniatura do móvel com a peça no lugar.
+import { computed } from 'vue'
+import { medidas } from '@/services/medidas'
 import MiniPeca from './MiniPeca.vue'
 
-defineProps({ etiqueta: { type: Object, required: true }, pecas: { type: Array, required: true } })
+const props = defineProps({ etiqueta: { type: Object, required: true }, pecas: { type: Array, required: true } })
+const peca = computed(() => props.pecas.find((p) => p.n === props.etiqueta.n))
 const LADOS = { t: [4, 4, 56, 4], r: [56, 4, 56, 30], b: [4, 30, 56, 30], l: [4, 4, 4, 30] }
 </script>
 
@@ -14,7 +17,7 @@ const LADOS = { t: [4, 4, 56, 4], r: [56, 4, 56, 30], b: [4, 30, 56, 30], l: [4,
       <span class="et__nome"><b>{{ etiqueta.nome }}</b><span>{{ etiqueta.el_nome }}</span></span>
       <MiniPeca :pecas="pecas" :el="etiqueta.el" :id="etiqueta.id" :tamanho="40" />
     </div>
-    <b class="et__medidas">{{ etiqueta.medidas }} mm</b>
+    <b class="et__medidas">{{ peca ? medidas(peca.c, peca.l, peca.esp) : `${etiqueta.medidas} mm` }}</b>
     <span class="et__linha">{{ etiqueta.material }}<template v-if="etiqueta.chapa"> · {{ etiqueta.chapa }}</template></span>
     <div class="et__fita">
       <svg viewBox="0 0 60 34" width="42" height="24" aria-hidden="true">
