@@ -1,5 +1,5 @@
 <script setup>
-// Aba "Marcenaria" da janela Produção e preço (protótipo v16 e v22): ordem de produção com etapas e
+// Aba "Marcenaria" da janela Produção e montagem (protótipo v16 e v22): ordem de produção com etapas e
 // horas, etiquetas das peças, PDF do plano de corte e o pedido do tampo para a marmoraria parceira.
 import { computed, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'

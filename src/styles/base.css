@@ -108,9 +108,15 @@ body { font-size: 14px; line-height: 1.5; }
     background-color var(--tempo) var(--curva),
     color var(--tempo) var(--curva),
     border-color var(--tempo) var(--curva),
-    box-shadow var(--tempo) var(--curva);
+    box-shadow var(--tempo) var(--curva),
+    transform var(--tempo) var(--curva);
 }
-.btn svg { flex: none; width: 16px; height: 16px; }
+.btn svg { flex: none; width: 16px; height: 16px; transition: transform var(--tempo) var(--curva); }
+/* Hover com movimento (pedido do Pedro em 09/12): o botão sobe 1 px com sombra e afunda no clique */
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--sombra-botao); }
+.btn:hover:not(:disabled) svg { transform: scale(1.08); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(0.98); box-shadow: none; transition-duration: 80ms; }
+.bp:hover:not(:disabled) { box-shadow: 0 4px 12px -4px var(--destaque-suave-forte); }
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--fundo), 0 0 0 5px var(--botao); }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .bp { background: var(--botao); color: var(--sobre-botao); border-color: rgb(31 35 40 / 15%); }
@@ -152,10 +158,10 @@ body { font-size: 14px; line-height: 1.5; }
   font-size: 14px;
   font-weight: 400;
   padding: 0 12px;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color 160ms ease, box-shadow 180ms ease, background-color 160ms ease;
 }
-.in:hover { border-color: var(--texto-suave); }
-.in:focus { outline: none; border-color: var(--destaque); box-shadow: 0 0 0 1px var(--destaque); }
+.in:hover:not(:disabled) { border-color: var(--texto-suave); background: color-mix(in srgb, var(--cartao) 85%, var(--superficie)); }
+.in:focus { outline: none; border-color: var(--destaque); background: var(--cartao); box-shadow: 0 0 0 3px var(--anel-foco); }
 .in.ruim, .in[aria-invalid='true'] { border-color: var(--erro); }
 .in:disabled { background: var(--superficie); color: var(--texto-suave); cursor: not-allowed; }
 select.in {
@@ -222,7 +228,7 @@ select.in {
 }
 .rail-topo { flex: none; display: grid; place-items: center; height: var(--altura-topo); }
 .rail-logo { color: var(--texto); }
-.rail-itens { margin: auto 0; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rail-itens { margin: auto 0; padding: 12px 0 clamp(12px, 14vh, 140px); display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .rl {
   position: relative;
   display: inline-flex;
@@ -404,6 +410,8 @@ select.in {
 @media (prefers-reduced-motion: reduce) {
   .tela-enter-active, .tela-leave-active, .folha-enter-active, .folha-leave-active, .folha-enter-active .folha, .folha-leave-active .folha { transition: none; }
   .tela-enter-from { transform: none; }
+  .btn, .btn svg, .seg button, .busca svg { transition-property: background-color, color, border-color, box-shadow; }
+  .btn:hover:not(:disabled), .btn:active:not(:disabled), .btn:hover:not(:disabled) svg, .seg button:active, .busca:focus-within svg { transform: none; }
 }
 
 /* Barra do topo: cor sólida do trilho, trilha, busca Ctrl K, Como usar e tema */
@@ -523,8 +531,11 @@ select.in {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 8px 24px 36px;
+  min-height: 460px;
+  padding: 32px 24px 40px;
+  box-sizing: border-box;
   text-align: center;
   white-space: normal;
   animation: ev-entra 200ms var(--curva) both;
@@ -566,17 +577,18 @@ select.in {
   width: 52px;
   height: 52px;
   border-radius: 12px;
-  background: var(--texto);
-  color: var(--cartao);
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  color: var(--texto);
   box-shadow: var(--sombra-flutuante);
 }
 .ev-icone svg { width: 26px; height: 26px; }
 .ev-titulo { font-size: 16px; font-weight: 600; color: var(--texto); }
 .ev-texto { margin: 0; max-width: 420px; font-size: 14px; line-height: 1.5; color: var(--texto-suave); }
 .ev-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
-.ev-compacto { padding: 20px 16px; gap: 4px; }
+.ev-compacto { min-height: 0; padding: 20px 16px; gap: 4px; }
 .ev-compacto .ev-arte { width: auto; height: auto; overflow: visible; margin-bottom: 6px; }
-.ev-compacto .ev-icone { width: 36px; height: 36px; border-radius: 10px; background: var(--superficie); color: var(--texto-suave); border: 1px solid var(--linha); box-shadow: none; }
+.ev-compacto .ev-icone { width: 36px; height: 36px; border-radius: 10px; color: var(--texto-suave); box-shadow: none; }
 .ev-compacto .ev-icone svg { width: 18px; height: 18px; }
 .ev-compacto .ev-titulo { font-size: 14px; }
 .ev-compacto .ev-texto { font-size: 13px; }
@@ -671,7 +683,9 @@ select.in {
 .cab-acoes { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tela { display: flex; flex-direction: column; gap: 20px; }
 .busca { position: relative; display: flex; align-items: center; }
-.busca svg { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--texto-suave); pointer-events: none; }
+.busca svg { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--texto-suave); pointer-events: none; transition: color var(--tempo) ease, transform var(--tempo) var(--curva); }
+.busca:hover svg { color: var(--texto); }
+.busca:focus-within svg { color: var(--destaque); transform: scale(1.1); }
 .busca .in { padding-left: 36px; }
 .dl { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; font-size: 14px; }
 .dl dt { color: var(--texto-suave); }
@@ -876,9 +890,10 @@ details.secao summary { cursor: pointer; font-size: 14px; font-weight: 700; }
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--tempo) var(--curva), color var(--tempo) var(--curva);
+  transition: background-color var(--tempo) var(--curva), color var(--tempo) var(--curva), transform var(--tempo) var(--curva);
 }
 .seg button:hover { color: var(--texto); background: var(--superficie); }
+.seg button:active { transform: scale(0.96); }
 .seg button:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
 .seg button[aria-pressed='true'] { background: var(--botao); color: var(--sobre-botao); }
 .rolagem-x { overflow-x: auto; position: relative; }
