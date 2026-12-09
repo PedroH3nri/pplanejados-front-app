@@ -8,7 +8,7 @@ import { useProjetoStore } from '../stores/projeto.js'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import { TIPOS_COMODO } from '../nucleo/gerador/index.js'
 import BotaoMontador from './BotaoMontador.vue'
-import JanelaIa from './JanelaIa.vue'
+import PainelIa from './PainelIa.vue'
 
 const store = useProjetoStore()
 const ambientes = useAmbientesStore()
@@ -88,7 +88,7 @@ async function colar() {
     </div>
     <div class="este__acoes">
       <BotaoMontador :disabled="!amb.tipo || gerandoIa" @click="gerar">Gerar ambiente</BotaoMontador>
-      <BotaoMontador primario class="este__botao-ia" :disabled="!amb.tipo || gerandoIa || semIa" :title="semIa ? dicaIa : 'A IA escolhe o que vai em cada parede; o montador desenha as peças e confere tudo.'" @click="janelaIa = true">
+      <BotaoMontador primario class="este__botao-ia" :disabled="!amb.tipo || gerandoIa || semIa" :title="semIa ? dicaIa : 'A IA escolhe o que vai em cada parede; o montador desenha as peças e confere tudo.'" :aria-expanded="janelaIa" @click="janelaIa = !janelaIa">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4z M12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" /></svg>
         Gerar com IA…
       </BotaoMontador>
@@ -98,8 +98,8 @@ async function colar() {
     </div>
     <p v-if="semIa" class="m-nota">{{ dicaIa }}</p>
     <p v-if="ambientes.salvo" class="m-nota">Salvo como “{{ ambientes.salvo.nome }}”, versão {{ ambientes.salvo.versao }}.</p>
-    <Teleport to=".montador">
-      <JanelaIa v-if="janelaIa" v-model="pedido" :tipo="nomeTipo" :estilo="nomeEstilo" :dica="dicaIa" :bloqueada="semIa || gerandoIa" @fechar="janelaIa = false" @gerar="gerarIa" />
+    <Teleport defer to="#montador-submenu">
+      <PainelIa v-if="janelaIa" v-model="pedido" :tipo="nomeTipo" :estilo="nomeEstilo" :dica="dicaIa" :bloqueada="semIa || gerandoIa" @fechar="janelaIa = false" @gerar="gerarIa" />
     </Teleport>
   </section>
 </template>
