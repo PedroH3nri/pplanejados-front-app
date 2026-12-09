@@ -62,7 +62,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       if (!amb.tipo) return p.avisar('Escolha o tipo do cômodo antes de gerar.')
       const rodada = ++this.ia.rodada
       const planta = p.plantaDoAmbiente(), ambiente = p.projeto.amb || amb
-      const base = { planta: resumoParaIa({ planta, amb: ambiente }), tipo: amb.tipo, estilo: soEstilo(this.estilo), pedido: limpo(pedido, 500), ajuste: limpo(ajuste, 300) }
+      const base = { planta: resumoParaIa({ planta, amb: ambiente }), tipo: amb.tipo, estilo: soEstilo(this.estilo), pedido: limpo(pedido, 500), ajuste: limpo(ajuste, 500) }
       let anterior = ajuste ? this.gerado?.planoIa || null : null, avisos = [], achado = null
       try {
         for (let vez = 0; vez <= CORRECOES; vez++) {

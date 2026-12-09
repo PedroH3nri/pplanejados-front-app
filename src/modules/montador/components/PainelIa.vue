@@ -26,8 +26,8 @@ const pensando = computed(() => !!ambientes.ia.etapa)
 const etapaAtual = computed(() => ETAPAS.indexOf(ambientes.ia.etapa))
 // Depois que a IA gerou, as próximas mensagens viram ajuste do mesmo pedido.
 const emAjuste = computed(() => ambientes.gerado?.origem === 'ia')
-const limite = computed(() => (emAjuste.value ? 300 : 500))
-const resta = computed(() => limite.value - texto.value.length)
+const limite = 500
+const resta = computed(() => limite - texto.value.length)
 const ultimaIa = computed(() => [...mensagens.value].reverse().find((m) => m.de === 'ia'))
 
 /** Rola a conversa até a última mensagem. */
@@ -40,7 +40,7 @@ function rolar() {
 /** Junta a sugestão ao texto, separada por vírgula. */
 function sugerir(txt) {
   const atual = texto.value.replace(/[.,\s]+$/, '')
-  texto.value = (atual ? `${atual}, ${txt}` : txt).slice(0, limite.value)
+  texto.value = (atual ? `${atual}, ${txt}` : txt).slice(0, limite)
   campo.value?.focus()
 }
 
@@ -53,7 +53,7 @@ function resposta(g) {
 
 /** Envia o pedido (ou o ajuste) para a IA e põe a resposta na conversa. */
 async function enviar() {
-  const msg = texto.value.trim().slice(0, limite.value)
+  const msg = texto.value.trim().slice(0, limite)
   if (pensando.value || props.bloqueada) return
   if (!msg && emAjuste.value) return
   const primeira = !emAjuste.value
