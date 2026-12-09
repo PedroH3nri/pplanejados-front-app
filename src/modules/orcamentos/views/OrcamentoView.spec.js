@@ -29,11 +29,13 @@ vi.mock('../services/orcamentos', () => ({
   versaoEnviada: vi.fn(),
 }))
 vi.mock('@/modules/vendas/services/formasPagamento', () => ({ listarFormas: vi.fn() }))
+vi.mock('@/modules/vendas/services/vendas', () => ({ vendaDoOrcamento: vi.fn().mockResolvedValue(null), fecharVenda: vi.fn() }))
 vi.mock('@/modules/clientes/services/clientes', () => ({ obterCliente: vi.fn(), historicoCliente: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/components/global/feedback/confirmar', () => ({ confirmar: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/modules/usuarios/services/usuarios', () => ({ vendedoresAtivos: vi.fn().mockResolvedValue([]) }))
 import { obterCliente } from '@/modules/clientes/services/clientes'
 import { listarFormas } from '@/modules/vendas/services/formasPagamento'
+import { fecharVenda, vendaDoOrcamento } from '@/modules/vendas/services/vendas'
 import {
   adicionarComodo, aprovarProposta, atualizarComodo, atualizarProposta, criarOrcamento, enviarProposta, listarMoveis, listarOrcamentos,
   novaVersao, obterOrcamento, obterProposta, opcoesOrcamento, removerComodo, removerMovel,
@@ -262,6 +264,34 @@ describe('Proposta', () => {
     await botao(w, '+ Nova versão').trigger('click')
     await flushPromises()
     expect(novaVersao).toHaveBeenCalledWith('o1')
+  })
+
+  it('cliente aprovou: fecha a venda com a condição da proposta e mostra a venda', async () => {
+    comMovel()
+    const enviado = { ...orcamento([comodo('c1', { tipo: 'Cozinha', nome: 'Cozinha' })]), situacao: 'enviado' }
+    obterOrcamento.mockResolvedValue(enviado)
+    obterProposta.mockResolvedValue(proposta({ itens: 1, subtotal: 4200, total: 4200, situacao: 'enviado', indicacao_pct: 5, indicacao: 210, pagamentos: [pix(4200)], versoes: [{ numero: 1, enviado_em: '2026-12-09T12:00:00Z', total: 4200 }] }))
+    const venda = { id: 'v1', codigo: 'VEN-2026-001', situacao: 'aguardando_entrada', valor: 4200, pago: 0, condicao: 'R$ 4.200,00 no Pix', proxima: null }
+    fecharVenda.mockResolvedValue(venda)
+    const { w } = await montar('/orcamentos/o1', ['ver_orcamentos', 'salvar_orcamento', 'fechar_venda'])
+    await botao(w, 'Cliente aprovou: fechar venda').trigger('click')
+    await flushPromises()
+    const janela = document.querySelector('[aria-modal="true"]')
+    expect(janela.textContent).toContain('Soma certa')
+    expect(janela.textContent).toContain('Pix · à vista')
+    const quem = janela.querySelector('input[type="text"]')
+    quem.value = 'Carla'
+    quem.dispatchEvent(new Event('input'))
+    obterOrcamento.mockResolvedValue({ ...enviado, situacao: 'aprovado' })
+    vendaDoOrcamento.mockResolvedValue(venda)
+    ;[...janela.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Fechar venda').click()
+    await flushPromises()
+    const corpo = fecharVenda.mock.calls[0][1]
+    expect(fecharVenda.mock.calls[0][0]).toBe('o1')
+    expect(corpo.indicador).toBe('Carla')
+    expect(corpo.linhas).toEqual([{ forma_id: 'pix', valor: 4200, parcelas: 1, vencimento: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }])
+    expect(w.text()).toContain('Venda VEN-2026-001')
+    expect(w.text()).not.toContain('Cliente aprovou: fechar venda')
   })
 })
 

@@ -15,8 +15,9 @@ const props = defineProps({
   editavel: { type: Boolean, default: false },
   podeAprovar: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
+  podeFechar: { type: Boolean, default: false },
 })
-const emit = defineEmits(['salvar', 'pedir-aprovacao', 'aprovar', 'whatsapp', 'pdf'])
+const emit = defineEmits(['salvar', 'pedir-aprovacao', 'aprovar', 'whatsapp', 'pdf', 'fechar-venda'])
 const ESPERA_MS = 600
 
 const desconto = ref(0)
@@ -264,6 +265,7 @@ function porcento(valor) {
       <li v-for="p in pendencias" :key="p">{{ p }}</li>
     </ul>
 
+    <button v-if="podeFechar" class="btn bp" type="button" :disabled="ocupado" @click="acao('fechar-venda')">Cliente aprovou: fechar venda</button>
     <div class="acoes-proposta">
       <button class="btn bg" type="button" :disabled="ocupado" @click="acao('pdf')">Baixar PDF</button>
       <button class="btn bg" type="button" :disabled="ocupado" @click="acao('whatsapp')">Enviar no WhatsApp</button>
