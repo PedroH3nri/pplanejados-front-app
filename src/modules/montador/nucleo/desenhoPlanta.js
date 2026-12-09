@@ -104,3 +104,29 @@ export const moveisNaPlanta = (moveis, caixaMovel) => moveis
   .filter(({ c }) => c && c.x1 > c.x0 && c.z1 > c.z0)
   .slice(0, 60)
   .map(({ m, c }) => ({ nome: String(m.nome || 'Móvel').slice(0, 80), x0: Math.round(c.x0), z0: Math.round(c.z0), x1: Math.round(c.x1), z1: Math.round(c.z1) }))
+
+/** Parede mais perto do ponto (até 'alcance' mm) e o x em que um item de 'largura' fica centrado nele. */
+export function paredeMaisPerta(cantos, [px, pz], largura = 0, alcance = 800) {
+  let melhor = null
+  for (const w of paredes(cantos)) {
+    const t = Math.max(0, Math.min(w.comprimento, (px - w.a[0]) * w.u[0] + (pz - w.a[1]) * w.u[1]))
+    const d = Math.hypot(px - (w.a[0] + w.u[0] * t), pz - (w.a[1] + w.u[1] * t))
+    if (d <= alcance && (!melhor || d < melhor.d)) {
+      const x = Math.round(Math.max(0, Math.min(w.comprimento - largura, t - largura / 2)) / 10) * 10
+      melhor = { parede: w.i, x: Math.max(0, x), d }
+    }
+  }
+  return melhor && { parede: melhor.parede, x: melhor.x }
+}
+
+/** Ângulo do canto i quando a parede seguinte aponta para o ponto: graus inteiros, com ímã em 45° (sem ímã: livre). */
+export function anguloPeloPonto(cantos, i, [px, pz], ima = true) {
+  const n = cantos.length, a = cantos[(i - 1 + n) % n], c = cantos[i]
+  const p = [c[0] - a[0], c[1] - a[1]], v = [px - c[0], pz - c[1]]
+  if (Math.hypot(...v) < 1) return null
+  const giro = (Math.atan2(p[0] * v[1] - p[1] * v[0], p[0] * v[0] + p[1] * v[1]) * 180) / Math.PI
+  let graus = Math.round(180 - giro)
+  const perto = Math.round(graus / 45) * 45
+  if (ima && Math.abs(graus - perto) <= 3) graus = perto
+  return graus
+}

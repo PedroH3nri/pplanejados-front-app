@@ -1,16 +1,19 @@
 <script setup>
 // Etapa 1 do editor da planta: forma do cômodo, comprimento das paredes, ângulos, portas, janelas e pilares.
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { usePlantaStore } from '../stores/planta.js'
 import { LETRAS, anguloEditavel, anguloInterno, area, paredes } from '../nucleo/planta.js'
-import { ABERTURAS } from '../nucleo/desenhoPlanta.js'
+import { ABERTURAS, paredeMaisPerta } from '../nucleo/desenhoPlanta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import DesenhoPlanta from '@/components/global/planta/DesenhoPlanta.vue'
 import PainelItemPlanta from './PainelItemPlanta.vue'
 
 const pl = usePlantaStore()
+const desenho = ref(null)
+const novo = ref(null)
+const LARGURA_NOVO = { pilar: 300, janela: 1200, vao: 900, correr: 1600, porta: 800 }
 const FORMAS = [['retangular', 'Retangular'], ['L', 'Em L'], ['desenhar', 'Desenhar à mão']]
 const NA_PAREDE = [...Object.entries(ABERTURAS), ['pilar', 'Pilar']]
 
@@ -30,6 +33,38 @@ const itensDaParede = computed(() => {
 })
 const areaM2 = computed(() => (area(pl.planta.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
 
+/** Começa a arrastar um item novo da paleta (sem arrastar, o clique põe na parede selecionada). */
+function pegarNovo(tipo, ev) {
+  if (ev.button !== 0 || pl.desenhando) return
+  ev.preventDefault()
+  novo.value = { tipo, x0: ev.clientX, y0: ev.clientY, movido: false, p: null, fantasma: null }
+  window.addEventListener('pointermove', moverNovo)
+  window.addEventListener('pointerup', soltarNovo, { once: true })
+}
+
+/** Mostra onde o item novo vai ficar (na parede mais perto do mouse). */
+function moverNovo(ev) {
+  const n = novo.value
+  if (!n) return
+  if (!n.movido && Math.hypot(ev.clientX - n.x0, ev.clientY - n.y0) < 4) return
+  n.movido = true
+  const p = desenho.value?.noDesenho(ev)
+  const alvo = p && paredeMaisPerta(pl.planta.cantos, p, LARGURA_NOVO[n.tipo])
+  n.p = alvo ? p : null
+  n.fantasma = alvo ? { tipo: n.tipo, ...alvo, largura: LARGURA_NOVO[n.tipo], prof: 250 } : null
+}
+
+/** Solta o item novo na parede, ou só põe na parede selecionada se foi um clique. */
+function soltarNovo() {
+  window.removeEventListener('pointermove', moverNovo)
+  const n = novo.value
+  novo.value = null
+  if (!n) return
+  if (!n.movido) pl.adicionarNaParede(n.tipo, paredeSel.value ?? 0)
+  else if (n.p) pl.soltarNovo(n.tipo, n.p)
+}
+onBeforeUnmount(() => window.removeEventListener('pointermove', moverNovo))
+
 /** Digitação do ângulo de um canto (aceita vírgula). */
 function digitarAngulo(i, ev) {
   const v = Number(String(ev.target.value).replace(',', '.'))
@@ -41,11 +76,11 @@ function digitarAngulo(i, ev) {
 <template>
   <div class="etapa">
     <div class="etapa__desenho">
-      <DesenhoPlanta :planta="pl.planta" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" />
+      <DesenhoPlanta ref="desenho" :planta="pl.planta" :sel="pl.sel" :rascunho="pl.rascunho" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-item="pl.arrastarItem" />
       <p v-if="pl.desenhando" class="etapa__dica" role="status">
         Clique para marcar cada canto (grade de 50 mm). Feche clicando perto do primeiro ponto, em verde.
       </p>
-      <p v-else class="etapa__dica">Área do piso: {{ areaM2 }} m². Clique numa parede para pôr porta, janela ou pilar.</p>
+      <p v-else class="etapa__dica">Área do piso: {{ areaM2 }} m². Arraste pilar, porta ou janela da paleta até a parede; arraste o que já está para mudar de lugar. Os pontos azuis nos cantos giram a parede (ímã a cada 45°, Shift solta o ímã).</p>
     </div>
 
     <aside class="etapa__painel" aria-label="Planta baixa">
@@ -63,11 +98,12 @@ function digitarAngulo(i, ev) {
           <p v-else class="grupo__nota">Trocar a forma recomeça as paredes; o que não couber sai.</p>
         </section>
 
-        <section v-if="paredeSel !== null" class="grupo">
-          <h3>Na parede {{ LETRAS[paredeSel] }}</h3>
+        <section class="grupo">
+          <h3>{{ paredeSel !== null ? `Na parede ${LETRAS[paredeSel]}` : 'Portas, janelas e pilares' }}</h3>
           <div class="grupo__opcoes">
-            <button v-for="[k, r] in NA_PAREDE" :key="k" type="button" class="op" @click="pl.adicionarNaParede(k, paredeSel)">+ {{ r }}</button>
+            <button v-for="[k, r] in NA_PAREDE" :key="k" type="button" class="op op--arrasta" :aria-label="`${r}: arraste até a parede ou clique para pôr na parede ${LETRAS[paredeSel ?? 0]}`" @pointerdown="pegarNovo(k, $event)" @keydown.enter.prevent="pl.adicionarNaParede(k, paredeSel ?? 0)" @keydown.space.prevent="pl.adicionarNaParede(k, paredeSel ?? 0)">⠿ {{ r }}</button>
           </div>
+          <p class="grupo__nota">Arraste até a parede do desenho, ou clique para pôr na parede {{ LETRAS[paredeSel ?? 0] }}.</p>
           <button v-for="it in itensDaParede" :key="it.id" type="button" class="item" @click="pl.selecionar(it.tipo, it.id)"><b>{{ it.rotulo }}</b><span>{{ it.det }}</span></button>
         </section>
 
@@ -101,6 +137,8 @@ function digitarAngulo(i, ev) {
 <style scoped src="./planta-etapa.css"></style>
 
 <style scoped>
+.op--arrasta { cursor: grab; touch-action: none; }
+.op--arrasta:active { cursor: grabbing; }
 .canto { display: grid; grid-template-columns: 1fr 80px 14px; align-items: center; gap: 6px; font-size: 13px; }
 .canto__input { font: inherit; font-size: 13px; text-align: right; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 5px 8px; transition: background var(--tempo) ease, border-color var(--tempo) ease, box-shadow var(--tempo) ease; }
 .canto__input:hover { background: var(--superficie); border-color: var(--texto-suave); }
