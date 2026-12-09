@@ -40,7 +40,7 @@ const SETAS = { ArrowUp: ['y', 1], ArrowDown: ['y', -1], ArrowLeft: ['x', -1], A
 
 /** Peças que a vista precisa enquadrar (no Ambiente, as paredes também). */
 function pecasVista() {
-  if (!store.modoAmbiente) return store.pecas
+  if (!store.comParedes) return store.pecas
   const { L, P, A, planta } = store.ambiente
   if (planta) {
     const xs = planta.cantos.map((c) => c[0]), zs = planta.cantos.map((c) => c[1])
@@ -121,7 +121,7 @@ function aoApertar(ev) {
   else if (ev.shiftKey) store.selecionar(hit.el, true)
   else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
-  const caixa = store.modoAmbiente ? caixaDasPecas(store.pecas.filter((p) => origem[p.el] && !SEM_ENCOSTO.includes(p.g))) : null
+  const caixa = store.comParedes ? caixaDasPecas(store.pecas.filter((p) => origem[p.el] && !SEM_ENCOSTO.includes(p.g))) : null
   const faces = caixa ? facesDeEncosto(store.projeto.amb?.planta, store.ambiente) : null
   gesto = { modo: 'mover', id: hit.el, x: ev.clientX, y: ev.clientY, origem, eixo: null, fundo: ev.shiftKey, caixa, faces }
 }
@@ -323,8 +323,8 @@ watch(() => [store.pecas, store.selecao, store.abertas, store.vistaMontagem], ()
   }
 })
 
-watch(() => [store.modoAmbiente, store.ambiente], () => {
-  cena?.paredes(store.modoAmbiente ? store.ambiente : null)
+watch(() => [store.comParedes, store.ambiente], () => {
+  cena?.paredes(store.comParedes ? store.ambiente : null)
   enquadrarAgora()
 })
 
@@ -443,7 +443,7 @@ onMounted(() => {
   store.carregarEstoque()
   store.carregarCadastros(useSessaoStore().pode('ver_custos'))
   cena = criarCena(canvas.value)
-  cena.paredes(store.modoAmbiente ? store.ambiente : null)
+  cena.paredes(store.comParedes ? store.ambiente : null)
   redesenhar()
   cam.value = enquadrar(cam.value, pecasVista())
   render()
