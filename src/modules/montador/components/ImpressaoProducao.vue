@@ -2,6 +2,7 @@
 // Folhas para imprimir ou salvar em PDF pelo navegador (sem biblioteca nova): plano de corte em A4
 // deitado, uma página por chapa e a lista no fim; etiquetas 100 × 50 mm; projeto do tampo de pedra.
 // Imprime sempre no tema claro e volta ao tema da pessoa no fim.
+import { medida, medidas } from '@/services/medidas'
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { nomeGrupo } from '../nucleo/custo.js'
@@ -49,21 +50,21 @@ onBeforeUnmount(() => {
         <section v-for="f in folhas" :key="`${f.grupo}-${f.i}`" class="impressao__folha">
           <header class="impressao__cabeca">
             <b>Plano de corte · {{ f.grupo }}</b>
-            <span>Chapa {{ f.i + 1 }} de {{ f.n }}: {{ ORIGEM[f.c.origem] }} · {{ fmt(f.c.L) }} × {{ fmt(f.c.A) }} mm{{ f.c.local ? ` · ${f.c.local}` : '' }} · {{ Math.round(f.c.aprov * 100) }}% aproveitado · serra 4 mm, refilo 10 mm</span>
+            <span>Chapa {{ f.i + 1 }} de {{ f.n }}: {{ ORIGEM[f.c.origem] }} · {{ medidas(f.c.L, f.c.A) }}{{ f.c.local ? ` · ${f.c.local}` : '' }} · {{ Math.round(f.c.aprov * 100) }}% aproveitado · serra 4 mm, refilo 10 mm</span>
           </header>
           <div class="impressao__chapa" :style="{ aspectRatio: `${f.c.L} / ${f.c.A}` }">
             <div v-for="q in f.pecas" :key="q.n" class="impressao__peca" :style="estilo(f.c, q)">
-              <b>{{ cod(q.n) }}</b><span>{{ q.w }} × {{ q.h }}</span>
+              <b>{{ cod(q.n) }}</b><span>{{ medida(q.w) }} × {{ medida(q.h) }}</span>
             </div>
           </div>
           <table class="impressao__tabela">
-            <tr v-for="q in f.pecas" :key="q.n"><td>{{ cod(q.n) }}</td><td>{{ q.p.nome }} · {{ q.p.el_nome }}</td><td>{{ fmt(q.p.c) }} × {{ fmt(q.p.l) }} mm</td><td>{{ q.p.fita_txt }}{{ q.p.girar ? '' : ' · veio no comprimento' }}</td></tr>
+            <tr v-for="q in f.pecas" :key="q.n"><td>{{ cod(q.n) }}</td><td>{{ q.p.nome }} · {{ q.p.el_nome }}</td><td>{{ medidas(q.p.c, q.p.l) }}</td><td>{{ q.p.fita_txt }}{{ q.p.girar ? '' : ' · veio no comprimento' }}</td></tr>
           </table>
         </section>
         <section class="impressao__folha">
           <header class="impressao__cabeca"><b>Lista de peças</b><span>{{ calc.pecas.length }} peças · {{ folhas.length }} chapas</span></header>
           <table class="impressao__tabela">
-            <tr v-for="p in calc.pecas" :key="p.n"><td>{{ cod(p.n) }}</td><td>{{ p.nome }} · {{ p.el_nome }}</td><td>{{ fmt(p.c) }} × {{ fmt(p.l) }} × {{ p.esp }} mm</td><td>{{ p.fita_txt }}</td></tr>
+            <tr v-for="p in calc.pecas" :key="p.n"><td>{{ cod(p.n) }}</td><td>{{ p.nome }} · {{ p.el_nome }}</td><td>{{ medidas(p.c, p.l, p.esp) }}</td><td>{{ p.fita_txt }}</td></tr>
           </table>
         </section>
       </template>

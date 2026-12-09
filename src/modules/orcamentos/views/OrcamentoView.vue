@@ -1,6 +1,7 @@
 <script setup>
 // Orçamento (protótipo aprovado): cômodos com fotos, medidas, materiais e pedido (passo 1), móveis do montador
 // por cômodo (passo 2) e a proposta com desconto, indicação, pagamento, aprovação, envio e versões (passo 3).
+import { unidade } from '@/services/medidas'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { confirmar } from '@/components/global/feedback/confirmar'
@@ -41,7 +42,6 @@ import { PARTES, SITUACAO, falta, guardarMedida, mostrarMedida } from '../servic
 const props = defineProps({ id: { type: String, required: true } })
 const sessao = useSessaoStore()
 const avisos = useAvisosStore()
-const UNIDADE = 'mm'
 
 const orcamento = ref(null)
 const opcoes = ref(null)
@@ -83,9 +83,9 @@ function paraTela(c) {
     materiais: { ...c.materiais },
     medidas: c.medidas.map((m) => ({
       onde: m.onde,
-      largura: mostrarMedida(m.largura, UNIDADE),
-      altura: mostrarMedida(m.altura, UNIDADE),
-      profundidade: mostrarMedida(m.profundidade, UNIDADE),
+      largura: mostrarMedida(m.largura, unidade.value),
+      altura: mostrarMedida(m.altura, unidade.value),
+      profundidade: mostrarMedida(m.profundidade, unidade.value),
     })),
   }
 }
@@ -100,9 +100,9 @@ function paraEnvio(c) {
     materiais: { ...c.materiais },
     medidas: c.medidas.map((m) => ({
       onde: m.onde.trim(),
-      largura: guardarMedida(m.largura, UNIDADE),
-      altura: guardarMedida(m.altura, UNIDADE),
-      profundidade: guardarMedida(m.profundidade, UNIDADE),
+      largura: guardarMedida(m.largura, unidade.value),
+      altura: guardarMedida(m.altura, unidade.value),
+      profundidade: guardarMedida(m.profundidade, unidade.value),
     })),
   }
 }
@@ -419,7 +419,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
             :numero="i + 1"
             :orcamento-id="orcamento.id"
             :opcoes="opcoes"
-            :unidade="UNIDADE"
+            :unidade="unidade"
             :enviando="enviandoEm === c.id"
             :moveis="moveisDo(c.id)"
             :editavel="editavel"

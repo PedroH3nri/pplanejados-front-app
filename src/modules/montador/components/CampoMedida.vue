@@ -1,6 +1,8 @@
 <script setup>
-// Campo de medida em mm com setinhas ▲▼: clique anda 10 mm (Shift 1 mm), segurar repete.
+// Campo de medida com setinhas ▲▼: clique anda 10 mm (Shift 1 mm), segurar repete.
+// Guarda em mm; mostra e recebe na unidade da equipe (Ajustes).
 import { onBeforeUnmount } from 'vue'
+import { emMm, naUnidade, unidade } from '@/services/medidas'
 import { PASSO, PASSO_FINO } from '../nucleo/edicao.js'
 
 const props = defineProps({
@@ -39,9 +41,9 @@ function tecla(ev) {
 
 /** Aceita só número dentro do mínimo; senão volta ao valor atual. */
 function digitar(ev) {
-  const v = Math.round(Number(ev.target.value))
-  if (Number.isFinite(v) && v >= props.minimo) emit('update:modelValue', v)
-  else ev.target.value = props.modelValue
+  const v = emMm(String(ev.target.value).replace(',', '.'))
+  if (ev.target.value !== '' && Number.isFinite(v) && v >= props.minimo) emit('update:modelValue', v)
+  else ev.target.value = naUnidade(props.modelValue)
 }
 
 onBeforeUnmount(parar)
@@ -51,8 +53,8 @@ onBeforeUnmount(parar)
   <label class="campo">
     <span class="campo__rotulo">{{ rotulo }}</span>
     <span class="campo__caixa">
-      <input class="campo__input" type="number" :value="modelValue" @change="digitar" @keydown="tecla" />
-      <span class="campo__mm">mm</span>
+      <input class="campo__input" type="number" :step="unidade === 'cm' ? 0.1 : 1" :value="naUnidade(modelValue)" @change="digitar" @keydown="tecla" />
+      <span class="campo__mm">{{ unidade }}</span>
       <span class="campo__setas">
         <button type="button" tabindex="-1" aria-label="Mais" @pointerdown.prevent="apertar(1, $event)" @pointerup="parar" @pointerleave="parar">▲</button>
         <button type="button" tabindex="-1" aria-label="Menos" @pointerdown.prevent="apertar(-1, $event)" @pointerup="parar" @pointerleave="parar">▼</button>

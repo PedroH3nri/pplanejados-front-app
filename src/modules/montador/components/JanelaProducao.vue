@@ -1,5 +1,6 @@
 <script setup>
 // Janela "Produção e preço": plano de corte com estoque e custo com margem (protótipo v14).
+import { medidas } from '@/services/medidas'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { useProjetoStore } from '../stores/projeto.js'
@@ -47,7 +48,7 @@ const estilo = (c, q) => ({ left: `${100 * q.x / c.L}%`, top: `${100 * q.y / c.A
 const nomeTex = (t) => (t === 'padrao' ? 'branco' : TEXTURAS_PADRAO.find((x) => x.id === t)?.nome || t)
 const estoque = computed(() => store.estoque.map((s) => {
   const usados = chapas.value.filter((c) => c.sid === s.id).length
-  return { id: s.id, nome: `${s.tipo === 'chapa' ? 'Chapa' : 'Retalho'} ${NOME_MATERIAL[s.mat]} ${s.esp} mm ${nomeTex(s.tex)}`, info: `${fmt(s.L)} × ${fmt(s.A)} mm · ${s.qtd} em estoque · ${s.local}`, uso: usados ? `Usa ${usados}` : 'Não usa', usa: usados > 0 }
+  return { id: s.id, nome: `${s.tipo === 'chapa' ? 'Chapa' : 'Retalho'} ${NOME_MATERIAL[s.mat]} ${s.esp} mm ${nomeTex(s.tex)}`, info: `${medidas(s.L, s.A)} · ${s.qtd} em estoque · ${s.local}`, uso: usados ? `Usa ${usados}` : 'Não usa', usa: usados > 0 }
 }))
 
 const secoes = computed(() => GRUPOS.map((g) => {
@@ -128,19 +129,19 @@ watch(() => calc.value?.plano.map((g) => g.k).join(), () => {
           <div v-for="(c, i) in chapasDoGrupo" :key="i" class="producao__chapa" :class="{ 'producao__chapa--comprar': c.origem === 'comprar' }">
             <div class="producao__linha-titulo">
               <b>{{ titulo(c, i) }}</b>
-              <span class="producao__nota">{{ fmt(c.L) }} × {{ fmt(c.A) }} mm{{ c.local ? ` · ${c.local}` : '' }} · {{ Math.round(c.aprov * 100) }}% aproveitado</span>
+              <span class="producao__nota">{{ medidas(c.L, c.A) }}{{ c.local ? ` · ${c.local}` : '' }} · {{ Math.round(c.aprov * 100) }}% aproveitado</span>
             </div>
             <div class="producao__desenho" :style="{ aspectRatio: `${c.L} / ${c.A}`, width: `${Math.min(100, 100 * c.L / 2750)}%` }">
               <div v-for="q in c.pos" :key="q.n" class="producao__peca" :style="estilo(c, q)" :title="`${porNumero[q.n].nome} · ${q.w} × ${q.h} mm`">{{ cod(q.n) }}</div>
             </div>
-            <span v-if="c.sobras.length" class="producao__nota">Sobra que volta ao estoque como retalho: {{ c.sobras.map(([w, h]) => `${fmt(w)} × ${fmt(h)}`).join(', ') }} mm.</span>
+            <span v-if="c.sobras.length" class="producao__nota">Sobra que volta ao estoque como retalho: {{ c.sobras.map(([w, h]) => medidas(w, h)).join(', ') }}.</span>
           </div>
           <span class="producao__rotulo">Peças deste material</span>
           <div class="producao__tabela">
             <div v-for="p in grupo ? pecasDe(grupo) : []" :key="p.n" class="producao__tr">
               <span class="producao__cod">{{ cod(p.n) }}</span>
               <span class="producao__nome">{{ p.nome }} <em>· {{ p.el_nome }}</em></span>
-              <span>{{ fmt(p.c) }} × {{ fmt(p.l) }} mm</span>
+              <span>{{ medidas(p.c, p.l) }}</span>
               <span class="producao__nota producao__col">{{ p.fita_txt }}{{ p.girar ? '' : ' · veio no comprimento' }}</span>
             </div>
           </div>
