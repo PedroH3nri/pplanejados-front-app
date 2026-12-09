@@ -14,6 +14,15 @@ export const MENU = [
     ],
   },
   {
+    chave: 'montagens',
+    rotulo: 'Montagens',
+    filhos: [
+      { chave: 'obras', rotulo: 'Montagens', rota: '/montagens', acao: 'ver_montagens', secao: 'Obras' },
+      { chave: 'avaliacoes', rotulo: 'Avaliações', rota: '/avaliacoes', acao: 'ver_site', secao: 'Pós-venda e site' },
+      { chave: 'portfolio', rotulo: 'Portfólio do site', rota: '/portfolio', acao: 'ver_site', secao: 'Pós-venda e site' },
+    ],
+  },
+  {
     chave: 'fabrica',
     rotulo: 'Fábrica',
     filhos: [

@@ -17,12 +17,13 @@ defineProps({ nome: { type: String, required: true } })
     <template v-else-if="nome === 'negociacoes'">
       <rect x="3" y="3.5" width="3.5" height="13" rx="1" /><rect x="8.25" y="3.5" width="3.5" height="9" rx="1" /><rect x="13.5" y="3.5" width="3.5" height="6" rx="1" />
     </template>
-    <template v-else-if="nome === 'obras'"><path d="M3 17V8.5L10 3.5l7 5V17z" /><path d="M8 17v-4.5h4V17" /></template>
+    <template v-else-if="nome === 'obras' || nome === 'montagens'"><path d="M3 17V8.5L10 3.5l7 5V17z" /><path d="M8 17v-4.5h4V17" /></template>
     <template v-else-if="nome === 'fabrica' || nome === 'producao'"><path d="M2.5 17h15M3.5 17V9l4 2.5V9l4 2.5V9l4 2.5V17M14.5 5v3.5" /></template>
     <template v-else-if="nome === 'moveis'"><path d="M4 3.5h12v13H4zM10 3.5v13M4 10h12M8 7h.01M12 7h.01" /></template>
     <template v-else-if="nome === 'cadastros'"><path d="M4 6h12M4 10h12M4 14h7M15 14a1.5 1.5 0 1 0 0 .1" /></template>
     <template v-else-if="nome === 'estoque' || nome === 'inventario'"><path d="M3 6.5L10 3l7 3.5-7 3.5z" /><path d="M3 6.5v7L10 17l7-3.5v-7M10 10v7" /></template>
     <template v-else-if="nome === 'avaliacoes'"><path d="M10 2.8l2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5L2.8 8l5-.6z" /></template>
+    <template v-else-if="nome === 'portfolio'"><rect x="2.5" y="4" width="15" height="12" rx="1.5" /><path d="M2.5 13l4-3.5 3 2.5 3-2.5 5 4" /><circle cx="13" cy="7.5" r="1.2" /></template>
     <template v-else-if="nome === 'catalogo'"><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 12.5l4-3.5 3.5 3 2.5-2 4 3.5" /></template>
     <template v-else-if="nome === 'servicos'"><path d="M12.5 3.5a3.5 3.5 0 0 0-3.3 4.6L3.5 13.8a1.5 1.5 0 0 0 2.1 2.1l5.7-5.7a3.5 3.5 0 0 0 4.6-3.3l-2 2-2.1-.6-.6-2.1z" /></template>
     <template v-else-if="nome === 'categorias'"><path d="M3 3.5h5.5l8.5 8.5-5 5L3.5 8.5z" /><circle cx="7" cy="7" r="1.2" /></template>
