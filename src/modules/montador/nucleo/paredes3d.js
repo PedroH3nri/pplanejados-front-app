@@ -71,6 +71,21 @@ export function paredesDaPlanta(planta, cor) {
     const [y0, y1] = d.tipo === 'cano' ? [0, d.altura] : [teto - d.altura, teto]
     grupo.push(caixaNaParede(w, d.x, d.largura, y0, y1, FUNDO_DETALHE[d.tipo], matDetalhe, linha))
   }
+  const alturaInterna = Math.min(...planta.cantos.map((_, i) => alturaCanto(planta, i)))
+  for (const w of planta.internas || []) {
+    for (let k = 0; k + 1 < w.pontos.length; k++) {
+      const [a, b] = [w.pontos[k], w.pontos[k + 1]], e = w.espessura || 100
+      const c = Math.hypot(b[0] - a[0], b[1] - a[1])
+      if (c < 1) continue
+      const geo = new THREE.BoxGeometry(c + e, alturaInterna, e)
+      const malha = new THREE.Mesh(geo, matParede)
+      malha.position.set((a[0] + b[0]) / 2, alturaInterna / 2, (a[1] + b[1]) / 2)
+      malha.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0])
+      malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
+      malha.userData = { ve: () => true }
+      grupo.push(malha)
+    }
+  }
   const porTipo = new Map()
   for (const q of planta.pontos) {
     const nome = COR_PONTO[q.tipo] || '--texto'
