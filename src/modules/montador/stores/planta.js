@@ -1,10 +1,10 @@
 // Editor da planta do cômodo (planta baixa, paredes e prévia da proposta): rascunho, seleção e desfazer.
 // A planta só vai para o projeto e para o cômodo do orçamento quando o editor salva.
 import { defineStore } from 'pinia'
-import { anguloEditavel, anguloInterno, mudarAngulo, paredes, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
-import { anguloPeloPonto, dividirParede, removerCanto, internasDosRamos, linhaMaisPerta, pontoArrastado, somarNoRamo, paredeMaisPerta, novaAbertura, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
+import { anguloEditavel, anguloInterno, dentro, mudarAngulo, paredes, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
+import { anguloPeloPonto, dividirParede, removerCanto, internasDosRamos, linhaMaisPerta, pontoArrastado, somarNoRamo, paredeMaisPerta, novaAbertura, novaColuna, centroDaPlanta, GRADE, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
 
-const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes', interna: 'internas' }
+const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes', interna: 'internas', coluna: 'colunas' }
 const semDesenho = () => ({ desenhando: false, rascunho: [], pausado: false, ramos: [], ativo: null, soInternas: false })
 const copia = (o) => JSON.parse(JSON.stringify(o))
 
@@ -218,14 +218,31 @@ export const usePlantaStore = defineStore('planta', {
     },
     /** Arrastando porta, janela, vão ou pilar: vai para a parede mais perto do ponto p (mm). */
     arrastarItem(tipo, id, p) {
+      if (tipo === 'coluna') return this.arrastarColuna(id, p)
       const lista = LISTAS[tipo], item = this.planta[lista].find((o) => o.id === id)
       const alvo = item && paredeMaisPerta(this.planta.cantos, p, item.largura || 0)
       if (!alvo || (alvo.parede === item.parede && alvo.x === item.x)) return
       this.mudar((pl) => { pl[lista] = pl[lista].map((o) => (o.id === id ? { ...o, ...alvo } : o)) }, false)
       if (this.sel?.tipo === 'parede') this.sel = { tipo: 'parede', i: alvo.parede }
     },
+    /** Arrastando a coluna solta: o centro vai para p (grade de 50 mm), sem sair do cômodo. */
+    arrastarColuna(id, p) {
+      const q = p.map((v) => Math.round(v / GRADE) * GRADE), c = this.planta.colunas.find((o) => o.id === id)
+      if (!c || !dentro(this.planta, q[0], q[1]) || (c.x === q[0] && c.z === q[1])) return
+      this.mudar((pl) => { pl.colunas = pl.colunas.map((o) => (o.id === id ? { ...o, x: q[0], z: q[1] } : o)) }, false)
+    },
+    /** Põe uma coluna solta no ponto p (ou no centro do cômodo); fora do cômodo, não faz nada. */
+    adicionarColuna(p = null) {
+      const centro = p || centroDaPlanta(this.planta)
+      if (!dentro(this.planta, centro[0], centro[1])) return false
+      const nova = novaColuna(this.planta, centro)
+      this.mudar((pl) => { pl.colunas.push(nova) })
+      this.selecionar('coluna', nova.id)
+      return true
+    },
     /** Solta um item novo da paleta no ponto p (mm); fora do alcance das paredes, não faz nada. */
     soltarNovo(tipo, p) {
+      if (tipo === 'coluna') return this.adicionarColuna(p)
       const largura = tipo === 'pilar' ? 300 : { janela: 1200, vao: 900, correr: 1600, porta: 800 }[tipo]
       const alvo = paredeMaisPerta(this.planta.cantos, p, largura)
       if (!alvo) return false
@@ -280,7 +297,7 @@ export const usePlantaStore = defineStore('planta', {
       const s = this.sel, item = this.item || this.interna
       if (!item) return
       this.mudar((p) => { p[LISTAS[s.tipo]] = p[LISTAS[s.tipo]].filter((o) => o.id !== s.id) })
-      this.sel = this.etapa === 'baixa' ? { tipo: 'parede', i: item.parede ?? 0 } : null
+      this.sel = this.etapa === 'baixa' && s.tipo !== 'coluna' ? { tipo: 'parede', i: item.parede ?? 0 } : null
     },
   },
 })

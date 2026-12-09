@@ -126,6 +126,15 @@ export function paredesDaPlanta(planta, cor) {
       grupo.push(malha)
     }
   }
+  for (const c of planta.colunas || []) {
+    const redonda = c.formato === 'redonda', prof = redonda ? c.largura : c.prof
+    const geo = redonda ? new THREE.CylinderGeometry(c.largura / 2, c.largura / 2, alturaInterna, 32) : new THREE.BoxGeometry(c.largura, alturaInterna, prof)
+    const malha = new THREE.Mesh(geo, matParede)
+    malha.position.set(c.x, alturaInterna / 2, c.z)
+    malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), linha))
+    malha.userData = { ve: () => true }
+    grupo.push(malha)
+  }
   const porTipo = new Map()
   for (const q of planta.pontos) {
     const nome = COR_PONTO[q.tipo] || '--texto'

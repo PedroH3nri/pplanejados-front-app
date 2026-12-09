@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { LETRAS, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
-import { COR_PONTO, PONTOS, externo, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
+import { COR_PONTO, PONTOS, cotasColuna, externo, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
 
 const props = defineProps({
   planta: { type: Object, required: true },
@@ -172,6 +172,21 @@ const anguloAtivo = computed(() => {
   const c = props.planta.cantos[a.i]
   return { x: c[0], y: c[1] - fs.value * 1.6, txt: `${(Math.round(anguloInterno(props.planta.cantos, a.i) * 10) / 10).toLocaleString('pt-BR')}°` }
 })
+// Colunas soltas: retângulo ou círculo pelo centro; a selecionada mostra as cotas até as paredes.
+const colunas = computed(() => (props.planta.colunas || []).map((c) => ({
+  id: c.id, x: c.x, z: c.z, redonda: c.formato === 'redonda', rx: c.largura / 2, rz: (c.formato === 'redonda' ? c.largura : c.prof) / 2,
+  on: props.sel?.tipo === 'coluna' && props.sel.id === c.id,
+})))
+const cotasDaColuna = computed(() => {
+  const c = props.sel?.tipo === 'coluna' && (props.planta.colunas || []).find((o) => o.id === props.sel.id)
+  if (!c) return []
+  return cotasColuna(props.planta, c).filter((q) => q.mm > 0).map((q) => {
+    const m = [(q.de[0] + q.ate[0]) / 2, (q.de[1] + q.ate[1]) / 2], deitada = Math.abs(q.ate[1] - q.de[1]) < 1
+    return { d: `M${q.de} L${q.ate}`, x: m[0] + (deitada ? 0 : fs.value * 0.8), y: m[1] - (deitada ? fs.value * 0.6 : 0), giro: deitada ? 0 : -90, txt: texto(q.mm) }
+  })
+})
+const fantasmaColuna = computed(() => (props.fantasma?.tipo === 'coluna' ? props.fantasma : null))
+
 const fantasmaD = computed(() => {
   const f = props.fantasma, w = f && ps.value[f.parede]
   if (!w) return null
@@ -360,6 +375,16 @@ const pegar = (fn) => (ev) => {
         <path v-if="o.d" :d="o.d" class="pl__traco" />
       </g>
       <polygon v-for="p in pilares" :key="p.id" :points="p.pontos" class="pl__pilar" :class="{ 'pl__pilar--on': p.on, 'pl__clica': interativo, 'pl__arrasta': arrastavel }" @pointerdown="apertar($event, { tipo: 'pilar', id: p.id })" @click="arrastavel || pegar(() => emit('item', 'pilar', p.id))($event)" />
+      <g v-for="c in colunas" :key="c.id" class="pl__coluna" :class="{ 'pl__coluna--on': c.on, 'pl__clica': interativo, 'pl__arrasta': arrastavel }" @pointerdown="apertar($event, { tipo: 'coluna', id: c.id })" @click="arrastavel || pegar(() => emit('item', 'coluna', c.id))($event)">
+        <ellipse v-if="c.redonda" :cx="c.x" :cy="c.z" :rx="c.rx" :ry="c.rz" />
+        <rect v-else :x="c.x - c.rx" :y="c.z - c.rz" :width="c.rx * 2" :height="c.rz * 2" />
+        <title v-if="arrastavel">Coluna: arraste para mover</title>
+      </g>
+      <g v-for="(q, k) in cotasDaColuna" :key="`cc${k}`" class="pl__cota-coluna">
+        <path :d="q.d" />
+        <text :x="q.x" :y="q.y" :font-size="fs * 0.85" text-anchor="middle" dominant-baseline="middle" :transform="`rotate(${q.giro} ${q.x} ${q.y})`">{{ q.txt }}</text>
+      </g>
+      <rect v-if="fantasmaColuna" :x="fantasmaColuna.x - 150" :y="fantasmaColuna.z - 150" width="300" height="300" class="pl__fantasma" />
       <polygon v-if="fantasmaD" :points="fantasmaD" class="pl__fantasma" />
       <g v-for="q in pontos" :key="q.id" class="pl__ponto">
         <circle :cx="q.x" :cy="q.y" :r="fs * 0.55" :fill="q.cor" />
@@ -417,6 +442,11 @@ const pegar = (fn) => (ev) => {
 .pl__pilar { fill: var(--linha); stroke: var(--texto-suave); stroke-width: 10; transition: fill var(--tempo) ease; }
 .pl__pilar.pl__clica:hover { fill: var(--texto-suave); }
 .pl__pilar--on { fill: var(--destaque); }
+.pl__coluna rect, .pl__coluna ellipse { fill: var(--linha); stroke: var(--texto-suave); stroke-width: 10; transition: fill var(--tempo) ease; }
+.pl__coluna.pl__clica:hover rect, .pl__coluna.pl__clica:hover ellipse { fill: var(--texto-suave); }
+.pl__coluna--on rect, .pl__coluna--on ellipse { fill: var(--destaque); }
+.pl__cota-coluna path { stroke: var(--destaque); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.pl__cota-coluna text { fill: var(--destaque); font-weight: 600; pointer-events: none; }
 .pl__ponto text { fill: var(--sobre-destaque); font-weight: 700; }
 .pl__letra { fill: var(--texto); font-weight: 700; }
 .pl__cota path { fill: none; stroke: var(--texto-suave); stroke-width: 8; }
@@ -449,6 +479,6 @@ const pegar = (fn) => (ev) => {
 @keyframes pl-chama { to { stroke-width: 12; } }
 @media (prefers-reduced-motion: reduce) { .pl__canto--continua { animation: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .pl__parede, .pl__vao, .pl__pilar, .pl__alca-area, .pl__alca-ponto { transition: none; }
+  .pl__parede, .pl__vao, .pl__pilar, .pl__coluna rect, .pl__coluna ellipse, .pl__alca-area, .pl__alca-ponto { transition: none; }
 }
 </style>

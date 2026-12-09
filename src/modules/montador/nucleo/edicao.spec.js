@@ -113,6 +113,11 @@ describe('ímã das paredes do ambiente', () => {
     expect(imaNaParede(caixa, 'x', 20, faces).delta).toBe(50)
   })
 
+  it('a coluna solta também segura e encosta o móvel', () => {
+    const fs = facesDeEncosto({ ...L, colunas: [{ id: 'c1', x: 1000, z: 2000, formato: 'ret', largura: 300, prof: 300 }] })
+    expect(imaNaParede({ x0: 1200, x1: 1800, z0: 1900, z1: 2400 }, 'x', -10, fs).delta).toBe(-50)
+  })
+
   it('a parede segura o móvel até ele passar 250 mm dela', () => {
     const caixa = { x0: 0, x1: 600, z0: 500, z1: 1100 }
     expect(imaNaParede(caixa, 'x', -200, faces).delta).toBe(0)

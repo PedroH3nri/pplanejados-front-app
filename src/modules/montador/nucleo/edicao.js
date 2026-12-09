@@ -227,7 +227,7 @@ export const IMA_PAREDE_MM = 80
 /**
  * Faces de parede onde o móvel pode encostar, vistas de cima: { eixo, t, de, ate }.
  * eixo 'x' é uma parede em pé no eixo z (o móvel encosta movendo em x), e vice-versa.
- * Com planta, vêm das paredes em esquadro e das faces das paredes internas; sem planta, do retângulo L × P.
+ * Com planta, vêm das paredes em esquadro, das faces das paredes internas e das colunas; sem planta, do retângulo L × P.
  */
 export function facesDeEncosto(planta, amb) {
   if (!planta) {
@@ -248,6 +248,11 @@ export function facesDeEncosto(planta, amb) {
       trecho(w.pontos[k], w.pontos[k + 1], e)
       trecho(w.pontos[k], w.pontos[k + 1], -e)
     }
+  }
+  for (const c of planta.colunas || []) {
+    const mx = c.largura / 2, mz = (c.formato === 'redonda' ? c.largura : c.prof) / 2
+    faces.push({ eixo: 'x', t: c.x - mx, de: c.z - mz, ate: c.z + mz }, { eixo: 'x', t: c.x + mx, de: c.z - mz, ate: c.z + mz })
+    faces.push({ eixo: 'z', t: c.z - mz, de: c.x - mx, ate: c.x + mx }, { eixo: 'z', t: c.z + mz, de: c.x - mx, ate: c.x + mx })
   }
   return faces
 }
