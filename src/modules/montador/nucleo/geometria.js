@@ -1,6 +1,7 @@
 import { alturaPuxador, cantoCurvo, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
 import { modeloPuxador } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
+import { dimsBarra } from './edicao.js'
 
 // Geometria do montador para a prévia no navegador: elemento -> peças (caixas em mm).
 // A fonte oficial é o back (app/modules/montador/services/geometria.py); os dois lados passam
@@ -22,6 +23,7 @@ function acumulador() {
 export function pecasDoElemento(el, catalogo) {
   if (el.tipo === 'painel') return pecasPainel(el)
   if (el.tipo === 'caixa' || el.tipo === 'nicho') return pecasCaixa(el, el.tipo === 'nicho' ? SEM_PUX : modeloPuxador(el, catalogo))
+  if (el.tipo === 'barra') return pecasBarra(el)
   if (el.tipo === 'metalon') return el.suspenso ? pecasMetalonSuspenso(el) : pecasMetalon(el)
   if (el.tipo === 'porta') return pecasPorta(el, modeloPuxador(el, catalogo))
   if (el.tipo === 'gaveteiro') return pecasGaveteiro(el, modeloPuxador(el, catalogo))
@@ -54,6 +56,7 @@ function dimsBase(el) {
   if (el.tipo === 'painel' && el.orient === 'vertical') return [el.L, el.e]
   if (el.tipo === 'porta') return [el.L, el.e ?? 18]
   if (el.tipo === 'gavetas') return [el.L, el.P + 18]
+  if (el.tipo === 'barra') return [dimsBarra(el)[0], dimsBarra(el)[2]]
   return [el.L, el.P]
 }
 
@@ -95,7 +98,9 @@ function girar(p, rot, largura, prof) {
   const b = girarPonto(p.x1, p.z1, rot, largura, prof)
   const o = { ...p, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]) }
   if (p.abre) o.abre = girarAbre(p.abre, rot, largura, prof)
-  if (p.solidos) o.solidos = mapearSolidos(p.solidos, (q) => { const w = girarPonto(q[0], q[2], rot, largura, prof); return [w[0], q[1], w[1]] })
+  const gira = (q) => { const w = girarPonto(q[0], q[2], rot, largura, prof); return [w[0], q[1], w[1]] }
+  if (p.solidos) o.solidos = mapearSolidos(p.solidos, gira)
+  if (p.metal) o.metal = mapearSolidos(p.metal, gira)
   return o
 }
 
@@ -228,20 +233,23 @@ function corpoCaixa({ add, solido }, el, D, N) {
   else if (el.fundo ?? true) add('fundo', 2, L - 2, R + 2, A - 2, -3, 0)
 }
 
-/** Fita de LED 12 V em perfil: embaixo do móvel, sob as prateleiras ou nas laterais. */
+/** Fita de LED 12 V em perfil: embaixo do móvel, sob as prateleiras ou nas laterais; a luz leva cor, alcance e acionamento. */
 function led({ add, lista }, el, D) {
   if (!el.led || el.led === 'nenhum') return
   const { L, A, P, e } = el, R = el.R || 0, lv = (L - 2 * e - D * e) / (D + 1)
+  const luz = { luz: el.ledCor || 'quente', sensor: el.ledAcion === 'sensor' }
   for (let v = 0; v <= D; v++) {
     const xv = e + v * (lv + e)
-    if (el.led === 'embaixo') add('led', xv + 10, xv + lv - 10, -8, 0, P - 60, P - 42)
+    const prats = lista.filter((q) => q.g === 'prateleira' && q.x0 >= xv - 1 && q.x1 <= xv + lv + 1)
+    const chao = (y) => Math.max(R + e, ...prats.filter((q) => q.y1 <= y).map((q) => q.y1))
+    if (el.led === 'embaixo') add('led', xv + 10, xv + lv - 10, -8, 0, P - 60, P - 42, { ...luz, alcance: 450 })
     else if (el.led === 'prateleiras') {
-      add('led', xv + 10, xv + lv - 10, A - e - 7, A - e, P - 45, P - 28)
-      for (const p of lista.filter((q) => q.g === 'prateleira' && q.x0 >= xv - 1 && q.x1 <= xv + lv + 1)) add('led', p.x0 + 10, p.x1 - 10, p.y0 - 7, p.y0, p.z1 - 45, p.z1 - 28)
+      add('led', xv + 10, xv + lv - 10, A - e - 7, A - e, P - 45, P - 28, { ...luz, alcance: A - e - 7 - chao(A - e) })
+      for (const p of prats) add('led', p.x0 + 10, p.x1 - 10, p.y0 - 7, p.y0, p.z1 - 45, p.z1 - 28, { ...luz, alcance: p.y0 - 7 - chao(p.y0) })
     } else {
-      for (const [x, ponta] of [[xv, v === 0], [xv + lv - 7, v === D]]) {
+      for (const [x, ponta, lado] of [[xv, v === 0, 1], [xv + lv - 7, v === D, -1]]) {
         const rec = ponta && el.raio > 0 ? el.raio : 0
-        add('led', x, x + 7, R + e + 10 + rec, A - e - 10 - rec, P - 45, P - 28)
+        add('led', x, x + 7, R + e + 10 + rec, A - e - 10 - rec, P - 45, P - 28, { ...luz, lado, alcance: lv / 2 })
       }
     }
   }
@@ -258,25 +266,29 @@ export function configs(cfgs = [], n) {
 /** Dobradiças recomendadas pela altura da porta (ou largura, no basculante). */
 export const dobRecomendadas = (alt) => (alt <= 900 ? 2 : alt <= 1600 ? 3 : alt <= 2200 ? 4 : 5)
 
-/** Como a porta gira ao abrir: eixo e pivô na borda da dobradiça, 90° para fora. */
-function giroPorta(lado, x, wd, py1, frenteZ) {
-  if (lado === 'cima') return { tipo: 'giro', eixo: [1, 0, 0], p: [0, py1, frenteZ], ang: -90 }
-  if (lado === 'esquerda') return { tipo: 'giro', eixo: [0, 1, 0], p: [x, 0, frenteZ], ang: -90 }
-  return { tipo: 'giro', eixo: [0, 1, 0], p: [x + wd, 0, frenteZ], ang: 90 }
+/** Como a porta gira ao abrir: pivô na quina da frente da lateral e o ângulo da dobradiça (110° ou 165°). */
+function giroPorta(c, x, wd, py1, P) {
+  const ang = c.angulo === 165 ? 165 : 110
+  if (c.lado === 'cima') return { tipo: 'giro', eixo: [1, 0, 0], p: [0, py1 + 2, P], ang: -100 }
+  if (c.lado === 'esquerda') return { tipo: 'giro', eixo: [0, 1, 0], p: [x - 2, 0, P], ang: -ang }
+  return { tipo: 'giro', eixo: [0, 1, 0], p: [x + wd + 2, 0, P], ang }
 }
 
 /** Comprimento do puxador ao longo da porta, para a posição automática. */
 const compPux = (m) => (m.forma === 'sobreposto' && m.furos > 0 ? m.C : m.H)
 
 /** Portas sobrepostas (folga 2, 3 mm entre elas): folha, moldura, dobradiças e puxador. */
-function portasGiro({ add, solido }, c0, cfgs, ac, pux, r) {
+function portasGiro({ add, solido, lista }, c0, cfgs, ac, pux, r) {
   const { L, A, P, e, R } = c0, n = cfgs.length
   const wd = (L - 4 - 3 * (n - 1)) / n, py0 = R + 2, py1 = A - 2, hD = py1 - py0
   const ext = (pol, t0, t1) => extZ(pol, P + t0, P + t1)
   cfgs.forEach((c, i) => {
     const x = 2 + i * (wd + 3)
-    const meta = { porta: i + 1, semDob: c.dob === 0, abre: giroPorta(c.lado, x, wd, py1, P + e) }
+    const meta = { porta: i + 1, semDob: c.dob === 0, abre: giroPorta(c, x, wd, py1, P) }
     const ponta = r > 0 && (i === 0 || i === n - 1)
+    const naCurva = r > 0 && (c.lado === 'cima' || (i === 0 && c.lado === 'esquerda') || (i === n - 1 && c.lado === 'direita'))
+    const margem = naCurva ? Math.max(c.lado === 'cima' ? 80 : 100, r + 50) : c.lado === 'cima' ? 80 : 100
+    const antes = lista.length
     const cantos = n === 1 ? null : i === 0 ? ['tl', 'bl'] : i === n - 1 ? ['tr', 'br'] : []
     if ((c.folha === 'vidro' || c.folha === 'espelho') && !ponta) {
       const f = 22
@@ -289,7 +301,12 @@ function portasGiro({ add, solido }, c0, cfgs, ac, pux, r) {
       for (const rg of q.reguas) solido('quadro-porta', rg.solidos, { ...meta, regua: rg.regua })
     } else if (ac.frente === 'shaker' && c.folha === 'chapa') solido('porta', molduraSolidos(x, x + wd, py0, py1, e, ac, ext), { ...meta, moldura: true })
     else add('porta', x, x + wd, py0, py1, P, P + e, meta)
-    for (let k = 0; k < c.dob; k++) add('dobradica', ...dobradica(c, k, x, wd, py0, py1, P, e), { porta: i + 1 })
+    const folha = lista.slice(antes).reverse().find((p) => p.g === 'porta' || p.g === 'perfil-porta')
+    for (let k = 0; k < c.dob; k++) {
+      const caixa = dobradica(c, k, x, wd, py0, py1, P, e, margem)
+      add('dobradica', ...caixa, { porta: i + 1, solidos: detalheDobradica(c, caixa, x, wd, P, e) })
+      colocarCaneco(folha, c, caixa, x, wd, P)
+    }
     if (pux.forma === 'toque') return
     const cima = c.lado === 'cima', borda = cima ? 'baixo' : c.lado === 'esquerda' ? 'dir' : 'esq'
     const sc = cima ? wd / 2 : alturaPuxador(c0.y, A, py0, hD, compPux(pux))
@@ -303,21 +320,87 @@ function caixaDobradica(ov) {
   return [Math.min(...xs), Math.max(...xs), -26, 26, -60, 0]
 }
 
-/** Caixa da k-ésima dobradiça, distribuída a 100 mm das pontas (80 no basculante). */
-function dobradica(c, k, x, wd, py0, py1, P, e) {
+/** Caixa da k-ésima dobradiça, distribuída a 100 mm das pontas (80 no basculante); no canto curvo, depois da curva. */
+function dobradica(c, k, x, wd, py0, py1, P, e, margem) {
   const [hx0, hx1, hy0, hy1, hz0, hz1] = caixaDobradica(e - 2)
   const { dob } = c, alt = py1 - py0
   if (c.lado === 'cima') {
-    const xx = dob === 1 ? x + wd / 2 : x + 80 + ((wd - 160) * k) / (dob - 1), by = py1 - (e - 2)
+    const m = Math.min(margem, wd / 2 - 1)
+    const xx = dob === 1 ? x + wd / 2 : x + m + ((wd - 2 * m) * k) / (dob - 1), by = py1 - (e - 2)
     return [xx + hy0, xx + hy1, by - hx1, by - hx0, P + hz0, P + hz1]
   }
-  const yy = dob === 1 ? py0 + alt / 2 : py0 + 100 + ((alt - 200) * k) / (dob - 1)
+  const m = Math.min(margem, alt / 2 - 1)
+  const yy = dob === 1 ? py0 + alt / 2 : py0 + m + ((alt - 2 * m) * k) / (dob - 1)
   if (c.lado === 'esquerda') {
     const bx = x + e - 2
     return [bx + hx0, bx + hx1, yy + hy0, yy + hy1, P + hz0, P + hz1]
   }
   const bx = x + wd - (e - 2)
   return [bx - hx1, bx - hx0, yy + hy0, yy + hy1, P + hz0, P + hz1]
+}
+
+const CANECO = 35 / 2
+const RECUO_CANECO = 22.5
+const CURVA_BRACO = { reta: 0, curva: 9, supercurva: 16 }
+
+/** Polígono redondo (centro, raio, lados) no plano. */
+const circulo = (cu, cv, raio, n = 16) => Array.from({ length: n }, (_, k) => [cu + raio * Math.cos((2 * Math.PI * k) / n), cv + raio * Math.sin((2 * Math.PI * k) / n)])
+
+/** Troca os eixos de um sólido feito no plano (u, v) com espessura em z para o eixo pedido. */
+const reorientar = (sol, f) => sol.map((face) => face.map(f))
+
+/**
+ * Parte fixa da dobradiça de caneco, desenhada dentro da caixa oficial: calço parafusado na lateral,
+ * braço com a curva do tipo (reta, curva, supercurva) e o cotovelo que encaixa no caneco.
+ */
+function detalheDobradica(c, [x0, x1, y0, y1, z0, z1], x, wd, P, e) {
+  const curva = CURVA_BRACO[c.tipoDob] || 0
+  if (c.lado === 'cima') {
+    const xc = (x0 + x1) / 2, top = y1 - 11
+    return [
+      caixaSolida(xc - 18, xc + 18, top - 11, top, z0 + 4, z0 + 44),
+      caixaSolida(xc - 8, xc + 8, top - 24, top - 11, z0 + 4, z1 - 14),
+      caixaSolida(xc - 8, xc + 8, top - 24 + curva * 0.4, top - 14, z1 - 14, z1 - 2),
+    ]
+  }
+  const yc = (y0 + y1) / 2, esq = c.lado === 'esquerda'
+  const face = esq ? x - 2 + e : x + wd + 2 - e
+  const s = esq ? 1 : -1
+  const X = (a, b) => [Math.min(face + s * a, face + s * b), Math.max(face + s * a, face + s * b)]
+  const calco = caixaSolida(...X(0, 11), yc - 18, yc + 18, z0 + 4, z0 + 44)
+  const parafusos = [-11, 11].map((dy) => reorientar(extZ(circulo(z0 + 24, yc + dy, 3.5, 8), ...X(11, 12.5)), ([u, v, w]) => [w, v, u]))
+  const braco = caixaSolida(...X(11, 24), yc - 8, yc + 8, z0 + 4, z1 - 14)
+  const cotovelo = caixaSolida(...X(14 + curva * 0.5, 24 + curva * 0.5), yc - 8, yc + 8, z1 - 14, z1 - 2)
+  const regulagem = reorientar(extZ(circulo(z0 + 30, yc, 4, 8), ...X(24, 25.5)), ([u, v, w]) => [w, v, u])
+  return [calco, ...parafusos, braco, cotovelo, regulagem]
+}
+
+/** Caneco de 35 mm e aba com dois parafusos na face de dentro da porta (gira junto com ela). */
+function colocarCaneco(folha, c, [x0, x1, y0, y1], x, wd, P) {
+  if (!folha) return
+  folha.metal ||= []
+  let cu, cv
+  if (c.lado === 'cima') [cu, cv] = [(x0 + x1) / 2, folha.y1 - RECUO_CANECO]
+  else [cu, cv] = [c.lado === 'esquerda' ? x + RECUO_CANECO : x + wd - RECUO_CANECO, (y0 + y1) / 2]
+  folha.metal.push(extZ(circulo(cu, cv, CANECO + 2.5, 20), P - 1.2, P))
+  const aba = c.lado === 'cima' ? [cu - 26, cu + 26, cv - 5, cv + 5] : [cu - 5, cu + 5, cv - 26, cv + 26]
+  folha.metal.push(caixaSolida(aba[0], aba[1], aba[2], aba[3], P - 1.6, P))
+}
+
+/** Barra de metalon avulsa: tubo quadrado oco (parede 1,5 mm) no comprimento e na posição pedidos. */
+function pecasBarra(el) {
+  const { lista, solido } = acumulador()
+  const [X, Y, Z] = dimsBarra(el), t = el.tubo || 30, w = 1.5
+  const ao = { horizontal: 'x', vertical: 'y', profundidade: 'z' }[el.orient] || 'x'
+  const parede = (a0, a1, b0, b1) => {
+    const r = { x: [0, X], y: [0, Y], z: [0, Z] }
+    const [p, q] = ['x', 'y', 'z'].filter((k) => k !== ao)
+    r[p] = [a0, a1]
+    r[q] = [b0, b1]
+    return caixaSolida(r.x[0], r.x[1], r.y[0], r.y[1], r.z[0], r.z[1])
+  }
+  solido('barra-met', [parede(0, t, 0, w), parede(0, t, t - w, t), parede(0, w, w, t - w), parede(t - w, t, w, t - w)])
+  return lista
 }
 
 /** Trilhos de alumínio em cima e embaixo e folhas alternando trilho de trás e da frente. */
@@ -340,7 +423,9 @@ function portasCorrer({ add, solido }, el, pux) {
 function deslocar(p, dx, dy, dz) {
   const o = { ...p, x0: p.x0 + dx, x1: p.x1 + dx, y0: p.y0 + dy, y1: p.y1 + dy, z0: p.z0 + dz, z1: p.z1 + dz }
   if (p.abre) o.abre = moverAbre(p.abre, dx, dy, dz)
-  if (p.solidos) o.solidos = mapearSolidos(p.solidos, (q) => [q[0] + dx, q[1] + dy, q[2] + dz])
+  const move = (q) => [q[0] + dx, q[1] + dy, q[2] + dz]
+  if (p.solidos) o.solidos = mapearSolidos(p.solidos, move)
+  if (p.metal) o.metal = mapearSolidos(p.metal, move)
   return o
 }
 

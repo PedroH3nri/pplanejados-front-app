@@ -233,6 +233,10 @@ function instrucoes(k, el, ps) {
       f(4 * conta('montante'), 'ponto de solda por nó')
       return ['Ponteie os montantes nas travessas no gabarito, confira o esquadro na diagonal e só então solde tudo.', ferr, 'Máquina de solda, esquadro magnético e esmerilhadeira']
     }
+    if (el.tipo === 'barra') {
+      f(2, 'ponto de solda nas pontas')
+      return [`Corte o tubo de ${el.tubo || 30} mm em ${fmt(el.L)} mm no esquadro, ponteie nas barras vizinhas e confira o prumo antes de soldar.`, ferr, 'Policorte, máquina de solda e esquadro magnético']
+    }
     if (el.tipo === 'pes') {
       f(4 * ps.length, 'parafuso 4 × 25')
       return ['Vire o móvel de lado, marque os pés a 50 mm das bordas e parafuse. Confira o nível antes de apoiar o tampo.', ferr, ferramentas]

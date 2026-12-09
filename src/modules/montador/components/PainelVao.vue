@@ -50,7 +50,6 @@ function aplicar() {
 
 <template>
   <section v-if="v" class="vao">
-    <h3>Montar no vão</h3>
     <p class="vao__info">Vão interno de {{ Math.round(v.V.x1 - v.V.x0) }} × {{ Math.round(v.V.y1 - v.V.y0) }} × {{ Math.round(v.V.z1 - v.V.z0) }} mm</p>
     <span class="vao__rotulo">Divisórias (vãos iguais)</span>
     <OpcoesBotoes rotulo="Divisórias" :opcoes="ATE_4" :model-value="v.divs.length" @update:model-value="store.montarNoVao('div', $event)" />

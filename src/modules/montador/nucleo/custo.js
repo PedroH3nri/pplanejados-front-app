@@ -11,7 +11,7 @@ const PRECO_CHAPA = { mdf: { 18: 289, 15: 249, 25: 389 }, mdp: { 18: 219, 15: 18
 export const NOME_MATERIAL = { mdf: 'MDF', mdp: 'MDP', compensado: 'Compensado', hdf: 'HDF', flexivel: 'MDF flexível' }
 const MIOLOS = { palhinha: ['Palhinha', 190], vidro: ['Vidro 4 mm', 180], perfurado: ['Chapa perfurada', 140] }
 const TRILHOS_GAVETA = [250, 300, 350, 400, 450, 500, 550]
-export const GRUPOS = ['Chapas', 'Pedra (marmoraria)', 'Vidros', 'Ferragens', 'Iluminação', 'Usinagem', 'Mão de obra', 'Adicionais']
+export const GRUPOS = ['Chapas', 'Metalon', 'Pedra (marmoraria)', 'Vidros', 'Ferragens', 'Iluminação', 'Usinagem', 'Mão de obra', 'Adicionais']
 export const PARAMETROS_PADRAO = { fita: '045', valorHora: 45, instalacaoH: 4, frete: 150, outros: 0, margem: 35, minima: 25, indicacao: 0 }
 
 /** Arredonda como o protótipo, com 1 ou 2 casas. */
@@ -96,6 +96,19 @@ export function ferragens(projeto, catalogo = PUXADORES_PADRAO) {
   return [...itens.values()]
 }
 
+/** Preço de exemplo da barra de 6 m de metalon por bitola (o real vem do cadastro). */
+export const PRECO_BARRA_METALON = { 20: 48, 25: 56, 30: 64, 40: 88 }
+const BARRA_COMERCIAL = 6000
+
+/** Barras avulsas de metalon somadas por bitola, compradas em barras de 6 m (com perda de 5%). */
+function barrasDeMetalon(add, projeto) {
+  const porBitola = new Map()
+  for (const el of projeto.elementos) if (el.tipo === 'barra') porBitola.set(el.tubo || 30, (porBitola.get(el.tubo || 30) || 0) + el.L)
+  for (const [t, mm] of porBitola) {
+    add('Metalon', `Tubo de metalon ${t} × ${t} mm (barra de 6 m)`, Math.ceil((mm * 1.05) / BARRA_COMERCIAL), 'barra', PRECO_BARRA_METALON[t] ?? PRECO_BARRA_METALON[30])
+  }
+}
+
 /** Linhas do custo; uma linha igual já existente soma a quantidade. */
 function acumuladorLinhas() {
   const lista = []
@@ -117,6 +130,7 @@ export function custo(projeto, pecas, plano, parametros = {}, catalogo = PUXADOR
   const cont = { dobAmort: 0, dobSem: 0, portas: 0, gavetas: 0, kits: 0, pistoes: 0 }
   chapas(add, plano, pecas, par, texturas)
   for (const el of projeto.elementos) porElemento(add, cont, projeto, el, catalogo)
+  barrasDeMetalon(add, projeto)
   add('Ferragens', 'Dobradiça de caneco com amortecedor', cont.dobAmort, 'un', 12.9)
   add('Ferragens', 'Dobradiça de caneco sem amortecedor', cont.dobSem, 'un', 7.9)
   add('Ferragens', 'Kit de porta de correr (trilhos e roldanas)', cont.kits, 'kit', 140)

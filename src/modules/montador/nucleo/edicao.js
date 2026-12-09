@@ -18,6 +18,7 @@ export const TIPOS = {
   gaveteiro: { nome: 'Gaveteiro', desc: 'Caixa com gavetas no padrão de mercado (3 mm entre frentes, trilho telescópico ou oculto)', novo: { L: 600, A: 880, P: 560, e: 18, D: 0, N: 0, R: 100, G: 4, trilho: 'telescopico', fundo: true, matCaixa: 'mdf', matFrentes: 'mdf', frente: 'lisa' } },
   porta: { nome: 'Porta', desc: 'Porta de giro com dobradiças de caneco, colocada na frente de um vão', novo: { L: 400, A: 700, e: 18, n: 1, R: 0 } },
   gavetas: { nome: 'Gavetas', desc: 'Gavetas com trilhos dentro de um vão de chapas, sem caixa externa', novo: { L: 564, A: 400, P: 500, G: 2, trilho: 'telescopico' } },
+  barra: { nome: 'Barra de metalon', desc: 'Um tubo quadrado avulso para montar a estrutura peça por peça: pé, travessa ou montante', novo: { L: 800, tubo: 30, orient: 'horizontal' } },
   metalon: { nome: 'Estrutura em metalon', desc: 'Pés e travessas em tubo quadrado, com tampo, base e prateleiras', novo: { L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' } },
   aparelho: { nome: 'Eletrodoméstico', desc: 'Geladeira, fogão, forno, micro-ondas, coifa ou objeto da casa, só para ver no projeto; não entra no plano de corte nem no preço', novo: { ap: 'geladeira', L: 700, A: 1800, P: 700 } },
   pes: { nome: 'Pés palito', desc: '4 pés de metal preto embaixo de um móvel; entram no custo como ferragem', novo: { L: 600, A: 150, P: 560, diam: 30 } },
@@ -30,8 +31,21 @@ export function dimsEl(el) {
   let d = [el.L, el.A, el.P]
   if (el.tipo === 'porta') d = [el.L, el.A, el.e ?? 18]
   else if (el.tipo === 'gavetas') d = [el.L, el.A, el.P + 18]
+  else if (el.tipo === 'barra') d = dimsBarra(el)
   else if (el.tipo === 'painel') d = el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
   return (el.rot || 0) % 180 ? [d[2], d[1], d[0]] : d
+}
+
+/** Pegada da barra de metalon: o comprimento vai na largura, na altura ou na profundidade. */
+export function dimsBarra(el) {
+  const t = el.tubo || 30
+  return { horizontal: [el.L, t, t], vertical: [t, el.L, t], profundidade: [t, t, el.L] }[el.orient] || [el.L, t, t]
+}
+
+/** Posições de cada tipo que tem orientação (chapa e barra), na ordem da tecla D. */
+export const ORIENTACOES = {
+  painel: [['lateral', 'Em pé, de lado'], ['horizontal', 'Deitada'], ['vertical', 'Em pé, de frente']],
+  barra: [['horizontal', 'Na largura'], ['vertical', 'Em pé'], ['profundidade', 'Na profundidade']],
 }
 
 /** Caixa que o elemento ocupa no ambiente. */
@@ -57,8 +71,12 @@ export function novoElemento(projeto, tipo, extra = {}) {
 /** Gira o elemento 90° em torno do eixo vertical. */
 export const girar = (el) => ({ ...el, rot: ((el.rot || 0) + 90) % 360 })
 
-/** Deita a chapa em pé, ou levanta a chapa deitada. */
+/** Deita a chapa em pé, ou levanta a chapa deitada; a barra passa para a próxima posição. */
 export function deitar(el) {
+  if (el.tipo === 'barra') {
+    const ops = ORIENTACOES.barra.map(([v]) => v)
+    return { ...el, orient: ops[(ops.indexOf(el.orient) + 1) % ops.length] }
+  }
   if (el.tipo !== 'painel') return el
   return { ...el, orient: el.orient === 'horizontal' ? 'lateral' : 'horizontal' }
 }

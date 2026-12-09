@@ -23,7 +23,7 @@ export const ESTOQUE_EXEMPLO = [
   { id: 's5', tipo: 'chapa', mat: 'mdf', esp: 18, tex: 'freijo', L: 2750, A: 1840, qtd: 2, local: 'Depósito' },
 ]
 
-const TUBOS = new Set(['montante', 'travessa-fr', 'travessa-lat', 'quadro-met'])
+const TUBOS = new Set(['montante', 'travessa-fr', 'travessa-lat', 'quadro-met', 'barra-met'])
 const FERRAGENS = new Set(['dobradica', 'trilho', 'puxador', 'trilho-correr', 'perfil-porta', 'pistao'])
 const ESPECIAIS = { led: 'led', 'vidro-met': 'vidro', canto: 'flexivel', recorte: 'usinagem' }
 const FITA_4_LADOS = new Set(['porta', 'frente', 'painel', 'prat-met'])
