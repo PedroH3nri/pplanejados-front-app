@@ -43,3 +43,19 @@ describe('planta do cômodo', () => {
     expect(pl.problema({ cantos: RET, pilares: [{ id: 'p', parede: 0, x: 3500, largura: 300, prof: 200 }] })).toMatch('passa do fim')
   })
 })
+
+describe('coluna solta', () => {
+  const sala = { cantos: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] }
+
+  it('mede de cada face até a parede da frente', async () => {
+    const { cotasColuna } = await import('./desenhoPlanta.js')
+    const mm = cotasColuna(sala, { x: 1000, z: 1500, largura: 300, prof: 200 }).map((q) => q.mm)
+    expect(mm).toEqual([2850, 850, 1400, 1400])
+  })
+
+  it('coluna fora do cômodo impede salvar', () => {
+    const p = pl.normalizar({ ...sala, colunas: [{ id: 'c1', x: 5000, z: 100, largura: 300, prof: 300 }] })
+    expect(pl.problema(p)).toBe('Uma coluna ficou fora do cômodo.')
+    expect(pl.problema({ ...p, colunas: [{ ...p.colunas[0], x: 2000 }] })).toBeNull()
+  })
+})

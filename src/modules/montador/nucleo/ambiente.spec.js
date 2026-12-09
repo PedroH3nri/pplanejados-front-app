@@ -38,3 +38,11 @@ describe('conexões do ambiente', () => {
     expect(conferir(aplicarCorrecao(projeto, aviso.correcao)).resumo).toBe('Tudo encaixado')
   })
 })
+
+describe('coluna solta no ambiente', () => {
+  it('móvel em cima da coluna dá erro', () => {
+    const p = JSON.parse(JSON.stringify(exemplos.referencia)), { L, P } = p.amb
+    p.amb.planta = { cantos: [[0, 0], [L, 0], [L, P], [0, P]], aberturas: [], pilares: [], pontos: [], detalhes: [], colunas: [{ id: 'c1', x: 300, z: 300, largura: 300, prof: 300 }] }
+    expect(conferir(p).conexoes.map((c) => c.titulo)).toContain('Bate na coluna')
+  })
+})

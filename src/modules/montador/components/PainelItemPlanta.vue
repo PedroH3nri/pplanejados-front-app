@@ -2,7 +2,7 @@
 // Campos do item selecionado na planta: porta, janela, vão, pilar, ponto ou detalhe da parede.
 import { computed } from 'vue'
 import { usePlantaStore } from '../stores/planta.js'
-import { LETRAS } from '../nucleo/planta.js'
+import { LETRAS, dentro } from '../nucleo/planta.js'
 import { ABERTURAS, DETALHES, PONTOS } from '../nucleo/desenhoPlanta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
@@ -16,11 +16,13 @@ const titulo = computed(() => {
   if (tipo.value === 'abertura') return ABERTURAS[o.tipo]
   if (tipo.value === 'ponto') return PONTOS[o.tipo].rotulo
   if (tipo.value === 'detalhe') return DETALHES[o.tipo]
+  if (tipo.value === 'coluna') return `Coluna ${o.id.slice(1)}`
   return 'Pilar'
 })
 const campos = computed(() => {
   const o = item.value
   if (!o) return []
+  if (tipo.value === 'coluna') return []
   const lista = [['x', 'Distância do canto esquerdo', 0]]
   if (tipo.value === 'ponto') return [...lista, ['y', 'Altura do chão (centro)', 0]]
   lista.push(['largura', 'Largura', 10])
@@ -36,6 +38,7 @@ const nota = computed(() => {
   if (o.tipo === 'janela') return 'Balcão passa por baixo se o peitoril tiver 950 mm ou mais. O aéreo não cobre a janela.'
   if (tipo.value === 'abertura') return 'Nenhum móvel pode ficar na passagem nem no giro da porta.'
   if (tipo.value === 'pilar') return 'Móveis nesta parede param no pilar ou são recortados.'
+  if (tipo.value === 'coluna') return 'Vai do chão ao teto. No desenho aparecem as medidas até as paredes. O móvel encosta nela e o montador avisa se bater.'
   if (tipo.value === 'ponto') return 'Medida até o centro do ponto. O montador avisa se ele ficar escondido atrás de um móvel.'
   if (o.tipo === 'revestimento') return 'Ajuda a decidir a fixação e a rodabanca.'
   return 'Aéreos e torres param abaixo dele.'
@@ -45,14 +48,32 @@ const nota = computed(() => {
 const mudar = (k, v, min) => pl.mudarItem({ [k]: Math.max(min, Math.round(v)) })
 /** Escolha de uma opção (dobradiça, lado de abrir). */
 const opcao = (k, v) => pl.mudarItem({ [k]: v })
-/** Volta para a parede do item. */
-const voltar = () => (pl.etapa === 'baixa' ? pl.selecionarParede(item.value.parede) : (pl.sel = null))
+/** Volta para a parede do item (a coluna volta para a planta). */
+const voltar = () => (pl.etapa === 'baixa' ? pl.selecionarParede(item.value.parede ?? 0) : (pl.sel = null))
+const origem = computed(() => [Math.min(...pl.planta.cantos.map((c) => c[0])), Math.min(...pl.planta.cantos.map((c) => c[1]))])
+/** Medida da coluna: largura (ou diâmetro) e profundidade. */
+const medirColuna = (k, v) => pl.mudarItem(k === 'largura' && item.value.formato === 'redonda' ? { largura: v, prof: v } : { [k]: v })
+/** Move o centro da coluna pela medida digitada (da parede mais à esquerda ou do fundo), se ficar dentro do cômodo. */
+function posicionarColuna(eixo, v) {
+  const novo = { x: item.value.x, z: item.value.z, [eixo]: Math.round(v) + origem.value[eixo === 'x' ? 0 : 1] }
+  if (dentro(pl.planta, novo.x, novo.z)) pl.mudarItem(novo)
+}
 </script>
 
 <template>
   <section v-if="item" class="pi" aria-label="Item selecionado">
-    <button type="button" class="pi__voltar" @click="voltar">‹ Parede {{ LETRAS[item.parede] }}</button>
+    <button type="button" class="pi__voltar" @click="voltar">‹ {{ tipo === 'coluna' ? 'Planta' : `Parede ${LETRAS[item.parede]}` }}</button>
     <h3 class="pi__titulo">{{ titulo }}</h3>
+    <template v-if="tipo === 'coluna'">
+      <div class="pi__opcoes">
+        <span>Formato</span>
+        <button v-for="[v, r] in [['ret', 'Retangular'], ['redonda', 'Redonda']]" :key="v" type="button" class="pi__op" :aria-pressed="item.formato === v" @click="opcao('formato', v); v === 'redonda' && opcao('prof', item.largura)">{{ r }}</button>
+      </div>
+      <CampoMedida :rotulo="item.formato === 'redonda' ? 'Diâmetro' : 'Largura (x)'" :model-value="item.largura" :minimo="50" @update:model-value="medirColuna('largura', Math.min(5000, Math.max(50, $event)))" @passo="(d, p) => medirColuna('largura', Math.min(5000, Math.max(50, item.largura + d * p)))" />
+      <CampoMedida v-if="item.formato !== 'redonda'" rotulo="Profundidade (z)" :model-value="item.prof" :minimo="50" @update:model-value="medirColuna('prof', Math.min(5000, Math.max(50, $event)))" @passo="(d, p) => medirColuna('prof', Math.min(5000, Math.max(50, item.prof + d * p)))" />
+      <CampoMedida rotulo="Centro, da parede da esquerda" :model-value="Math.round(item.x - origem[0])" :minimo="0" @update:model-value="posicionarColuna('x', $event)" @passo="(d, p) => posicionarColuna('x', item.x - origem[0] + d * p)" />
+      <CampoMedida rotulo="Centro, da parede do fundo" :model-value="Math.round(item.z - origem[1])" :minimo="0" @update:model-value="posicionarColuna('z', $event)" @passo="(d, p) => posicionarColuna('z', item.z - origem[1] + d * p)" />
+    </template>
     <CampoMedida v-for="[k, rot, min] in campos" :key="k" :rotulo="rot" :model-value="item[k] || 0" :minimo="min" @update:model-value="mudar(k, $event, min)" @passo="(d, p) => mudar(k, (item[k] || 0) + d * p, min)" />
     <div v-if="item.tipo === 'porta'" class="pi__opcoes">
       <span>Dobradiça</span>

@@ -243,6 +243,10 @@ function contraAPlanta(a, m, c, ids, nome) {
   for (const pi of planta.pilares || []) {
     if (noPiso(c, faixa(ps[pi.parede], pi.x, pi.x + pi.largura, 0, pi.prof))) out.push(conexao('erro', ids, 'Bate no pilar', `${nome} ocupa o lugar do pilar da parede ${LETRAS[pi.parede]}.`))
   }
+  for (const co of planta.colunas || []) {
+    const mx = co.largura / 2, mz = (co.formato === 'redonda' ? co.largura : co.prof) / 2
+    if (noPiso(c, { x0: co.x - mx, x1: co.x + mx, z0: co.z - mz, z1: co.z + mz })) out.push(conexao('erro', ids, 'Bate na coluna', `${nome} ocupa o lugar da coluna ${co.id}.`))
+  }
   for (const o of planta.aberturas || []) out.push(...abertura(ps[o.parede], o, c, ids, nome))
   for (const d of planta.detalhes || []) {
     if (d.tipo === 'viga' || d.tipo === 'rebaixo') out.push(...tetoBaixo(planta, ps[d.parede], d, c, m.id, ids, nome))
