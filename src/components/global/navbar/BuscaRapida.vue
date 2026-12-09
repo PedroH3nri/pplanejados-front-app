@@ -54,6 +54,13 @@ watch(termo, (texto) => {
   espera = setTimeout(() => buscarClientes(texto.trim()), 200)
 })
 
+// A lista rola junto com as setas para o item escolhido nunca ficar fora da vista.
+watch(escolhido, async (i) => {
+  await nextTick()
+  const item = itens.value[i]
+  if (item) document.getElementById(`cmdk-${item.chave}`)?.scrollIntoView?.({ block: 'nearest' })
+})
+
 function abrir(item) {
   if (!item) return
   emit('fechar')
