@@ -3,6 +3,7 @@
 // Cada tela entra aqui na fase em que é implementada, com a ação que o back exige.
 // Grupo sem nenhum filho liberado some. Filho com `secao` abre uma seção no painel (separada por linha).
 export const MENU = [
+  { chave: 'painel', rotulo: 'Painel', rota: '/painel' },
   { chave: 'clientes', rotulo: 'Clientes', rota: '/clientes', acao: 'ver_clientes' },
   {
     chave: 'vendas',
