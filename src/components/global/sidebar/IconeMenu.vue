@@ -20,6 +20,7 @@ defineProps({ nome: { type: String, required: true } })
     <template v-else-if="nome === 'obras'"><path d="M3 17V8.5L10 3.5l7 5V17z" /><path d="M8 17v-4.5h4V17" /></template>
     <template v-else-if="nome === 'fabrica' || nome === 'producao'"><path d="M2.5 17h15M3.5 17V9l4 2.5V9l4 2.5V9l4 2.5V17M14.5 5v3.5" /></template>
     <template v-else-if="nome === 'moveis'"><path d="M4 3.5h12v13H4zM10 3.5v13M4 10h12M8 7h.01M12 7h.01" /></template>
+    <template v-else-if="nome === 'cadastros'"><path d="M4 6h12M4 10h12M4 14h7M15 14a1.5 1.5 0 1 0 0 .1" /></template>
     <template v-else-if="nome === 'estoque' || nome === 'inventario'"><path d="M3 6.5L10 3l7 3.5-7 3.5z" /><path d="M3 6.5v7L10 17l7-3.5v-7M10 10v7" /></template>
     <template v-else-if="nome === 'avaliacoes'"><path d="M10 2.8l2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5L2.8 8l5-.6z" /></template>
     <template v-else-if="nome === 'catalogo'"><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 12.5l4-3.5 3.5 3 2.5-2 4 3.5" /></template>

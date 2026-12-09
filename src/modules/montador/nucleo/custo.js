@@ -29,9 +29,11 @@ export function nomeGrupo(g, texturas = TEXTURAS_PADRAO) {
   return `${NOME_MATERIAL[g.mat]} ${g.esp} mm · ${tex}`
 }
 
-/** Preço da chapa nova do grupo: madeirado +25%, outra textura +10%. */
+/** Preço da chapa nova do grupo: adicional da textura (padrão: madeirado +25%, outra +10%). */
 export function precoChapa(g, texturas = TEXTURAS_PADRAO) {
   const v = PRECO_CHAPA[g.mat]?.[g.esp] || 289
+  const adicional = texturas.find((t) => t.id === g.tex)?.adicional
+  if (adicional != null) return v * (1 + adicional / 100)
   if (g.tex !== 'padrao' && texturas.find((t) => t.id === g.tex)?.tipo === 'madeira') return v * 1.25
   return g.tex !== 'padrao' ? v * 1.1 : v
 }
@@ -122,13 +124,13 @@ export function custo(projeto, pecas, plano, parametros = {}, catalogo = PUXADOR
   add('Ferragens', 'Pistão a gás', cont.pistoes, 'un', 28)
   for (const el of projeto.elementos) if (el.tipo === 'painel' && el.mat === 'pedra') pedra(add, el)
   const recortes = projeto.elementos.filter((el) => el.tipo === 'painel' && el.mat !== 'pedra' && el.orient === 'horizontal' && !el.raio).reduce((a, el) => a + recortesTampo(el).length, 0)
-  add('Usinagem', 'Recorte de cooktop ou cuba no tampo', recortes, 'un', 35)
+  add('Usinagem', 'Recorte de cooktop ou cuba no tampo', recortes, 'un', par.recorte ?? 35)
   const nLed = iluminacao(add, projeto, catalogo)
   add('Ferragens', 'Parafusos, cavilhas e cola', pecas.length, 'peça', 0.5)
   const nEls = projeto.elementos.filter((el) => el.tipo !== 'aparelho').length
   const horas = r(pecas.length * 0.1 + nEls * 0.5 + cont.portas * 0.25 + cont.gavetas * 0.3 + nLed * 0.5, 1)
   add('Mão de obra', 'Corte, fita e montagem na marcenaria', horas, 'h', par.valorHora)
-  add('Mão de obra', 'Instalação na obra', par.instalacaoH, 'h', par.valorHora)
+  add('Mão de obra', 'Instalação na obra', par.instalacaoH, 'h', par.horaInstalacao ?? par.valorHora)
   add('Adicionais', 'Frete e entrega', par.frete > 0 ? 1 : 0, 'un', par.frete)
   add('Adicionais', 'Outros', par.outros > 0 ? 1 : 0, 'un', par.outros)
   return { linhas: lista, preco: preco(lista, par, horas) }
@@ -235,7 +237,7 @@ function pedra(add, el) {
   a += borda === 'saia' ? L * 40 / 1e6 : 0
   const extras = (rb ? ', com rodabanca' : '') + (borda === 'saia' ? ' e saia' : '')
   add('Pedra (marmoraria)', `${pd.nome} ${el.e} mm${extras}`, r(a, 2), 'm²', pd.m2 * (el.e === 30 ? 1.3 : 1))
-  add('Pedra (marmoraria)', 'Recortes de cooktop e cuba na pedra', recortesTampo(el).length, 'un', 120)
+  add('Pedra (marmoraria)', 'Recortes de cooktop e cuba na pedra', recortesTampo(el).length, 'un', pd.recorte ?? 120)
   if (borda !== 'reta') {
     const saia = borda === 'saia'
     add('Pedra (marmoraria)', saia ? 'Acabamento meia-esquadria' : 'Acabamento boleado', r((L + 2 * P) / 1000, 1), 'm', saia ? 90 : 45)

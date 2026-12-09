@@ -1,5 +1,5 @@
-// Catálogo inicial do montador (o mesmo do protótipo e da semente do back). Quando a rota de
-// cadastros existir (depende da autenticação), a tela passa a ler do back.
+// Catálogo do montador. Começa com o do protótipo (o mesmo da semente do back) e, ao abrir o
+// montador, é trocado pelo dos Cadastros do montador (aplicarCadastros), sem mudar quem o usa.
 
 /** Modelo de puxador com os padrões do protótipo. */
 const M = (id, nome, forma, o) => ({ id, nome, forma, contorno: 'retangulo', C: 120, H: 12, Pj: 30, furos: 0, prof: 0, inteiro: false, onde: 'centro', recuo: 40, preco: 0, unidade: 'un', codigo: '', ...o })
@@ -47,6 +47,27 @@ export const PEDRAS = [
   { id: 'carrara', nome: 'Mármore Carrara', base: '#eeeeec', m2: 1400 },
   { id: 'quartzo', nome: 'Quartzo branco', base: '#f6f5f1', m2: 1800 },
 ]
+
+/** Troca, no lugar, o catálogo pelo dos cadastros; itens fora de linha ficam para abrir móveis antigos. */
+export function aplicarCadastros({ texturas, puxadores, pedras } = {}) {
+  if (texturas?.length) {
+    const novas = texturas.map(({ id, nome, grupo, tipo, base, veio, metal, adicional, ativo }) => ({ id, nome, grupo, tipo, base, veio, metal, adicional, ativo }))
+    if (!novas.some((t) => t.id === 'padrao')) novas.unshift(TEXTURAS_PADRAO.find((t) => t.id === 'padrao'))
+    TEXTURAS_PADRAO.splice(0, TEXTURAS_PADRAO.length, ...novas)
+  }
+  if (puxadores?.length) {
+    const novos = puxadores.map(({ tem_foto: _, ...m }) => m)
+    PUXADORES_PADRAO.splice(0, PUXADORES_PADRAO.length, ...novos)
+  }
+  if (pedras?.length) {
+    const cor = Object.fromEntries(PEDRAS.map((p) => [p.id, p.base]))
+    const novas = pedras.map((p) => ({ id: p.id, nome: p.nome, base: cor[p.id] || '#bdbab3', m2: p.preco_m2, recorte: p.recorte, ativo: p.ativo }))
+    PEDRAS.splice(0, PEDRAS.length, ...novas)
+  }
+}
+
+/** Só o que está em linha, para os seletores do montador. */
+export const emLinha = (lista) => lista.filter((x) => x.ativo !== false)
 
 /** Aparência das partes de aparelhos, cooktop e cuba (material, como a base das texturas). */
 export const CORES_APARELHO = {

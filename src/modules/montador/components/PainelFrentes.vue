@@ -54,7 +54,7 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
     <label class="frentes__linha">
       Puxador
       <select :value="el.puxModelo || PUXADOR_PADRAO" @change="store.atualizar(el.id, { puxModelo: $event.target.value })">
-        <option v-for="m in PUXADORES_PADRAO" :key="m.id" :value="m.id">{{ m.nome }}</option>
+        <option v-for="m in PUXADORES_PADRAO.filter((x) => x.ativo !== false || x.id === el.puxModelo)" :key="m.id" :value="m.id">{{ m.nome }}</option>
       </select>
     </label>
     <p class="frentes__info">Posição automática: lado que abre; aéreo perto da base, balcão perto do topo, torre a 1 m do chão.</p>
