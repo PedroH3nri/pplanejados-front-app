@@ -1,9 +1,9 @@
 <script setup>
-// Perguntas antes de gerar com IA: o que o cômodo precisa ter, a prioridade e as preferências.
+// Perguntas antes de gerar com IA: o que o cômodo precisa ter, a prioridade, o nível de orçamento e as preferências.
 // Mostra também o que vai junto (o pedido do cliente no orçamento), só para leitura.
 import { computed, reactive } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
-import { OPCOES_PRECISA, PRIORIDADES_IA } from '../nucleo/gerador/index.js'
+import { NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA } from '../nucleo/gerador/index.js'
 import BotaoMontador from './BotaoMontador.vue'
 
 const props = defineProps({
@@ -19,6 +19,7 @@ const r = reactive({
   precisa: [...(salvas.precisa || [])],
   precisa_outros: salvas.precisa_outros || '',
   prioridade: salvas.prioridade || '',
+  nivel: salvas.nivel || 'intermediario',
   preferencias: salvas.preferencias || '',
 })
 const pedidoCliente = computed(() => store.destino?.pedido?.trim() || '')
@@ -40,7 +41,7 @@ function alternar(op) {
 /** Manda as respostas para gerar (só com o mínimo respondido). */
 function enviar() {
   if (falta.value || props.bloqueada || props.pensando) return
-  emit('gerar', { precisa: [...r.precisa], precisa_outros: r.precisa_outros.trim(), prioridade: r.prioridade, preferencias: r.preferencias.trim() })
+  emit('gerar', { precisa: [...r.precisa], precisa_outros: r.precisa_outros.trim(), prioridade: r.prioridade, nivel: r.nivel, preferencias: r.preferencias.trim() })
 }
 </script>
 
@@ -67,8 +68,21 @@ function enviar() {
       </div>
     </fieldset>
 
+    <fieldset class="pg__grupo">
+      <legend class="pg__perg">3. Qual o nível de orçamento?</legend>
+      <div class="pg__niveis" role="radiogroup" aria-label="Nível de orçamento">
+        <label v-for="[valor, rotulo, dica] in NIVEIS_IA" :key="valor" class="pg__opcao" :class="{ 'pg__opcao--on': r.nivel === valor }">
+          <input v-model="r.nivel" type="radio" name="pg-nivel" :value="valor" />
+          <span class="pg__nivel">
+            <span>{{ rotulo }}</span>
+            <span class="m-nota">{{ dica }}</span>
+          </span>
+        </label>
+      </div>
+    </fieldset>
+
     <div class="pg__grupo">
-      <label class="pg__perg" for="pg-pref">3. Alguma preferência específica? <span class="m-nota">(opcional)</span></label>
+      <label class="pg__perg" for="pg-pref">4. Alguma preferência específica? <span class="m-nota">(opcional)</span></label>
       <textarea id="pg-pref" v-model="r.preferencias" class="m-entrada" rows="3" maxlength="500" placeholder="Ex.: portas de correr, nada de espelho, gavetas para sapatos" />
       <span class="m-nota">{{ 500 - r.preferencias.length }} caracteres</span>
     </div>
@@ -146,6 +160,19 @@ function enviar() {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+.pg__niveis {
+  display: grid;
+  gap: 6px;
+}
+.pg__nivel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  flex: 1;
+  min-width: 0;
 }
 .pg__opcao {
   display: flex;

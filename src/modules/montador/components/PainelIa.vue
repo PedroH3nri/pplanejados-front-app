@@ -7,7 +7,7 @@ import { useProjetoStore } from '../stores/projeto.js'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import BotaoMontador from './BotaoMontador.vue'
 import PerguntasIa from './PerguntasIa.vue'
-import { PRIORIDADES_IA } from '../nucleo/gerador/index.js'
+import { NIVEIS_IA, PRIORIDADES_IA } from '../nucleo/gerador/index.js'
 
 const props = defineProps({
   tipo: { type: String, default: '' },
@@ -21,6 +21,7 @@ const store = useProjetoStore()
 const ambientes = useAmbientesStore()
 const ESTADOS = { montando: 'montando', corrigindo: 'corrigindo', pronto: 'conferido', falhou: 'vai pelas regras' }
 const NOME_PRIORIDADE = Object.fromEntries(PRIORIDADES_IA)
+const NOME_NIVEL = Object.fromEntries(NIVEIS_IA.map(([v, rotulo]) => [v, rotulo]))
 const texto = ref('')
 const campo = ref(null)
 const lista = ref(null)
@@ -50,7 +51,7 @@ function resposta(g) {
 /** Resumo das respostas, como a mensagem do usuário na conversa. */
 function resumoRespostas(r) {
   const tem = [...r.precisa, ...(r.precisa_outros ? [r.precisa_outros] : [])].join(', ')
-  return [`Precisa ter: ${tem}.`, `Prioridade: ${NOME_PRIORIDADE[r.prioridade] || r.prioridade}.`, r.preferencias ? `Preferências: ${r.preferencias}` : ''].filter(Boolean).join('\n')
+  return [`Precisa ter: ${tem}.`, `Prioridade: ${NOME_PRIORIDADE[r.prioridade] || r.prioridade}.`, `Nível: ${NOME_NIVEL[r.nivel] || 'Intermediário'}.`, r.preferencias ? `Preferências: ${r.preferencias}` : ''].filter(Boolean).join('\n')
 }
 
 /** Gera com as respostas das perguntas (os móveis atuais saem; dá para desfazer). */

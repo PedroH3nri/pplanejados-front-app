@@ -367,6 +367,12 @@ export const OPCOES_PRECISA = {
 
 /** Prioridade do cômodo, como o back espera. */
 export const PRIORIDADES_IA = [['guardar', 'Guardar o máximo'], ['circulacao', 'Circulação livre'], ['visual', 'Visual marcante'], ['custo', 'Custo enxuto']]
+/** Nível de orçamento: quanto vidro, metalon, LED e palhinha a IA pode usar. */
+export const NIVEIS_IA = [
+  ['economico', 'Econômico', 'Sem vidro, metalon ou LED'],
+  ['intermediario', 'Intermediário', 'Um bloco de destaque'],
+  ['alto', 'Alto padrão', 'Vidro, metalon e LED'],
+]
 
 const PAPEL_DA_COR = { frente: 'frente', contraste: 'preto' }
 const cruza = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 2

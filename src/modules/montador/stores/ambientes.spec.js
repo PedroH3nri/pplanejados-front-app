@@ -112,6 +112,7 @@ describe('ambientes do montador', () => {
       expect(p.moveis.map((m) => m.nome)).toEqual(['Roupeiro', 'Estante'])
       expect(p.projeto.elementos).toHaveLength(3)
       expect(p.ambiente.respostasIa.prioridade).toBe('guardar')
+      expect(enviado.respostas.nivel).toBe('intermediario')
       expect(a.ia.moveis.map((m) => m.estado)).toEqual(['pronto', 'pronto'])
       expect(a.ia.restantes).toBe(28)
       expect(a.ia.etapa).toBe('')
