@@ -61,6 +61,8 @@ export function vaoDe(elementos, el) {
   const terco = B.y0 + (B.y1 - B.y0) / 3
   const V = { x0: esq ? esq.x + esq.e : B.x0, x1: dir ? dir.x : B.x1, y0: base && base.y <= terco ? base.y + base.e : B.y0, y1: topo ? topo.y : B.y1, z0: fundoE ? fundoE.z + fundoE.e : B.z0, z1: B.z1 }
   if (base && base.y > terco && !topo) V.y1 = base.y
+  // Moldura das frentes: da face de baixo da base à face de cima do tampo (o rodapé fica de fora).
+  const F = { ...B, y0: base && base.y <= terco ? base.y : B.y0, y1: topo ? topo.y + topo.e : B.y1 }
   if (V.x1 - V.x0 < 50 || V.y1 - V.y0 < 50 || V.z1 - V.z0 < 30) return null
   const dentroX = (o) => o.x > V.x0 - 1 && o.x + o.e < V.x1 + 1, dentroY = (o) => o.y > V.y0 - 1 && o.y + o.e < V.y1 + 1
   // Divisória de altura inteira separa colunas; a parcial divide só um módulo na largura.
@@ -86,14 +88,14 @@ export function vaoDe(elementos, el) {
   corta({ a: V.x0, b: V.x1, c: V.y0, d: V.y1 }, 0)
   const colunas = [...new Set(celulas.map((r) => Math.round(r.a)))].sort((p, q) => p - q)
   celulas.sort((p, q) => p.a - q.a || p.c - q.c).forEach((r) => {
-    sobre(r, V, B, e)
+    sobre(r, V, F, e)
     r.coluna = colunas.indexOf(Math.round(r.a))
     r.linha = celulas.filter((q) => Math.abs(q.a - r.a) < 1 && q.c < r.c).length
     r.fills = frontaisEm(frontais, { x0: r.a, x1: r.b, y0: r.c, y1: r.d }, V, B).map((o) => o.id)
     r.cabides = cabides.filter((o) => o.x + o.L / 2 > r.a && o.x + o.L / 2 < r.b && o.y > r.c - 1 && o.y < r.d).map((o) => o.id)
     r.soltas = soltas.filter((o) => o.x + o.L / 2 > r.a && o.x + o.L / 2 < r.b && o.y > r.c - 1 && o.y + o.e < r.d + 1).map((o) => o.id)
   })
-  return { grupo: grupo.map((o) => o.id), B, V, esq: esq?.id, divs, parciais, prats, soltas, cabides, vaos, portas: frontaisEm(frontais, B, V, B), fundos: grupo.filter((o) => o.papel === 'fundo'), celulas, e, ref: esq || el }
+  return { grupo: grupo.map((o) => o.id), B, F, V, esq: esq?.id, divs, parciais, prats, soltas, cabides, vaos, portas: frontaisEm(frontais, B, V, B), fundos: grupo.filter((o) => o.papel === 'fundo'), celulas, e, ref: esq || el }
 }
 
 /** Coloca no vão da chapa: divisórias ('div'), prateleiras ('prat'), portas ('porta'), fundo ('fundo') ou o conteúdo de células ('regiao'). */
@@ -184,7 +186,7 @@ export function montarVao(projeto, el, oque, n, celI) {
           novos.push(chapa({ papel: 'prateleira', orient: 'horizontal', e, x: Math.round(R.a + 1), L: Math.round(R.b - R.a - 2), y: Math.round(y), z: velhas[0].z, P: velhas[0].P, mat: velhas[0].mat }))
         }
       }
-      novos = novos.concat(conteudo(sobre(R, V, B, e), n.modo, n.modo === 'gav' ? n.G || 1 : 0))
+      novos = novos.concat(conteudo(sobre(R, V, v.F, e), n.modo, n.modo === 'gav' ? n.G || 1 : 0))
       msg = `Vãos juntados em um de ${mm(R.b - R.a)} × ${mm(R.d - R.c)} mm${pratsMeio.length ? ', sem a prateleira do meio' : ''}${divsMeio.length ? ', com a divisória cortada' : ''}`
     } else {
       for (const r of cels) novos = novos.concat(conteudo(r, n.modo, G))
@@ -207,7 +209,7 @@ export function montarVao(projeto, el, oque, n, celI) {
     msg = n ? `${n} ${n === 1 ? 'prateleira' : 'prateleiras'} em cada vão, espaços iguais de ${mm((V.y1 - V.y0 - n * e) / (n + 1))} mm` : 'Prateleiras retiradas'
   } else if (oque === 'porta') {
     tira = v.portas.map((o) => o.id)
-    const W0 = B.x0 + 2, W1 = B.x1 - 2, y = B.y0 + 2, A = B.y1 - B.y0 - 4
+    const W0 = B.x0 + 2, W1 = B.x1 - 2, y = v.F.y0 + 2, A = v.F.y1 - v.F.y0 - 4
     const faixas = []
     if (n === 'vao') {
       const lim = [W0, ...v.divs.map((o) => o.x + o.e / 2), W1]
