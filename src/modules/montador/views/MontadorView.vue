@@ -9,7 +9,7 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
-import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoPivo } from '../nucleo/camera.js'
+import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
 import CamadaVista from '../components/CamadaVista.vue'
@@ -253,7 +253,7 @@ function aoMover(ev) {
   if (gesto.modo === 'girar') {
     if (gesto.clique && !gesto.moveu && Math.hypot(dx, dy) < 4) return
     gesto.moveu = true
-    gesto.pivo ||= meio(pecasVista())
+    gesto.pivo ||= pivoDoGiro()
     cam.value = girarEmTorno(gesto.cam, dx, dy, gesto.pivo)
     render()
     return
@@ -296,12 +296,17 @@ function aoSoltar() {
   gesto = null
 }
 
-/** Zoom pela roda no eixo do ambiente (o meio, o mesmo do giro); proporcional no trackpad. */
+/** Eixo do giro: o meio da seleção; sem seleção, o meio da tela (null), para o móvel do canto não fugir. */
+function pivoDoGiro() {
+  return store.selecao.length ? meio(store.pecas.filter((p) => store.selecao.includes(p.el))) : null
+}
+
+/** Zoom pela roda no ponto do cursor (o que está sob o mouse fica parado); proporcional no trackpad. */
 function aoRolar(ev) {
   ev.preventDefault()
   cancelarAnimacao()
   const p = noCanvas(ev)
-  cam.value = zoomNoPivo(cam.value, -ev.deltaY / 120, meio(pecasVista()), p.w, p.h)
+  cam.value = zoomNoCursor(cam.value, -ev.deltaY / 120, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)
   render()
 }
 
@@ -312,8 +317,7 @@ function cancelarAnimacao() {
 
 /** Aproxima (1) ou afasta (-1) a vista um passo, pelos botões da faixa. */
 function zoomPasso(cliques) {
-  const c = canvas.value
-  cam.value = c ? zoomNoPivo(cam.value, cliques, meio(pecasVista()), c.clientWidth, c.clientHeight) : aplicarZoom(cam.value, cliques)
+  cam.value = aplicarZoom(cam.value, cliques)
   render()
 }
 
@@ -474,7 +478,7 @@ function aoTeclar(ev) {
   if (!seta) return
   ev.preventDefault()
   if (!store.selecao.length) {
-    cam.value = girarEmTorno(cam.value, seta[0] === 'x' ? -seta[1] * 20 : 0, seta[0] === 'y' ? seta[1] * 20 : 0, meio(pecasVista()))
+    cam.value = girarEmTorno(cam.value, seta[0] === 'x' ? -seta[1] * 20 : 0, seta[0] === 'y' ? seta[1] * 20 : 0, pivoDoGiro())
     render()
     return
   }
