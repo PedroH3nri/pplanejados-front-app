@@ -14,7 +14,7 @@ const store = useProjetoStore()
 const el = computed(() => store.ativo)
 const temPortas = computed(() => el.value?.tipo === 'caixa' || el.value?.tipo === 'porta')
 const temGavetas = computed(() => el.value?.tipo === 'gaveteiro' || el.value?.tipo === 'gavetas')
-const cfgs = computed(() => (temPortas.value ? configs(el.value.cfgPortas, el.value.tipo === 'porta' ? 1 : el.value.n || 0) : []))
+const cfgs = computed(() => (temPortas.value ? configs(el.value.cfgPortas, el.value.tipo === 'porta' ? 1 : el.value.n || 0, el.value) : []))
 const LADOS = [['esquerda', 'Esquerda'], ['direita', 'Direita'], ['cima', 'Para cima']]
 const FOLHAS = [['chapa', 'Chapa'], ['vidro', 'Vidro'], ['espelho', 'Espelho']]
 const gavInfo = computed(() => {

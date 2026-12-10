@@ -1,6 +1,6 @@
 // Edição do projeto no montador: criar, mover com travadinha, encostar, girar, copiar e apagar.
 // Funções puras sobre o JSON do projeto (devolvem cópias), usadas pela store e testadas em vitest.
-
+import { novoIdGrupo } from './grupos.js'
 
 /** Copia profunda de dados JSON do projeto (funciona também com proxies reativos). */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -21,13 +21,14 @@ export const TIPOS = {
   barra: { nome: 'Barra de metalon', desc: 'Um tubo quadrado avulso para montar a estrutura peça por peça: pé, travessa ou montante', novo: { L: 800, tubo: 30, orient: 'horizontal' } },
   metalon: { nome: 'Estrutura em metalon', desc: 'Pés e travessas em tubo quadrado, com tampo, base e prateleiras', novo: { L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' } },
   aparelho: { nome: 'Eletrodoméstico', desc: 'Geladeira, fogão, forno, micro-ondas, coifa ou objeto da casa, só para ver no projeto; não entra no plano de corte nem no preço', novo: { ap: 'geladeira', L: 700, A: 1800, P: 700 } },
+  cabideiro: { nome: 'Cabideiro', desc: 'Tubo oval cromado 30 × 15 mm com um suporte em cada ponta, dentro de um módulo', novo: { L: 800, A: 42, P: 560 } },
   pes: { nome: 'Pés palito', desc: '4 pés de metal preto embaixo de um móvel; entram no custo como ferragem', novo: { L: 600, A: 150, P: 560, diam: 30 } },
 }
 
 const EIXO = { x: 0, y: 1, z: 2 }
 
 /** Campos que cada cópia de um componente guarda só para si (posição, giro, móvel, nome). */
-export const CAMPOS_DA_COPIA = ['id', 'x', 'y', 'z', 'rot', 'movel', 'comp', 'nome']
+export const CAMPOS_DA_COPIA = ['id', 'x', 'y', 'z', 'rot', 'movel', 'comp', 'nome', 'grupo']
 
 /** Largura, altura e profundidade da pegada do elemento, já considerando o giro. */
 export function dimsEl(el) {
@@ -167,6 +168,14 @@ export function copiar(projeto, ids) {
   })
 }
 
+/** Cria no projeto a cópia do grupo gid (mesmo nome com "(cópia)" e o mesmo cadeado); devolve o id novo. */
+function novoGrupo(projeto, gid) {
+  const orig = (projeto.grupos || []).find((g) => g.id === gid)
+  const id = novoIdGrupo(projeto)
+  projeto.grupos = [...(projeto.grupos || []), { id, nome: orig ? `${orig.nome} (cópia)` : `Grupo ${id.slice(1)}`, travado: !!orig?.travado }]
+  return id
+}
+
 /** Cola os itens copiados ao lado (à direita), com ids novos; devolve o projeto e os ids colados. */
 export function colar(projeto, itens) {
   if (!itens?.length) return { projeto, ids: [] }
@@ -174,12 +183,14 @@ export function colar(projeto, itens) {
   const x1 = Math.max(...itens.map((c) => c.el.x + dimsEl(c.el)[0]))
   const novo = clonar(projeto)
   const ids = []
-  const blocos = new Map()
+  const blocos = new Map(), grupos = new Map()
   for (const c of itens) {
     const id = proximoId(novo)
     const el = { ...clonar(c.el), id, x: c.el.x + (x1 - x0) }
     // A cópia de um móvel de chapas vira um bloco novo (o "Montar no vão" não junta com o original).
     if (el.bloco) el.bloco = blocos.get(el.bloco) || blocos.set(el.bloco, `b${id}`).get(el.bloco)
+    // A cópia de um grupo é um grupo novo e independente, com o mesmo nome e o mesmo cadeado.
+    if (el.grupo) el.grupo = grupos.get(el.grupo) || grupos.set(el.grupo, novoGrupo(novo, el.grupo)).get(el.grupo)
     novo.elementos.push(el)
     for (const [suf, v] of Object.entries(c.ov)) novo.ov[id + suf] = v
     ids.push(id)

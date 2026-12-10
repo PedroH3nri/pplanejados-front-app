@@ -14,7 +14,7 @@ defineProps({
   <button
     type="button"
     class="botao"
-    :class="{ 'botao--primario': primario, 'botao--perigo': perigo, 'botao--icone': icone, 'botao--invisivel': invisivel, 'botao--pequeno': pequeno }"
+    :class="{ 'botao--primario': primario || (!perigo && !icone && !invisivel), 'botao--perigo': perigo, 'botao--icone': icone, 'botao--invisivel': invisivel, 'botao--pequeno': pequeno }"
   >
     <slot />
   </button>
@@ -75,6 +75,13 @@ defineProps({
 }
 .botao--primario :deep(svg) {
   color: currentColor;
+}
+.botao--primario :deep(.m-tecla),
+.botao--primario :deep(kbd) {
+  color: currentColor;
+  background: rgb(255 255 255 / 15%);
+  border-color: rgb(255 255 255 / 35%);
+  box-shadow: none;
 }
 .botao--primario:hover:not(:disabled) {
   background: var(--botao-hover);

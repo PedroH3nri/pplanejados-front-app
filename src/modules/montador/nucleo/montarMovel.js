@@ -3,7 +3,8 @@
 // e usa o mesmo "Montar no vão" do painel para fundo, divisórias, prateleiras, portas e gavetas.
 import { caixaDe, proximoId, TIPOS } from './edicao.js'
 import { montarVao, vaoDe } from './vaos.js'
-import { nomeDoItem } from './interno.js'
+import { itemDaColuna, nomeDoItem } from './interno.js'
+import { emModulos } from './modulos.js'
 
 /** Copia profunda de dados JSON do projeto. */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -183,17 +184,19 @@ export function montarMovel(projeto, chapaId, pedido) {
   const y0 = c0 ? Math.max(0, Math.round(c0.y0) - (chapa.orient === 'lateral' ? hBase : 0)) : pedido.y || 0
   const z0 = c0 ? Math.round(c0.z0) : 0
   const yb = y0 + hBase
+  // Com rodapé as laterais descem até o chão, como na caixa inteira; o rodapé fica recuado entre elas.
+  const yl = pedido.base === 'rodape' ? y0 : yb, Al = pedido.base === 'rodape' ? A : Ac
   const movel = chapa?.movel || 'm1'
   const antes = new Set(projeto.elementos.map((o) => o.id))
   let prox = Number(proximoId(novo).slice(1))
   // Bloco: as chapas deste móvel formam um conjunto só delas no "Montar no vão", mesmo encostadas em outras.
   const bloco = `b${chapa?.id || `e${prox}`}`
   const pc = (o) => ({ ...TIPOS.painel.novo, tipo: 'painel', mat: chapa?.mat || 'mdf', raio: 0, rot: 0, movel, e, bloco, ...o, id: o.id || `e${prox++}` })
-  const esq = pc({ id: chapa?.id, papel: 'lateral', orient: 'lateral', x: x0, y: yb, z: z0, A: Ac, P, e: chapa?.e || e })
+  const esq = pc({ id: chapa?.id, papel: 'lateral', orient: 'lateral', x: x0, y: yl, z: z0, A: Al, P, e: chapa?.e || e })
   if (chapa) novo.elementos = novo.elementos.filter((o) => o.id !== chapa.id)
   novo.elementos.push(
     esq,
-    pc({ papel: 'lateral', orient: 'lateral', x: x0 + L - e, y: yb, z: z0, A: Ac, P }),
+    pc({ papel: 'lateral', orient: 'lateral', x: x0 + L - e, y: yl, z: z0, A: Al, P }),
     pc({ papel: 'base', orient: 'horizontal', x: x0 + e, y: yb, z: z0, L: L - 2 * e, P }),
     pc({ papel: 'tampo', orient: 'horizontal', x: x0 + e, y: yb + Ac - e, z: z0, L: L - 2 * e, P }),
   )
@@ -266,15 +269,16 @@ function montarComInterno(projeto, chapaId, pedido, hBase) {
     x, y: pes ? y + hBase : y, z, L, A: pes ? A - hBase : A, P, e, R: pes ? 0 : hBase, D, N: pedido.prateleiras || 0,
     n: portasDoInterno(pedido.portas, L, D, e), fundo, interno: pedido.interno.slice(0, D + 1).map((it) => ({ ...it })),
   }
-  novo.elementos.push(caixa)
-  const ids = [caixa.id]
+  const modulos = emModulos(caixa, () => `e${prox++}`)
+  novo.elementos.push(...modulos)
+  const ids = modulos.map((m) => m.id)
   if (pes) {
     const id = `e${prox++}`
     novo.elementos.push({ ...TIPOS.pes.novo, id, tipo: 'pes', movel, rot: 0, x, y, z, L, A: hBase, P })
     ids.push(id)
   }
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
-  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado como caixa com interno em ${D + 1} ${D ? 'colunas' : 'coluna'}${chapa ? ' (no lugar da chapa)' : ''}; troque cada coluna no grupo Interno` }
+  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado em ${modulos.length} ${modulos.length > 1 ? 'módulos' : 'módulo'}${chapa ? ' (no lugar da chapa)' : ''}: clique num módulo para trocar o interno, as portas e as dobradiças` }
 }
 
 /** Campos da caixa que valem para as portas (puxador, frente lisa ou com moldura, miolo e furos). */
@@ -288,7 +292,6 @@ export function podeSepararCaixa(el) {
   if (el.rot) return 'Gire a caixa de volta para 0° antes.'
   if (el.raio > 0) return 'Caixa com cantos curvos continua inteira.'
   if (el.abertura === 'correr') return 'Caixa com portas de correr continua inteira.'
-  if (el.interno?.length) return 'Caixa com interno (cabideiro, gaveteiro) continua inteira; troque o interno no grupo Interno.'
   return ''
 }
 
@@ -305,7 +308,7 @@ export function separarCaixa(projeto, caixaId) {
   const hBase = cx.R || 0
   const temporaria = { ...TIPOS.painel.novo, id: cx.id, tipo: 'painel', orient: 'lateral', papel: 'lateral', mat: cx.matCaixa || 'mdf', movel: cx.movel, rot: 0, x: cx.x || 0, y: (cx.y || 0) + hBase, z: cx.z || 0, A: cx.A - hBase, P: cx.P, e, L: e }
   const base = { ...projeto, elementos: projeto.elementos.map((o) => (o.id === cx.id ? temporaria : o)) }
-  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
+  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.interno?.length ? 0 : cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
   const r = montarMovel(base, cx.id, pedido)
   if (r.erro) return r
   const novo = r.projeto
@@ -319,5 +322,42 @@ export function separarCaixa(projeto, caixaId) {
     if (tex) ov[`${o.id}/${o.tipo === 'porta' ? 'porta-1' : 'painel-1'}`] = tex
   }
   const nome = cx.nome ? ` "${cx.nome}"` : ''
+  if (cx.interno?.length) {
+    const p = internoNoMapa({ ...novo, ov }, cx)
+    // Gaveta interna leva a textura da caixa (por dentro), não fica cinza.
+    const tex = ovAntes[`${cx.id}/lateral-1`]
+    if (tex) for (const g of p.elementos.filter((o) => o.interna)) for (let k = 1; k <= g.G; k++) p.ov[`${g.id}/frente-${k}`] = tex
+    return { projeto: p, lateral: cx.id, ids: r.ids, msg: `Caixa${nome} separada em chapas, com o interno de cada coluna dentro dos módulos do mapa` }
+  }
   return { projeto: { ...novo, ov }, lateral: cx.id, ids: r.ids, msg: `Caixa${nome} separada em ${r.ids.length} chapas: escolha a coluna e o módulo no mapa do vão` }
+}
+
+/**
+ * Passa o interno da caixa (um item por coluna) para os módulos do mapa: prateleiras soltas,
+ * cabideiro com a altura, gavetas internas e, no cabideiro duplo, dois módulos com um tubo cada.
+ */
+function internoNoMapa(projeto, cx) {
+  let p = projeto
+  const lat = () => p.elementos.find((o) => o.id === cx.id)
+  const D = cx.D || 0
+  for (let k = 0; k <= D; k++) {
+    const item = itemDaColuna(cx, k)
+    const col = () => vaoDe(p.elementos, lat()).vaos[k]
+    const celulas = () => vaoDe(p.elementos, lat()).celulas.map((r, i) => ({ r, i })).filter(({ r }) => r.a > col()[0] - 1 && r.b < col()[1] + 1)
+    const aplica = (oque, n, i) => {
+      const m = montarVao(p, lat(), oque, n, i)
+      if (!m.erro) p = m.projeto
+    }
+    const [{ r, i }] = celulas()
+    const alto = r.d - r.c >= 1900
+    const topo = (q) => Math.round(q.d - (alto ? 380 : 80))
+    if (item.tipo === 'cabideiro_duplo') {
+      aplica('regiao', { modo: 'mod', N: 2 }, i)
+      for (const c of celulas()) aplica('dentro', { cabide: Math.round(c.r.d - 80) }, c.i)
+    } else if (item.tipo === 'cabideiro_gaveteiro') aplica('dentro', { gavInt: Math.min(4, Math.max(1, item.gavetas || 3)), cabide: topo(r), N: alto ? 1 : 0 }, i)
+    else if (item.tipo.startsWith('cabideiro')) aplica('dentro', { cabide: topo(r), N: alto ? 1 : 0 }, i)
+    else if (item.tipo === 'sapateira') aplica('dentro', { espMin: 180 }, i)
+    else if (item.n) aplica('dentro', { N: item.n }, i)
+  }
+  return p
 }

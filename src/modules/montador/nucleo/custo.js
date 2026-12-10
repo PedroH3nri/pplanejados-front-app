@@ -49,8 +49,8 @@ function qtdFrentes(el) {
 
 /** Configuração de cada porta de giro do elemento (vazio para correr e outros tipos). */
 function portasGiro(el) {
-  if (el.tipo === 'caixa' && (el.abertura || 'giro') === 'giro') return configs(el.cfgPortas, el.n || 0)
-  if (el.tipo === 'porta') return configs(el.cfgPortas, 1)
+  if (el.tipo === 'caixa' && (el.abertura || 'giro') === 'giro') return configs(el.cfgPortas, el.n || 0, el)
+  if (el.tipo === 'porta') return configs(el.cfgPortas, 1, el)
   return []
 }
 
@@ -88,6 +88,7 @@ export function ferragens(projeto, catalogo = PUXADORES_PADRAO) {
       fz('Parafuso 3,5 × 25 (frente na caixa)', g * 4, 'un', 'regulagem da frente')
       if (el.tipo === 'gaveteiro') { fz('Parafuso 4,0 × 50 (estrutura)', 8, 'un'); grampos(el) }
     }
+    if (el.tipo === 'cabideiro') internoFerragens(el, fz)
     if (el.tipo === 'caixa' || el.tipo === 'porta') {
       const dob = portasGiro(el).reduce((a, c) => a + c.dob, 0)
       fz('Dobradiça de caneco 35 mm', dob, 'un')
@@ -207,7 +208,7 @@ function porElemento(add, cont, projeto, el, catalogo) {
     const oculto = el.trilho === 'oculto'
     add('Ferragens', `Par de trilhos ${oculto ? 'ocultos com amortecedor' : 'telescópicos'} ${trilho(el)} mm`, el.G, 'par', oculto ? 95 : 38)
   }
-  if ((el.tipo === 'caixa' || el.tipo === 'nicho') && el.interno?.length) internoCusto(add, cont, el)
+  if (((el.tipo === 'caixa' || el.tipo === 'nicho') && el.interno?.length) || el.tipo === 'cabideiro') internoCusto(add, cont, el)
   const qtd = qtdFrentes(el)
   if (qtd) puxadorEFrentes(add, projeto, el, qtd, catalogo)
   if (['caixa', 'nicho', 'gaveteiro'].includes(el.tipo) && el.raio > 0) add('Usinagem', `Curvatura dos cantos (${nomeElemento(projeto, el)})`, 4, 'canto', 18)

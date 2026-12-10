@@ -7,7 +7,7 @@ import { TIPOS } from '../nucleo/edicao.js'
 import { MEDIDAS_PADRAO, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import BotaoMontador from './BotaoMontador.vue'
 
-const emit = defineEmits(['adicionar', 'montar'])
+const emit = defineEmits(['adicionar', 'montar', 'modelo'])
 const aberto = ref(false)
 const aparelhos = ref(false)
 const PECAS = ['painel', 'barra', 'pes']
@@ -40,6 +40,7 @@ const aparelho = (ap) => escolher('aparelho', { ap, ...MEDIDAS_PADRAO[ap] })
         <span class="m-acao__tx">Montar móvel…</span>
         <kbd class="m-tecla">A</kbd>
       </button>
+      <button type="button" role="menuitem" class="m-acao" title="Modelo salvo que se reescala para a largura e a altura que você digitar" @click="aberto = false; emit('modelo')">Inserir modelo…</button>
       <hr class="m-menu__sep" />
       <p class="m-menu__titulo">Eletrodomésticos</p>
       <button v-for="ap in PIA" :key="ap" type="button" role="menuitem" class="m-acao" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>

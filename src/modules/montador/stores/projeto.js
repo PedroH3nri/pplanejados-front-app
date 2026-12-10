@@ -12,13 +12,18 @@ import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
 import { guardarFotoDaObra, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
-import { caixa as caixaDaPlanta, dentro, distanciaParede, paredes as paredesDaPlanta } from '../nucleo/planta.js'
+import { caixa as caixaDaPlanta, dentro, distanciaParede, normalizar as normalizarPlanta, paredes as paredesDaPlanta } from '../nucleo/planta.js'
 import { moveisNaPlanta } from '../nucleo/desenhoPlanta.js'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
 import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/cadastros.js'
 import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
 import { separarCaixa } from '../nucleo/montarMovel.js'
+import { conferirBatidas } from '../nucleo/batidas.js'
+import { emModulos, viraModulos } from '../nucleo/modulos.js'
+import { criarModelo, inserirModelo } from '../nucleo/modelos.js'
+import * as apiModelos from '../services/modelos.js'
+import { agrupar, desagrupar, grupoDe, idsDoGrupo, travadoEntre } from '../nucleo/grupos.js'
 
 const CHAVE_CONTRASTE = 'montador.contraste'
 /** Última combinação de contraste usada neste navegador (ou a padrão). */
@@ -46,13 +51,67 @@ export function projetoVazio() {
 
 /** Nome do elemento para avisos e menus (Chapa 2, Caixa em chapa...). */
 export function nomeElemento(projeto, el) {
+  if (el.nome) return el.nome
   const mesmos = projeto.elementos.filter((o) => o.tipo === el.tipo)
   const nome = ed.TIPOS[el.tipo]?.nome || el.tipo
   return mesmos.length > 1 ? `${nome} ${mesmos.indexOf(el) + 1}` : nome
 }
 
+/**
+ * Peças novas do "Montar no vão" herdam a textura do móvel: porta pega a de outra porta do mesmo móvel
+ * (senão a da chapa de onde saiu), chapa pega a da chapa de onde saiu. Assim nada nasce em cinza padrão.
+ */
+function herdarTexturas(antes, depois, origem) {
+  const velhos = new Set(antes.elementos.map((o) => o.id))
+  const ov = { ...(depois.ov || {}) }
+  const texDe = (id, peca) => ov[`${id}/${peca}`]
+  const daChapa = texDe(origem.id, 'painel-1')
+  const portaIrma = depois.elementos.find((o) => velhos.has(o.id) && o.tipo === 'porta' && o.movel === origem.movel && texDe(o.id, 'porta-1'))
+  const daPorta = portaIrma ? texDe(portaIrma.id, 'porta-1') : daChapa
+  for (const o of depois.elementos) {
+    if (velhos.has(o.id)) continue
+    if (o.tipo === 'porta' || o.tipo === 'gavetas') {
+      const tex = daPorta || ov[`${o.id}/painel-1`]
+      delete ov[`${o.id}/painel-1`]
+      if (tex && o.tipo === 'porta') ov[`${o.id}/porta-1`] ||= tex
+      if (tex && o.tipo === 'gavetas') for (let k = 1; k <= (o.G || 1); k++) ov[`${o.id}/frente-${k}`] ||= tex
+      continue
+    }
+    if (Object.keys(ov).some((k) => k.startsWith(`${o.id}/`))) continue
+    if (o.tipo === 'painel' && daChapa) ov[`${o.id}/painel-1`] = daChapa
+  }
+  return { ...depois, ov }
+}
+
+const FRONTAIS = new Set(['porta', 'frente', 'quadro-porta'])
+
+/**
+ * Elementos novos sem textura (Montar móvel, chapa adicionada) nascem com as texturas que o projeto
+ * já usa: frentes com a frente mais usada, o resto com a da caixa mais usada (nada de cinza padrão).
+ */
+function texturaPadrao(projeto, ids) {
+  const conta = { frente: {}, caixa: {} }
+  for (const [k, v] of Object.entries(projeto.ov || {})) {
+    if (ids.includes(k.split('/')[0]) || !v?.tex) continue
+    const papel = FRONTAIS.has(k.split('/')[1].replace(/-\d+$/, '')) ? 'frente' : 'caixa'
+    conta[papel][v.tex] = (conta[papel][v.tex] || 0) + 1
+  }
+  const mais = (c) => Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]
+  const tex = { frente: mais(conta.frente) || mais(conta.caixa), caixa: mais(conta.caixa) || mais(conta.frente) }
+  if (!tex.caixa) return projeto
+  const ov = { ...(projeto.ov || {}) }
+  for (const el of projeto.elementos.filter((o) => ids.includes(o.id) && !['aparelho', 'pes', 'barra', 'metalon'].includes(o.tipo))) {
+    if (Object.keys(ov).some((k) => k.startsWith(`${el.id}/`))) continue
+    for (const p of pecasNoAmbiente(el)) {
+      if (SEM_TEXTURA.has(p.g) || p.g.startsWith('gav-') || p.g === 'perfil-porta') continue
+      ov[`${el.id}/${p.id}`] = { tex: FRONTAIS.has(p.g) || el.tipo === 'porta' ? tex.frente : tex.caixa }
+    }
+  }
+  return { ...projeto, ov }
+}
+
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
@@ -64,6 +123,26 @@ export const useProjetoStore = defineStore('montador-projeto', {
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
     ativo() {
       return this.selecionados.length === 1 ? this.selecionados[0] : null
+    },
+    /** Grupo inteiro selecionado (nível Grupo), ou null quando se está dentro dele ou fora de grupo. */
+    grupoSel(s) {
+      if (!s.selecao.length) return null
+      const g = grupoDe(s.projeto, s.selecao[0])
+      if (!g || s.dentroGrupo === g.id) return null
+      const ids = idsDoGrupo(s.projeto, g.id)
+      return ids.length === s.selecao.length && ids.every((id) => s.selecao.includes(id)) ? g : null
+    },
+    /** Móveis que batem nas portas, janelas e vãos da planta (no Ambiente e ao editar móvel com paredes). */
+    batidas(s) {
+      const planta = s.projeto.amb?.planta
+      if (!planta) return []
+      const nomes = Object.fromEntries(this.moveis.map((m) => [m.id, m.nome]))
+      const porEl = {}
+      for (const p of this.pecas) {
+        const b = (porEl[p.el] ||= { nome: nomes[p.movel] || 'Móvel', x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity })
+        b.x0 = Math.min(b.x0, p.x0); b.x1 = Math.max(b.x1, p.x1); b.y0 = Math.min(b.y0, p.y0); b.y1 = Math.max(b.y1, p.y1); b.z0 = Math.min(b.z0, p.z0); b.z1 = Math.max(b.z1, p.z1)
+      }
+      return conferirBatidas(normalizarPlanta(planta), Object.values(porEl))
     },
     podeDesfazer: (s) => s.passado.length > 0,
     podeRefazer: (s) => s.futuro.length > 0,
@@ -176,11 +255,140 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.eixoTeclado = eixo
       if (eixo) this.avisar(`Teclado: ${{ x: 'largura', y: 'altura', z: 'profundidade' }[eixo]}. Setas movem só nesse eixo; Esc volta ao normal.`)
     },
+    /**
+     * Seleciona um elemento; com somar, alterna na seleção. Elemento de grupo seleciona o grupo inteiro
+     * (nível Grupo), a não ser que se tenha entrado no grupo com duplo clique.
+     */
     selecionar(id, somar = false) {
       if (!id || !this.selecao.includes(id)) this.eixoTeclado = null
-      if (!id) this.selecao = []
-      else if (somar) this.selecao = this.selecao.includes(id) ? this.selecao.filter((x) => x !== id) : [...this.selecao, id]
-      else this.selecao = [id]
+      if (!id) {
+        this.selecao = []
+        this.dentroGrupo = null
+        return
+      }
+      const g = grupoDe(this.projeto, id)
+      if (!g || this.dentroGrupo !== g.id) this.dentroGrupo = null
+      const ids = g && this.dentroGrupo !== g.id ? idsDoGrupo(this.projeto, g.id) : [id]
+      if (somar) this.selecao = this.selecao.includes(id) ? this.selecao.filter((x) => !ids.includes(x)) : [...new Set([...this.selecao, ...ids])]
+      else this.selecao = ids
+    },
+    /** Duplo clique num elemento de grupo: entra no grupo e seleciona só o elemento (grupo travado não abre). */
+    entrarNoGrupo(id) {
+      const g = grupoDe(this.projeto, id)
+      if (!g || this.dentroGrupo === g.id) return false
+      if (g.travado) {
+        this.avisar(`${g.nome} está travado: destrave no painel para editar por dentro`)
+        return true
+      }
+      this.dentroGrupo = g.id
+      this.selecao = [id]
+      this.avisar(`Dentro de ${g.nome}: clique escolhe cada elemento; Esc volta ao grupo`)
+      return true
+    },
+    /** Esc: de dentro do grupo volta ao grupo inteiro; senão tira a seleção. */
+    subirNivel() {
+      if (this.dentroGrupo) {
+        const gid = this.dentroGrupo
+        this.dentroGrupo = null
+        this.selecao = idsDoGrupo(this.projeto, gid)
+        return
+      }
+      this.selecionar(null)
+    },
+    /** Junta a seleção num grupo novo. */
+    agruparSelecao() {
+      const ids = [...this.selecao]
+      if (ids.length < 2) return this.avisar('Selecione 2 ou mais elementos para agrupar (Shift + clique)')
+      let gid = null
+      this.mudar((p) => { gid = agrupar(p, ids) })
+      this.dentroGrupo = null
+      this.selecao = ids
+      this.avisar(`Grupo criado com ${ids.length} elementos. Duplo clique entra no grupo; Esc volta.`)
+      return gid
+    },
+    /** Desfaz o grupo selecionado. */
+    desagruparSelecao() {
+      const g = this.grupoSel
+      if (!g) return
+      this.mudar((p) => desagrupar(p, g.id))
+      this.avisar(`${g.nome} desfeito: os elementos ficaram soltos`)
+    },
+    /** Trava ou destrava o grupo (travado: move inteiro, não edita por dentro). */
+    travarGrupo(gid, travado) {
+      this.mudar((p) => { p.grupos = p.grupos.map((g) => (g.id === gid ? { ...g, travado } : g)) })
+      if (travado && this.dentroGrupo === gid) this.subirNivel()
+      this.avisar(travado ? 'Grupo travado: move inteiro, mas nada dentro muda' : 'Grupo destravado')
+    },
+    /** Renomeia o grupo. */
+    renomearGrupo(gid, nome) {
+      if (!nome.trim()) return
+      this.mudar((p) => { p.grupos = p.grupos.map((g) => (g.id === gid ? { ...g, nome: nome.trim().slice(0, 60) } : g)) })
+    },
+    /** A mudança bate num grupo travado? Avisa e devolve true. */
+    bloqueado(ids = this.selecao) {
+      const g = travadoEntre(this.projeto, ids)
+      if (g) this.avisar(`${g.nome} está travado: destrave no painel para mudar`)
+      return !!g
+    },
+    /** Salva a seleção como modelo paramétrico da empresa (reescala ao inserir com outras medidas). */
+    async salvarModelo(nome) {
+      if (!this.selecao.length) return
+      const { id, ...m } = criarModelo(this.projeto, this.selecao, nome)
+      try {
+        const salvo = await apiModelos.salvarModelo(m)
+        this.modelos = [...this.modelos.filter((o) => o.id !== salvo.id), salvo]
+        this.avisar(`Modelo "${salvo.nome}" salvo (${salvo.L} × ${salvo.A} × ${salvo.P} mm). Use em Adicionar > Inserir modelo.`)
+      } catch (e) {
+        this.avisar(`Não deu para salvar o modelo: ${e.message}`)
+      }
+    },
+    /** Abre a janela "Inserir modelo" com a lista de modelos da empresa. */
+    async abrirModelos() {
+      this.janelaModelo = true
+      try {
+        this.modelos = await apiModelos.listarModelos()
+      } catch (e) {
+        this.avisar(`Não deu para carregar os modelos: ${e.message}`)
+      }
+    },
+    /** Insere um modelo com as medidas pedidas, num móvel novo, e seleciona as peças. */
+    inserirModelo(id, medidas) {
+      const m = this.modelos.find((o) => o.id === id)
+      if (!m) return null
+      const r = inserirModelo(this.projeto, m, medidas)
+      this.guardar()
+      this.projeto = ligarCubas(r.projeto)
+      this.dentroGrupo = null
+      this.selecao = r.ids
+      const onde = 'à direita do que existe; arraste para o lugar'
+      this.avisar(r.avisos.length ? `Modelo inserido ${onde}, com avisos: ${r.avisos.join('; ')}` : `Modelo "${m.nome}" inserido com ${medidas?.L || m.L} × ${medidas?.A || m.A} mm, ${onde}`)
+      return r
+    },
+    /** Tira um modelo da lista da empresa (gerente e marceneiro). */
+    async apagarModelo(id) {
+      try {
+        await apiModelos.apagarModelo(id)
+        this.modelos = this.modelos.filter((o) => o.id !== id)
+      } catch (e) {
+        this.avisar(e.status === 403 ? 'Só gerente e marceneiro apagam modelos.' : `Não deu para apagar o modelo: ${e.message}`)
+      }
+    },
+    /** Cria um móvel novo com os elementos selecionados (saem do móvel onde estavam). */
+    criarMovelComSelecao(nome) {
+      const ids = [...this.selecao]
+      if (!ids.length) return
+      let mid = null
+      this.mudar((p) => {
+        if (!p.moveis?.length) p.moveis = [{ id: 'm1', nome: p.nome }]
+        for (const el of p.elementos) el.movel ||= p.moveis[0].id
+        const n = p.moveis.reduce((m, o) => Math.max(m, Number(/^m(\d+)$/.exec(o.id)?.[1] || 0)), 0) + 1
+        mid = `m${n}`
+        p.moveis.push({ id: mid, nome: (nome || `Móvel ${n}`).slice(0, 80) })
+        for (const el of p.elementos) if (ids.includes(el.id)) el.movel = mid
+        const usados = new Set(p.elementos.map((el) => el.movel))
+        p.moveis = p.moveis.filter((m) => usados.has(m.id))
+      })
+      this.avisar(`Móvel "${this.moveis.find((m) => m.id === mid)?.nome}" criado com ${ids.length} ${ids.length > 1 ? 'elementos' : 'elemento'}`)
     },
     /** Adiciona um elemento novo e o seleciona; no Ambiente ele vira um móvel novo. */
     adicionar(tipo, extra = {}) {
@@ -196,6 +404,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
         }
         else if (!el.movel && this.ativo?.movel) el.movel = this.ativo.movel
         p.elementos.push(el)
+        return texturaPadrao(p, [el.id])
       })
       this.selecao = [el.id]
       this.eixoTeclado = null
@@ -205,6 +414,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Muda campos de um elemento; num componente, as medidas e a construção mudam em todas as cópias. */
     atualizar(id, patch) {
+      if (this.bloqueado([id])) return
       this.mudar((p) => {
         const el = p.elementos.find((o) => o.id === id)
         Object.assign(el, patch)
@@ -224,13 +434,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Coloca no projeto o móvel montado pela janela e deixa todas as peças dele selecionadas. */
     aplicarMontagemDoMovel(r) {
       this.guardar()
-      this.projeto = ligarCubas(r.projeto)
+      this.projeto = ligarCubas(texturaPadrao(r.projeto, r.ids))
       this.selecao = r.ids
       this.fecharMontarMovel()
       this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
     },
     /** Separa a caixa pronta em chapas para configurar cada coluna e módulo; seleciona a lateral esquerda. */
     separarCaixa(id) {
+      if (this.bloqueado([id])) return false
       const r = separarCaixa(this.projeto, id)
       if (r.erro) {
         this.avisar(r.erro)
@@ -241,6 +452,24 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.selecao = [r.lateral]
       this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
       return true
+    },
+    /** Caixa de várias colunas com interno vira um módulo por coluna (cada um com interno, portas e dobradiças). */
+    separarEmModulos(id) {
+      if (this.bloqueado([id])) return
+      const el = this.projeto.elementos.find((o) => o.id === id)
+      if (!viraModulos(el)) return
+      let ids = []
+      this.mudar((p) => {
+        let n = Number(ed.proximoId(p).slice(1))
+        const mods = emModulos(el, () => `e${n++}`)
+        const tex = Object.entries(p.ov || {}).filter(([k]) => k.startsWith(`${id}/`))
+        p.elementos = p.elementos.flatMap((o) => (o.id === id ? mods : [o]))
+        p.ov = { ...(p.ov || {}) }
+        for (const m of mods) for (const [k, v] of tex) p.ov[`${m.id}/${k.split('/')[1]}`] = v
+        ids = mods.map((m) => m.id)
+      })
+      this.selecao = ids
+      this.avisar(`Caixa separada em ${ids.length} módulos: clique num módulo para trocar o interno, as portas e as dobradiças. Ctrl+Z desfaz.`)
     },
     /** Cópias ligadas do elemento (ele incluído); vazio quando não é componente. */
     copiasDe(id) {
@@ -322,16 +551,17 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** "Montar no vão" da chapa ativa: divisórias, prateleiras, portas, fundo ou conteúdo das células. */
     montarNoVao(oque, n, celulas) {
       const el = this.ativo
-      if (!el) return
+      if (!el || this.bloqueado([el.id])) return
       const r = montarVao(this.projeto, el, oque, n, celulas)
       if (r.erro) return this.avisar(r.erro)
       this.guardar()
-      this.projeto = ligarCubas(r.projeto)
+      this.projeto = ligarCubas(herdarTexturas(this.projeto, r.projeto, el))
       this.selecao = [r.ficou]
       this.avisar(r.msg)
     },
     /** Muda a configuração de uma porta do elemento (lado, dobradiças, folha, pistão). */
     configurarPorta(id, i, patch) {
+      if (this.bloqueado([id])) return
       this.mudar((p) => {
         const el = p.elementos.find((o) => o.id === id)
         const cfgs = [...(el.cfgPortas || [])]
@@ -345,6 +575,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
      * nos tubos, textura de chapa só nas chapas; assim chapa e metalon têm cores próprias.
      */
     aplicarTextura(tex) {
+      if (this.bloqueado()) return
       const pintura = ehPintura(tex)
       const alvo = this.pecas.filter((p) => this.selecao.includes(p.el) && !SEM_TEXTURA.has(p.g) && (tex === 'padrao' || PECAS_DE_METAL.has(p.g) === pintura))
       if (!alvo.length) {
@@ -539,7 +770,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Apaga a seleção (Delete). */
     apagarSelecao() {
-      if (!this.selecao.length) return
+      if (!this.selecao.length || this.bloqueado()) return
       const ids = [...this.selecao]
       this.mudar((p) => ed.apagar(p, ids))
       this.selecao = []
