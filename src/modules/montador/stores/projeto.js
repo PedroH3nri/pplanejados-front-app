@@ -20,6 +20,7 @@ import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
 import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/cadastros.js'
 import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
+import { separarCaixa } from '../nucleo/montarMovel.js'
 
 const CHAVE_CONTRASTE = 'montador.contraste'
 /** Última combinação de contraste usada neste navegador (ou a padrão). */
@@ -227,6 +228,19 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.selecao = r.ids
       this.fecharMontarMovel()
       this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
+    },
+    /** Separa a caixa pronta em chapas para configurar cada coluna e módulo; seleciona a lateral esquerda. */
+    separarCaixa(id) {
+      const r = separarCaixa(this.projeto, id)
+      if (r.erro) {
+        this.avisar(r.erro)
+        return false
+      }
+      this.guardar()
+      this.projeto = ligarCubas(r.projeto)
+      this.selecao = [r.lateral]
+      this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
+      return true
     },
     /** Cópias ligadas do elemento (ele incluído); vazio quando não é componente. */
     copiasDe(id) {

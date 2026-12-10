@@ -11,10 +11,11 @@ const v = computed(() => vaoDe(store.projeto.elementos, store.ativo))
 const marcadas = ref([])
 const modo = ref('pe')
 const gavetas = ref(3)
+const prats = ref(1)
 const juntar = ref(true)
 const ATE_4 = [0, 1, 2, 3, 4].map((n) => [n, String(n)])
 const PORTAS = [[0, 'Nenhuma'], [1, '1'], [2, '2'], ['vao', '1 por vão']]
-const MODOS = [['aberto', 'Aberto'], ['pe', 'Porta ←'], ['pd', 'Porta →'], ['pc', 'Basculante ↑'], ['p2', '2 portas'], ['gav', 'Gavetas']]
+const MODOS = [['aberto', 'Aberto'], ['prat', 'Prateleiras'], ['pe', 'Porta ←'], ['pd', 'Porta →'], ['pc', 'Basculante ↑'], ['p2', '2 portas'], ['gav', 'Gavetas']]
 const LARGURA_MAPA = 240
 
 watch(() => store.ativo?.id, () => (marcadas.value = []))
@@ -43,7 +44,7 @@ const alternar = (i) => (marcadas.value = marcadas.value.includes(i) ? marcadas.
 
 /** Aplica o conteúdo escolhido aos vãos marcados. */
 function aplicar() {
-  store.montarNoVao('regiao', { modo: modo.value, G: gavetas.value, juntar: juntar.value && marcadas.value.length > 1 }, marcadas.value)
+  store.montarNoVao('regiao', { modo: modo.value, G: gavetas.value, N: prats.value, juntar: juntar.value && marcadas.value.length > 1 }, marcadas.value)
   marcadas.value = []
 }
 </script>
@@ -59,14 +60,16 @@ function aplicar() {
     <OpcoesBotoes rotulo="Portas" :opcoes="PORTAS" :model-value="null" @update:model-value="store.montarNoVao('porta', $event)" />
     <span class="vao__rotulo">Fundo</span>
     <OpcoesBotoes rotulo="Fundo" :opcoes="[[0, 'Sem fundo'], [1, 'HDF 3 mm atrás']]" :model-value="v.fundos.length ? 1 : 0" @update:model-value="store.montarNoVao('fundo', $event)" />
-    <span class="vao__rotulo">Mapa dos vãos: clique para marcar</span>
+    <span class="vao__rotulo">Mapa dos módulos: clique para marcar um ou mais</span>
     <div class="vao__mapa" :style="{ width: `${(v.V.x1 - v.V.x0) * escala}px`, height: `${(v.V.y1 - v.V.y0) * escala}px` }">
       <button v-for="(r, i) in v.celulas" :key="i" type="button" class="vao__celula" :aria-pressed="marcadas.includes(i)" :style="estiloCelula(r)" @click="alternar(i)">{{ conteudo(r) }}</button>
     </div>
     <template v-if="marcadas.length">
       <OpcoesBotoes v-model="modo" rotulo="Conteúdo do vão" :opcoes="MODOS" />
       <OpcoesBotoes v-if="modo === 'gav'" v-model="gavetas" rotulo="Quantas gavetas" :opcoes="[1, 2, 3, 4, 5].map((n) => [n, `${n}`])" />
-      <OpcoesBotoes v-if="marcadas.length > 1" v-model="juntar" rotulo="Vários vãos" :opcoes="[[true, 'Juntar em um vão'], [false, 'Um em cada']]" />
+      <OpcoesBotoes v-if="modo === 'prat'" v-model="prats" rotulo="Prateleiras dentro do vão" :opcoes="[1, 2, 3, 4, 5].map((n) => [n, `${n}`])" />
+      <p v-if="modo === 'prat'" class="vao__info">Cada vão marcado vira {{ prats + 1 }} módulos; depois dá para marcar cada módulo e pôr porta, gaveta ou mais prateleiras.</p>
+      <OpcoesBotoes v-if="marcadas.length > 1 && modo !== 'prat'" v-model="juntar" rotulo="Vários vãos" :opcoes="[[true, 'Juntar em um vão'], [false, 'Um em cada']]" />
       <div class="vao__acoes">
         <BotaoMontador primario @click="aplicar">Aplicar</BotaoMontador>
         <BotaoMontador @click="marcadas = []">Desmarcar</BotaoMontador>

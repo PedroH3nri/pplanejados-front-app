@@ -123,7 +123,7 @@ function prateleirasNasPortas(projeto, ref, n, ate) {
 export function montarMovel(projeto, chapaId, pedido) {
   const { L, A, P } = pedido
   const e = 18
-  const hBase = ALTURA_BASE[pedido.base] ?? 0
+  const hBase = pedido.hBase ?? ALTURA_BASE[pedido.base] ?? 0
   const Ac = A - hBase
   if (L < 2 * e + 50 || Ac < 2 * e + 50 || P < 60) return { erro: 'Medidas pequenas demais para montar o móvel.' }
   let novo = clonar(projeto)
@@ -136,7 +136,9 @@ export function montarMovel(projeto, chapaId, pedido) {
   const movel = chapa?.movel || 'm1'
   const antes = new Set(projeto.elementos.map((o) => o.id))
   let prox = Number(proximoId(novo).slice(1))
-  const pc = (o) => ({ ...TIPOS.painel.novo, tipo: 'painel', mat: chapa?.mat || 'mdf', raio: 0, rot: 0, movel, e, ...o, id: o.id || `e${prox++}` })
+  // Bloco: as chapas deste móvel formam um conjunto só delas no "Montar no vão", mesmo encostadas em outras.
+  const bloco = `b${chapa?.id || `e${prox}`}`
+  const pc = (o) => ({ ...TIPOS.painel.novo, tipo: 'painel', mat: chapa?.mat || 'mdf', raio: 0, rot: 0, movel, e, bloco, ...o, id: o.id || `e${prox++}` })
   const esq = pc({ id: chapa?.id, papel: 'lateral', orient: 'lateral', x: x0, y: yb, z: z0, A: Ac, P, e: chapa?.e || e })
   if (chapa) novo.elementos = novo.elementos.filter((o) => o.id !== chapa.id)
   novo.elementos.push(
@@ -181,4 +183,48 @@ export function montarMovel(projeto, chapaId, pedido) {
   for (const o of novo.elementos) if (ids.includes(o.id)) o.movel = movel
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
   return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado com ${ids.length} peças${chapa ? ' (a chapa virou a lateral esquerda)' : ''}` }
+}
+
+/** Campos da caixa que valem para as portas (puxador, frente lisa ou com moldura, miolo e furos). */
+const CAMPOS_DA_FRENTE = ['frente', 'puxModelo', 'molLarg', 'molMiolo', 'molPerfil', 'molProf', 'furoD', 'furoPasso', 'matFrentes']
+/** Peça da caixa que dá a textura para cada papel de chapa. */
+const PECA_DO_PAPEL = { lateral: 'lateral-1', base: 'basetampo-1', tampo: 'basetampo-2', divisoria: 'divisoria-1', prateleira: 'prateleira-1', fundo: 'fundo-1', rodape: 'rodape-1' }
+
+/** A caixa pronta pode virar chapas soltas? (não com giro, curva nos cantos, portas de correr ou gavetas) */
+export function podeSepararCaixa(el) {
+  if (!el || !['caixa', 'nicho'].includes(el.tipo)) return 'Só caixa em chapa e nicho.'
+  if (el.rot) return 'Gire a caixa de volta para 0° antes.'
+  if (el.raio > 0) return 'Caixa com cantos curvos continua inteira.'
+  if (el.abertura === 'correr') return 'Caixa com portas de correr continua inteira.'
+  return ''
+}
+
+/**
+ * Separa a caixa pronta em chapas (laterais, base, tampo, divisórias, prateleiras, fundo, rodapé e portas),
+ * no mesmo lugar e com as mesmas texturas, para configurar cada coluna e módulo no "Montar no vão".
+ * Devolve { projeto, lateral, ids, msg } ou { erro }.
+ */
+export function separarCaixa(projeto, caixaId) {
+  const cx = projeto.elementos.find((o) => o.id === caixaId)
+  const motivo = podeSepararCaixa(cx)
+  if (motivo) return { erro: motivo }
+  const e = cx.e || 18
+  const hBase = cx.R || 0
+  const temporaria = { ...TIPOS.painel.novo, id: cx.id, tipo: 'painel', orient: 'lateral', papel: 'lateral', mat: cx.matCaixa || 'mdf', movel: cx.movel, rot: 0, x: cx.x || 0, y: (cx.y || 0) + hBase, z: cx.z || 0, A: cx.A - hBase, P: cx.P, e, L: e }
+  const base = { ...projeto, elementos: projeto.elementos.map((o) => (o.id === cx.id ? temporaria : o)) }
+  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
+  const r = montarMovel(base, cx.id, pedido)
+  if (r.erro) return r
+  const novo = r.projeto
+  const ovAntes = projeto.ov || {}
+  const ov = Object.fromEntries(Object.entries(ovAntes).filter(([k]) => !k.startsWith(`${cx.id}/`)))
+  const frente = Object.fromEntries(CAMPOS_DA_FRENTE.filter((k) => cx[k] !== undefined).map((k) => [k, cx[k]]))
+  for (const o of novo.elementos.filter((q) => r.ids.includes(q.id))) {
+    if (o.tipo === 'porta') Object.assign(o, frente)
+    if (cx.comp) delete o.comp
+    const tex = ovAntes[`${cx.id}/${o.tipo === 'porta' ? 'porta-1' : PECA_DO_PAPEL[o.papel] || 'lateral-1'}`]
+    if (tex) ov[`${o.id}/${o.tipo === 'porta' ? 'porta-1' : 'painel-1'}`] = tex
+  }
+  const nome = cx.nome ? ` "${cx.nome}"` : ''
+  return { projeto: { ...novo, ov }, lateral: cx.id, ids: r.ids, msg: `Caixa${nome} separada em ${r.ids.length} chapas: escolha a coluna e o módulo no mapa do vão` }
 }

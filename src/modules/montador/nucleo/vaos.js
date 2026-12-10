@@ -11,9 +11,9 @@ const mm = (v) => Math.round(v).toLocaleString('pt-BR')
 /** As duas caixas se tocam (ou se cruzam), com 1 mm de tolerância. */
 const tocam = (a, b) => ['x', 'y', 'z'].every((k) => a[`${k}0`] <= b[`${k}1`] + 1 && b[`${k}0`] <= a[`${k}1`] + 1)
 
-/** Chapas ligadas à chapa dada por contato, direto ou em cadeia. */
+/** Chapas ligadas à chapa dada por contato, direto ou em cadeia (só as do mesmo bloco, quando o móvel tem bloco). */
 export function conjuntoDe(elementos, el) {
-  const chapas = elementos.filter((o) => o.tipo === 'painel')
+  const chapas = elementos.filter((o) => o.tipo === 'painel' && o.bloco === el.bloco)
   const grupo = [el], fila = [el]
   while (fila.length) {
     const ca = caixaDe(fila.shift())
@@ -96,7 +96,7 @@ export function montarVao(projeto, el, oque, n, celI) {
   const novo = clonar(projeto)
   let prox = Number(proximoId(projeto).slice(1))
   const id = () => `e${prox++}`
-  const base = { movel: el.movel, rot: 0 }
+  const base = { movel: el.movel, rot: 0, ...(el.bloco ? { bloco: el.bloco } : {}) }
   const chapa = (o) => ({ ...TIPOS.painel.novo, tipo: 'painel', mat: ref.mat || 'mdf', raio: 0, ...base, ...o, id: id() })
   const porta = (x0, x1, y0, y1, lado, curva) => {
     const L = Math.round(x1 - x0), A = Math.round(y1 - y0)
@@ -111,10 +111,12 @@ export function montarVao(projeto, el, oque, n, celI) {
     const lado = modo === 'pe' ? 'esquerda' : modo === 'pd' ? 'direita' : 'cima'
     return [porta(r.ox0, r.ox1, r.oy0, r.oy1, lado, lado !== 'cima' && curva(lado))]
   }
-  const prateleiras = (vaos, N) => vaos.flatMap(([a, b]) => {
-    const sp = (V.y1 - V.y0 - N * e) / (N + 1)
-    return Array.from({ length: N }, (_, j) => chapa({ papel: 'prateleira', orient: 'horizontal', e, x: Math.round(a + 1), L: Math.round(b - a - 2), y: Math.round(V.y0 + sp * (j + 1) + e * j), z: Math.round(V.z0), P: Math.round(V.z1 - V.z0 - 20) }))
-  })
+  /** N prateleiras com espaços iguais entre as alturas c e d, na largura de a a b. */
+  const prateleirasEntre = (a, b, c, d, N) => {
+    const sp = (d - c - N * e) / (N + 1)
+    return Array.from({ length: N }, (_, j) => chapa({ papel: 'prateleira', orient: 'horizontal', e, x: Math.round(a + 1), L: Math.round(b - a - 2), y: Math.round(c + sp * (j + 1) + e * j), z: Math.round(V.z0), P: Math.round(V.z1 - V.z0 - 20) }))
+  }
+  const prateleiras = (vaos, N) => vaos.flatMap(([a, b]) => prateleirasEntre(a, b, V.y0, V.y1, N))
   const conteudo = (r, modo, G) => {
     if (modo === 'gav') return [{ id: id(), tipo: 'gavetas', ...base, x: Math.round(r.a), y: Math.round(r.c), z: Math.round(V.z0), L: Math.round(r.b - r.a), A: Math.round(r.d - r.c), P: Math.round(V.z1 - V.z0), G, trilho: 'telescopico', matFrentes: ref.mat || 'mdf', frente: 'lisa', fx0: r.ox0 - r.a, fx1: r.ox1 - r.a, fy0: r.oy0 - r.c, fy1: r.oy1 - r.c }]
     return modo === 'aberto' ? [] : portasEm(r, modo)
@@ -124,8 +126,17 @@ export function montarVao(projeto, el, oque, n, celI) {
     const cels = [].concat(celI).map((i) => v.celulas[i]).filter(Boolean)
     if (!cels.length) return { erro: 'Escolha um vão no mapa' }
     const G = n.G || 3
-    tira = cels.flatMap((r) => r.fills)
-    if (n.juntar && cels.length > 1) {
+    if (n.modo === 'prat') {
+      const N = n.N || 1
+      const pequeno = cels.find((r) => (r.d - r.c - N * e) / (N + 1) < 60)
+      if (pequeno) return { erro: `Não cabem ${N} prateleiras nesse vão de ${mm(pequeno.d - pequeno.c)} mm de altura` }
+      novos = cels.flatMap((r) => prateleirasEntre(r.a, r.b, r.c, r.d, N))
+      const vira = cels.length * (N + 1)
+      msg = `${N} ${N === 1 ? 'prateleira' : 'prateleiras'} ${cels.length > 1 ? `em cada um dos ${cels.length} vãos` : 'no vão'}: agora são ${vira} módulos, ${mm((cels[0].d - cels[0].c - N * e) / (N + 1))} mm de altura cada`
+    } else tira = cels.flatMap((r) => r.fills)
+    if (n.modo === 'prat') {
+      /* prateleiras já colocadas acima */
+    } else if (n.juntar && cels.length > 1) {
       const R = { a: Math.min(...cels.map((r) => r.a)), b: Math.max(...cels.map((r) => r.b)), c: Math.min(...cels.map((r) => r.c)), d: Math.max(...cels.map((r) => r.d)) }
       const cruza = (r) => r.a < R.b - 1 && r.b > R.a + 1 && r.c < R.d - 1 && r.d > R.c + 1
       if (v.celulas.some((r) => cruza(r) && !cels.includes(r))) return { erro: 'Para juntar, os vãos marcados precisam formar um retângulo. Marque os vãos que faltam ou escolha "Um em cada".' }

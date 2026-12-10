@@ -6,9 +6,10 @@ import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { ORIENTACOES, TIPOS } from '../nucleo/edicao.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { vaoDe } from '../nucleo/vaos.js'
+import { podeSepararCaixa } from '../nucleo/montarMovel.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
-import GrupoPainel from './GrupoPainel.vue'
+import GrupoPainel, { abertos } from './GrupoPainel.vue'
 import PainelVao from './PainelVao.vue'
 import PainelFrentes from './PainelFrentes.vue'
 import PainelAparelho from './PainelAparelho.vue'
@@ -49,6 +50,16 @@ const temRaio = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo) || (e
 const temLed = computed(() => ['caixa', 'nicho', 'gaveteiro'].includes(el.value?.tipo))
 const temFrentes = computed(() => ['caixa', 'porta', 'gaveteiro', 'gavetas'].includes(el.value?.tipo))
 const temVao = computed(() => el.value?.tipo === 'painel' && !!vaoDe(store.projeto.elementos, el.value))
+const temColunas = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo))
+const ATE_5 = [1, 2, 3, 4, 5].map((n) => [n, String(n)])
+const DE_0_A_5 = [0, 1, 2, 3, 4, 5].map((n) => [n, n ? String(n) : 'Sem'])
+const resumoColunas = computed(() => (temColunas.value ? `${(el.value.D || 0) + 1} col. · ${el.value.N || 0} prat.` : ''))
+const motivoSeparar = computed(() => podeSepararCaixa(el.value))
+
+/** Separa a caixa em chapas e abre o mapa do vão para configurar cada coluna e módulo. */
+function configurarPorModulo() {
+  if (store.separarCaixa(el.value.id)) abertos().vao = true
+}
 const temAparelho = computed(() => el.value?.tipo === 'aparelho' || (el.value?.tipo === 'painel' && el.value.orient === 'horizontal'))
 const resumoMedidas = computed(() => (el.value ? medidas.value.map(([k]) => el.value[k]).join(' × ') + ' mm' : ''))
 const resumoPosicao = computed(() => (el.value ? `x ${el.value.x} · y ${el.value.y} · z ${el.value.z}` : ''))
@@ -123,6 +134,16 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
           <div class="painel__opcoes">
             <button v-for="[v, t] in LADOS" :key="v" type="button" class="painel__opcao" :disabled="!alvo" @click="encostar(v)">{{ t }}</button>
           </div>
+        </GrupoPainel>
+
+        <GrupoPainel v-if="temColunas" chave="colunas" titulo="Colunas e módulos" :resumo="resumoColunas" aberto>
+          <p class="m-rotulo">Colunas</p>
+          <OpcoesBotoes rotulo="Colunas" :opcoes="ATE_5" :model-value="(el.D || 0) + 1" @update:model-value="store.atualizar(el.id, { D: $event - 1 })" />
+          <p class="m-rotulo">Prateleiras em cada coluna</p>
+          <OpcoesBotoes rotulo="Prateleiras em cada coluna" :opcoes="DE_0_A_5" :model-value="el.N || 0" @update:model-value="store.atualizar(el.id, { N: $event })" />
+          <p class="m-nota">Para organizar cada módulo do seu jeito (uma coluna com 4 módulos, prateleiras diferentes em cada, gavetas num deles), separe a caixa em chapas. Medidas, portas e texturas continuam iguais.</p>
+          <BotaoMontador :disabled="!!motivoSeparar" :title="motivoSeparar" @click="configurarPorModulo">Configurar cada módulo</BotaoMontador>
+          <p v-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
         </GrupoPainel>
 
         <GrupoPainel v-if="temVao" chave="vao" titulo="Montar no vão" resumo="divisórias, prateleiras, portas">
