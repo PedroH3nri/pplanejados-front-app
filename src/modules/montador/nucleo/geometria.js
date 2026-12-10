@@ -25,6 +25,7 @@ export function pecasDoElemento(el, catalogo) {
   if (el.tipo === 'painel') return pecasPainel(el)
   if (el.tipo === 'caixa' || el.tipo === 'nicho') return pecasCaixa(el, el.tipo === 'nicho' ? SEM_PUX : modeloPuxador(el, catalogo))
   if (el.tipo === 'barra') return pecasBarra(el)
+  if (el.tipo === 'cabideiro') return pecasCabideiro(el)
   if (el.tipo === 'metalon') return el.suspenso ? pecasMetalonSuspenso(el) : pecasMetalon(el)
   if (el.tipo === 'porta') return pecasPorta(el, modeloPuxador(el, catalogo))
   if (el.tipo === 'gaveteiro') return pecasGaveteiro(el, modeloPuxador(el, catalogo))
@@ -406,6 +407,15 @@ function colocarCaneco(folha, c, [x0, x1, y0, y1], x, wd, P) {
 }
 
 /** Barra de metalon avulsa: tubo quadrado oco (parede 1,5 mm) no comprimento e na posição pedidos. */
+/** Cabideiro solto num módulo: tubo oval 30 × 15 mm e um suporte em cada ponta; y é a base do suporte. */
+function pecasCabideiro(el) {
+  const { lista, add } = acumulador()
+  const zc = Math.min((el.P || 560) / 2, 300)
+  add('tubo-cabide', 3, el.L - 3, 6, 36, zc - 7.5, zc + 7.5)
+  for (const x of [0, el.L - 3]) add('suporte-cabide', x, x + 3, 0, 42, zc - 20, zc + 20)
+  return lista
+}
+
 function pecasBarra(el) {
   const { lista, solido } = acumulador()
   const [X, Y, Z] = dimsBarra(el), t = el.tubo || 30, w = 1.5

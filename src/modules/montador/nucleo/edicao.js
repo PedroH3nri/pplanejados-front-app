@@ -21,6 +21,7 @@ export const TIPOS = {
   barra: { nome: 'Barra de metalon', desc: 'Um tubo quadrado avulso para montar a estrutura peça por peça: pé, travessa ou montante', novo: { L: 800, tubo: 30, orient: 'horizontal' } },
   metalon: { nome: 'Estrutura em metalon', desc: 'Pés e travessas em tubo quadrado, com tampo, base e prateleiras', novo: { L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' } },
   aparelho: { nome: 'Eletrodoméstico', desc: 'Geladeira, fogão, forno, micro-ondas, coifa ou objeto da casa, só para ver no projeto; não entra no plano de corte nem no preço', novo: { ap: 'geladeira', L: 700, A: 1800, P: 700 } },
+  cabideiro: { nome: 'Cabideiro', desc: 'Tubo oval cromado 30 × 15 mm com um suporte em cada ponta, dentro de um módulo', novo: { L: 800, A: 42, P: 560 } },
   pes: { nome: 'Pés palito', desc: '4 pés de metal preto embaixo de um móvel; entram no custo como ferragem', novo: { L: 600, A: 150, P: 560, diam: 30 } },
 }
 
