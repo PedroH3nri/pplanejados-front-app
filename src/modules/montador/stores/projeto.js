@@ -190,9 +190,40 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (ehCuba(el)) this.avisar(naPia ? `${nome} apoiada no tampo: o recorte ${FURO_DA_CUBA[el.ap]} entrou no tampo.` : `${nome} adicionada. Apoie em cima de um tampo deitado para ele ganhar o recorte.`)
       else this.avisar(`${nome} adicionado. Arraste para posicionar ou use as setas da guia.`)
     },
-    /** Muda campos de um elemento. */
+    /** Muda campos de um elemento; num componente, as medidas e a construção mudam em todas as cópias. */
     atualizar(id, patch) {
-      this.mudar((p) => { Object.assign(p.elementos.find((el) => el.id === id), patch) })
+      this.mudar((p) => {
+        const el = p.elementos.find((o) => o.id === id)
+        Object.assign(el, patch)
+        const comum = Object.fromEntries(Object.entries(patch).filter(([k]) => !ed.CAMPOS_DA_COPIA.includes(k)))
+        if (el.comp && Object.keys(comum).length) for (const o of p.elementos) if (o.comp === el.comp && o.id !== id) Object.assign(o, comum)
+      })
+    },
+    /** Cópias ligadas do elemento (ele incluído); vazio quando não é componente. */
+    copiasDe(id) {
+      const el = this.projeto.elementos.find((o) => o.id === id)
+      return el?.comp ? this.projeto.elementos.filter((o) => o.comp === el.comp) : []
+    },
+    /** Cria um componente com a seleção (tecla G): as cópias passam a mudar juntas. */
+    criarComponente() {
+      const sel = this.selecionados
+      if (!sel.length) return this.avisar('Selecione um ou mais elementos do mesmo tipo')
+      if (new Set(sel.map((el) => el.tipo)).size > 1) return this.avisar('Um componente junta elementos do mesmo tipo')
+      const modelo = sel[0]
+      const n = this.projeto.elementos.reduce((m, o) => Math.max(m, Number(/^c(\d+)$/.exec(o.comp || '')?.[1] || 0)), 0) + 1
+      const ids = sel.map((el) => el.id)
+      this.mudar((p) => {
+        const base = Object.fromEntries(Object.entries(p.elementos.find((o) => o.id === modelo.id)).filter(([k]) => !ed.CAMPOS_DA_COPIA.includes(k)))
+        for (const o of p.elementos) if (ids.includes(o.id)) Object.assign(o, base, { comp: `c${n}` })
+      })
+      this.avisar(ids.length > 1 ? `Componente criado: ${ids.length} cópias ligadas (todas com as medidas de ${nomeElemento(this.projeto, modelo)})` : 'Componente criado. Copie com Ctrl+C, Ctrl+D ou Mover com Ctrl: as cópias ficam ligadas.')
+    },
+    /** Desliga a seleção do componente (Tornar único): passa a mudar sozinha. */
+    tornarUnico() {
+      const ids = this.selecionados.filter((el) => el.comp).map((el) => el.id)
+      if (!ids.length) return
+      this.mudar((p) => { for (const o of p.elementos) if (ids.includes(o.id)) delete o.comp })
+      this.avisar(ids.length === 1 ? 'Agora este elemento muda sozinho' : `${ids.length} elementos agora mudam sozinhos`)
     },
     /** Seta do teclado ou do campo: anda um passo e trava nos alinhamentos. */
     moverSelecao(eixo, dir, passo = ed.PASSO, agora = Date.now()) {

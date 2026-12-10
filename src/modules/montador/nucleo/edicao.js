@@ -26,6 +26,9 @@ export const TIPOS = {
 
 const EIXO = { x: 0, y: 1, z: 2 }
 
+/** Campos que cada cópia de um componente guarda só para si (posição, giro, móvel, nome). */
+export const CAMPOS_DA_COPIA = ['id', 'x', 'y', 'z', 'rot', 'movel', 'comp', 'nome']
+
 /** Largura, altura e profundidade da pegada do elemento, já considerando o giro. */
 export function dimsEl(el) {
   let d = [el.L, el.A, el.P]

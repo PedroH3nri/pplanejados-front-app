@@ -83,8 +83,10 @@
   --montador-erro: var(--erro);
   --montador-linha: var(--linha);
   --montador-eixo-x: #e5484d;
-  --montador-eixo-y: #30a46c;
-  --montador-eixo-z: #3e7bfa;
+  --montador-eixo-y: #3e7bfa;
+  --montador-eixo-z: #30a46c;
+  --montador-encaixe-meio: #0fb5c6;
+  --montador-medida: #1f2328;
   --montador-metal: #b9bec5;
   --montador-led-quente: #ffc46b;
   --montador-led-neutra: #fff1d6;
@@ -146,5 +148,6 @@
   --montador-hover: rgb(101 108 118 / 20%);
   --montador-sutil: #2a2a2f;
   --montador-botao: #232327;
+  --montador-medida: #e6edf3;
   color-scheme: dark;
 }
