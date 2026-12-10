@@ -225,7 +225,7 @@ const nPecas = computed(() => store.pecas.filter((p) => store.selecao.includes(p
   height: 16px;
   border-radius: 50%;
   background: repeating-linear-gradient(170deg, var(--base) 0 5px, var(--veio) 5px 7px);
-  box-shadow: inset 0 0 0 1px rgb(31 35 40 / 15%);
+  box-shadow: inset 0 0 0 1px var(--montador-contorno-amostra);
 }
 .tex__marca {
   color: var(--destaque) !important;
@@ -393,7 +393,7 @@ const nPecas = computed(() => store.pecas.filter((p) => store.selecao.includes(p
   margin-top: 12px;
   overflow: hidden;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px rgb(31 35 40 / 15%);
+  box-shadow: inset 0 0 0 1px var(--montador-contorno-amostra);
 }
 .ct__barra span {
   flex-basis: 0;

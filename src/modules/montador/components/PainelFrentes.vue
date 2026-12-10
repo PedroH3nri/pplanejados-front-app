@@ -61,10 +61,10 @@ function mudarFrente(frente) {
   store.atualizar(el.value.id, frente === 'shaker' && !el.value.molModelo && !el.value.molLarg ? { frente, molModelo: MOLDURA_PADRAO } : { frente })
 }
 
-/** Troca o modelo; miolo só fica se o modelo novo aceita. */
+/** Troca o modelo (e larga a cópia guardada no orçamento); miolo só fica se o modelo novo aceita. */
 function mudarMoldura(id) {
   const novo = MOLDURAS_PADRAO.find((m) => m.id === id)
-  store.atualizar(el.value.id, { molModelo: id || undefined, ...(novo && !novo.miolo ? { molMiolo: 'chapa' } : {}) })
+  store.atualizar(el.value.id, { molModelo: id || undefined, modeloMoldura: undefined, ...(novo && !novo.miolo ? { molMiolo: 'chapa' } : {}) })
 }
 
 /** Modelo salvo no cadastro: entra no catálogo do montador e já vai para esta frente. */
