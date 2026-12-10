@@ -378,7 +378,7 @@ const cruzaPlanta = (a, b) => cruza([a.x0, a.x1], [b.x0, b.x1]) && cruza([a.z0, 
  * conseguiu montar vai pelo gerador de regras no mesmo volume; o que bate em outro no canto fica de
  * fora com aviso. Devolve o mesmo formato de gerarAmbiente.
  */
-export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis }) {
+export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = [] }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
   const est = { ...ESTILOS_PADRAO[0], ...estilo }
   const ps = paredesDoComodo(pl)
@@ -388,7 +388,7 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis }) {
     if (!p?.esquadro) return avisos.push(`${mv.nome}: a parede ${mv.parede} não serve para móvel.`)
     const porRegras = !moveis[i]?.length
     const els = porRegras ? P.movelPorRegras(est, mv) : moveis[i]
-    if (porRegras) avisos.push(`${mv.nome}: a IA não conseguiu montar este móvel; montei pelo gerador por regras no mesmo lugar.`)
+    if (porRegras) avisos.push(`${mv.nome}: a IA não conseguiu montar este móvel${falhas[i] ? ` (${falhas[i]})` : ''}; montei pelo gerador por regras no mesmo lugar.`)
     const chao = mv.altura_do_chao_mm || 0, faixa = [chao, chao + mv.altura_mm]
     const locais = els.map(({ cor, id, movel, ...el }) => ({ ...el, y: (el.y || 0) + chao, ...(PAPEL_DA_COR[cor] ? { papel: PAPEL_DA_COR[cor] } : {}) }))
     const r = levarAoMundo(p, mv.inicio_mm, locais)
