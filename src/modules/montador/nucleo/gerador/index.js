@@ -419,6 +419,24 @@ function frenteDoMovel(p, mv) {
   return { x0: Math.min(...xs) + 2, x1: Math.max(...xs) - 2, z0: Math.min(...zs) + 2, z1: Math.max(...zs) - 2 }
 }
 
+/**
+ * Canto em L: o móvel que entra no canto tem a ponta morta; o da outra parede pode ocupar a frente
+ * dela (a faixa da profundidade dele no começo ou no fim da parede) sem bloquear o resto. Só vale
+ * para armário, balcão e painel (até 700 mm); cama e ilha bloqueiam.
+ */
+function soNoCanto(a, o, frente) {
+  if (o.parede === a.parede || o.mv.profundidade_mm > 700) return false
+  const [p0, p1] = [a.p.mundo(0, 0), a.p.mundo(1, 0)]
+  const dir = [p1[0] - p0[0], p1[1] - p0[1]]
+  const x0 = Math.max(o.ocupa.x0, frente.x0), x1 = Math.min(o.ocupa.x1, frente.x1)
+  const z0 = Math.max(o.ocupa.z0, frente.z0), z1 = Math.min(o.ocupa.z1, frente.z1)
+  const ss = [[x0, z0], [x1, z1]].map(([x, z]) => (x - p0[0]) * dir[0] + (z - p0[1]) * dir[1])
+  const [s0, s1] = [Math.min(...ss), Math.max(...ss)], faixa = o.mv.profundidade_mm + 50
+  const fim = a.p.comprimento - faixa, entraNoInicio = a.mv.inicio_mm <= faixa
+  const entraNoFim = a.mv.inicio_mm + a.mv.largura_mm >= fim
+  return (entraNoInicio && s1 <= faixa) || (entraNoFim && s0 >= fim)
+}
+
 /** Direção para dentro do cômodo, perpendicular à parede. */
 const paraDentro = (p) => {
   const [a, b] = [p.mundo(0, 0), p.mundo(0, 1)]
@@ -457,7 +475,7 @@ export function conflitosDoArranjo({ planta, amb, arranjo }) {
   for (const a of postos) {
     if (ehCama(a.mv) || a.mv.profundidade_mm < 300) continue
     const frente = frenteDoMovel(a.p, a.mv)
-    const tranca = postos.find((o) => o !== a && cruzaPlanta(o.ocupa, frente) && cruza(o.faixa, a.faixa))
+    const tranca = postos.find((o) => o !== a && cruzaPlanta(o.ocupa, frente) && cruza(o.faixa, a.faixa) && !soNoCanto(a, o, frente))
     if (tranca) avisos.push(`${tranca.nome} (parede ${tranca.parede}) bloqueia a frente de ${a.nome} (parede ${a.parede}): deixe ${FRENTE_LIVRE} mm livres na frente de armários, balcões e gaveteiros.`)
   }
   return [...avisos, ...tvDeFrenteParaCama(ps, postos)]
