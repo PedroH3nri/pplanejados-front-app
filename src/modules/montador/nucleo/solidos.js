@@ -95,7 +95,14 @@ export function molduraSolidos(x0, x1, y0, y1, e, s, ext) {
   const W = Math.min(s.molLarg || 65, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20), pr = s.molProf || 4
   const q = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]
   if (W <= 0) return [ext(q(x0, x1, y0, y1), 0, e)]
-  const anel = (w, t0, t1) => ext([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0], [x0 + w, y0 + w], [x0 + w, y1 - w], [x1 - w, y1 - w], [x1 - w, y0 + w], [x0 + w, y0 + w]], t0, t1).filter((_, i) => i !== 6 && i !== 11)
+  // Quadro em 4 trapézios convexos (a cena triangula cada face em leque, e um anel côncavo virava
+  // triângulos cruzando a frente); sem as faces das meias-esquadrias, o quadro segue sem emendas.
+  const anel = (w, t0, t1) => [
+    [[x0, y0], [x1, y0], [x1 - w, y0 + w], [x0 + w, y0 + w]],
+    [[x1, y0], [x1, y1], [x1 - w, y1 - w], [x1 - w, y0 + w]],
+    [[x1, y1], [x0, y1], [x0 + w, y1 - w], [x1 - w, y1 - w]],
+    [[x0, y1], [x0, y0], [x0 + w, y0 + w], [x0 + w, y1 - w]],
+  ].flatMap((pol) => ext(pol, t0, t1).filter((_, i) => i !== 3 && i !== 5))
   const perfil = s.molPerfil || 'reto', passo = perfil === 'chanfrado' ? pr : pr * 0.6, wi = perfil === 'reto' ? W : W + passo
   return [ext(q(x0, x1, y0, y1), 0, e - pr), ...(perfil === 'reto' ? [anel(W, e - pr, e)] : [anel(W, e - pr / 2, e), anel(wi, e - pr, e - pr / 2)])]
 }
