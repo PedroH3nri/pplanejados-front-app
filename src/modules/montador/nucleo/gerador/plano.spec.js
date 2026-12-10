@@ -3,7 +3,7 @@ import { caixaDe, dimsEl } from '../edicao.js'
 import { movelPorRegras } from './pecas.js'
 import { dentro, normalizar } from '../planta.js'
 import { paredesDoComodo } from './espaco.js'
-import { alinharCamaNaParede, alinharTvNaCama, conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
+import { alinharCamaNaParede, alinharTvNaCama, conflitosDoArranjo, liberarFrentes, ESTILOS_PADRAO, montarMoveisIa, NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
 
 const [CLARO] = ESTILOS_PADRAO
 const PORTA = { id: 'a1', tipo: 'porta', parede: 2, x: 300, largura: 800, altura: 2100 }
@@ -187,6 +187,37 @@ describe('montar os móveis que a IA compôs', () => {
     expect(conflitosDoArranjo({ planta, arranjo: cozinha, sobras: false })).toEqual([])
     const meio = { moveis: [cozinha.moveis[0], movel({ nome: 'Ilha', parede: 'C', inicio_mm: 1000, largura_mm: 1200, altura_mm: 900, profundidade_mm: 2100 })] }
     expect(conflitosDoArranjo({ planta, arranjo: meio, sobras: false })[0]).toContain('Ilha (parede C) bloqueia a frente de Balcão')
+  })
+
+  it('nada na frente das portas do guarda-roupa, nem nos cantos dos dois lados', () => {
+    const planta = normalizar({ cantos: [[0, 0], [4000, 0], [4000, 3500], [0, 3500]], pe_direito: 2700, aberturas: [] })
+    const arranjo = { moveis: [
+      movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 0, largura_mm: 4000 }),
+      movel({ nome: 'Escrivaninha', parede: 'B', inicio_mm: 600, largura_mm: 1200, altura_mm: 750 }),
+      movel({ nome: 'Estante de metalon', parede: 'D', inicio_mm: 2100, largura_mm: 800, altura_mm: 1800, profundidade_mm: 400 }),
+    ] }
+    const avisos = conflitosDoArranjo({ planta, arranjo, sobras: false })
+    expect(avisos).toHaveLength(2)
+    expect(avisos[0]).toContain('Escrivaninha (parede B) bloqueia a frente de Guarda-roupa (parede A)')
+    expect(avisos[1]).toContain('Estante de metalon (parede D) bloqueia a frente de Guarda-roupa (parede A)')
+    const r = liberarFrentes(planta, paredesDoComodo(planta), arranjo)
+    expect(r.arranjo.moveis.map((m) => m.inicio_mm)).toEqual([0, 1300, 1400])
+    expect(r.avisos[0]).toContain('Escrivaninha: andei 700 mm na parede B')
+    expect(conflitosDoArranjo({ planta, arranjo: r.arranjo, sobras: false })).toEqual([])
+    const m = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis: [[caixa(0, 4000, 2400)], [caixa(0, 1200, 750)], [caixa(0, 800, 1800)]], completar: false })
+    expect(m.projeto.moveis.map((x) => x.nome)).toEqual(['Guarda-roupa', 'Escrivaninha', 'Estante de metalon'])
+    conferir(planta, m.projeto)
+  })
+
+  it('móvel que não sai da frente das portas fica de fora', () => {
+    const planta = normalizar({ cantos: [[0, 0], [4000, 0], [4000, 1500], [0, 1500]], pe_direito: 2700, aberturas: [] })
+    const arranjo = { moveis: [
+      movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 0, largura_mm: 4000 }),
+      movel({ nome: 'Estante', parede: 'B', inicio_mm: 600, largura_mm: 800, altura_mm: 1800, profundidade_mm: 400 }),
+    ] }
+    const r = liberarFrentes(planta, paredesDoComodo(planta), arranjo)
+    expect([...r.fora]).toEqual([1])
+    expect(r.avisos[0]).toContain('Estante ficou de fora: bloquearia as portas de Guarda-roupa')
   })
 
   it('avisa a IA dos trechos de parede que ficaram sem uso e o sistema completa o que sobrar', () => {
