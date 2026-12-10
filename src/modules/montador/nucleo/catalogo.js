@@ -67,6 +67,13 @@ export const TEXTURAS_PADRAO = [
   ['aco-grafite', 'Aço grafite', 'liso', '#5d6168', ''], ['aco-escovado', 'Aço escovado', 'escovado', '#b5b8bc', '#9ea1a6'],
 ].map(T('Pintura do metalon', true)))
 
+/** Tubos do metalon (estrutura e barra avulsa): recebem só a pintura do metalon, e nascem em aço cinza. */
+export const PECAS_DE_METAL = new Set(['montante', 'travessa-fr', 'travessa-lat', 'quadro-met', 'barra-met'])
+export const PINTURA_PADRAO = 'aco-cinza'
+
+/** A textura é pintura do metalon? */
+export const ehPintura = (tex) => !!TEXTURAS_PADRAO.find((t) => t.id === tex)?.metal
+
 /** Peças de ferragem e acessório: não recebem textura de chapa. */
 export const SEM_TEXTURA = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide', 'trilho', 'trilho-correr', 'puxador', 'recorte', 'led', 'pistao'])
 

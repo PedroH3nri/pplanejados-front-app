@@ -63,12 +63,13 @@ export function modulos(largura, maximo) {
 const INTERNOS = [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }, { tipo: 'cabideiro_longo' }, { tipo: 'prateleiras', n: 4 }, { tipo: 'cabideiro_curto' }]
 
 /**
- * Guarda-roupa até perto do teto: corpo de até 2.200 mm e maleiro em cima; portas de giro em
- * módulos de até 900 mm, ou de correr em módulos de até 1.800 mm quando falta espaço na frente.
+ * Guarda-roupa até perto do teto com portas inteiras (puxador sempre ao alcance: nada de porta de
+ * maleiro começando acima de 1.900 mm); o maleiro fica por dentro, numa prateleira atrás da porta.
+ * Portas de giro em módulos de até 900 mm, ou de correr em módulos de até 1.800 mm.
  */
 export function guardaRoupa(est, largura, alturaLivre, { correr = false, prof = 600, vidro = false, palhinha = false } = {}) {
   const b = base(est, true), topo = alturaLivre - 30, total = topo - b.y
-  const corpo = total > 2450 ? Math.min(2200, total - 350) : total, maleiro = total - corpo
+  const corpo = total
   const els = []
   let x = 0
   const ws = modulos(largura, correr ? 1800 : 900)
@@ -80,7 +81,6 @@ export function guardaRoupa(est, largura, alturaLivre, { correr = false, prof = 
     if (b.pes) els.push(pes(x, w, prof))
     const interno = correr ? [INTERNOS[(2 * i) % 4], INTERNOS[(2 * i + 1) % 4]] : [INTERNOS[i % 4]]
     els.push(caixa(est, { x, y: b.y, L: w, A: corpo, P: prof, R: b.R, N: 2, n, D: correr ? 1 : 0, interno, ...(correr ? { abertura: 'correr' } : { cfgPortas: portas(n, corpo, null, folha) }), ...extra }))
-    if (maleiro >= 250) els.push(caixa(est, { x, y: b.y + corpo, L: w, A: maleiro, P: prof, N: 0, n, cfgPortas: portas(n, maleiro, correr ? 'cima' : null) }))
     x += w
   })
   return els
@@ -207,11 +207,14 @@ function candidatas(est, { nome, intencao }, L, A, P) {
   return []
 }
 
+/** Porta ou basculante só começando até 1.900 mm do chão: acima disso não se alcança o puxador. */
+export const ALCANCE_DA_PORTA = 1900
+
 /**
  * Móvel pelo gerador de regras dentro do volume que a IA pediu (quando a IA não conseguiu montá-lo).
  * Primeiro pelo que o móvel é (cama, painel de TV, escrivaninha...), com a peça pronta que couber;
  * senão pelo volume: alto e fundo vira guarda-roupa, alto e raso vira estante, suspenso vira aéreo
- * de portas e baixo vira balcão de gaveteiro e portas.
+ * de portas (ou nicho aberto acima de 1.900 mm) e baixo vira balcão de gaveteiro e portas.
  */
 export function movelPorRegras(est, mv) {
   const { largura_mm: L, altura_mm: A, profundidade_mm: P, altura_do_chao_mm: chao = 0 } = mv
@@ -223,6 +226,7 @@ export function movelPorRegras(est, mv) {
   }
   const ws = modulos(L, 900)
   const em = (fazer) => ws.map((w, i) => fazer(w, ws.slice(0, i).reduce((s, v) => s + v, 0), i))
+  if (chao > ALCANCE_DA_PORTA) return em((w, x) => nicho({ x, y: 0, L: w, A, P, N: A > 500 ? 1 : 0 }))
   if (chao > 0) {
     const cima = A <= 450 ? 'cima' : null
     return em((w, x) => caixa(est, { x, y: 0, L: w, A, P, N: cima ? 0 : 1, n: cima || w < 600 ? 1 : 2, cfgPortas: portas(cima || w < 600 ? 1 : 2, A, cima) }))

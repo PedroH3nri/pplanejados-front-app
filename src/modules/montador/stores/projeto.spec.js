@@ -221,4 +221,19 @@ describe('planta do cômodo no ambiente', () => {
     s.encostarMovel('m1')
     expect(s.caixaMovel('m1').z0).toBe(0)
   })
+
+  it('pintura do metalon vai só nos tubos e textura de chapa só nas chapas', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push({ id: 'e1', tipo: 'metalon', x: 0, y: 0, z: 0, L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' }))
+    s.selecao = ['e1']
+    const tubos = () => s.pecas.filter((p) => p.g === 'montante')
+    const prats = () => s.pecas.filter((p) => p.g === 'prat-met')
+    expect(tubos()[0].cor).toBe('#8d8f93')
+    s.aplicarTextura('freijo')
+    expect(prats().every((p) => p.tex === 'freijo')).toBe(true)
+    expect(tubos().every((p) => !p.tex)).toBe(true)
+    s.aplicarTextura('aco-preto')
+    expect(tubos().every((p) => p.tex === 'aco-preto')).toBe(true)
+    expect(prats().every((p) => p.tex === 'freijo')).toBe(true)
+  })
 })
