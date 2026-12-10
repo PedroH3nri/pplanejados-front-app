@@ -54,11 +54,11 @@ const medidas = computed(() => {
 })
 /** Medidas que o desenho da moldura usa, com rótulo e limites. */
 const camposMoldura = computed(() => {
-  const c = [['prof', 'Profundidade do rebaixo (mm)', 1, 12]]
-  if (f.desenho === 'canais') return [['canal', 'Largura do canal (mm)', 2, 40], ['passo', 'Um canal a cada (mm)', 10, 400], ['margem', 'Margem lisa na borda (mm, 0 = até a borda)', 0, 200], ...c]
-  const q = [['larg', 'Largura do quadro (mm)', 15, 200], ...c]
-  if (f.cantos === 'redondos') q.push(['raio', 'Raio dos cantos de dentro (mm)', 5, 300])
-  if (f.desenho === 'duplo') q.push(['vao', 'Espaço até o filete (mm)', 5, 200], ['filete', 'Largura do filete (mm)', 4, 60])
+  const c = [['prof', 'Rebaixo', 1, 12]]
+  if (f.desenho === 'canais') return [['canal', 'Largura do canal', 2, 40], ['passo', 'Um canal a cada', 10, 400], ['margem', 'Margem lisa', 0, 200], ...c]
+  const q = [['larg', 'Largura do quadro', 15, 200], ...c]
+  if (f.cantos === 'redondos') q.push(['raio', 'Raio dos cantos', 5, 300])
+  if (f.desenho === 'duplo') q.push(['vao', 'Até o filete', 5, 200], ['filete', 'Largura do filete', 4, 60])
   return q
 })
 const aceitaMiolo = computed(() => f.desenho === 'quadro' && f.cantos === 'retos')
@@ -184,9 +184,9 @@ async function salvar() {
             </div>
             <template v-if="f.desenho === 'canais'">
               <div class="campo">
-                <span class="cad-rotulo">Sentido dos canais</span>
+                <span class="cad-rotulo">Sentido</span>
                 <div class="seg cad-seg" role="group" aria-label="Sentido dos canais">
-                  <button v-for="[v, t] in [['vertical', 'Verticais'], ['horizontal', 'Horizontais']]" :key="v" type="button" :aria-pressed="f.sentido === v" @click="f.sentido = v">{{ t }}</button>
+                  <button v-for="[v, t] in [['vertical', 'Ripado'], ['horizontal', 'Frisos']]" :key="v" type="button" :aria-pressed="f.sentido === v" @click="f.sentido = v">{{ t }}</button>
                 </div>
               </div>
             </template>
@@ -200,7 +200,10 @@ async function salvar() {
                 <SelectBusca id="cad-perfil" v-model="f.perfil" :opcoes="PERFIS_MOLDURA" />
               </div>
             </template>
-            <label v-for="[m, r, min, max] in camposMoldura" :key="m" class="campo">{{ r }}<input v-model.number="f[m]" class="in num" type="number" :min="min" :max="max" /></label>
+            <label v-for="[m, r, min, max] in camposMoldura" :key="m" class="campo" :title="m === 'margem' ? '0 = canais até a borda' : undefined">
+              {{ r }}
+              <span class="in-suf"><input v-model.number="f[m]" class="in num" type="number" :min="min" :max="max" /><span>mm</span></span>
+            </label>
             <label v-if="aceitaMiolo" class="caixa-marcar"><input v-model="f.miolo" type="checkbox" /><span>Aceita miolo de palhinha, vidro ou chapa perfurada (vira moldura de réguas)</span></label>
             <label class="caixa-marcar"><input v-model="f.pintar" type="checkbox" /><span>Fresada em MDF cru e pintada (entra a pintura PU no custo)</span></label>
             <div class="campo">
@@ -259,6 +262,17 @@ async function salvar() {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 16px;
+}
+.cad-moldura input[type='number'] {
+  appearance: textfield;
+}
+.cad-moldura input[type='number']::-webkit-inner-spin-button,
+.cad-moldura input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.cad-moldura__campos > .campo {
+  justify-content: space-between;
 }
 .cad-moldura__campos .caixa-marcar {
   grid-column: 1 / -1;

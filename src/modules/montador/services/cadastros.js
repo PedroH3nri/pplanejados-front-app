@@ -28,8 +28,8 @@ export const CONTORNOS = [
 ]
 export const DESENHOS_MOLDURA = [
   { valor: 'quadro', rotulo: 'Quadro (shaker)' },
-  { valor: 'duplo', rotulo: 'Quadro duplo com filete' },
-  { valor: 'canais', rotulo: 'Canais (ripado ou frisos)' },
+  { valor: 'duplo', rotulo: 'Quadro duplo' },
+  { valor: 'canais', rotulo: 'Canais' },
 ]
 export const CANTOS_MOLDURA = [
   { valor: 'retos', rotulo: 'Retos' },
