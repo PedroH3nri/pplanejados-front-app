@@ -1,11 +1,14 @@
 <script setup>
 // Portas e gavetas do elemento: quantidade, giro ou correr, lado, dobradiças, folha, pistão e trilho.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { configs, dobRecomendadas, medidasGavetas } from '../nucleo/geometria.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
-import { PUXADOR_PADRAO, PUXADORES_PADRAO } from '../nucleo/catalogo.js'
+import { modeloMoldura, MOLDURA_PADRAO, MOLDURAS_PADRAO, PUXADOR_PADRAO, PUXADORES_PADRAO, registrarMoldura } from '../nucleo/catalogo.js'
+import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
+import CadastroModal from './CadastroModal.vue'
+import PreviaMoldura from './PreviaMoldura.vue'
 
 const store = useProjetoStore()
 const el = computed(() => store.ativo)
@@ -38,7 +41,40 @@ const FUROS = { palhinha: { d: [4, 6, 8], passo: [8, 10, 13, 16], padrao: [6, 10
 const opcoesPuxador = computed(() => PUXADORES_PADRAO.filter((x) => x.ativo !== false || x.id === el.value?.puxModelo).map((m) => ({ valor: m.id, rotulo: m.nome })))
 const OPCOES_DOB = Array.from({ length: 7 }, (_, n) => ({ valor: n, rotulo: String(n) }))
 const temFrentes = computed(() => temPortas.value || temGavetas.value)
-const furos = computed(() => FUROS[el.value?.molMiolo])
+const furos = computed(() => (moldura.value?.miolo ? FUROS[el.value?.molMiolo] : null))
+
+// Moldura: o modelo vem dos Cadastros do montador; quem edita cadastros cria um modelo novo daqui mesmo.
+const podeCriarMoldura = useSessaoStore().pode('editar_cadastros')
+const criando = ref(false)
+const moldura = computed(() => {
+  void store.catalogo
+  return el.value?.frente === 'shaker' ? modeloMoldura(el.value) : null
+})
+const opcoesMoldura = computed(() => {
+  void store.catalogo
+  const lista = MOLDURAS_PADRAO.filter((m) => m.ativo !== false || m.id === el.value?.molModelo).map((m) => ({ valor: m.id, rotulo: m.nome }))
+  return el.value?.molModelo ? lista : [{ valor: '', rotulo: `Shaker ${el.value?.molLarg || 65} mm (medidas deste móvel)` }, ...lista]
+})
+
+/** Lisa ou com moldura; ao pôr moldura, começa no modelo padrão do cadastro. */
+function mudarFrente(frente) {
+  store.atualizar(el.value.id, frente === 'shaker' && !el.value.molModelo && !el.value.molLarg ? { frente, molModelo: MOLDURA_PADRAO } : { frente })
+}
+
+/** Troca o modelo (e larga a cópia guardada no orçamento); miolo só fica se o modelo novo aceita. */
+function mudarMoldura(id) {
+  const novo = MOLDURAS_PADRAO.find((m) => m.id === id)
+  store.atualizar(el.value.id, { molModelo: id || undefined, modeloMoldura: undefined, ...(novo && !novo.miolo ? { molMiolo: 'chapa' } : {}) })
+}
+
+/** Modelo salvo no cadastro: entra no catálogo do montador e já vai para esta frente. */
+function moldurasSalva(m) {
+  criando.value = false
+  if (!m?.id) return
+  registrarMoldura(m)
+  store.catalogo++
+  mudarMoldura(m.id)
+}
 
 /** Parte vazada da malha de furos (círculos de diâmetro d a cada passo). */
 const vazado = computed(() => {
@@ -59,16 +95,19 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
       <SelectBusca id="frentes-puxador" :model-value="el.puxModelo || PUXADOR_PADRAO" :opcoes="opcoesPuxador" @update:model-value="store.atualizar(el.id, { puxModelo: $event })" />
     </div>
     <p class="frentes__info">Posição automática: lado que abre; aéreo perto da base, balcão perto do topo, torre a 1 m do chão.</p>
-    <OpcoesBotoes rotulo="Frente" :opcoes="[['lisa', 'Lisa'], ['shaker', 'Com moldura (shaker)']]" :model-value="el.frente || 'lisa'" @update:model-value="store.atualizar(el.id, { frente: $event })" />
-    <template v-if="el.frente === 'shaker'">
-      <span class="frentes__info">Largura da moldura</span>
-      <OpcoesBotoes rotulo="Largura da moldura" :opcoes="[50, 65, 80].map((n) => [n, `${n} mm`])" :model-value="el.molLarg || 65" @update:model-value="store.atualizar(el.id, { molLarg: $event })" />
-      <span class="frentes__info">Dentro da moldura</span>
-      <OpcoesBotoes rotulo="Dentro da moldura" :opcoes="MIOLOS" :model-value="el.molMiolo || 'chapa'" @update:model-value="store.atualizar(el.id, { molMiolo: $event, furoD: undefined, furoPasso: undefined })" />
-      <template v-if="(el.molMiolo || 'chapa') === 'chapa'">
-        <span class="frentes__info">Rebaixo e perfil da borda</span>
-        <OpcoesBotoes rotulo="Rebaixo" :opcoes="[3, 4, 6].map((n) => [n, `${n} mm`])" :model-value="el.molProf || 4" @update:model-value="store.atualizar(el.id, { molProf: $event })" />
-        <OpcoesBotoes rotulo="Perfil" :opcoes="[['reto', 'Reto'], ['chanfrado', 'Chanfrado'], ['boleado', 'Boleado']]" :model-value="el.molPerfil || 'reto'" @update:model-value="store.atualizar(el.id, { molPerfil: $event })" />
+    <OpcoesBotoes rotulo="Frente" :opcoes="[['lisa', 'Lisa'], ['shaker', 'Com moldura']]" :model-value="el.frente || 'lisa'" @update:model-value="mudarFrente" />
+    <template v-if="moldura">
+      <div class="frentes__moldura">
+        <span class="frentes__previa"><PreviaMoldura :modelo="moldura" :largura="400" :altura="600" /></span>
+        <div class="frentes__campo">
+          <label class="frentes__rotulo" for="frentes-moldura">Modelo de moldura</label>
+          <SelectBusca id="frentes-moldura" :model-value="el.molModelo || ''" :opcoes="opcoesMoldura" @update:model-value="mudarMoldura" />
+          <button v-if="podeCriarMoldura" type="button" class="frentes__novo" @click="criando = true">+ Novo modelo de moldura</button>
+        </div>
+      </div>
+      <template v-if="moldura.miolo">
+        <span class="frentes__info">Dentro da moldura</span>
+        <OpcoesBotoes rotulo="Dentro da moldura" :opcoes="MIOLOS" :model-value="el.molMiolo || 'chapa'" @update:model-value="store.atualizar(el.id, { molMiolo: $event, furoD: undefined, furoPasso: undefined })" />
       </template>
       <template v-if="furos">
         <span class="frentes__info">Tamanho do furo e distância entre furos ({{ vazado }}% vazado)</span>
@@ -77,6 +116,7 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
       </template>
     </template>
   </section>
+  <CadastroModal v-if="criando" tipo="molduras" :existentes="MOLDURAS_PADRAO.map((m) => m.id)" @fechar="criando = false" @salvo="moldurasSalva" />
   <section v-if="temPortas" class="frentes">
     <h3>Portas e dobradiças</h3>
     <template v-if="el.tipo === 'caixa'">
@@ -113,6 +153,33 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
 </template>
 
 <style scoped>
+.frentes__moldura {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.frentes__moldura .frentes__campo {
+  flex: 1;
+  min-width: 0;
+}
+.frentes__previa {
+  flex: none;
+  width: 44px;
+  height: 64px;
+}
+.frentes__novo {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--destaque);
+  cursor: pointer;
+}
+.frentes__novo:hover {
+  text-decoration: underline;
+}
 .frentes {
   display: grid;
   gap: 8px;

@@ -2,6 +2,8 @@
 // de faces (polígonos de pontos [x, y, z]). Mesmas formas do protótipo aprovado; o back usa só
 // a caixa que envolve cada peça, e a prévia 3D desenha as faces.
 
+import { modeloMoldura } from './catalogo.js'
+
 /** Extruda o contorno (x, y) de z0 a z1 em faces. */
 export function extZ(pol, z0, z1) {
   const f = [pol.map((q) => [q[0], q[1], z0]), pol.map((q) => [q[0], q[1], z1])]
@@ -90,19 +92,102 @@ export function alturaPuxador(y, A, py0, hD, comp) {
   return Math.min(hD - m, Math.max(m, v))
 }
 
-/** Frente com moldura shaker fresada na própria chapa (quadro, rebaixo e perfil da borda). */
+const ret = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]
+
+/** Sólido de uma parte do relevo: só a face de cima e as paredes das arestas citadas (as internas somem).
+ * Pontos repetidos saem antes (no arco o lado de cima vira triângulo), senão a aresta sobra no contorno do 3D. */
+function parte(ext, pol, t0, t1, arestas) {
+  const limpo = [], idx = []
+  pol.forEach((q, k) => {
+    const ant = limpo[limpo.length - 1]
+    if (!ant || Math.hypot(q[0] - ant[0], q[1] - ant[1]) > 0.01) {
+      limpo.push(q)
+      idx.push(k)
+    } else idx[idx.length - 1] = k
+  })
+  if (limpo.length > 2 && Math.hypot(limpo[0][0] - limpo.at(-1)[0], limpo[0][1] - limpo.at(-1)[1]) <= 0.01) {
+    limpo.pop()
+    idx.pop()
+  }
+  if (limpo.length < 3) return []
+  const manter = new Set(idx.map((k, i) => (arestas.includes(k) ? i : -1)).filter((i) => i >= 0))
+  return ext(limpo, t0, t1).filter((_, i) => i === 1 || manter.has(i - 2))
+}
+
+/**
+ * Faixa em volta (quadro) entre o retângulo de fora e o de dentro, recuado w; os cantos de dentro podem ser
+ * arredondados (raio) ou em arco no topo. Feita de peças convexas (a cena triangula cada face em leque).
+ */
+export function anel(ext, [x0, x1, y0, y1], w, t0, t1, cantos = 'retos', raio = 0) {
+  const xi0 = x0 + w, xi1 = x1 - w, yi0 = y0 + w, yi1 = y1 - w
+  if (xi1 - xi0 < 1 || yi1 - yi0 < 1) return [parte(ext, ret(x0, x1, y0, y1), t0, t1, [0, 1, 2, 3])]
+  const meia = (xi1 - xi0) / 2
+  const rTopo = cantos === 'arco' ? Math.min(meia, yi1 - yi0) : cantos === 'redondos' ? Math.min(raio, meia, (yi1 - yi0) / 2) : 0
+  const rBase = cantos === 'redondos' ? rTopo : 0
+  const r = { bl: rBase, br: rBase, tr: rTopo, tl: rTopo }
+  const pecas = [
+    parte(ext, [[x0, y0], [x1, y0], [xi1 - r.br, yi0], [xi0 + r.bl, yi0]], t0, t1, [0, 2]),
+    parte(ext, [[x1, y0], [x1, y1], [xi1, yi1 - r.tr], [xi1, yi0 + r.br]], t0, t1, [0, 2]),
+    parte(ext, [[x1, y1], [x0, y1], [xi0 + r.tl, yi1], [xi1 - r.tr, yi1]], t0, t1, [0, 2]),
+    parte(ext, [[x0, y1], [x0, y0], [xi0, yi0 + r.bl], [xi0, yi1 - r.tl]], t0, t1, [0, 2]),
+  ]
+  // Cantos arredondados: leque de triângulos do canto de fora até o arco de dentro.
+  for (const [nome, ox, oy, cx, cy, a0] of [['br', x1, y0, xi1 - r.br, yi0 + r.br, 270], ['tr', x1, y1, xi1 - r.tr, yi1 - r.tr, 0], ['tl', x0, y1, xi0 + r.tl, yi1 - r.tl, 90], ['bl', x0, y0, xi0 + r.bl, yi0 + r.bl, 180]]) {
+    const rr = r[nome]
+    if (rr < 1) continue
+    const n = Math.max(4, Math.round(rr / 8))
+    const ponto = (k) => {
+      const a = ((a0 + (90 * k) / n) * Math.PI) / 180
+      return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]
+    }
+    // Ordem anti-horária, como os trapézios: a face de cima fica para fora e o contorno não marca a emenda.
+    for (let k = 0; k < n; k++) pecas.push(parte(ext, [[ox, oy], ponto(k + 1), ponto(k)], t0, t1, [1]))
+  }
+  return pecas.filter((p) => p.length)
+}
+
+/** Canais fresados (ripado ou frisos): faixas altas entre canais rebaixados, com margem lisa opcional. */
+function canais(ext, [x0, x1, y0, y1], e, pr, m) {
+  const mg = Math.min(m.margem || 0, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20)
+  const out = mg > 0 ? anel(ext, [x0, x1, y0, y1], mg, e - pr, e) : []
+  const [a0, a1, b0, b1] = mg > 0 ? [x0 + mg, x1 - mg, y0 + mg, y1 - mg] : [x0, x1, y0, y1]
+  const vertical = m.sentido !== 'horizontal'
+  const [c0, c1] = vertical ? [a0, a1] : [b0, b1]
+  const canal = Math.max(2, m.canal || 8)
+  const n = Math.max(1, Math.round((c1 - c0) / Math.max(canal + 4, m.passo || 30)) - 1)
+  const sp = (c1 - c0) / (n + 1)
+  const cortes = [c0, ...Array.from({ length: n }, (_, k) => [c0 + sp * (k + 1) - canal / 2, c0 + sp * (k + 1) + canal / 2]).flat(), c1]
+  for (let k = 0; k < cortes.length; k += 2) {
+    const [u0, u1] = [cortes[k], cortes[k + 1]]
+    if (u1 - u0 < 1) continue
+    out.push(parte(ext, vertical ? ret(u0, u1, b0, b1) : ret(a0, a1, u0, u1), e - pr, e, [0, 1, 2, 3]))
+  }
+  return out
+}
+
+/** Frente com moldura fresada na própria chapa, no desenho do modelo do cadastro (quadro, quadro duplo, canais). */
 export function molduraSolidos(x0, x1, y0, y1, e, s, ext) {
-  const W = Math.min(s.molLarg || 65, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20), pr = s.molProf || 4
-  const q = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]
-  if (W <= 0) return [ext(q(x0, x1, y0, y1), 0, e)]
-  const anel = (w, t0, t1) => ext([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0], [x0 + w, y0 + w], [x0 + w, y1 - w], [x1 - w, y1 - w], [x1 - w, y0 + w], [x0 + w, y0 + w]], t0, t1).filter((_, i) => i !== 6 && i !== 11)
-  const perfil = s.molPerfil || 'reto', passo = perfil === 'chanfrado' ? pr : pr * 0.6, wi = perfil === 'reto' ? W : W + passo
-  return [ext(q(x0, x1, y0, y1), 0, e - pr), ...(perfil === 'reto' ? [anel(W, e - pr, e)] : [anel(W, e - pr / 2, e), anel(wi, e - pr, e - pr / 2)])]
+  const m = modeloMoldura(s)
+  const pr = Math.max(1, Math.min(m.prof || 4, e - 6))
+  const fora = [x0, x1, y0, y1]
+  const base = ext(ret(x0, x1, y0, y1), 0, e - pr)
+  if (m.desenho === 'canais') return [base, ...canais(ext, fora, e, pr, m)]
+  const W = Math.min(m.larg || 65, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20)
+  if (W <= 0) return [ext(ret(x0, x1, y0, y1), 0, e)]
+  const perfil = m.perfil || 'reto', passo = perfil === 'chanfrado' ? pr : pr * 0.6
+  const quadro = perfil === 'reto'
+    ? anel(ext, fora, W, e - pr, e, m.cantos, m.raio)
+    : [...anel(ext, fora, W, e - pr / 2, e, m.cantos, m.raio), ...anel(ext, fora, W + passo, e - pr, e - pr / 2, m.cantos, m.raio)]
+  if (m.desenho !== 'duplo') return [base, ...quadro]
+  const d = W + (m.vao || 20), f = m.filete || 10
+  const dentro = [x0 + d, x1 - d, y0 + d, y1 - d]
+  const filete = dentro[1] - dentro[0] > 2 * f + 20 && dentro[3] - dentro[2] > 2 * f + 20 ? anel(ext, dentro, f, e - pr, e, m.cantos, Math.max(0, (m.raio || 0) - d + W)) : []
+  return [base, ...quadro, ...filete]
 }
 
 /** Moldura de 4 réguas e miolo (palhinha, vidro, perfurada) num rebaixo por trás. */
 export function quadroMiolo(x0, x1, y0, y1, e, s, ext) {
-  const W = Math.min(s.molLarg || 65, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20)
+  const W = Math.min(modeloMoldura(s).larg || 65, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20)
   const q = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]
   const th = { palhinha: 2, vidro: 4, perfurado: 6 }[s.molMiolo] || 3, z0 = Math.max(2, e - 10 - th)
   return {

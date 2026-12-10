@@ -26,6 +26,21 @@ export const CONTORNOS = [
   { valor: 'oblongo', rotulo: 'Oblongo' },
   { valor: 'meia-lua', rotulo: 'Meia-lua' },
 ]
+export const DESENHOS_MOLDURA = [
+  { valor: 'quadro', rotulo: 'Quadro (shaker)' },
+  { valor: 'duplo', rotulo: 'Quadro duplo' },
+  { valor: 'canais', rotulo: 'Canais' },
+]
+export const CANTOS_MOLDURA = [
+  { valor: 'retos', rotulo: 'Retos' },
+  { valor: 'redondos', rotulo: 'Arredondados' },
+  { valor: 'arco', rotulo: 'Arco no topo' },
+]
+export const PERFIS_MOLDURA = [
+  { valor: 'reto', rotulo: 'Reto' },
+  { valor: 'chanfrado', rotulo: 'Chanfrado' },
+  { valor: 'boleado', rotulo: 'Boleado' },
+]
 export const TIPOS_TEXTURA = [
   { valor: 'liso', rotulo: 'Lisa' },
   { valor: 'madeira', rotulo: 'Madeirada (veio)' },
@@ -61,6 +76,18 @@ export function lerEspessuras(texto) {
 export function tipoPuxador(p) {
   const detalhe = p.inteiro ? 'borda inteira' : rotulo(CONTORNOS, p.contorno).toLowerCase()
   return p.forma === 'toque' ? rotulo(FORMAS_PUXADOR, p.forma) : `${rotulo(FORMAS_PUXADOR, p.forma)} · ${detalhe}`
+}
+
+/** Desenho da moldura para a tabela ("Quadro (shaker) · arco no topo"). */
+export function tipoMoldura(m) {
+  const extra = m.desenho === 'canais' ? (m.sentido === 'horizontal' ? 'horizontais' : 'verticais') : m.cantos !== 'retos' ? rotulo(CANTOS_MOLDURA, m.cantos).toLowerCase() : ''
+  return [rotulo(DESENHOS_MOLDURA, m.desenho), extra].filter(Boolean).join(' · ')
+}
+
+/** Medidas principais da moldura (quadro ou canal, rebaixo). */
+export function medidasMoldura(m) {
+  if (m.desenho === 'canais') return `canal ${mm(m.canal)} a cada ${mm(m.passo)} mm, rebaixo ${mm(m.prof)}`
+  return `quadro ${mm(m.larg)} mm${m.desenho === 'duplo' ? `, filete ${mm(m.filete)}` : ''}, rebaixo ${mm(m.prof)}`
 }
 
 /** Medidas do puxador do jeito que o marceneiro fala (C, H, Pj, furos e prof, como no contrato). */

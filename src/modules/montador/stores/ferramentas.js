@@ -1,0 +1,387 @@
+// Ferramentas do montador no jeito do SketchUp: selecionar, mover, girar, empurrar/puxar, trena e apagar,
+// com encaixe automático, caixa de medidas (digitar e Enter), cotas, raio-X e ocultar/isolar.
+import { defineStore } from 'pinia'
+import { caixaDe } from '../nucleo/edicao.js'
+import * as ed from '../nucleo/edicao.js'
+import { distancia, empurrarPuxar, encaixar, lerMedida, NOMES_EIXO, selecaoPorJanela, travarEixo } from '../nucleo/inferencia.js'
+import { nomeElemento, useProjetoStore } from './projeto.js'
+
+const CHAVE_NAV = 'montador.navegacaoSketchup'
+const EIXOS = ['x', 'y', 'z']
+
+/** Ferramentas com a letra do SketchUp e a dica da barra de status. */
+export const FERRAMENTAS = {
+  selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona; Shift ou Ctrl + clique soma. Arrastar no fundo gira a vista; Ctrl + arrastar no fundo seleciona por janela.' },
+  mover: { nome: 'Mover', tecla: 'M', dica: 'Clique num ponto do elemento, depois no destino. Digite a distância e Enter. Com Ctrl no 1º clique, move uma cópia.', medida: 'Distância' },
+  girar: { nome: 'Girar', tecla: 'Q', dica: 'Clique no elemento para girar 90°. Com elementos selecionados, digite 90, 180 ou 270 e Enter.', medida: 'Ângulo' },
+  empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Digite a medida e Enter.', medida: 'Distância' },
+  trena: { nome: 'Trena', tecla: 'T', dica: 'Clique no 1º ponto e no 2º para medir. Esc limpa as medidas.', medida: 'Comprimento' },
+  apagar: { nome: 'Apagar', tecla: 'E', dica: 'Clique num elemento para apagar, ou arraste por cima de vários.' },
+  orbitar: { nome: 'Orbitar', tecla: 'O', dica: 'Arraste para girar a vista. Botão do meio também orbita, de qualquer ferramenta.' },
+  deslocar: { nome: 'Mover a vista', tecla: 'H', dica: 'Arraste para mover a vista. Shift + botão do meio também.' },
+}
+export const TECLAS = { ' ': 'selecionar', m: 'mover', q: 'girar', p: 'empurrar', t: 'trena', e: 'apagar', o: 'orbitar', h: 'deslocar' }
+
+/** Eixo dominante de uma normal ([x,y,z]) e o lado (+1 ou -1). */
+function eixoDaNormal(n) {
+  const i = [0, 1, 2].reduce((m, k) => (Math.abs(n[k]) > Math.abs(n[m]) ? k : m), 0)
+  return { eixo: EIXOS[i], lado: n[i] >= 0 ? 1 : -1 }
+}
+
+const arred = (v) => Math.round(v)
+
+export const useFerramentasStore = defineStore('montador-ferramentas', {
+  state: () => ({
+    ferramenta: 'selecionar',
+    navSketchup: localStorage.getItem(CHAVE_NAV) !== 'nao',
+    cotas: false,
+    raioX: false,
+    ocultos: [],
+    isolados: null,
+    medicoes: [],
+    digitado: '',
+    op: null,
+    encaixe: null,
+    face: null,
+    sobre: null,
+    eixo: null,
+    tick: 0,
+  }),
+  getters: {
+    info: (s) => FERRAMENTAS[s.ferramenta],
+    /** O elemento aparece na vista? (ocultar e isolar só mudam a vista, não o projeto) */
+    visivel: (s) => (id) => !s.ocultos.includes(id) && (!s.isolados || s.isolados.includes(id)),
+    /** Valor que a caixa de medidas mostra: o digitado ou o da operação em andamento. */
+    medida(s) {
+      if (s.digitado) return s.digitado
+      const op = s.op
+      if (!op) return ''
+      if (op.tipo === 'mover') return `${arred(Math.hypot(...op.delta))} mm`
+      if (op.tipo === 'empurrar') return `${arred(op.delta)} mm`
+      if (op.tipo === 'trena') return `${arred(distancia(op.a, op.b))} mm`
+      return ''
+    },
+  },
+  actions: {
+    /** Escolhe a ferramenta (cancela o que estava no meio). */
+    escolher(nome) {
+      this.cancelar()
+      this.ferramenta = nome
+      this.face = null
+      this.sobre = null
+      this.encaixe = null
+    },
+    /** Liga ou desliga a navegação do SketchUp (fica guardada neste navegador). */
+    definirNavegacao(ligada) {
+      this.navSketchup = ligada
+      localStorage.setItem(CHAVE_NAV, ligada ? 'sim' : 'nao')
+    },
+    /** Cancela a operação em andamento e volta o projeto como estava (Esc). */
+    cancelar() {
+      const projeto = useProjetoStore()
+      if (this.op && ['mover', 'empurrar'].includes(this.op.tipo) && this.op.guardou) {
+        projeto.projeto = projeto.passado.pop()
+        if (this.op.copia) projeto.selecao = this.op.antes
+      }
+      const tinha = !!this.op || !!this.digitado
+      this.op = null
+      this.digitado = ''
+      this.eixo = null
+      return tinha
+    },
+    /** Caixas dos elementos visíveis (para encaixe e seleção por janela). */
+    caixas() {
+      return useProjetoStore().projeto.elementos.filter((el) => this.visivel(el.id)).map((el) => ({ id: el.id, caixa: caixaDe(el) }))
+    },
+    /** Encaixe sob o mouse (ou null). */
+    encaixeEm(cena, ev, ignorar = []) {
+      const r = cena.canvasRect()
+      return encaixar(this.caixas(), { x: ev.clientX - r.left, y: ev.clientY - r.top }, cena.projetar, ignorar)
+    },
+
+    // ---------- mouse ----------
+    /** Botão esquerdo com a ferramenta ativa; devolve true quando tratou o clique. */
+    apertar(cena, ev) {
+      const projeto = useProjetoStore()
+      const f = this.ferramenta
+      if (f === 'mover') return this.apertarMover(cena, ev)
+      if (f === 'empurrar') return this.apertarEmpurrar(cena, ev)
+      if (f === 'trena') return this.apertarTrena(cena, ev)
+      if (f === 'apagar') {
+        const hit = cena.pegar(ev.clientX, ev.clientY)
+        this.op = { tipo: 'apagar', ids: hit ? [hit.el] : [] }
+        return true
+      }
+      if (f === 'girar') {
+        const hit = cena.pegar(ev.clientX, ev.clientY)
+        if (!hit) return true
+        if (!projeto.selecao.includes(hit.el)) projeto.selecionar(hit.el)
+        projeto.girarSelecao()
+        return true
+      }
+      return false
+    },
+    /** Mouse andando com a ferramenta ativa (com ou sem botão apertado). */
+    mover(cena, ev) {
+      const f = this.ferramenta
+      if (f === 'mover') return this.moverMover(cena, ev)
+      if (f === 'empurrar') return this.moverEmpurrar(cena, ev)
+      if (f === 'trena') return this.moverTrena(cena, ev)
+      if (f === 'apagar' || f === 'girar') {
+        const hit = cena.pegar(ev.clientX, ev.clientY)
+        this.sobre = hit ? hit.el : null
+        if (this.op?.tipo === 'apagar' && hit && !this.op.ids.includes(hit.el)) this.op.ids.push(hit.el)
+      }
+    },
+    /** Soltou o botão: o Apagar apaga o que foi marcado. */
+    soltar() {
+      if (this.op?.tipo !== 'apagar') return
+      const projeto = useProjetoStore(), ids = this.op.ids
+      this.op = null
+      if (!ids.length) return
+      projeto.selecao = ids
+      projeto.apagarSelecao()
+    },
+
+    // ---------- Mover (M) ----------
+    apertarMover(cena, ev) {
+      const projeto = useProjetoStore()
+      if (this.op?.tipo === 'mover') {
+        this.terminarMover()
+        return true
+      }
+      const enc = this.encaixeEm(cena, ev)
+      const hit = cena.pegarPonto(ev.clientX, ev.clientY)
+      const id = enc?.id || hit?.el
+      if (!id) return true
+      if (!projeto.selecao.includes(id)) projeto.selecionar(id)
+      const antes = [...projeto.selecao]
+      projeto.guardar()
+      let ids = antes
+      if (ev.ctrlKey || ev.metaKey) {
+        const novo = ed.colar(projeto.projeto, ed.copiar(projeto.projeto, antes))
+        for (const [i, nid] of novo.ids.entries()) {
+          const el = novo.projeto.elementos.find((o) => o.id === nid), orig = projeto.projeto.elementos.find((o) => o.id === antes[i])
+          el.x = orig.x
+        }
+        projeto.projeto = novo.projeto
+        ids = novo.ids
+        projeto.selecao = ids
+      }
+      const base = Object.fromEntries(projeto.projeto.elementos.filter((el) => ids.includes(el.id)).map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
+      this.op = { tipo: 'mover', origem: enc?.p || hit.ponto, ids, base, delta: [0, 0, 0], guardou: true, copia: ids !== antes, antes }
+      return true
+    },
+    moverMover(cena, ev) {
+      const op = this.op
+      if (op?.tipo !== 'mover') {
+        this.encaixe = this.encaixeEm(cena, ev)
+        return
+      }
+      if (this.digitado) return
+      const r = cena.canvasRect(), o = cena.projetar(op.origem)
+      const enc = this.encaixeEm(cena, ev, op.ids)
+      let delta
+      const trava = this.eixo ? { eixo: this.eixo } : !enc && travarEixo(ev.clientX - r.left - o.x, ev.clientY - r.top - o.y, cena.eixosTela())
+      if (enc) delta = enc.p.map((v, i) => v - op.origem[i])
+      else if (trava) {
+        const i = EIXOS.indexOf(trava.eixo), [ax, ay] = cena.eixosTela()[i]
+        const mm = ((ev.clientX - r.left - o.x) * ax + (ev.clientY - r.top - o.y) * ay) / (ax * ax + ay * ay || 1)
+        delta = EIXOS.map((_, k) => (k === i ? mm : 0))
+      } else {
+        const p = cena.noPlano(ev.clientX, ev.clientY, 'y', op.origem[1])
+        delta = p ? [p[0] - op.origem[0], 0, p[2] - op.origem[2]] : op.delta
+      }
+      this.encaixe = enc
+      this.aplicarMover(delta.map(arred), trava?.eixo || null)
+    },
+    aplicarMover(delta, eixo) {
+      const projeto = useProjetoStore(), op = this.op
+      const minY = Math.min(...Object.values(op.base).map((b) => b.y))
+      delta[1] = Math.max(-minY, delta[1])
+      op.delta = delta
+      op.eixo = eixo
+      projeto.aplicar((p) => {
+        for (const el of p.elementos) if (op.base[el.id]) EIXOS.forEach((k, i) => { el[k] = op.base[el.id][k] + delta[i] })
+      })
+    },
+    terminarMover() {
+      const projeto = useProjetoStore(), op = this.op
+      this.op = null
+      this.digitado = ''
+      this.eixo = null
+      this.encaixe = null
+      projeto.avisar(`${op.copia ? 'Cópia movida' : 'Movido'} ${arred(Math.hypot(...op.delta))} mm`)
+    },
+
+    // ---------- Empurrar/Puxar (P) ----------
+    apertarEmpurrar(cena, ev) {
+      const projeto = useProjetoStore()
+      if (this.op?.tipo === 'empurrar') {
+        this.terminarEmpurrar()
+        return true
+      }
+      if (!this.face) return true
+      const el = projeto.projeto.elementos.find((o) => o.id === this.face.id)
+      projeto.guardar()
+      const copias = projeto.copiasDe(el.id)
+      this.op = {
+        tipo: 'empurrar', ...this.face, inicio: JSON.parse(JSON.stringify(el)), guardou: true, delta: 0,
+        x0: ev.clientX, y0: ev.clientY, copias: Object.fromEntries(copias.map((c) => [c.id, JSON.parse(JSON.stringify(c))])),
+      }
+      return true
+    },
+    moverEmpurrar(cena, ev) {
+      const op = this.op
+      if (op?.tipo !== 'empurrar') {
+        const hit = cena.pegarPonto(ev.clientX, ev.clientY)
+        this.face = hit ? { id: hit.el, ...eixoDaNormal(hit.normal) } : null
+        return
+      }
+      if (this.digitado) return
+      const i = EIXOS.indexOf(op.eixo), [ax, ay] = cena.eixosTela()[i]
+      let mm = ((ev.clientX - op.x0) * ax + (ev.clientY - op.y0) * ay) / (ax * ax + ay * ay || 1) * op.lado
+      const enc = this.encaixeEm(cena, ev, [op.id])
+      if (enc) {
+        const c = caixaDe(op.inicio), face = op.lado > 0 ? c[`${op.eixo}1`] : c[`${op.eixo}0`]
+        mm = (enc.p[i] - face) * op.lado
+      }
+      this.encaixe = enc
+      this.aplicarEmpurrar(arred(mm))
+    },
+    aplicarEmpurrar(mm) {
+      const projeto = useProjetoStore(), op = this.op
+      const r = empurrarPuxar(op.inicio, op.eixo, op.lado, mm)
+      if (r.erro) return projeto.avisar(r.erro)
+      op.delta = mm
+      projeto.aplicar((p) => {
+        for (const el of p.elementos) {
+          const base = el.id === op.id ? op.inicio : op.copias[el.id]
+          if (!base) continue
+          const rr = empurrarPuxar(base, op.eixo, op.lado, mm)
+          if (!rr.erro) Object.assign(el, rr.patch)
+        }
+      })
+      const n = Object.keys(op.copias).length
+      projeto.avisar(`${mm >= 0 ? 'Puxou' : 'Empurrou'} ${Math.abs(mm)} mm${n > 1 ? ` · muda nas ${n} cópias do componente` : ''}`)
+    },
+    terminarEmpurrar() {
+      const projeto = useProjetoStore(), op = this.op
+      this.op = null
+      this.digitado = ''
+      this.encaixe = null
+      const el = projeto.projeto.elementos.find((o) => o.id === op.id)
+      if (el) projeto.avisar(`${nomeElemento(projeto.projeto, el)}: ${el.L} × ${el.A} × ${el.P ?? el.e} mm`)
+    },
+
+    // ---------- Trena (T) ----------
+    pontoDaTrena(cena, ev, de = null) {
+      const enc = this.encaixeEm(cena, ev)
+      this.encaixe = enc
+      if (enc) return { p: enc.p, eixo: null }
+      if (de) {
+        const r = cena.canvasRect(), o = cena.projetar(de)
+        const trava = travarEixo(ev.clientX - r.left - o.x, ev.clientY - r.top - o.y, cena.eixosTela())
+        if (trava) return { p: de.map((v, i) => v + (EIXOS[i] === trava.eixo ? trava.mm : 0)), eixo: trava.eixo }
+      }
+      const hit = cena.pegarPonto(ev.clientX, ev.clientY)
+      if (hit) return { p: hit.ponto, eixo: null }
+      const chao = cena.noPlano(ev.clientX, ev.clientY, 'y', de ? de[1] : 0)
+      return chao ? { p: chao, eixo: null } : null
+    },
+    apertarTrena(cena, ev) {
+      if (this.op?.tipo === 'trena') {
+        this.medicoes.push({ a: this.op.a, b: this.op.b, eixo: this.op.eixo })
+        useProjetoStore().avisar(`Medida: ${arred(distancia(this.op.a, this.op.b))} mm`)
+        this.op = null
+        return true
+      }
+      const pt = this.pontoDaTrena(cena, ev)
+      if (pt) this.op = { tipo: 'trena', a: pt.p, b: pt.p, eixo: null }
+      return true
+    },
+    moverTrena(cena, ev) {
+      const pt = this.pontoDaTrena(cena, ev, this.op?.tipo === 'trena' ? this.op.a : null)
+      if (this.op?.tipo === 'trena' && pt) Object.assign(this.op, { b: pt.p, eixo: pt.eixo })
+    },
+
+    // ---------- caixa de medidas ----------
+    /** Tecla digitada fora de um campo: número vai para a caixa de medidas; devolve true quando usou. */
+    digitar(ev) {
+      const espera = this.op && ['mover', 'empurrar', 'trena'].includes(this.op.tipo)
+      const girando = this.ferramenta === 'girar' && useProjetoStore().selecao.length
+      if (!espera && !girando) return false
+      if (/^[0-9]$/.test(ev.key) || ev.key === ',' || ev.key === '.' || (ev.key === '-' && !this.digitado)) {
+        this.digitado += ev.key
+        return true
+      }
+      if (ev.key === 'Backspace' && this.digitado) {
+        this.digitado = this.digitado.slice(0, -1)
+        return true
+      }
+      if (ev.key === 'Enter' && this.digitado) {
+        this.confirmarMedida()
+        return true
+      }
+      return false
+    },
+    /** Enter na caixa de medidas: aplica o valor digitado na operação em andamento. */
+    confirmarMedida() {
+      const v = lerMedida(this.digitado)
+      const projeto = useProjetoStore()
+      this.digitado = ''
+      if (v === null) return projeto.avisar('Digite só o número, em mm (ou graus no Girar)')
+      const op = this.op
+      if (this.ferramenta === 'girar' && !op) {
+        if (v % 90) return projeto.avisar('No montador o giro é de 90 em 90 graus')
+        const vezes = ((v / 90) % 4 + 4) % 4
+        for (let k = 0; k < vezes; k++) projeto.girarSelecao()
+        return projeto.avisar(`Girado ${v}°`)
+      }
+      if (op?.tipo === 'mover') {
+        const tam = Math.hypot(...op.delta)
+        const dir = tam ? op.delta.map((d) => d / tam) : op.eixo ? EIXOS.map((k) => (k === op.eixo ? 1 : 0)) : [1, 0, 0]
+        this.aplicarMover(dir.map((d) => arred(d * v)), op.eixo)
+        return this.terminarMover()
+      }
+      if (op?.tipo === 'empurrar') {
+        this.aplicarEmpurrar(v)
+        return this.terminarEmpurrar()
+      }
+      if (op?.tipo === 'trena') {
+        const tam = distancia(op.a, op.b) || 1
+        projeto.avisar(`De ${arred(tam)} mm para ${v} mm: no SketchUp isso muda a escala; aqui a trena só mede`)
+      }
+    },
+    /** Setas no Mover travam o eixo, como no SketchUp (direita vermelho, esquerda verde, cima azul). */
+    travarPorSeta(tecla) {
+      if (this.op?.tipo !== 'mover') return false
+      const eixo = { ArrowRight: 'x', ArrowLeft: 'z', ArrowUp: 'y', ArrowDown: null }[tecla]
+      if (eixo === undefined) return false
+      this.eixo = this.eixo === eixo ? null : eixo
+      if (this.eixo) useProjetoStore().avisar(`Travado: ${NOMES_EIXO[this.eixo].replace('No eixo', 'eixo')}`)
+      return true
+    },
+
+    // ---------- ocultar e isolar ----------
+    ocultar(ids) {
+      this.ocultos = [...new Set([...this.ocultos, ...ids])]
+      useProjetoStore().selecionar(null)
+    },
+    isolar(ids) {
+      this.isolados = [...ids]
+      this.ocultos = []
+    },
+    mostrarTudo() {
+      this.ocultos = []
+      this.isolados = null
+    },
+    /** Seleção por janela (retângulo em px dentro do canvas). */
+    selecionarJanela(cena, janela, somar) {
+      const projeto = useProjetoStore()
+      const ids = selecaoPorJanela(this.caixas(), janela, cena.projetar)
+      projeto.selecao = somar ? [...new Set([...projeto.selecao, ...ids])] : ids
+      projeto.eixoTeclado = null
+    },
+  },
+})

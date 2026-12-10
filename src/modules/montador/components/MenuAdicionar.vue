@@ -1,17 +1,16 @@
 <script setup>
-// Menu "Adicionar elemento" em grupos: peça por peça (chapa e barra de metalon), atalhos prontos
-// e a lista de eletrodomésticos (com a cuba da pia). A posição da chapa ou da barra muda depois,
+// Menu "Adicionar elemento" em grupos: peça por peça (chapa, barra de metalon e pés), "Montar móvel"
+// (tecla A, monta o móvel inteiro em chapas a partir do pedido) e a lista de eletrodomésticos (com a cuba da pia). A posição da chapa ou da barra muda depois,
 // no grupo "Posição e movimento" do painel.
 import { ref } from 'vue'
 import { TIPOS } from '../nucleo/edicao.js'
 import { MEDIDAS_PADRAO, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import BotaoMontador from './BotaoMontador.vue'
 
-const emit = defineEmits(['adicionar'])
+const emit = defineEmits(['adicionar', 'montar'])
 const aberto = ref(false)
 const aparelhos = ref(false)
-const PECAS = ['painel', 'barra']
-const PRONTOS = ['caixa', 'gaveteiro', 'nicho', 'pes']
+const PECAS = ['painel', 'barra', 'pes']
 const PIA = ['cuba', 'cubadupla']
 const CASA = Object.keys(NOMES_APARELHOS).filter((k) => !PIA.includes(k))
 
@@ -37,8 +36,10 @@ const aparelho = (ap) => escolher('aparelho', { ap, ...MEDIDAS_PADRAO[ap] })
       <p class="m-menu__titulo">Peça por peça</p>
       <button v-for="t in PECAS" :key="t" type="button" role="menuitem" class="m-acao" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
       <hr class="m-menu__sep" />
-      <p class="m-menu__titulo">Atalhos prontos</p>
-      <button v-for="t in PRONTOS" :key="t" type="button" role="menuitem" class="m-acao" :title="TIPOS[t].desc" @click="escolher(t)">{{ TIPOS[t].nome }}</button>
+      <button type="button" role="menuitem" class="m-acao" title="Escreva o que quer (balcão, aéreo, guarda-roupa...) e as medidas: o móvel sai montado em chapas" @click="aberto = false; emit('montar')">
+        <span class="m-acao__tx">Montar móvel…</span>
+        <kbd class="m-tecla">A</kbd>
+      </button>
       <hr class="m-menu__sep" />
       <p class="m-menu__titulo">Eletrodomésticos</p>
       <button v-for="ap in PIA" :key="ap" type="button" role="menuitem" class="m-acao" @click="aparelho(ap)">{{ NOMES_APARELHOS[ap] }}</button>

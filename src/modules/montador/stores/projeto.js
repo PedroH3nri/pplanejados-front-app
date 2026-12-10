@@ -19,6 +19,18 @@ import { moveisNaPlanta } from '../nucleo/desenhoPlanta.js'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
 import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/cadastros.js'
+import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
+import { separarCaixa } from '../nucleo/montarMovel.js'
+
+const CHAVE_CONTRASTE = 'montador.contraste'
+/** Última combinação de contraste usada neste navegador (ou a padrão). */
+function lerContraste() {
+  try {
+    return { ...CONTRASTE_PADRAO, ...JSON.parse(localStorage.getItem(CHAVE_CONTRASTE) || '{}') }
+  } catch {
+    return { ...CONTRASTE_PADRAO }
+  }
+}
 
 const corDaTextura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)?.base
 
@@ -42,7 +54,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0 }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
@@ -102,13 +114,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Troca o catálogo pelo dos Cadastros do montador e, para quem vê custos, os valores da empresa. */
     async carregarCadastros(veCustos = false) {
       try {
-        const [texturas, puxadores, pedras, valores] = await Promise.all([
+        const [texturas, puxadores, pedras, molduras, valores] = await Promise.all([
           listarCadastro('texturas'),
           listarCadastro('puxadores'),
           listarCadastro('pedras'),
+          listarCadastro('molduras').catch(() => null),
           veCustos ? obterValores() : null,
         ])
-        aplicarCadastros({ texturas, puxadores, pedras })
+        aplicarCadastros({ texturas, puxadores, pedras, molduras })
         if (valores) Object.assign(this.producao.parametros, parametrosDaEmpresa(valores))
         this.catalogo++
       } catch {
@@ -125,6 +138,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Guarda o estado atual para desfazer (uma vez por gesto). */
     guardar() {
+      this.sessaoContraste = null
       this.passado.push(copia(this.projeto))
       if (this.passado.length > LIMITE_HISTORICO) this.passado.shift()
       this.futuro = []
@@ -190,9 +204,70 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (ehCuba(el)) this.avisar(naPia ? `${nome} apoiada no tampo: o recorte ${FURO_DA_CUBA[el.ap]} entrou no tampo.` : `${nome} adicionada. Apoie em cima de um tampo deitado para ele ganhar o recorte.`)
       else this.avisar(`${nome} adicionado. Arraste para posicionar ou use as setas da guia.`)
     },
-    /** Muda campos de um elemento. */
+    /** Muda campos de um elemento; num componente, as medidas e a construção mudam em todas as cópias. */
     atualizar(id, patch) {
-      this.mudar((p) => { Object.assign(p.elementos.find((el) => el.id === id), patch) })
+      this.mudar((p) => {
+        const el = p.elementos.find((o) => o.id === id)
+        Object.assign(el, patch)
+        const comum = Object.fromEntries(Object.entries(patch).filter(([k]) => !ed.CAMPOS_DA_COPIA.includes(k)))
+        if (el.comp && Object.keys(comum).length) for (const o of p.elementos) if (o.comp === el.comp && o.id !== id) Object.assign(o, comum)
+      })
+    },
+    /** Abre a janela Montar móvel (tecla A), a partir da chapa selecionada quando houver. */
+    abrirMontarMovel() {
+      const chapa = this.ativo?.tipo === 'painel' ? this.ativo.id : null
+      this.montarMovel = { aberto: true, chapa }
+    },
+    /** Fecha a janela Montar móvel sem mudar nada. */
+    fecharMontarMovel() {
+      this.montarMovel = { aberto: false, chapa: null }
+    },
+    /** Coloca no projeto o móvel montado pela janela e deixa todas as peças dele selecionadas. */
+    aplicarMontagemDoMovel(r) {
+      this.guardar()
+      this.projeto = ligarCubas(r.projeto)
+      this.selecao = r.ids
+      this.fecharMontarMovel()
+      this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
+    },
+    /** Separa a caixa pronta em chapas para configurar cada coluna e módulo; seleciona a lateral esquerda. */
+    separarCaixa(id) {
+      const r = separarCaixa(this.projeto, id)
+      if (r.erro) {
+        this.avisar(r.erro)
+        return false
+      }
+      this.guardar()
+      this.projeto = ligarCubas(r.projeto)
+      this.selecao = [r.lateral]
+      this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
+      return true
+    },
+    /** Cópias ligadas do elemento (ele incluído); vazio quando não é componente. */
+    copiasDe(id) {
+      const el = this.projeto.elementos.find((o) => o.id === id)
+      return el?.comp ? this.projeto.elementos.filter((o) => o.comp === el.comp) : []
+    },
+    /** Cria um componente com a seleção (tecla G): as cópias passam a mudar juntas. */
+    criarComponente() {
+      const sel = this.selecionados
+      if (!sel.length) return this.avisar('Selecione um ou mais elementos do mesmo tipo')
+      if (new Set(sel.map((el) => el.tipo)).size > 1) return this.avisar('Um componente junta elementos do mesmo tipo')
+      const modelo = sel[0]
+      const n = this.projeto.elementos.reduce((m, o) => Math.max(m, Number(/^c(\d+)$/.exec(o.comp || '')?.[1] || 0)), 0) + 1
+      const ids = sel.map((el) => el.id)
+      this.mudar((p) => {
+        const base = Object.fromEntries(Object.entries(p.elementos.find((o) => o.id === modelo.id)).filter(([k]) => !ed.CAMPOS_DA_COPIA.includes(k)))
+        for (const o of p.elementos) if (ids.includes(o.id)) Object.assign(o, base, { comp: `c${n}` })
+      })
+      this.avisar(ids.length > 1 ? `Componente criado: ${ids.length} cópias ligadas (todas com as medidas de ${nomeElemento(this.projeto, modelo)})` : 'Componente criado. Copie com Ctrl+C, Ctrl+D ou Mover com Ctrl: as cópias ficam ligadas.')
+    },
+    /** Desliga a seleção do componente (Tornar único): passa a mudar sozinha. */
+    tornarUnico() {
+      const ids = this.selecionados.filter((el) => el.comp).map((el) => el.id)
+      if (!ids.length) return
+      this.mudar((p) => { for (const o of p.elementos) if (ids.includes(o.id)) delete o.comp })
+      this.avisar(ids.length === 1 ? 'Agora este elemento muda sozinho' : `${ids.length} elementos agora mudam sozinhos`)
     },
     /** Seta do teclado ou do campo: anda um passo e trava nos alinhamentos. */
     moverSelecao(eixo, dir, passo = ed.PASSO, agora = Date.now()) {
@@ -278,6 +353,34 @@ export const useProjetoStore = defineStore('montador-projeto', {
         }
       })
       this.avisar(`Textura aplicada em ${alvo.length} peças`)
+    },
+    /** Tecla C: abre a textura com contraste; sem seleção, pega todos os elementos de chapa à vista. */
+    pedirContraste() {
+      if (!this.selecao.length) this.selecao = this.projeto.elementos.filter((el) => !['aparelho', 'pes', 'metalon', 'barra'].includes(el.tipo)).map((el) => el.id)
+      if (this.selecao.length) this.pedidoContraste++
+    },
+    /** Textura com contraste nos elementos selecionados; ajustes seguidos na mesma sessão viram um só passo do desfazer. */
+    aplicarContraste({ principal, contraste, pontos }, sessao) {
+      const pecas = this.pecas.filter((p) => this.selecao.includes(p.el))
+      const dist = distribuir(pecas, this.selecionados, pontos)
+      if (!dist.length) return
+      const fn = (p) => {
+        p.ov = { ...(p.ov || {}) }
+        for (const { peca, lado } of dist) {
+          const tex = lado === 'contraste' ? contraste : principal
+          if (tex === 'padrao') delete p.ov[`${peca.el}/${peca.id}`]
+          else p.ov[`${peca.el}/${peca.id}`] = { tex }
+        }
+      }
+      if (sessao && this.sessaoContraste === sessao) this.aplicar(fn)
+      else this.mudar(fn)
+      this.sessaoContraste = sessao
+      this.contraste = { principal, contraste, pontos: [...pontos] }
+      try {
+        localStorage.setItem(CHAVE_CONTRASTE, JSON.stringify(this.contraste))
+      } catch {
+        /* navegador sem armazenamento: só não lembra a combinação */
+      }
     },
     /** Copia a seleção (Ctrl+C). */
     copiarSelecao() {

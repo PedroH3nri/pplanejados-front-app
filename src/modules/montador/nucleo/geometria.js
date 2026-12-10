@@ -1,5 +1,5 @@
 import { alturaPuxador, cantoCurvo, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
-import { modeloPuxador } from './catalogo.js'
+import { modeloPuxador, temMiolo } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
 import { dimsBarra } from './edicao.js'
 
@@ -295,7 +295,7 @@ function portasGiro({ add, solido, lista }, c0, cfgs, ac, pux, r) {
       add('porta', x + f, x + wd - f, py0 + f, py1 - f, P + e / 2 - 2, P + e / 2 + 2, { ...meta, folha: c.folha })
       add('perfil-porta', x, x + wd, py0, py1, P, P + e, meta)
     } else if (r > 0 && (cantos === null || cantos.length)) solido('porta', [ext(retArred(x, x + wd, py0, py1, Math.max(1, r - 2), 8, cantos), 0, e)], { ...meta, folha: c.folha })
-    else if (ac.frente === 'shaker' && c.folha === 'chapa' && ac.molMiolo && ac.molMiolo !== 'chapa') {
+    else if (c.folha === 'chapa' && temMiolo(ac)) {
       const q = quadroMiolo(x, x + wd, py0, py1, e, ac, ext)
       solido('porta', q.miolo, { ...meta, miolo: ac.molMiolo })
       for (const rg of q.reguas) solido('quadro-porta', rg.solidos, { ...meta, regua: rg.regua })
@@ -460,7 +460,7 @@ function gavetas({ add, solido }, el, L, A, e, R, pux) {
   for (const gv of medidasGavetas(A, P, R, G, trilho)) {
     const sai = { gaveta: gv.k, abre: { tipo: 'desliza', d: [0, 0, Math.max(0, gv.tl - 30)] } }
     const y1f = gv.y0 + gv.hf
-    if (el.frente === 'shaker' && el.molMiolo && el.molMiolo !== 'chapa') {
+    if (temMiolo(el)) {
       const q = quadroMiolo(2, L - 2, gv.y0, y1f, e, el, ext)
       solido('frente', q.miolo, { ...sai, miolo: el.molMiolo })
       for (const rg of q.reguas) solido('quadro-frente', rg.solidos, { ...sai, regua: rg.regua })

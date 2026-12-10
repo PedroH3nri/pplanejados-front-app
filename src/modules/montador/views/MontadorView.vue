@@ -9,7 +9,12 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
-import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from '../nucleo/camera.js'
+import { aplicarZoom, cameraInicial, deslocar, enquadrar, girar, interpolar, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
+import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
+import BarraFerramentas from '../components/BarraFerramentas.vue'
+import CamadaVista from '../components/CamadaVista.vue'
+import BarraStatus from '../components/BarraStatus.vue'
+import JanelaMontarMovel from '../components/JanelaMontarMovel.vue'
 import { arrastarComIma, caixaDe, facesDeEncosto, imaNaParede, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
 import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
@@ -30,6 +35,9 @@ import { useTemaStore } from '@/stores/tema'
 import '../montador.css'
 
 const store = useProjetoStore()
+const f = useFerramentasStore()
+const janela = ref(null)
+let animacaoVista = 0
 const planta = usePlantaStore()
 const canvas = ref(null)
 const cam = ref(cameraInicial())
@@ -76,6 +84,34 @@ function atualizarRotulo() {
 function render() {
   cena?.aplicarCamera(cam.value)
   atualizarRotulo()
+  f.tick++
+}
+
+/** Projeta um ponto do ambiente na tela (para a camada de desenho). */
+const projetarNaTela = (p) => cena?.projetar(p) || { x: 0, y: 0 }
+
+/** Vai para uma vista padrão (teclas 1 a 6), com a transição curta da câmera. */
+function irParaVista(n) {
+  const v = VISTAS[n]
+  if (!v) return
+  const alvo = { ...enquadrar({ ...cam.value, yaw: v.yaw, pitch: v.pitch }, pecasVista()), yaw: v.yaw, pitch: v.pitch }
+  const inicio = cam.value, t0 = performance.now(), dur = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 320
+  const id = ++animacaoVista
+  const passo = (agora) => {
+    if (id !== animacaoVista) return
+    const t = dur ? Math.min(1, (agora - t0) / dur) : 1
+    cam.value = t < 1 ? interpolar(inicio, alvo, t) : alvo
+    render()
+    if (t < 1) requestAnimationFrame(passo)
+  }
+  requestAnimationFrame(passo)
+  store.avisar(`Vista: ${v.nome}`)
+}
+
+/** Ponto do mouse dentro do canvas, em px. */
+function noCanvas(ev) {
+  const r = canvas.value.getBoundingClientRect()
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width, h: r.height }
 }
 
 /** A fita de LED está acesa? (com sensor, só quando alguma porta do elemento está aberta) */
@@ -84,8 +120,10 @@ const acesa = (p) => !p.sensor || (store.abertas[p.el] || []).length > 0
 /** Redesenha as peças com a seleção atual. */
 function redesenhar() {
   const vm = store.vistaMontagem
-  cena?.selecionar(vm ? [] : store.selecao)
-  cena?.desenhar(vm ? store.pecas.filter(vm.visivel) : store.pecas, (p) => store.estaAberta(p), vm?.destaque, acesa)
+  cena?.selecionar(vm || store.previaTextura ? [] : store.selecao)
+  cena?.definirRaioX(f.raioX)
+  const visiveis = store.pecas.filter((p) => f.visivel(p.el))
+  cena?.desenhar(vm ? visiveis.filter(vm.visivel) : visiveis, (p) => store.estaAberta(p), vm?.destaque, acesa)
   cena?.guiaMovimento(vm ? null : caixaSelecao())
   render()
 }
@@ -106,8 +144,25 @@ function aoDuploClique(ev) {
 
 /** Botão esquerdo: na peça seleciona e prepara o arraste; no fundo vazio gira a vista. */
 function aoApertar(ev) {
+  if (ev.button === 1) {
+    ev.preventDefault()
+    ev.currentTarget.setPointerCapture(ev.pointerId)
+    cancelarAnimacao()
+    gesto = { modo: ev.shiftKey ? 'deslocar' : 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    return
+  }
   if (ev.button !== 0) return
   ev.currentTarget.setPointerCapture(ev.pointerId)
+  if (f.ferramenta === 'orbitar' || f.ferramenta === 'deslocar') {
+    cancelarAnimacao()
+    gesto = { modo: f.ferramenta === 'orbitar' ? 'girar' : 'deslocar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    return
+  }
+  if (f.ferramenta !== 'selecionar' && !store.montagem.aberta) {
+    f.apertar(cena, ev)
+    render()
+    return
+  }
   const eixoGuia = !store.montagem.aberta && store.selecao.length ? cena.pegarGuia(ev.clientX, ev.clientY) : null
   if (eixoGuia) return apertarGuia(ev, eixoGuia)
   const hit = cena.pegar(ev.clientX, ev.clientY)
@@ -118,12 +173,18 @@ function aoApertar(ev) {
   }
   if (!hit) {
     if (store.modoAmbiente) store.selecionarMovel(null)
-    else if (!ev.shiftKey) store.selecionar(null)
+    else if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey) store.selecionar(null)
+    if ((ev.ctrlKey || ev.metaKey) && !store.modoAmbiente) {
+      const p = noCanvas(ev)
+      gesto = { modo: 'janela', x: ev.clientX, y: ev.clientY, somar: true }
+      janela.value = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }
+      return
+    }
     gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
     return
   }
   if (store.modoAmbiente) store.selecionarMovel(hit.movel)
-  else if (ev.shiftKey) store.selecionar(hit.el, true)
+  else if (ev.shiftKey || ev.ctrlKey || ev.metaKey) store.selecionar(hit.el, true)
   else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
   const caixa = store.comParedes ? caixaDasPecas(store.pecas.filter((p) => origem[p.el] && !SEM_ENCOSTO.includes(p.g))) : null
@@ -157,6 +218,22 @@ function eixoDoMovimento(dx, dy, comZ) {
 
 /** Gira a vista ou move a peça no eixo mais próximo, com ímã nas bordas. */
 function aoMover(ev) {
+  if (!gesto && f.ferramenta !== 'selecionar' && !store.montagem.aberta) {
+    f.mover(cena, ev)
+    f.tick++
+    return
+  }
+  if (gesto?.modo === 'deslocar') {
+    const p = noCanvas(ev)
+    cam.value = deslocar(gesto.cam, ev.clientX - gesto.x, ev.clientY - gesto.y, p.w, p.h)
+    render()
+    return
+  }
+  if (gesto?.modo === 'janela') {
+    const p = noCanvas(ev)
+    janela.value = { ...janela.value, x1: p.x, y1: p.y }
+    return
+  }
   if (!gesto) {
     const sobre = store.selecao.length ? cena?.pegarGuia(ev.clientX, ev.clientY) : null
     cena?.realcarEixo(sobre || store.eixoTeclado)
@@ -191,6 +268,12 @@ function aoMover(ev) {
 
 /** Termina o gesto; um clique na seta da guia (sem arrastar) faz as setas do teclado andarem naquele eixo. */
 function aoSoltar() {
+  f.soltar()
+  if (gesto?.modo === 'janela') {
+    const j = janela.value
+    if (Math.hypot(j.x1 - j.x0, j.y1 - j.y0) > 4) f.selecionarJanela(cena, j, gesto.somar)
+    janela.value = null
+  }
   if (gesto?.guia && !gesto.moveu) {
     store.passado.pop()
     store.escolherEixo(store.eixoTeclado === gesto.guia ? null : gesto.guia)
@@ -201,8 +284,15 @@ function aoSoltar() {
 /** Zoom pela roda: um clique por evento de roda, proporcional no trackpad. */
 function aoRolar(ev) {
   ev.preventDefault()
-  cam.value = aplicarZoom(cam.value, -ev.deltaY / 120)
+  cancelarAnimacao()
+  const p = noCanvas(ev)
+  cam.value = zoomNoCursor(cam.value, -ev.deltaY / 120, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)
   render()
+}
+
+/** Para a transição de vista quando a pessoa mexe na câmera. */
+function cancelarAnimacao() {
+  animacaoVista++
 }
 
 /** Aproxima (1) ou afasta (-1) a vista um passo, pelos botões da faixa. */
@@ -228,7 +318,8 @@ function enquadrarAgora() {
 /** Botão direito: seleciona a peça (se preciso) e abre o menu compacto de ações. */
 function aoMenu(ev) {
   ev.preventDefault()
-  if (store.montagem.aberta) return
+  // No Mac, Ctrl + clique dispara o menu do sistema; aqui ele é só seleção (menu só no botão direito).
+  if (store.montagem.aberta || (ev.ctrlKey && ev.button === 0)) return
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (hit && !store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const tem = store.selecao.length > 0
@@ -239,11 +330,17 @@ function aoMenu(ev) {
     y: ev.clientY,
     acoes: [
       ...(frente ? [{ rotulo: `${store.estaAberta(frente) ? 'Fechar' : 'Abrir'} ${frente.porta ? 'porta' : 'gaveta'}`, atalho: '2 cliques', fazer: () => store.alternarAbertura(frente) }] : []),
-      { rotulo: 'Girar 90°', separar: !!frente, atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
+      ...(store.ativo?.tipo === 'painel' ? [{ rotulo: 'Montar móvel a partir desta chapa', atalho: 'A', separar: !!frente, fazer: store.abrirMontarMovel }] : []),
+      { rotulo: 'Girar 90°', separar: !!frente && store.ativo?.tipo !== 'painel', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
       ...(chapa ? [{ rotulo: store.ativo.tipo === 'barra' ? 'Mudar a direção da barra' : store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
-      { rotulo: 'Copiar', atalho: 'Ctrl+C', separar: true, desabilitado: !tem, fazer: store.copiarSelecao },
+      { rotulo: 'Textura com contraste', atalho: 'C', separar: true, desabilitado: !tem, fazer: store.pedirContraste },
+      { rotulo: 'Copiar', atalho: 'Ctrl+C', desabilitado: !tem, fazer: store.copiarSelecao },
       { rotulo: 'Colar ao lado', atalho: 'Ctrl+V', desabilitado: !store.clip, fazer: store.colarClip },
       { rotulo: 'Duplicar', atalho: 'Ctrl+D', desabilitado: !tem, fazer: store.duplicarSelecao },
+      { rotulo: store.selecionados.some((el) => el.comp) ? 'Tornar único' : 'Criar componente', atalho: store.selecionados.some((el) => el.comp) ? '' : 'G', separar: true, desabilitado: !tem, fazer: store.selecionados.some((el) => el.comp) ? store.tornarUnico : store.criarComponente, dica: 'Cópias de um componente mudam juntas' },
+      { rotulo: 'Ocultar', atalho: 'Alt+H', separar: true, desabilitado: !tem, fazer: () => f.ocultar(store.selecao) },
+      { rotulo: 'Isolar', atalho: 'Alt+I', desabilitado: !tem, fazer: () => f.isolar(store.selecao) },
+      { rotulo: 'Mostrar tudo', atalho: 'Alt+Shift+H', desabilitado: !f.ocultos.length && !f.isolados, fazer: f.mostrarTudo },
       { rotulo: 'Apagar elemento', atalho: 'Del', separar: true, perigo: true, desabilitado: !tem, fazer: store.apagarSelecao, dica: 'Apaga o(s) elemento(s) selecionado(s)' },
     ],
   }
@@ -278,9 +375,39 @@ function abrirAR() {
   store.abrirAR(fotoDe(store.moveis.length > 1 ? store.movelSel || store.moveis[0].id : null), fotoDe)
 }
 
+/** Atalhos do SketchUp: caixa de medidas, letras das ferramentas, vistas 1 a 6, ocultar, cotas e raio-X. */
+function teclaSketchup(ev) {
+  const ctrl = ev.ctrlKey || ev.metaKey
+  const k = ev.key.toLowerCase()
+  if (!ctrl && !ev.altKey && f.digitar(ev)) return true
+  if (ev.key === 'Escape') {
+    if (f.cancelar()) return true
+    if (f.medicoes.length) return !!(f.medicoes = [])
+    if (f.ferramenta !== 'selecionar' && !store.selecao.length) return !!f.escolher('selecionar') || true
+    return false
+  }
+  if (ev.key.startsWith('Arrow') && f.travarPorSeta(ev.key)) return true
+  if (ctrl) return false
+  if (ev.altKey) {
+    if (ev.code === 'KeyH' && ev.shiftKey) return f.mostrarTudo() || true
+    if (ev.code === 'KeyH' && store.selecao.length) return f.ocultar(store.selecao) || true
+    if (ev.code === 'KeyI' && store.selecao.length) return f.isolar(store.selecao) || true
+    return false
+  }
+  if (ev.shiftKey && k === 'z') return enquadrarAgora() || true
+  if (VISTAS[ev.key] && !f.op) return irParaVista(ev.key) || true
+  if (TECLAS[ev.key === ' ' ? ' ' : k] && !ev.shiftKey) return f.escolher(TECLAS[ev.key === ' ' ? ' ' : k]) || true
+  if (k === 'k') return !!(f.cotas = !f.cotas) || true
+  if (k === 'x') return !!(f.raioX = !f.raioX) || true
+  if (k === 'g') return store.criarComponente() || true
+  if (k === 'a' && !store.modoAmbiente) return store.abrirMontarMovel() || true
+  if (k === 'c') return store.pedirContraste() || true
+  return false
+}
+
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
-  if (planta.aberta) return
+  if (planta.aberta || store.montarMovel.aberto) return
   if (store.ar.aberta) {
     if (ev.key === 'Escape') store.fecharAR()
     return
@@ -312,6 +439,11 @@ function aoTeclar(ev) {
     return
   }
   if (ev.target.closest?.('input, select, textarea')) return
+  if (teclaSketchup(ev)) {
+    ev.preventDefault()
+    render()
+    return
+  }
   const ctrl = ev.ctrlKey || ev.metaKey
   const k = ev.key.toLowerCase()
   const acao = ctrl
@@ -340,16 +472,18 @@ function aoTeclar(ev) {
 
 watch(() => [store.pecas, store.selecao, store.abertas, store.vistaMontagem], () => {
   redesenhar()
-  if (!gesto && precisaEnquadrar(cam.value, pecasVista())) {
+  if (!gesto && !f.op && (!f.navSketchup || !store.passado.length) && precisaEnquadrar(cam.value, pecasVista())) {
     cam.value = enquadrar(cam.value, pecasVista())
     render()
   }
 })
 
-watch(() => [store.comParedes, store.ambiente], () => {
+watch(() => (store.comParedes ? JSON.stringify(store.ambiente) : ''), () => {
   cena?.paredes(store.comParedes ? store.ambiente : null)
   enquadrarAgora()
 })
+
+watch(() => [f.raioX, f.ocultos, f.isolados, store.previaTextura], redesenhar)
 
 watch(() => store.eixoTeclado, (eixo) => {
   cena?.realcarEixo(eixo)
@@ -524,7 +658,7 @@ onBeforeUnmount(() => {
 
       <section class="montador__centro">
         <div class="montador__faixa">
-          <MenuAdicionar @adicionar="store.adicionar" />
+          <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" />
           <MenuMoveisSalvos />
           <div class="montador__grupo" role="group" aria-label="Histórico">
             <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">
@@ -556,23 +690,56 @@ onBeforeUnmount(() => {
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.92 6.085a.749.749 0 1 1-1.342-.67c.169-.339.436-.701.849-.977C6.845 4.16 7.369 4 8 4a2.756 2.756 0 0 1 1.637.525c.503.377.863.965.863 1.725 0 .448-.115.83-.329 1.15-.205.307-.47.513-.692.662-.109.072-.22.138-.313.195l-.006.004a6.24 6.24 0 0 0-.26.16.952.952 0 0 0-.276.245.75.75 0 0 1-1.248-.832c.184-.264.42-.489.692-.661.103-.067.207-.132.313-.195l.007-.004c.1-.061.182-.11.258-.161a.969.969 0 0 0 .277-.245C8.96 6.514 9 6.427 9 6.25a.612.612 0 0 0-.262-.525A1.27 1.27 0 0 0 8 5.5c-.369 0-.595.09-.74.187a1.01 1.01 0 0 0-.34.398ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
             </BotaoMontador>
             <div v-if="atalhos" class="m-menu montador__atalhos" role="dialog" aria-label="Atalhos">
-              <p class="m-menu__titulo">Mouse e teclado</p>
+              <div class="montador__nav">
+                <span id="nav-sketchup">
+                  <strong>Navegação do SketchUp</strong>
+                  <small>A vista só se reenquadra no Shift+Z, como no SketchUp. No sistema, fica em Ajustes.</small>
+                </span>
+                <button type="button" role="switch" class="m-chave" aria-labelledby="nav-sketchup" :aria-checked="f.navSketchup" @click="f.definirNavegacao(!f.navSketchup)" />
+              </div>
+              <p class="m-menu__titulo">Vista</p>
               <dl>
-                <dt><kbd class="m-tecla">Clique</kbd></dt><dd>seleciona a peça</dd>
-                <dt><kbd class="m-tecla">Arrastar</kbd></dt><dd>move a peça; no fundo, gira a vista</dd>
-                <dt><kbd class="m-tecla">Setas da guia</kbd></dt><dd>vermelha largura, verde altura, azul profundidade</dd>
+                <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita (arrastar no fundo com o esquerdo também)</dd>
+                <dt><kbd class="m-tecla">Shift + meio</kbd></dt><dd>arrasta a vista</dd>
+                <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom onde está o mouse</dd>
+                <dt><kbd class="m-tecla">Shift+Z</kbd></dt><dd>enquadra tudo</dd>
+                <dt><kbd class="m-tecla">1 a 6</kbd></dt><dd>isométrica, topo, frente, direita, trás, esquerda</dd>
+                <dt><kbd class="m-tecla">K</kbd> <kbd class="m-tecla">X</kbd></dt><dd>cotas no 3D, raio-X</dd>
+              </dl>
+              <p class="m-menu__titulo">Ferramentas</p>
+              <dl>
+                <dt><kbd class="m-tecla">Espaço</kbd></dt><dd>selecionar</dd>
+                <dt><kbd class="m-tecla">Shift/Ctrl + clique</kbd></dt><dd>soma ou tira peças da seleção</dd>
+                <dt><kbd class="m-tecla">Ctrl + arrastar</kbd></dt><dd>no fundo, seleciona por janela (para a esquerda, cruzando)</dd>
+                <dt><kbd class="m-tecla">M</kbd></dt><dd>mover; Ctrl no 1º clique copia</dd>
+                <dt><kbd class="m-tecla">Q</kbd></dt><dd>girar 90°</dd>
+                <dt><kbd class="m-tecla">P</kbd></dt><dd>empurrar/puxar uma face</dd>
+                <dt><kbd class="m-tecla">T</kbd></dt><dd>trena</dd>
+                <dt><kbd class="m-tecla">E</kbd></dt><dd>apagar</dd>
+                <dt><kbd class="m-tecla">O</kbd> <kbd class="m-tecla">H</kbd></dt><dd>orbitar, mover a vista</dd>
+                <dt><kbd class="m-tecla">Número + Enter</kbd></dt><dd>medida exata na caixa de Medidas</dd>
+                <dt><kbd class="m-tecla">Setas</kbd></dt><dd>no Mover, travam o eixo: → vermelho, ← verde, ↑ azul</dd>
+              </dl>
+              <p class="m-menu__titulo">Elemento</p>
+              <dl>
+                <dt><kbd class="m-tecla">A</kbd></dt><dd>montar móvel (a partir da chapa selecionada)</dd>
+                <dt><kbd class="m-tecla">C</kbd></dt><dd>textura com contraste (principal + pontos de contraste)</dd>
+                <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
+                <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
                 <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>abre ou fecha porta e gaveta</dd>
                 <dt><kbd class="m-tecla">Botão direito</kbd></dt><dd>ações do elemento</dd>
-                <dt><kbd class="m-tecla">Shift</kbd></dt><dd>seleciona vários</dd>
-                <dt><kbd class="m-tecla">Esc</kbd></dt><dd>limpa a seleção</dd>
+                <dt><kbd class="m-tecla">Esc</kbd></dt><dd>cancela a operação; depois, limpa a seleção</dd>
               </dl>
             </div>
           </div>
         </div>
+        <div class="montador__palco">
+        <BarraFerramentas v-if="!store.montagem.aberta" />
         <div class="montador__vista">
           <canvas
             ref="canvas"
             class="montador__cena"
+            :class="`montador__cena--${f.ferramenta}`"
             aria-label="Vista 3D do móvel"
             @pointerdown="aoApertar"
             @pointermove="aoMover"
@@ -582,9 +749,12 @@ onBeforeUnmount(() => {
             @contextmenu="aoMenu"
             @dblclick="aoDuploClique"
           />
-          <div v-if="rotuloGuia" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
+          <CamadaVista :projetar="projetarNaTela" :janela="janela" />
+          <div v-if="rotuloGuia && f.ferramenta === 'selecionar'" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
           <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
         </div>
+        </div>
+        <BarraStatus v-if="!store.montagem.aberta" />
       </section>
 
       <PainelTexturas />
@@ -596,6 +766,7 @@ onBeforeUnmount(() => {
     <JanelaSalvar v-if="store.salvar.aberta" />
     <JanelaAR v-if="store.ar.aberta" />
     <JanelaPlanta v-if="planta.aberta" />
+    <JanelaMontarMovel v-if="store.montarMovel.aberto" />
   </main>
 </template>
 
@@ -767,9 +938,15 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--texto-suave);
 }
+.montador__palco {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
 .montador__vista {
   position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: var(--cartao);
@@ -783,6 +960,41 @@ onBeforeUnmount(() => {
 }
 .montador__cena:active {
   cursor: grabbing;
+}
+.montador__cena--mover,
+.montador__cena--trena,
+.montador__cena--empurrar,
+.montador__cena--girar {
+  cursor: crosshair;
+}
+.montador__cena--apagar {
+  cursor: not-allowed;
+}
+.montador__cena--deslocar {
+  cursor: move;
+}
+.montador__atalhos {
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  width: 380px !important;
+}
+.montador__nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 8px 8px;
+  padding: 8px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+.montador__nav span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.montador__nav small {
+  color: var(--texto-suave);
+  font-size: 12px;
 }
 .montador__rotulo {
   position: absolute;

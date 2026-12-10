@@ -1,5 +1,5 @@
 import { configs, pecasDoElemento, recortesTampo } from './geometria.js'
-import { PEDRAS, TEXTURAS_PADRAO } from './catalogo.js'
+import { modeloMoldura, PEDRAS, TEXTURAS_PADRAO } from './catalogo.js'
 import { nomeElemento } from './corte.js'
 import { NOME_MATERIAL } from './custo.js'
 
@@ -62,10 +62,20 @@ export function etapasProducao(projeto, calc) {
   ]
 }
 
-/** Texto da moldura shaker fresada, quando a frente ou a porta de chapa leva. */
+/** Moldura do cadastro em texto para a etiqueta: nome, medidas que a CNC precisa e se pinta. */
+export function descreverMoldura(m) {
+  const cantos = m.cantos === 'arco' ? ', arco no topo' : m.cantos === 'redondos' ? `, cantos raio ${m.raio} mm` : ''
+  const desenho = m.desenho === 'canais'
+    ? `canais de ${m.canal} mm a cada ${m.passo} mm (${m.sentido === 'horizontal' ? 'horizontais' : 'verticais'})${m.margem ? `, margem ${m.margem} mm` : ''}`
+    : `quadro ${m.larg} mm${m.desenho === 'duplo' ? ` + filete ${m.filete} mm a ${m.vao} mm` : ''}${cantos}, perfil ${m.perfil}`
+  return `${m.nome}: ${desenho}, rebaixo ${m.prof} mm${m.pintar ? ' · pintar' : ''}`
+}
+
+/** Texto da moldura fresada, quando a frente ou a porta de chapa leva. */
 function shaker(el, p) {
   if (!FRENTES.has(el.tipo) || !p.moldura) return ''
-  return `moldura shaker ${el.molLarg ?? 65} mm, rebaixo ${el.molProf ?? 4} mm ${el.molPerfil || 'reto'} · pintar`
+  if (!el.molModelo) return `moldura shaker ${el.molLarg ?? 65} mm, rebaixo ${el.molProf ?? 4} mm ${el.molPerfil || 'reto'} · pintar`
+  return `moldura ${descreverMoldura(modeloMoldura(el))}`
 }
 
 /** O que a peça leva de usinagem e furação (caneco, sistema 32, moldura, recortes...). */
