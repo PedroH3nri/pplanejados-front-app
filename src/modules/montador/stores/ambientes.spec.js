@@ -164,14 +164,14 @@ describe('ambientes do montador', () => {
       const { p, a } = preparar()
       arranjoIa.mockResolvedValue(arranjo())
       montarMovelIa.mockImplementation(async (_, i) => {
-        if (i === 1) throw Object.assign(new Error('falhou'), { status: 503 })
+        if (i === 1) throw Object.assign(new Error('A IA não respondeu a montagem de Estante: a IA passou de 50 s sem responder.'), { status: 503 })
         return composicao([caixa(0, 600)])
       })
       await a.gerarIa(RESP)
       expect(p.moveis.map((m) => m.nome)).toEqual(['Roupeiro', 'Estante'])
       expect(a.ia.moveis[1].estado).toBe('falhou')
       expect(a.gerado.origem).toBe('ia')
-      expect(a.gerado.avisos.some((t) => t.startsWith('Estante:') && t.includes('regras'))).toBe(true)
+      expect(a.gerado.avisos.some((t) => t.startsWith('Estante:') && t.includes('regras') && t.includes('passou de 50 s'))).toBe(true)
     })
 
     it('pedir ajuste leva o arranjo anterior e o texto do ajuste', async () => {

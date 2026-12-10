@@ -87,7 +87,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
         const montados = await Promise.all(r.arranjo.moveis.map((_, i) => this.montarMovel(r.geracao_id, i, base, rodada)))
         if (rodada !== this.ia.rodada) return
         this.ia.etapa = 'Conferindo no cômodo'
-        const montado = montarMoveisIa({ planta, amb: ambiente, estilo: this.estilo, arranjo: r.arranjo, moveis: montados.map((m) => m.elementos) })
+        const montado = montarMoveisIa({ planta, amb: ambiente, estilo: this.estilo, arranjo: r.arranjo, moveis: montados.map((m) => m.elementos), falhas: montados.map((m) => m.falha || '') })
         const avisos = [...r.descartados, ...montados.flatMap((m) => m.avisos), ...montado.avisos]
         achado = { ...montado, avisos, arranjoIa: r.arranjo, resumoIa: r.arranjo.resumo }
       } catch (e) {
@@ -136,7 +136,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
         } catch (e) {
           if (e.status === 429 || ultimo) break
           estado.estado = 'falhou'
-          return { elementos: [], avisos: [] }
+          return { elementos: [], avisos: [], falha: limpo(e.message || '', 240) }
         }
       }
       estado.estado = ultimo?.elementos.length ? 'pronto' : 'falhou'
