@@ -3,6 +3,16 @@
 import * as THREE from 'three'
 import { alturaCanto, paredes } from './planta.js'
 import { COR_PONTO, externo } from './desenhoPlanta.js'
+import { giroDaPorta } from './batidas.js'
+
+/** Cores de tinta para as paredes (o padrão segue o tema). */
+export const CORES_PAREDE = [
+  ['', 'Padrão'], ['#f4f2ee', 'Branco gelo'], ['#e6e1d8', 'Areia'], ['#d9d6d0', 'Cinza claro'], ['#9aa596', 'Verde sálvia'],
+  ['#c98f6b', 'Terracota'], ['#3f5f6b', 'Azul petróleo'], ['#4a4a4a', 'Grafite'],
+]
+
+/** Cor da parede i: a própria, senão a de todas, senão a do tema. */
+export const corDaParede = (planta, i) => planta.coresParede?.[i] || planta.corParede || ''
 
 const PISO = 60
 const FUNDO_DETALHE = { viga: 150, rebaixo: 400, cano: 100 }
@@ -76,7 +86,7 @@ function arestasSemEmenda(geo, L, t, xs, xe) {
 }
 
 /** Monta as malhas do cômodo; cor(nome do token) devolve a cor do tema. */
-export function paredesDaPlanta(planta, cor) {
+export function paredesDaPlanta(planta, cor, batidas = new Set()) {
   const grupo = [], t = planta.espessura || 150, ps = paredes(planta.cantos)
   const matParede = new THREE.MeshStandardMaterial({ color: cor('--montador-parede'), roughness: 0.95, side: THREE.DoubleSide })
   const matDetalhe = new THREE.MeshStandardMaterial({ color: cor('--montador-parede'), roughness: 0.9 })
@@ -96,11 +106,13 @@ export function paredesDaPlanta(planta, cor) {
     const arestas = arestasSemEmenda(geo, L, t, xs, xe)
     geo.applyMatrix4(base(w, t))
     arestas.applyMatrix4(base(w, t))
-    const malha = new THREE.Mesh(geo, matParede)
+    const propria = corDaParede(planta, w.i)
+    const malha = new THREE.Mesh(geo, propria ? new THREE.MeshStandardMaterial({ color: propria, roughness: 0.95, side: THREE.DoubleSide }) : matParede)
     malha.add(new THREE.LineSegments(arestas, linha))
     malha.userData = { ve: visivel(w) }
     grupo.push(malha)
   }
+  grupo.push(...aberturas3d(planta, ps, cor, linha, batidas))
   for (const p of planta.pilares) {
     const w = ps[p.parede], topo = Math.min(alturaCanto(planta, p.parede), alturaCanto(planta, p.parede + 1))
     grupo.push(caixaNaParede(w, p.x, p.largura, 0, topo, p.prof, matParede, linha))
@@ -142,4 +154,66 @@ export function paredesDaPlanta(planta, cor) {
     grupo.push(caixaNaParede(ps[q.parede], q.x - 40, 80, q.y - 40, q.y + 40, 12, porTipo.get(nome), null))
   }
   return grupo
+}
+
+/**
+ * Portas e janelas no 3D: folha da porta aberta a 90° com o arco do giro no piso (vermelho quando bate
+ * em móvel), folhas da porta de correr e o vidro da janela no caixilho.
+ */
+function aberturas3d(planta, ps, cor, linha, batidas) {
+  const r = [], t = planta.espessura || 150
+  const matFolha = new THREE.MeshStandardMaterial({ color: cor('--montador-peca'), roughness: 0.7 })
+  const matVidro = new THREE.MeshStandardMaterial({ color: cor('--montador-vidro'), roughness: 0.1, transparent: true, opacity: 0.35 })
+  const matCaixilho = new THREE.MeshStandardMaterial({ color: cor('--montador-metal'), roughness: 0.5 })
+  for (const o of planta.aberturas) {
+    const w = ps[o.parede]
+    if (!w) continue
+    const bate = batidas.has(o.id)
+    if (o.tipo === 'porta') {
+      const g = giroDaPorta(planta, o)
+      const folha = new THREE.BoxGeometry(35, Math.max(1, o.altura - 10), Math.max(1, o.largura - 10))
+      const m = new THREE.Mesh(folha, matFolha)
+      const c = [g.h[0] + g.dir[0] * (o.largura / 2), g.h[1] + g.dir[1] * (o.largura / 2)]
+      m.position.set(c[0] + g.ao[0] * 18, o.altura / 2, c[1] + g.ao[1] * 18)
+      m.rotation.y = Math.atan2(g.dir[0], g.dir[1])
+      m.add(new THREE.LineSegments(new THREE.EdgesGeometry(folha), linha))
+      m.userData = { ve: () => true }
+      r.push(m)
+      const a0 = Math.atan2(g.ao[1], g.ao[0]), a1 = Math.atan2(g.dir[1], g.dir[0])
+      let d = a1 - a0
+      if (d > Math.PI) d -= 2 * Math.PI
+      if (d < -Math.PI) d += 2 * Math.PI
+      const corArco = cor(bate ? '--montador-erro' : '--montador-guia')
+      for (const [geo, opacidade] of [[new THREE.CircleGeometry(o.largura, 32, d > 0 ? a0 : a1, Math.abs(d)), bate ? 0.3 : 0.12], [new THREE.RingGeometry(o.largura - 30, o.largura, 32, 1, d > 0 ? a0 : a1, Math.abs(d)), 0.9]]) {
+        const piso = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: corArco, side: THREE.DoubleSide, transparent: true, opacity: opacidade, depthWrite: false }))
+        piso.rotation.x = Math.PI / 2
+        piso.position.set(g.h[0], 3, g.h[1])
+        piso.userData = { ve: () => true }
+        r.push(piso)
+      }
+    } else if (o.tipo === 'correr') {
+      for (const [x0, x1, fundo] of [[o.x, o.x + o.largura * 0.55, t * 0.35], [o.x + o.largura * 0.45, o.x + o.largura, t * 0.65]]) {
+        const m = caixaFina(w, x0, x1 - x0, 0, o.altura, fundo, 30, matVidro, linha)
+        r.push(m)
+      }
+    } else if (o.tipo === 'janela') {
+      const y0 = o.peitoril || 0, y1 = y0 + o.altura
+      r.push(caixaFina(w, o.x, o.largura, y0, y1, t * 0.5, 8, matVidro, linha))
+      r.push(caixaFina(w, o.x, o.largura, y0 - 20, y0, t * 0.5, 60, matCaixilho, linha))
+      r.push(caixaFina(w, o.x + o.largura / 2 - 15, 30, y0, y1, t * 0.5, 50, matCaixilho, linha))
+    }
+  }
+  return r
+}
+
+/** Placa fina dentro da espessura da parede: de x a x+largura, y0 a y1, a 'meio' mm da face de dentro. */
+function caixaFina(w, x, largura, y0, y1, meio, esp, material, linha) {
+  const geo = new THREE.BoxGeometry(Math.max(1, largura), Math.max(1, y1 - y0), esp)
+  const m = new THREE.Mesh(geo, material)
+  const c = [w.a[0] + w.u[0] * (x + largura / 2) + w.n[0] * meio, w.a[1] + w.u[1] * (x + largura / 2) + w.n[1] * meio]
+  m.position.set(c[0], (y0 + y1) / 2, c[1])
+  m.rotation.y = Math.atan2(-w.u[1], w.u[0])
+  if (linha) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
+  m.userData = { ve: visivel(w) }
+  return m
 }

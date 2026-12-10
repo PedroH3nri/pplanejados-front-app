@@ -332,11 +332,11 @@ export function criarCena(canvas) {
   }
 
   /** Paredes e piso do ambiente (null tira). As paredes entre a câmera e o ambiente somem (corte de maquete). */
-  function paredes(amb) {
+  function paredes(amb, batidas = []) {
     limparGrupo(paredesGrupo)
     chao.visible = !amb
     if (amb?.planta) {
-      for (const malha of paredesDaPlanta(amb.planta, token)) paredesGrupo.add(malha)
+      for (const malha of paredesDaPlanta(amb.planta, token, new Set(batidas))) paredesGrupo.add(malha)
     } else if (amb) {
       const { L, P, A } = amb, t = 60
       const matParede = new THREE.MeshStandardMaterial({ color: token('--montador-parede'), roughness: 0.95, side: THREE.DoubleSide })

@@ -42,17 +42,35 @@ describe('separar a caixa em chapas', () => {
 })
 
 describe('prateleiras dentro de um módulo', () => {
-  it('uma coluna sem prateleiras vira 4 módulos com 3 prateleiras no vão marcado', async () => {
+  it('dividir em módulos cria módulos no mapa; prateleiras ficam dentro do módulo', async () => {
     const { montarVao } = await import('./vaos.js')
     const r = separarCaixa({ elementos: [{ ...caixa, D: 1, N: 0, n: 0 }], ov: {} }, 'e1')
-    const lat = r.projeto.elementos.find((o) => o.id === r.lateral)
-    const v = vaoDe(r.projeto.elementos, lat)
-    expect(v.celulas.length).toBe(2)
-    const m = montarVao(r.projeto, lat, 'regiao', { modo: 'prat', N: 3 }, [0])
+    const lat = () => m.projeto.elementos.find((o) => o.id === r.lateral)
+    let m = montarVao(r.projeto, r.projeto.elementos.find((o) => o.id === r.lateral), 'regiao', { modo: 'mod', N: 4 }, [0])
     expect(m.erro).toBeUndefined()
-    const depois = vaoDe(m.projeto.elementos, m.projeto.elementos.find((o) => o.id === r.lateral))
-    expect(depois.celulas.length).toBe(5)
     expect(m.msg).toMatch(/4 módulos/)
+    expect(vaoDe(m.projeto.elementos, lat()).celulas.length).toBe(5)
+    m = montarVao(m.projeto, lat(), 'regiao', { modo: 'prat', N: 1 }, [0, 1, 2, 3])
+    expect(m.erro).toBeUndefined()
+    const v = vaoDe(m.projeto.elementos, lat())
+    expect(v.celulas.length).toBe(5)
+    expect(v.celulas.slice(0, 4).map((c) => c.soltas.length)).toEqual([1, 1, 1, 1])
+    m = montarVao(m.projeto, lat(), 'regiao', { modo: 'prat', N: 0 }, [0])
+    expect(vaoDe(m.projeto.elementos, lat()).soltas.length).toBe(3)
+  })
+
+  it('muda a largura de cada coluna e o conteúdo acompanha', async () => {
+    const { montarVao } = await import('./vaos.js')
+    const r = separarCaixa({ elementos: [{ ...caixa, D: 1, N: 1, n: 0 }], ov: {} }, 'e1')
+    const lat = (p) => p.elementos.find((o) => o.id === r.lateral)
+    const v = vaoDe(r.projeto.elementos, lat(r.projeto))
+    const total = v.vaos.reduce((a, [x0, x1]) => a + x1 - x0, 0)
+    const m = montarVao(r.projeto, lat(r.projeto), 'larguras', [300, total - 300])
+    expect(m.erro).toBeUndefined()
+    const d = vaoDe(m.projeto.elementos, lat(m.projeto))
+    expect(d.vaos.map(([x0, x1]) => Math.round(x1 - x0))).toEqual([300, Math.round(total - 300)])
+    expect(d.celulas.length).toBe(4)
+    expect(montarVao(r.projeto, lat(r.projeto), 'larguras', [50, total - 50]).erro).toMatch(/100 mm/)
   })
 
   it('não deixa espremer prateleiras num vão baixo', async () => {
@@ -79,15 +97,21 @@ describe('montar móvel com interno escrito', () => {
     expect(interpretar('balcão 120x82x56 com 2 portas e 3 gavetas').pedido.interno).toBeUndefined()
   })
 
-  it('monta uma caixa inteira com uma coluna por item e porta por vão', () => {
+  it('monta um módulo por item de interno, e o mapa dos vãos leva o interno para dentro dos módulos', () => {
     const pedido = { ...pedidoInicial(null, 'roupeiro'), ...interpretar('guarda-roupa 180x240x60 com cabideiro com gaveteiro, cabideiro longo').pedido }
     const r = montarMovel({ elementos: [] }, null, pedido)
-    expect(r.ids).toHaveLength(1)
-    const cx = r.projeto.elementos[0]
-    expect(cx).toMatchObject({ tipo: 'caixa', L: 1800, A: 2400, P: 600, R: 100, D: 1, n: 4, interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }, { tipo: 'cabideiro_longo' }] })
-    const gs = pecasNoAmbiente(cx).map((p) => p.g)
-    expect(gs).toEqual(expect.arrayContaining(['tubo-cabide', 'gav-frente']))
-    expect(podeSepararCaixa(cx)).toMatch(/interno/)
+    expect(r.ids).toHaveLength(2)
+    const [m1] = r.projeto.elementos
+    expect(m1).toMatchObject({ tipo: 'caixa', interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }] })
+    expect(podeSepararCaixa(m1)).toBe('')
+    const s = separarCaixa(r.projeto, m1.id)
+    expect(s.erro).toBeUndefined()
+    const gav = s.projeto.elementos.find((o) => o.tipo === 'gavetas' && o.interna)
+    expect(gav.G).toBe(3)
+    expect(s.projeto.elementos.some((o) => o.tipo === 'cabideiro')).toBe(true)
+    const v = vaoDe(s.projeto.elementos, s.projeto.elementos.find((o) => o.id === s.lateral))
+    expect(v.celulas[0].internas).toEqual([gav.id])
+    expect(v.celulas[0].fills.length).toBeGreaterThan(0)
   })
 
   it('com pés, a caixa sobe e os pés ficam embaixo; colunas estreitas demais dão erro', () => {

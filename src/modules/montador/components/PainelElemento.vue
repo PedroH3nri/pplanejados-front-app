@@ -7,11 +7,13 @@ import { ORIENTACOES, TIPOS } from '../nucleo/edicao.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { vaoDe } from '../nucleo/vaos.js'
 import { podeSepararCaixa } from '../nucleo/montarMovel.js'
+import { viraModulos } from '../nucleo/modulos.js'
 import { itemDaColuna, nomeDoItem } from '../nucleo/interno.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import GrupoPainel, { abertos } from './GrupoPainel.vue'
 import PainelVao from './PainelVao.vue'
+import PainelSelecao from './PainelSelecao.vue'
 import PainelInterno from './PainelInterno.vue'
 import PainelFrentes from './PainelFrentes.vue'
 import PainelAparelho from './PainelAparelho.vue'
@@ -91,7 +93,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
   <aside v-else class="m-lateral painel" aria-label="Elemento selecionado">
     <header class="m-lateral__cab">
       <div class="painel__titulos">
-        <h2>{{ el ? titulo : store.selecao.length > 1 ? `${store.selecao.length} elementos` : 'Nenhum elemento' }}</h2>
+        <h2>{{ el ? titulo : store.grupoSel ? store.grupoSel.nome : store.selecao.length > 1 ? `${store.selecao.length} elementos` : 'Nenhum elemento' }}</h2>
         <p v-if="el" class="m-nota">{{ TIPOS[el.tipo]?.desc }}</p>
       </div>
       <BotaoMontador v-if="store.selecao.length" icone invisivel pequeno aria-label="Tirar a seleção" title="Tirar a seleção (Esc)" @click="store.selecionar(null)">
@@ -102,6 +104,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
       </BotaoMontador>
     </header>
     <div class="m-lateral__corpo">
+      <PainelSelecao />
       <template v-if="el">
         <GrupoPainel chave="medidas" titulo="Medidas" :resumo="resumoMedidas" aberto>
           <div class="painel__campos">
@@ -146,16 +149,22 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
           <p class="m-rotulo">Prateleiras em cada coluna</p>
           <OpcoesBotoes rotulo="Prateleiras em cada coluna" :opcoes="DE_0_A_5" :model-value="el.N || 0" @update:model-value="store.atualizar(el.id, { N: $event })" />
           </template>
-          <p class="m-nota">Para organizar cada módulo do seu jeito (uma coluna com 4 módulos, prateleiras diferentes em cada, gavetas num deles), separe a caixa em chapas. Medidas, portas e texturas continuam iguais.</p>
-          <BotaoMontador :disabled="!!motivoSeparar" :title="motivoSeparar" @click="configurarPorModulo">Configurar cada módulo</BotaoMontador>
-          <p v-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
+          <template v-if="viraModulos(el)">
+            <p class="m-nota">Esta caixa tem {{ (el.D || 0) + 1 }} colunas com interno. Separe em módulos para cada coluna virar um elemento, com o seu interno, as suas portas e as suas dobradiças.</p>
+            <BotaoMontador primario @click="store.separarEmModulos(el.id)">Separar em {{ (el.D || 0) + 1 }} módulos</BotaoMontador>
+          </template>
+          <template v-else>
+            <p class="m-nota">Para configurar cada módulo (juntar, dividir, frente, prateleiras, cabideiro, gavetas internas), abra o mapa dos vãos. A caixa vira chapas no mesmo lugar; medidas, portas, dobradiças, texturas e o interno continuam iguais.</p>
+            <BotaoMontador :disabled="!!motivoSeparar" :title="motivoSeparar" @click="configurarPorModulo">Abrir o mapa dos vãos</BotaoMontador>
+            <p v-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
+          </template>
         </GrupoPainel>
 
-        <GrupoPainel v-if="el.tipo === 'caixa'" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
+        <GrupoPainel v-if="el.tipo === 'caixa' && (motivoSeparar || viraModulos(el))" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
           <PainelInterno />
         </GrupoPainel>
 
-        <GrupoPainel v-if="temVao" chave="vao" titulo="Montar no vão" resumo="divisórias, prateleiras, portas">
+        <GrupoPainel v-if="temVao" chave="vao" titulo="Vãos (Montar no vão)" resumo="divisórias, prateleiras, portas" aberto>
           <PainelVao />
         </GrupoPainel>
 
@@ -288,16 +297,16 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
   height: 28px;
   font: inherit;
   font-size: 12px;
-  color: var(--texto);
-  background: var(--montador-botao);
-  border: 1px solid var(--linha);
+  color: var(--sobre-botao);
+  background: var(--botao);
+  border: 1px solid rgb(31 35 40 / 15%);
   border-radius: var(--raio);
   padding: 0 8px;
   cursor: pointer;
   transition: background-color var(--tempo) ease;
 }
 .painel__opcao:hover:not(:disabled) {
-  background: var(--montador-sutil);
+  background: var(--botao-hover);
 }
 .painel__opcao:focus-visible {
   outline: 2px solid var(--destaque);

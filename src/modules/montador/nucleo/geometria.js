@@ -25,6 +25,7 @@ export function pecasDoElemento(el, catalogo) {
   if (el.tipo === 'painel') return pecasPainel(el)
   if (el.tipo === 'caixa' || el.tipo === 'nicho') return pecasCaixa(el, el.tipo === 'nicho' ? SEM_PUX : modeloPuxador(el, catalogo))
   if (el.tipo === 'barra') return pecasBarra(el)
+  if (el.tipo === 'cabideiro') return pecasCabideiro(el)
   if (el.tipo === 'metalon') return el.suspenso ? pecasMetalonSuspenso(el) : pecasMetalon(el)
   if (el.tipo === 'porta') return pecasPorta(el, modeloPuxador(el, catalogo))
   if (el.tipo === 'gaveteiro') return pecasGaveteiro(el, modeloPuxador(el, catalogo))
@@ -195,7 +196,7 @@ function pecasCaixa(el, pux) {
   corpoCaixa(ac, el, el.D || 0, el.N || 0)
   const n = el.tipo === 'caixa' ? el.n || 0 : 0
   if (n > 0 && el.abertura === 'correr') portasCorrer(ac, el, pux)
-  else if (n > 0) portasGiro(ac, { L: el.L, A: el.A, P: el.P, e: el.e, R: el.R || 0, y: el.y || 0 }, configs(el.cfgPortas, n), el, pux, raioDe(el))
+  else if (n > 0) portasGiro(ac, { L: el.L, A: el.A, P: el.P, e: el.e, R: el.R || 0, y: el.y || 0 }, configs(el.cfgPortas, n, el), el, pux, raioDe(el))
   led(ac, el, el.D || 0)
   return ac.lista
 }
@@ -261,12 +262,23 @@ function led({ add, lista }, el, D) {
   }
 }
 
-/** Configuração de cada porta; o lado padrão abre para fora a partir do meio. */
-export function configs(cfgs = [], n) {
+/**
+ * Configuração de cada porta; o lado padrão abre para fora a partir do meio. Sem número de dobradiças
+ * escolhido, a porta leva as recomendadas pela altura (pela largura no basculante): porta nunca nasce sem.
+ */
+export function configs(cfgs = [], n, el = null) {
   return Array.from({ length: n }, (_, i) => {
     const c = cfgs[i] || {}
-    return { lado: c.lado || (i < n / 2 ? 'esquerda' : 'direita'), dob: c.dob ?? 0, tipoDob: c.tipoDob || 'reta', angulo: c.angulo || 110, amort: c.amort ?? true, folha: c.folha || 'chapa', pistao: c.pistao ?? true }
+    const lado = c.lado || (i < n / 2 ? 'esquerda' : 'direita')
+    return { lado, dob: c.dob ?? dobPadrao(el, n, lado), tipoDob: c.tipoDob || 'reta', angulo: c.angulo || 110, amort: c.amort ?? true, folha: c.folha || 'chapa', pistao: c.pistao ?? true }
   })
+}
+
+/** Dobradiças que a porta leva quando ninguém escolheu (0 só para quem pediu 0). */
+function dobPadrao(el, n, lado) {
+  if (!el) return 2
+  if (lado === 'cima') return 2
+  return dobRecomendadas(el.tipo === 'porta' ? el.A : el.A - (el.R || 0))
 }
 
 /** Dobradiças recomendadas pela altura da porta (ou largura, no basculante). */
@@ -394,6 +406,15 @@ function colocarCaneco(folha, c, [x0, x1, y0, y1], x, wd, P) {
   folha.metal.push(caixaSolida(aba[0], aba[1], aba[2], aba[3], P - 1.6, P))
 }
 
+/** Cabideiro solto num módulo: tubo oval 30 × 15 mm e um suporte em cada ponta; y é a base do suporte. */
+function pecasCabideiro(el) {
+  const { lista, add } = acumulador()
+  const zc = Math.min((el.P || 560) / 2, 300)
+  add('tubo-cabide', 3, el.L - 3, 6, 36, zc - 7.5, zc + 7.5)
+  for (const x of [0, el.L - 3]) add('suporte-cabide', x, x + 3, 0, 42, zc - 20, zc + 20)
+  return lista
+}
+
 /** Barra de metalon avulsa: tubo quadrado oco (parede 1,5 mm) no comprimento e na posição pedidos. */
 function pecasBarra(el) {
   const { lista, solido } = acumulador()
@@ -439,7 +460,7 @@ function deslocar(p, dx, dy, dz) {
 /** Porta avulsa: a mesma porta sobreposta de uma caixa, sem a caixa. */
 function pecasPorta(el, pux) {
   const ac = acumulador()
-  portasGiro(ac, { L: el.L + 4, A: el.A + 4, P: 0, e: el.e ?? 18, R: 0, y: el.y || 0 }, configs(el.cfgPortas, 1), el, pux, 0)
+  portasGiro(ac, { L: el.L + 4, A: el.A + 4, P: 0, e: el.e ?? 18, R: 0, y: el.y || 0 }, configs(el.cfgPortas, 1, el), el, pux, 0)
   return ac.lista.map((p) => deslocar(p, -2, -2, 0))
 }
 

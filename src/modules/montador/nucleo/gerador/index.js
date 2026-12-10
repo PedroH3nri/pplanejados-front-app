@@ -8,6 +8,7 @@ import { PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catal
 import { normalizar, retangular } from '../planta.js'
 import { fundoLivre, levarAoMundo, obstaculosDaPlanta, paredesDoComodo, subtrair, vagas } from './espaco.js'
 import * as P from './pecas.js'
+import { listaEmModulos } from '../modulos.js'
 
 export const TIPOS_COMODO = [
   ['quarto_casal', 'Quarto de casal'], ['quarto_solteiro', 'Quarto de solteiro'], ['quarto_infantil', 'Quarto infantil'],
@@ -295,7 +296,7 @@ const RECEITAS = {
 }
 
 /** Textura de cada peça: frentes com a do estilo, interno com a outra; painel de papel definido. */
-function pintar(elementos, estilo) {
+export function pintar(elementos, estilo) {
   const ov = {}
   for (const el of elementos) {
     if (el.tipo === 'aparelho' || el.tipo === 'pes' || el.tipo === 'metalon' || el.tipo === 'barra' || el.mat === 'pedra') continue
@@ -401,7 +402,7 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = 
     const els = porRegras ? P.movelPorRegras(est, mv) : moveis[i]
     if (porRegras) avisos.push(`${mv.nome}: a IA não conseguiu montar este móvel${falhas[i] ? ` (${falhas[i]})` : ''}; montei pelo gerador por regras no mesmo lugar.`)
     const chao = mv.altura_do_chao_mm || 0, faixa = [chao, chao + mv.altura_mm]
-    const locais = els.map(({ cor, id, movel, ...el }) => ({ ...el, y: (el.y || 0) + chao, ...(PAPEL_DA_COR[cor] ? { papel: PAPEL_DA_COR[cor] } : {}) }))
+    const locais = listaEmModulos(els).map(({ cor, id, movel, ...el }) => ({ ...el, y: (el.y || 0) + chao, ...(PAPEL_DA_COR[cor] ? { papel: PAPEL_DA_COR[cor] } : {}) }))
     const r = levarAoMundo(p, mv.inicio_mm, locais)
     const bate = postos.find((o) => cruzaPlanta(o.ocupa, r.ocupa) && cruza(o.faixa, faixa))
     if (bate) return avisos.push(`${mv.nome}: bate em ${bate.nome} no canto e ficou de fora.`)
