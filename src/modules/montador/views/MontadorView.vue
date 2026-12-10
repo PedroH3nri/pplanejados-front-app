@@ -14,6 +14,7 @@ import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
 import CamadaVista from '../components/CamadaVista.vue'
 import BarraStatus from '../components/BarraStatus.vue'
+import JanelaMontarMovel from '../components/JanelaMontarMovel.vue'
 import { arrastarComIma, caixaDe, facesDeEncosto, imaNaParede, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
 import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
@@ -173,7 +174,7 @@ function aoApertar(ev) {
   if (!hit) {
     if (store.modoAmbiente) store.selecionarMovel(null)
     else if (!ev.shiftKey) store.selecionar(null)
-    if (f.navSketchup && !store.modoAmbiente) {
+    if (f.navSketchup && ev.shiftKey && !store.modoAmbiente) {
       const p = noCanvas(ev)
       gesto = { modo: 'janela', x: ev.clientX, y: ev.clientY, somar: ev.shiftKey }
       janela.value = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }
@@ -184,13 +185,7 @@ function aoApertar(ev) {
   }
   if (store.modoAmbiente) store.selecionarMovel(hit.movel)
   else if (ev.shiftKey) store.selecionar(hit.el, true)
-  else if (!store.selecao.includes(hit.el) || f.navSketchup) store.selecionar(hit.el)
-  if (f.navSketchup && !store.modoAmbiente) {
-    const p = noCanvas(ev)
-    gesto = { modo: 'janela', x: ev.clientX, y: ev.clientY, somar: ev.shiftKey }
-    janela.value = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }
-    return
-  }
+  else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
   const caixa = store.comParedes ? caixaDasPecas(store.pecas.filter((p) => origem[p.el] && !SEM_ENCOSTO.includes(p.g))) : null
   const faces = caixa ? facesDeEncosto(store.projeto.amb?.planta, store.ambiente) : null
@@ -334,7 +329,8 @@ function aoMenu(ev) {
     y: ev.clientY,
     acoes: [
       ...(frente ? [{ rotulo: `${store.estaAberta(frente) ? 'Fechar' : 'Abrir'} ${frente.porta ? 'porta' : 'gaveta'}`, atalho: '2 cliques', fazer: () => store.alternarAbertura(frente) }] : []),
-      { rotulo: 'Girar 90°', separar: !!frente, atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
+      ...(store.ativo?.tipo === 'painel' ? [{ rotulo: 'Montar móvel a partir desta chapa', atalho: 'A', separar: !!frente, fazer: store.abrirMontarMovel }] : []),
+      { rotulo: 'Girar 90°', separar: !!frente && store.ativo?.tipo !== 'painel', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
       ...(chapa ? [{ rotulo: store.ativo.tipo === 'barra' ? 'Mudar a direção da barra' : store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
       { rotulo: 'Copiar', atalho: 'Ctrl+C', separar: true, desabilitado: !tem, fazer: store.copiarSelecao },
       { rotulo: 'Colar ao lado', atalho: 'Ctrl+V', desabilitado: !store.clip, fazer: store.colarClip },
@@ -402,12 +398,13 @@ function teclaSketchup(ev) {
   if (k === 'k') return !!(f.cotas = !f.cotas) || true
   if (k === 'x') return !!(f.raioX = !f.raioX) || true
   if (k === 'g') return store.criarComponente() || true
+  if (k === 'a' && !store.modoAmbiente) return store.abrirMontarMovel() || true
   return false
 }
 
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
-  if (planta.aberta) return
+  if (planta.aberta || store.montarMovel.aberto) return
   if (store.ar.aberta) {
     if (ev.key === 'Escape') store.fecharAR()
     return
@@ -658,7 +655,7 @@ onBeforeUnmount(() => {
 
       <section class="montador__centro">
         <div class="montador__faixa">
-          <MenuAdicionar @adicionar="store.adicionar" />
+          <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" />
           <MenuMoveisSalvos />
           <div class="montador__grupo" role="group" aria-label="Histórico">
             <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">
@@ -693,13 +690,13 @@ onBeforeUnmount(() => {
               <div class="montador__nav">
                 <span id="nav-sketchup">
                   <strong>Navegação do SketchUp</strong>
-                  <small>Arrastar no fundo seleciona por janela; a vista gira no botão do meio. No sistema, fica em Ajustes.</small>
+                  <small>Shift + arrastar no fundo seleciona por janela e a vista só se reenquadra no Shift+Z. No sistema, fica em Ajustes.</small>
                 </span>
                 <button type="button" role="switch" class="m-chave" aria-labelledby="nav-sketchup" :aria-checked="f.navSketchup" @click="f.definirNavegacao(!f.navSketchup)" />
               </div>
               <p class="m-menu__titulo">Vista</p>
               <dl>
-                <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita{{ f.navSketchup ? '' : ' (arrastar no fundo também)' }}</dd>
+                <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita (arrastar no fundo com o esquerdo também)</dd>
                 <dt><kbd class="m-tecla">Shift + meio</kbd></dt><dd>arrasta a vista</dd>
                 <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom onde está o mouse</dd>
                 <dt><kbd class="m-tecla">Shift+Z</kbd></dt><dd>enquadra tudo</dd>
@@ -720,6 +717,7 @@ onBeforeUnmount(() => {
               </dl>
               <p class="m-menu__titulo">Elemento</p>
               <dl>
+                <dt><kbd class="m-tecla">A</kbd></dt><dd>montar móvel (a partir da chapa selecionada)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
                 <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>abre ou fecha porta e gaveta</dd>
@@ -762,6 +760,7 @@ onBeforeUnmount(() => {
     <JanelaSalvar v-if="store.salvar.aberta" />
     <JanelaAR v-if="store.ar.aberta" />
     <JanelaPlanta v-if="planta.aberta" />
+    <JanelaMontarMovel v-if="store.montarMovel.aberto" />
   </main>
 </template>
 

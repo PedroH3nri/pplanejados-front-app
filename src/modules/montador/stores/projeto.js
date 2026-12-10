@@ -42,7 +42,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0 }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null } }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
@@ -198,6 +198,23 @@ export const useProjetoStore = defineStore('montador-projeto', {
         const comum = Object.fromEntries(Object.entries(patch).filter(([k]) => !ed.CAMPOS_DA_COPIA.includes(k)))
         if (el.comp && Object.keys(comum).length) for (const o of p.elementos) if (o.comp === el.comp && o.id !== id) Object.assign(o, comum)
       })
+    },
+    /** Abre a janela Montar móvel (tecla A), a partir da chapa selecionada quando houver. */
+    abrirMontarMovel() {
+      const chapa = this.ativo?.tipo === 'painel' ? this.ativo.id : null
+      this.montarMovel = { aberto: true, chapa }
+    },
+    /** Fecha a janela Montar móvel sem mudar nada. */
+    fecharMontarMovel() {
+      this.montarMovel = { aberto: false, chapa: null }
+    },
+    /** Coloca no projeto o móvel montado pela janela e deixa todas as peças dele selecionadas. */
+    aplicarMontagemDoMovel(r) {
+      this.guardar()
+      this.projeto = ligarCubas(r.projeto)
+      this.selecao = r.ids
+      this.fecharMontarMovel()
+      this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
     },
     /** Cópias ligadas do elemento (ele incluído); vazio quando não é componente. */
     copiasDe(id) {
