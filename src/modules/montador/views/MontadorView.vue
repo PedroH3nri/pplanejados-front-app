@@ -318,7 +318,8 @@ function enquadrarAgora() {
 /** Botão direito: seleciona a peça (se preciso) e abre o menu compacto de ações. */
 function aoMenu(ev) {
   ev.preventDefault()
-  if (store.montagem.aberta) return
+  // No Mac, Ctrl + clique dispara o menu do sistema; aqui ele é só seleção (menu só no botão direito).
+  if (store.montagem.aberta || (ev.ctrlKey && ev.button === 0)) return
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (hit && !store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const tem = store.selecao.length > 0
