@@ -170,7 +170,7 @@ export function estante(est, largura, alturaLivre, { vidro = false } = {}) {
 }
 
 /** Nome e intenção do móvel em minúsculas e sem acento, para reconhecer o que ele é. */
-const semAcento = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export const semAcento = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** Se todos os elementos cabem no volume pedido (x, y e z a partir de 0). */
 function cabe(els, L, A, P) {
