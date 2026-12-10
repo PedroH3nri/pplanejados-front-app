@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pecasNoAmbiente } from './geometria.js'
-import { podeSepararCaixa, separarCaixa } from './montarMovel.js'
+import { interpretar, montarMovel, pedidoInicial, podeSepararCaixa, separarCaixa } from './montarMovel.js'
 import { vaoDe } from './vaos.js'
 
 const caixa = { id: 'e1', tipo: 'caixa', x: 100, y: 0, z: 0, L: 1200, A: 820, P: 560, e: 18, D: 1, N: 3, n: 2, R: 100, fundo: true, matCaixa: 'mdf', movel: 'm1', rot: 0, puxModelo: 'alca-128', frente: 'moldura' }
@@ -60,5 +60,39 @@ describe('prateleiras dentro de um módulo', () => {
     const r = separarCaixa({ elementos: [{ ...caixa, A: 300, R: 0, D: 0, N: 0, n: 0 }], ov: {} }, 'e1')
     const lat = r.projeto.elementos.find((o) => o.id === r.lateral)
     expect(montarVao(r.projeto, lat, 'regiao', { modo: 'prat', N: 5 }, [0]).erro).toMatch(/Não cabem/)
+  })
+})
+
+describe('montar móvel com interno escrito', () => {
+  it('lê cabideiro, gaveteiro interno e sapateira na ordem, sem virar gaveta nem gaveteiro', () => {
+    const { pedido, entendi } = interpretar('guarda-roupa 180x240x60 com cabideiro com gaveteiro, cabideiro longo e sapateira')
+    expect(pedido).toMatchObject({ tipo: 'roupeiro', L: 1800, A: 2400, P: 600 })
+    expect(pedido.gavetas).toBeUndefined()
+    expect(pedido.interno).toEqual([{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }, { tipo: 'cabideiro_longo' }, { tipo: 'sapateira' }])
+    expect(entendi.at(-1)).toBe('interno: cabideiro com gaveteiro (3), cabideiro longo, sapateira')
+  })
+
+  it('entende quantidade, duplo, curto e gavetas internas', () => {
+    expect(interpretar('roupeiro cabideiro duplo e 4 gavetas internas').pedido.interno).toEqual([{ tipo: 'cabideiro_duplo' }, { tipo: 'cabideiro_gaveteiro', gavetas: 4 }])
+    expect(interpretar('closet 2 cabideiros curtos').pedido).toMatchObject({ tipo: 'roupeiro', interno: [{ tipo: 'cabideiro_curto' }, { tipo: 'cabideiro_curto' }] })
+    expect(interpretar('roupeiro 120x240x60 cabideiro').pedido.interno).toEqual([{ tipo: 'cabideiro_longo' }])
+    expect(interpretar('balcão 120x82x56 com 2 portas e 3 gavetas').pedido.interno).toBeUndefined()
+  })
+
+  it('monta uma caixa inteira com uma coluna por item e porta por vão', () => {
+    const pedido = { ...pedidoInicial(null, 'roupeiro'), ...interpretar('guarda-roupa 180x240x60 com cabideiro com gaveteiro, cabideiro longo').pedido }
+    const r = montarMovel({ elementos: [] }, null, pedido)
+    expect(r.ids).toHaveLength(1)
+    const cx = r.projeto.elementos[0]
+    expect(cx).toMatchObject({ tipo: 'caixa', L: 1800, A: 2400, P: 600, R: 100, D: 1, n: 4, interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }, { tipo: 'cabideiro_longo' }] })
+    const gs = pecasNoAmbiente(cx).map((p) => p.g)
+    expect(gs).toEqual(expect.arrayContaining(['tubo-cabide', 'gav-frente']))
+    expect(podeSepararCaixa(cx)).toMatch(/interno/)
+  })
+
+  it('com pés, a caixa sobe e os pés ficam embaixo; colunas estreitas demais dão erro', () => {
+    const r = montarMovel({ elementos: [] }, null, { tipo: 'roupeiro', L: 900, A: 2000, P: 600, base: 'pes', portas: 2, interno: [{ tipo: 'cabideiro_curto' }] })
+    expect(r.projeto.elementos.map((o) => [o.tipo, o.y, o.R ?? null])).toEqual([['caixa', 150, 0], ['pes', 0, null]])
+    expect(montarMovel({ elementos: [] }, null, { tipo: 'roupeiro', L: 400, A: 2000, P: 600, base: 'nenhuma', interno: Array(4).fill({ tipo: 'sapateira' }) }).erro).toMatch(/estreitas/)
   })
 })

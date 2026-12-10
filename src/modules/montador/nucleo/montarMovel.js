@@ -3,6 +3,7 @@
 // e usa o mesmo "Montar no vão" do painel para fundo, divisórias, prateleiras, portas e gavetas.
 import { caixaDe, proximoId, TIPOS } from './edicao.js'
 import { montarVao, vaoDe } from './vaos.js'
+import { nomeDoItem } from './interno.js'
 
 /** Copia profunda de dados JSON do projeto. */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -32,6 +33,44 @@ const PALAVRAS = [
   ['balcao', /\b(balcao|pia|gabinete|inferior|armario)\b/],
 ]
 
+const QTD = '\\b([1-9]|uma?|dois|duas|tres|quatro)'
+const CABIDE = 'cabide(?:iro)?s?'
+/** Interno escrito no pedido, na ordem de prioridade da leitura (o gaveteiro antes do cabide solto). */
+const INTERNOS_DO_TEXTO = [
+  ['cabideiro_gaveteiro', new RegExp(`(?:${QTD}\\s+)?(?:${CABIDE}\\s+(?:com\\s+)?gaveteiros?(?:\\s+internos?)?|gaveteiros?\\s+internos?)(?:\\s+(?:com|de)\\s+${QTD}\\s+gavetas?)?`, 'g')],
+  ['cabideiro_gaveteiro', new RegExp(`()${QTD}\\s+gavetas?\\s+internas?`, 'g')],
+  ['cabideiro_duplo', new RegExp(`(?:${QTD}\\s+)?${CABIDE}\\s+duplos?`, 'g')],
+  ['cabideiro_curto', new RegExp(`(?:${QTD}\\s+)?${CABIDE}\\s+curtos?`, 'g')],
+  ['cabideiro_longo', new RegExp(`(?:${QTD}\\s+)?${CABIDE}(?:\\s+longos?)?`, 'g')],
+  ['sapateira', new RegExp(`(?:${QTD}\\s+)?sapateiras?`, 'g')],
+]
+const MAX_COLUNAS = 11
+
+/** Número escrito em algarismo ou por extenso. */
+const numero = (v) => Number(NUMEROS[v] ?? v)
+
+/**
+ * Tira do texto o interno citado (cabideiros, gaveteiro interno, sapateira) e devolve os itens, uma coluna
+ * cada, na ordem em que aparecem; o resto do texto volta sem eles para não virar gaveta ou tipo de móvel.
+ */
+function lerInterno(texto) {
+  let t = texto
+  const achados = []
+  for (const [tipo, re] of INTERNOS_DO_TEXTO) {
+    t = t.replace(re, (trecho, ...args) => {
+      const i = args[args.length - 2]
+      const [qtd, gav] = args.slice(0, -2)
+      const item = { tipo }
+      if (tipo === 'cabideiro_gaveteiro') item.gavetas = Math.min(4, Math.max(1, gav ? numero(gav) : 3))
+      const vezes = Math.min(MAX_COLUNAS, qtd ? numero(qtd) : 1)
+      for (let k = 0; k < vezes; k++) achados.push({ i: i + k / 100, item })
+      return ' '.repeat(trecho.length)
+    })
+  }
+  const interno = achados.sort((a, b) => a.i - b.i).map((a) => ({ ...a.item })).slice(0, MAX_COLUNAS)
+  return { interno, resto: t }
+}
+
 /** Tira acentos e deixa minúsculo, para ler o pedido. */
 const simples = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -46,9 +85,9 @@ function emMm(v, unidade) {
 
 /** Lê o pedido escrito e devolve o que entendeu (só os campos citados) e as frases para mostrar. */
 export function interpretar(texto) {
-  const t = simples(texto || '')
+  const { interno, resto: t } = lerInterno(simples(texto || ''))
   const r = {}, entendi = []
-  const tipo = PALAVRAS.find(([, re]) => re.test(t))?.[0]
+  const tipo = PALAVRAS.find(([, re]) => re.test(t))?.[0] || (interno.length ? 'roupeiro' : undefined)
   if (tipo) {
     r.tipo = tipo
     entendi.push(MODELOS[tipo].nome)
@@ -91,6 +130,10 @@ export function interpretar(texto) {
   else if (/sem rodape|suspens|sem base/.test(t)) r.base = 'nenhuma'
   else if (/rodape/.test(t)) r.base = 'rodape'
   if (r.base) entendi.push(BASES.find(([k]) => k === r.base)[1].toLowerCase())
+  if (interno.length) {
+    r.interno = interno
+    entendi.push(`interno: ${interno.map((it) => nomeDoItem(it).toLowerCase()).join(', ')}`)
+  }
   return { pedido: r, entendi }
 }
 
@@ -132,6 +175,7 @@ export function montarMovel(projeto, chapaId, pedido) {
   const hBase = pedido.hBase ?? ALTURA_BASE[pedido.base] ?? 0
   const Ac = A - hBase
   if (L < 2 * e + 50 || Ac < 2 * e + 50 || P < 60) return { erro: 'Medidas pequenas demais para montar o móvel.' }
+  if (pedido.interno?.length) return montarComInterno(projeto, chapaId, pedido, hBase)
   let novo = clonar(projeto)
   const chapa = novo.elementos.find((o) => o.id === chapaId && o.tipo === 'painel')
   const c0 = chapa ? caixaDe(chapa) : null
@@ -189,6 +233,48 @@ export function montarMovel(projeto, chapaId, pedido) {
   for (const o of novo.elementos) if (ids.includes(o.id)) o.movel = movel
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
   return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado com ${ids.length} peças${chapa ? ' (a chapa virou a lateral esquerda)' : ''}` }
+}
+
+/** Portas da caixa com interno: o número pedido, ou uma por coluna (duas quando a coluna passa de 600 mm). */
+function portasDoInterno(portas, L, D, e) {
+  if (portas !== 'vao') return Math.max(0, Number(portas) || 0)
+  const coluna = (L - 2 * e - D * e) / (D + 1)
+  return (D + 1) * (coluna > 600 ? 2 : 1)
+}
+
+/**
+ * Móvel com interno (cabideiro, gaveteiro interno, sapateira): nasce como uma caixa inteira, uma coluna
+ * por item, porque o interno é da caixa; depois se troca coluna por coluna no grupo Interno.
+ */
+function montarComInterno(projeto, chapaId, pedido, hBase) {
+  const { L, A, P, fundo = true } = pedido
+  const e = 18
+  const novo = clonar(projeto)
+  const chapa = novo.elementos.find((o) => o.id === chapaId && o.tipo === 'painel')
+  const c0 = chapa ? caixaDe(chapa) : null
+  const x = c0 ? Math.round(c0.x0) : novo.elementos.reduce((m, o) => Math.max(m, caixaDe(o).x1), 0)
+  const y = c0 ? Math.max(0, Math.round(c0.y0) - (chapa.orient === 'lateral' ? hBase : 0)) : pedido.y || 0
+  const z = c0 ? Math.round(c0.z0) : 0
+  const movel = chapa?.movel || 'm1'
+  const D = Math.min(MAX_COLUNAS - 1, Math.max(pedido.divisorias || 0, pedido.interno.length - 1))
+  if ((L - 2 * e - D * e) / (D + 1) < 150) return { erro: 'Colunas estreitas demais para esse interno: aumente a largura ou tire itens.' }
+  if (chapa) novo.elementos = novo.elementos.filter((o) => o.id !== chapa.id)
+  let prox = Number(proximoId(novo).slice(1))
+  const pes = pedido.base === 'pes'
+  const caixa = {
+    ...TIPOS.caixa.novo, id: chapa?.id || `e${prox++}`, tipo: 'caixa', movel, rot: 0, matCaixa: chapa?.mat || 'mdf',
+    x, y: pes ? y + hBase : y, z, L, A: pes ? A - hBase : A, P, e, R: pes ? 0 : hBase, D, N: pedido.prateleiras || 0,
+    n: portasDoInterno(pedido.portas, L, D, e), fundo, interno: pedido.interno.slice(0, D + 1).map((it) => ({ ...it })),
+  }
+  novo.elementos.push(caixa)
+  const ids = [caixa.id]
+  if (pes) {
+    const id = `e${prox++}`
+    novo.elementos.push({ ...TIPOS.pes.novo, id, tipo: 'pes', movel, rot: 0, x, y, z, L, A: hBase, P })
+    ids.push(id)
+  }
+  const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
+  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado como caixa com interno em ${D + 1} ${D ? 'colunas' : 'coluna'}${chapa ? ' (no lugar da chapa)' : ''}; troque cada coluna no grupo Interno` }
 }
 
 /** Campos da caixa que valem para as portas (puxador, frente lisa ou com moldura, miolo e furos). */
