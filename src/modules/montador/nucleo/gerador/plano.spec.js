@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { caixaDe, dimsEl } from '../edicao.js'
 import { movelPorRegras } from './pecas.js'
 import { dentro, normalizar } from '../planta.js'
-import { conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
+import { conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
 
 const [CLARO] = ESTILOS_PADRAO
 const PORTA = { id: 'a1', tipo: 'porta', parede: 2, x: 300, largura: 800, altura: 2100 }
@@ -143,5 +143,6 @@ describe('montar os móveis que a IA compôs', () => {
   it('as perguntas têm opções por tipo de cômodo e quatro prioridades', () => {
     expect(OPCOES_PRECISA.quarto_casal.length).toBeGreaterThan(3)
     expect(PRIORIDADES_IA.map(([v]) => v)).toEqual(['guardar', 'circulacao', 'visual', 'custo'])
+    expect(NIVEIS_IA.map(([v]) => v)).toEqual(['economico', 'intermediario', 'alto'])
   })
 })

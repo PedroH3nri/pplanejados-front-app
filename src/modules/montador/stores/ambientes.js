@@ -12,13 +12,15 @@ const CORRECOES = 2
 const limpo = (t, max) => String(t || '').replace(/[<>\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, max)
 const soEstilo = (e) => Object.fromEntries(CAMPOS_ESTILO.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]))
 const PRIORIDADES = ['guardar', 'circulacao', 'visual', 'custo']
+const NIVEIS = ['economico', 'intermediario', 'alto']
 const AVISOS_POR_MOVEL = 3
-/** Respostas das perguntas como o back aceita (textos limpos, prioridade conhecida). */
+/** Respostas das perguntas como o back aceita (textos limpos, prioridade e nível conhecidos). */
 export function limparRespostas(r = {}) {
   return {
     precisa: [...new Set((r.precisa || []).map((t) => limpo(t, 60)).filter(Boolean))].slice(0, 20),
     precisa_outros: limpo(r.precisa_outros, 300),
     prioridade: PRIORIDADES.includes(r.prioridade) ? r.prioridade : 'guardar',
+    nivel: NIVEIS.includes(r.nivel) ? r.nivel : 'intermediario',
     preferencias: limpo(r.preferencias, 500),
   }
 }
