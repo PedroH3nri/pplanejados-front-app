@@ -28,8 +28,8 @@ export function girar(cam, dx, dy) {
 const escalar = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 /**
- * Gira a vista em torno de um ponto fixo (o meio do ambiente): o ponto fica parado na tela, mesmo
- * depois de zoom ou de arrastar a vista. Sem pivô, gira em torno do centro da câmera.
+ * Gira a vista em torno de um ponto fixo (o meio da seleção): o ponto fica parado na tela, mesmo
+ * depois de zoom ou de arrastar a vista. Sem pivô, gira em torno do meio da tela.
  */
 export function girarEmTorno(cam, dx, dy, pivo) {
   const novo = girar(cam, dx, dy)
@@ -107,14 +107,6 @@ export function zoomNoCursor(cam, cliques, ox, oy, larg, alt) {
   const s = mmPorPixel(cam, larg, alt), { dir, cima } = eixosCamera(cam)
   const k = 1 - cam.zoom / novo.zoom
   return { ...novo, centro: cam.centro.map((c, i) => c + (dir[i] * ox - cima[i] * oy) * s * k) }
-}
-
-/** Zoom no eixo do ambiente: o pivô (meio do ambiente, o mesmo do giro) fica parado na tela. */
-export function zoomNoPivo(cam, cliques, pivo, larg, alt) {
-  if (!pivo) return aplicarZoom(cam, cliques)
-  const s = mmPorPixel(cam, larg, alt), { dir, cima } = eixosCamera(cam)
-  const v = pivo.map((p, i) => p - cam.centro[i])
-  return zoomNoCursor(cam, cliques, escalar(v, dir) / s, -escalar(v, cima) / s, larg, alt)
 }
 
 /** Vistas padrão (teclas 1 a 6, como as Vistas padrão do SketchUp). */
