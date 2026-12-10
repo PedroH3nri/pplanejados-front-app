@@ -1,5 +1,5 @@
 import { configs, pecasDoElemento, recortesTampo } from './geometria.js'
-import { modeloPuxador, PEDRAS, PUXADORES_PADRAO, TEXTURAS_PADRAO } from './catalogo.js'
+import { modeloMoldura, modeloPuxador, PEDRAS, PUXADORES_PADRAO, temMiolo, TEXTURAS_PADRAO } from './catalogo.js'
 import { ESTOQUE_EXEMPLO, listaDeCorte, nomeElemento, planoCorte } from './corte.js'
 
 // Ferragens, custo e preço do projeto, com os preços de exemplo do protótipo aprovado.
@@ -213,7 +213,7 @@ function puxadorEFrentes(add, projeto, el, qtd, catalogo) {
   else add(grupo, m.nome, qtd, 'un', m.preco)
   if (el.frente !== 'shaker') return
   const nomeEl = nomeElemento(projeto, el), miolo = el.molMiolo || 'chapa'
-  if (miolo !== 'chapa') {
+  if (temMiolo(el)) {
     const miolos = pecasDoElemento(el, catalogo).filter((p) => p.miolo)
     const a = miolos.reduce((s, p) => s + area(p), 0)
     let [nome, pr] = MIOLOS[miolo]
@@ -225,8 +225,10 @@ function puxadorEFrentes(add, projeto, el, qtd, catalogo) {
   const nShk = gaveta ? el.G : portasGiro(el).filter((c) => c.folha === 'chapa').length
   const rodape = el.tipo === 'caixa' ? el.R || 0 : 0
   const a = el.L * (el.A - rodape) / 1e6 * (nShk / qtd)
-  add('Usinagem', `Moldura shaker ${el.molLarg || 65} mm fresada (${nomeEl})`, nShk, 'frente', 38)
-  add('Adicionais', 'Pintura PU das frentes com moldura (2 faces e bordas)', r(a * 2.2, 2), 'm²', 160)
+  const md = modeloMoldura(el)
+  if (!el.molModelo) add('Usinagem', `Moldura shaker ${el.molLarg || 65} mm fresada (${nomeEl})`, nShk, 'frente', 38)
+  else add('Usinagem', `Moldura ${md.nome} fresada (${nomeEl})`, nShk, 'frente', md.usinagem)
+  if (md.pintar) add('Adicionais', 'Pintura PU das frentes com moldura (2 faces e bordas)', r(a * 2.2, 2), 'm²', 160)
 }
 
 /** Vidro e espelho das portas, perfil de alumínio e prateleiras de vidro do metalon. */

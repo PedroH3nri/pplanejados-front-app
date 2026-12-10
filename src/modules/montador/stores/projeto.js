@@ -114,13 +114,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Troca o catálogo pelo dos Cadastros do montador e, para quem vê custos, os valores da empresa. */
     async carregarCadastros(veCustos = false) {
       try {
-        const [texturas, puxadores, pedras, valores] = await Promise.all([
+        const [texturas, puxadores, pedras, molduras, valores] = await Promise.all([
           listarCadastro('texturas'),
           listarCadastro('puxadores'),
           listarCadastro('pedras'),
+          listarCadastro('molduras').catch(() => null),
           veCustos ? obterValores() : null,
         ])
-        aplicarCadastros({ texturas, puxadores, pedras })
+        aplicarCadastros({ texturas, puxadores, pedras, molduras })
         if (valores) Object.assign(this.producao.parametros, parametrosDaEmpresa(valores))
         this.catalogo++
       } catch {

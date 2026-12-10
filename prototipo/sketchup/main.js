@@ -19,11 +19,20 @@ try {
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) } })
 }
 
+// Cadastros salvos no protótipo ficam só em memória (o modelo de moldura novo volta igual ao que foi enviado).
+const salvos = new Map()
+const json = (corpo) => Promise.resolve(new Response(JSON.stringify(corpo), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 const fetchOriginal = window.fetch.bind(window)
-window.fetch = (url, opcoes) => {
+window.fetch = (url, opcoes = {}) => {
   const caminho = String(url instanceof Request ? url.url : url)
-  if (caminho.includes('/api/')) return Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }))
-  return fetchOriginal(url, opcoes)
+  if (!caminho.includes('/api/')) return fetchOriginal(url, opcoes)
+  const cadastro = caminho.match(/\/montador\/cadastros\/(\w+)\/([\w-]+)$/)
+  if (cadastro && opcoes.method === 'PUT') {
+    const item = JSON.parse(opcoes.body || '{}')
+    salvos.set(`${cadastro[1]}/${cadastro[2]}`, item)
+    return json(item)
+  }
+  return json([])
 }
 
 const router = createRouter({
@@ -38,7 +47,7 @@ const app = createApp({ render: () => h(RouterView) })
 const pinia = createPinia()
 app.use(pinia)
 const sessao = useSessaoStore()
-sessao.usuario = { nome: 'Protótipo', perfil: 'gerente', acoes: ['usar_montador'] }
+sessao.usuario = { nome: 'Protótipo', perfil: 'gerente', acoes: ['usar_montador', 'editar_cadastros'] }
 sessao.verificada = true
 useTemaStore()
 app.use(router)
