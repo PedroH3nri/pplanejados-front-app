@@ -112,7 +112,7 @@ function receitaGuardaRoupa(m, maximo, principal) {
   const { personalidade } = m.estilo
   const els = P.guardaRoupa(m.estilo, largura, c.p.livres.altura_livre, { correr, vidro: personalidade === 'vidro', palhinha: personalidade === 'palhinha' })
   colocar(m, 'Guarda-roupa', c.p, s, els, req)
-  m.motivos.push(`Guarda-roupa de ${metros(largura)} na parede ${c.p.letra}: é o maior trecho sem porta nem janela (${metros(c.livre)}), vai até 30 mm do teto com maleiro em cima.`)
+  m.motivos.push(`Guarda-roupa de ${metros(largura)} na parede ${c.p.letra}: é o maior trecho sem porta nem janela (${metros(c.livre)}), vai até 30 mm do teto com portas inteiras (maleiro por dentro).`)
   m.motivos.push(correr ? `Portas de correr porque sobram só ${metros(frente)} na frente do guarda-roupa; porta de giro precisaria de 1 m.` : `Portas de giro: sobram ${metros(frente)} na frente, mais que 1 m.`)
 }
 

@@ -58,6 +58,16 @@ describe('montar os móveis que a IA compôs', () => {
     conferir(EM_L, r.projeto)
   })
 
+  it('porta nenhuma começa acima de 1.900 mm: guarda-roupa com porta inteira e aéreo alto vira nicho', () => {
+    const gr = movelPorRegras(CLARO, { largura_mm: 1800, altura_mm: 2600, profundidade_mm: 600 })
+    const comPorta = gr.filter((el) => el.n > 0)
+    expect(comPorta.length).toBeGreaterThan(0)
+    for (const el of comPorta) expect(el.y + (el.R || 0)).toBeLessThanOrEqual(1900)
+    expect(Math.max(...gr.map((el) => el.y + el.A))).toBeGreaterThan(2400)
+    const alto = movelPorRegras(CLARO, { largura_mm: 1200, altura_mm: 400, profundidade_mm: 350, altura_do_chao_mm: 2100 })
+    expect(alto.every((el) => el.tipo === 'nicho')).toBe(true)
+  })
+
   it('o móvel pelas regras fica dentro do volume pedido: guarda-roupa, estante, aéreo e balcão', () => {
     const casos = [
       [{ largura_mm: 2000, altura_mm: 2600, profundidade_mm: 600 }, 'caixa'],

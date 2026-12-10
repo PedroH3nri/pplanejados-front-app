@@ -7,7 +7,7 @@ import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { cubaNoTampo, ehCuba, FURO_DA_CUBA, ligarCubas, migrarCubas } from '../nucleo/cubas.js'
-import { aplicarCadastros, corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { aplicarCadastros, corFixa, ehPintura, PECAS_DE_METAL, PINTURA_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
@@ -57,7 +57,8 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
       const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
-      const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : undefined)
+      const metal = PECAS_DE_METAL.has(p.g)
+      const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : metal ? corDaTextura(PINTURA_PADRAO) : undefined)
       return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor, ...(p.g === 'led' ? { rot: el.rot || 0 } : {}) }
     })),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
@@ -339,10 +340,17 @@ export const useProjetoStore = defineStore('montador-projeto', {
         el.cfgPortas = cfgs.slice(0, el.n || 1)
       })
     },
-    /** Aplica a textura em todas as peças dos elementos selecionados (menos ferragens). */
+    /**
+     * Aplica a textura nas peças dos elementos selecionados (menos ferragens): pintura do metalon só
+     * nos tubos, textura de chapa só nas chapas; assim chapa e metalon têm cores próprias.
+     */
     aplicarTextura(tex) {
-      const alvo = this.pecas.filter((p) => this.selecao.includes(p.el) && !SEM_TEXTURA.has(p.g))
-      if (!alvo.length) return
+      const pintura = ehPintura(tex)
+      const alvo = this.pecas.filter((p) => this.selecao.includes(p.el) && !SEM_TEXTURA.has(p.g) && (tex === 'padrao' || PECAS_DE_METAL.has(p.g) === pintura))
+      if (!alvo.length) {
+        this.avisar(pintura ? 'Pintura do metalon vale só para tubos: selecione um metalon ou uma barra.' : 'Textura de chapa não pinta o metalon: use a Pintura do metalon nos tubos.')
+        return
+      }
       this.mudar((p) => {
         p.ov = { ...(p.ov || {}) }
         for (const pc of alvo) {
