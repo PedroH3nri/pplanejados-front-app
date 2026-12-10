@@ -142,7 +142,10 @@ function aoDuploClique(ev) {
   if (hit) store.alternarAbertura(hit)
 }
 
-/** Botão esquerdo: na peça seleciona e prepara o arraste; no fundo vazio gira a vista. */
+/**
+ * Botão esquerdo: arrastar gira a vista, no fundo vazio ou numa peça que não está selecionada (o
+ * clique sem arrastar seleciona); só arrastar uma peça já selecionada a move.
+ */
 function aoApertar(ev) {
   if (ev.button === 1) {
     ev.preventDefault()
@@ -181,6 +184,11 @@ function aoApertar(ev) {
       return
     }
     gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    return
+  }
+  const jaSelecionada = store.modoAmbiente ? store.movelSel === hit.movel : store.selecao.includes(hit.el)
+  if (!jaSelecionada && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, clique: hit }
     return
   }
   if (store.modoAmbiente) store.selecionarMovel(hit.movel)
@@ -243,6 +251,8 @@ function aoMover(ev) {
   }
   const dx = ev.clientX - gesto.x, dy = ev.clientY - gesto.y
   if (gesto.modo === 'girar') {
+    if (gesto.clique && !gesto.moveu && Math.hypot(dx, dy) < 4) return
+    gesto.moveu = true
     cam.value = girar(gesto.cam, dx, dy)
     render()
     return
@@ -273,6 +283,10 @@ function aoSoltar() {
     const j = janela.value
     if (Math.hypot(j.x1 - j.x0, j.y1 - j.y0) > 4) f.selecionarJanela(cena, j, gesto.somar)
     janela.value = null
+  }
+  if (gesto?.clique && !gesto.moveu) {
+    if (store.modoAmbiente) store.selecionarMovel(gesto.clique.movel)
+    else store.selecionar(gesto.clique.el)
   }
   if (gesto?.guia && !gesto.moveu) {
     store.passado.pop()
@@ -699,7 +713,7 @@ onBeforeUnmount(() => {
               </div>
               <p class="m-menu__titulo">Vista</p>
               <dl>
-                <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita (arrastar no fundo com o esquerdo também)</dd>
+                <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita (arrastar com o esquerdo no fundo ou numa peça não selecionada também; peça selecionada se move)</dd>
                 <dt><kbd class="m-tecla">Shift + meio</kbd></dt><dd>arrasta a vista</dd>
                 <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom onde está o mouse</dd>
                 <dt><kbd class="m-tecla">Shift+Z</kbd></dt><dd>enquadra tudo</dd>
