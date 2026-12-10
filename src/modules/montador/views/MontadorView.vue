@@ -690,7 +690,7 @@ onBeforeUnmount(() => {
 
       <section class="montador__centro">
         <div class="montador__faixa">
-          <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.janelaModelo = true" />
+          <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.abrirModelos()" />
           <MenuMoveisSalvos />
           <div class="montador__grupo" role="group" aria-label="Histórico">
             <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">

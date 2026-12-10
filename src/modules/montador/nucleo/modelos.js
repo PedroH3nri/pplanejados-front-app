@@ -88,19 +88,3 @@ export function inserirModelo(projeto, modelo, { L = modelo.L, A = modelo.A } = 
   }
   return { projeto: novo, ids, avisos: avisosDe(novo.elementos.filter((o) => ids.includes(o.id))) }
 }
-
-const CHAVE = 'pplanejados:montador:modelos'
-
-/** Modelos guardados (no protótipo, no navegador; no sistema, no cadastro da empresa). */
-export function lerModelos() {
-  try {
-    return JSON.parse(localStorage.getItem(CHAVE) || '[]')
-  } catch {
-    return []
-  }
-}
-
-/** Guarda a lista de modelos. */
-export function gravarModelos(lista) {
-  localStorage.setItem(CHAVE, JSON.stringify(lista))
-}

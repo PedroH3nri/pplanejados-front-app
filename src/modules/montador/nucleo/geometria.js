@@ -406,7 +406,6 @@ function colocarCaneco(folha, c, [x0, x1, y0, y1], x, wd, P) {
   folha.metal.push(caixaSolida(aba[0], aba[1], aba[2], aba[3], P - 1.6, P))
 }
 
-/** Barra de metalon avulsa: tubo quadrado oco (parede 1,5 mm) no comprimento e na posição pedidos. */
 /** Cabideiro solto num módulo: tubo oval 30 × 15 mm e um suporte em cada ponta; y é a base do suporte. */
 function pecasCabideiro(el) {
   const { lista, add } = acumulador()
@@ -416,6 +415,7 @@ function pecasCabideiro(el) {
   return lista
 }
 
+/** Barra de metalon avulsa: tubo quadrado oco (parede 1,5 mm) no comprimento e na posição pedidos. */
 function pecasBarra(el) {
   const { lista, solido } = acumulador()
   const [X, Y, Z] = dimsBarra(el), t = el.tubo || 30, w = 1.5

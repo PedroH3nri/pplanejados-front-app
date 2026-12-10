@@ -10,6 +10,10 @@ const escolhido = ref(store.modelos[0]?.id || null)
 const modelo = computed(() => store.modelos.find((m) => m.id === escolhido.value) || null)
 const L = ref(0)
 const A = ref(0)
+// A lista chega da API depois de a janela abrir: escolhe o primeiro quando chegar.
+watch(() => store.modelos, (lista) => {
+  if (!lista.some((m) => m.id === escolhido.value)) escolhido.value = lista[0]?.id || null
+})
 watch(modelo, (m) => {
   L.value = m?.L || 0
   A.value = m?.A || 0

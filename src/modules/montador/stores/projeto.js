@@ -21,7 +21,8 @@ import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
 import { separarCaixa } from '../nucleo/montarMovel.js'
 import { conferirBatidas } from '../nucleo/batidas.js'
 import { emModulos, viraModulos } from '../nucleo/modulos.js'
-import { criarModelo, gravarModelos, inserirModelo, lerModelos } from '../nucleo/modelos.js'
+import { criarModelo, inserirModelo } from '../nucleo/modelos.js'
+import * as apiModelos from '../services/modelos.js'
 import { agrupar, desagrupar, grupoDe, idsDoGrupo, travadoEntre } from '../nucleo/grupos.js'
 
 const CHAVE_CONTRASTE = 'montador.contraste'
@@ -110,7 +111,7 @@ function texturaPadrao(projeto, ids) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: lerModelos(), janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
@@ -329,13 +330,26 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (g) this.avisar(`${g.nome} está travado: destrave no painel para mudar`)
       return !!g
     },
-    /** Salva a seleção como modelo paramétrico (reescala ao inserir com outras medidas). */
-    salvarModelo(nome) {
+    /** Salva a seleção como modelo paramétrico da empresa (reescala ao inserir com outras medidas). */
+    async salvarModelo(nome) {
       if (!this.selecao.length) return
-      const m = criarModelo(this.projeto, this.selecao, nome)
-      this.modelos = [...this.modelos, m]
-      gravarModelos(this.modelos)
-      this.avisar(`Modelo "${m.nome}" salvo (${m.L} × ${m.A} × ${m.P} mm). Use em Adicionar > Inserir modelo.`)
+      const { id, ...m } = criarModelo(this.projeto, this.selecao, nome)
+      try {
+        const salvo = await apiModelos.salvarModelo(m)
+        this.modelos = [...this.modelos.filter((o) => o.id !== salvo.id), salvo]
+        this.avisar(`Modelo "${salvo.nome}" salvo (${salvo.L} × ${salvo.A} × ${salvo.P} mm). Use em Adicionar > Inserir modelo.`)
+      } catch (e) {
+        this.avisar(`Não deu para salvar o modelo: ${e.message}`)
+      }
+    },
+    /** Abre a janela "Inserir modelo" com a lista de modelos da empresa. */
+    async abrirModelos() {
+      this.janelaModelo = true
+      try {
+        this.modelos = await apiModelos.listarModelos()
+      } catch (e) {
+        this.avisar(`Não deu para carregar os modelos: ${e.message}`)
+      }
     },
     /** Insere um modelo com as medidas pedidas, num móvel novo, e seleciona as peças. */
     inserirModelo(id, medidas) {
@@ -350,10 +364,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.avisar(r.avisos.length ? `Modelo inserido ${onde}, com avisos: ${r.avisos.join('; ')}` : `Modelo "${m.nome}" inserido com ${medidas?.L || m.L} × ${medidas?.A || m.A} mm, ${onde}`)
       return r
     },
-    /** Apaga um modelo salvo. */
-    apagarModelo(id) {
-      this.modelos = this.modelos.filter((o) => o.id !== id)
-      gravarModelos(this.modelos)
+    /** Tira um modelo da lista da empresa (gerente e marceneiro). */
+    async apagarModelo(id) {
+      try {
+        await apiModelos.apagarModelo(id)
+        this.modelos = this.modelos.filter((o) => o.id !== id)
+      } catch (e) {
+        this.avisar(e.status === 403 ? 'Só gerente e marceneiro apagam modelos.' : `Não deu para apagar o modelo: ${e.message}`)
+      }
     },
     /** Cria um móvel novo com os elementos selecionados (saem do móvel onde estavam). */
     criarMovelComSelecao(nome) {
