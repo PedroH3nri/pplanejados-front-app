@@ -19,6 +19,7 @@ import { arrastarComIma, caixaDe, facesDeEncosto, imaNaParede, PASSO, PASSO_FINO
 import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
+import JanelaModelo from '../components/JanelaModelo.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
 import PainelAmbiente from '../components/PainelAmbiente.vue'
@@ -50,6 +51,9 @@ let cena = null
 let gesto = null
 let apagaAviso = null
 const SETAS = { ArrowUp: ['y', 1], ArrowDown: ['y', -1], ArrowLeft: ['x', -1], ArrowRight: ['x', 1] }
+
+/** Aberturas da planta que têm móvel batendo (arco vermelho no piso). */
+const idsBatidas = () => [...new Set(store.batidas.map((b) => b.abertura))]
 
 /** Peças que a vista precisa enquadrar (no Ambiente, as paredes também). */
 function pecasVista() {
@@ -137,9 +141,12 @@ function apertarGuia(ev, nome) {
 }
 
 /** Duplo clique na porta ou gaveta: abre ou fecha. */
+/** Duplo clique: num grupo selecionado entra nele; senão abre ou fecha a porta ou gaveta. */
 function aoDuploClique(ev) {
   const hit = cena.pegar(ev.clientX, ev.clientY)
-  if (hit) store.alternarAbertura(hit)
+  if (!hit) return
+  if (!store.modoAmbiente && store.grupoSel && store.selecao.includes(hit.el) && store.entrarNoGrupo(hit.el)) return
+  store.alternarAbertura(hit)
 }
 
 /**
@@ -325,7 +332,7 @@ function zoomPasso(cliques) {
 function recriarCena() {
   cena?.destruir()
   cena = criarCena(canvas.value)
-  cena.paredes(store.comParedes ? store.ambiente : null)
+  cena.paredes(store.comParedes ? store.ambiente : null, idsBatidas())
   redesenhar()
 }
 
@@ -427,7 +434,7 @@ function teclaSketchup(ev) {
 
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
-  if (planta.aberta || store.montarMovel.aberto) return
+  if (planta.aberta || store.montarMovel.aberto || store.janelaModelo) return
   if (store.ar.aberta) {
     if (ev.key === 'Escape') store.fecharAR()
     return
@@ -468,7 +475,7 @@ function aoTeclar(ev) {
   const k = ev.key.toLowerCase()
   const acao = ctrl
     ? { c: store.copiarSelecao, v: store.colarClip, d: store.duplicarSelecao, z: ev.shiftKey ? store.refazer : store.desfazer, y: store.refazer }[k]
-    : { r: store.girarSelecao, d: store.deitarSelecao, delete: store.apagarSelecao, backspace: store.apagarSelecao, escape: () => (store.eixoTeclado ? store.escolherEixo(null) : store.selecionar(null)) }[k]
+    : { r: store.girarSelecao, d: store.deitarSelecao, delete: store.apagarSelecao, backspace: store.apagarSelecao, escape: () => (store.eixoTeclado ? store.escolherEixo(null) : store.subirNivel()) }[k]
   if (acao) {
     ev.preventDefault()
     acao()
@@ -499,8 +506,13 @@ watch(() => [store.pecas, store.selecao, store.abertas, store.vistaMontagem], ()
 })
 
 watch(() => (store.comParedes ? JSON.stringify(store.ambiente) : ''), () => {
-  cena?.paredes(store.comParedes ? store.ambiente : null)
+  cena?.paredes(store.comParedes ? store.ambiente : null, idsBatidas())
   enquadrarAgora()
+})
+
+watch(() => idsBatidas().join(), () => {
+  cena?.paredes(store.comParedes ? store.ambiente : null, idsBatidas())
+  render()
 })
 
 watch(() => [f.raioX, f.ocultos, f.isolados, store.previaTextura], redesenhar)
@@ -620,7 +632,7 @@ onMounted(() => {
   store.carregarEstoque()
   store.carregarCadastros(useSessaoStore().pode('ver_custos'))
   cena = criarCena(canvas.value)
-  cena.paredes(store.comParedes ? store.ambiente : null)
+  cena.paredes(store.comParedes ? store.ambiente : null, idsBatidas())
   redesenhar()
   cam.value = enquadrar(cam.value, pecasVista())
   render()
@@ -678,7 +690,7 @@ onBeforeUnmount(() => {
 
       <section class="montador__centro">
         <div class="montador__faixa">
-          <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" />
+          <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.janelaModelo = true" />
           <MenuMoveisSalvos />
           <div class="montador__grupo" role="group" aria-label="Histórico">
             <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">
@@ -689,6 +701,7 @@ onBeforeUnmount(() => {
             </BotaoMontador>
           </div>
           <div class="montador__seg" role="group" aria-label="O que editar">
+            <button type="button" :aria-pressed="planta.aberta" title="Desenhar o cômodo: só a planta, sem os móveis" @click="abrirPlanta('baixa')">Planta</button>
             <button type="button" :aria-pressed="!store.modoAmbiente" @click="store.modoAmbiente && alternarAmbiente()">Móvel</button>
             <button type="button" :aria-pressed="store.modoAmbiente" @click="!store.modoAmbiente && alternarAmbiente()">Ambiente</button>
           </div>
@@ -746,9 +759,9 @@ onBeforeUnmount(() => {
                 <dt><kbd class="m-tecla">C</kbd></dt><dd>textura com contraste (principal + pontos de contraste)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
-                <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>abre ou fecha porta e gaveta</dd>
+                <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>no grupo, entra nele; na porta ou gaveta, abre e fecha</dd>
                 <dt><kbd class="m-tecla">Botão direito</kbd></dt><dd>ações do elemento</dd>
-                <dt><kbd class="m-tecla">Esc</kbd></dt><dd>cancela a operação; depois, limpa a seleção</dd>
+                <dt><kbd class="m-tecla">Esc</kbd></dt><dd>cancela a operação; dentro do grupo, volta ao grupo; depois, limpa a seleção</dd>
               </dl>
             </div>
           </div>
@@ -772,6 +785,9 @@ onBeforeUnmount(() => {
           <CamadaVista :projetar="projetarNaTela" :janela="janela" />
           <div v-if="rotuloGuia && f.ferramenta === 'selecionar'" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
           <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
+          <ul v-if="store.comParedes && store.batidas.length && !store.montagem.aberta" class="montador__batidas" aria-label="Batidas nas portas e janelas">
+            <li v-for="(b, i) in store.batidas" :key="i">{{ b.texto }}</li>
+          </ul>
         </div>
         </div>
         <BarraStatus v-if="!store.montagem.aberta" />
@@ -786,6 +802,7 @@ onBeforeUnmount(() => {
     <JanelaSalvar v-if="store.salvar.aberta" />
     <JanelaAR v-if="store.ar.aberta" />
     <JanelaPlanta v-if="planta.aberta" />
+    <JanelaModelo v-if="store.janelaModelo" />
     <JanelaMontarMovel v-if="store.montarMovel.aberto" />
   </main>
 </template>
@@ -1055,5 +1072,24 @@ onBeforeUnmount(() => {
   .montador__aviso {
     animation: none;
   }
+}
+
+.montador__batidas {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  max-width: 340px;
+  margin: 0;
+  padding: 8px 12px 8px 26px;
+  border: 1px solid var(--montador-erro);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 12px;
+  box-shadow: var(--sombra-flutuante);
+  pointer-events: none;
+}
+.montador__batidas li::marker {
+  color: var(--montador-erro);
 }
 </style>

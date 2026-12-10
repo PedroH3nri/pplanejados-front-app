@@ -8,6 +8,7 @@ import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import EsteAmbiente from './EsteAmbiente.vue'
+import CoresParede from './CoresParede.vue'
 import PainelGerado from './PainelGerado.vue'
 import { useAmbientesStore } from '../stores/ambientes.js'
 
@@ -137,6 +138,7 @@ function editar() {
           <BotaoMontador @click="emit('planta', 'paredes')">Pontos e paredes</BotaoMontador>
           <BotaoMontador @click="emit('planta', 'proposta')">Folha da proposta</BotaoMontador>
         </div>
+        <CoresParede />
       </section>
 
       <section v-else class="amb__grupo">

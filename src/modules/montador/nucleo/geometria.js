@@ -195,7 +195,7 @@ function pecasCaixa(el, pux) {
   corpoCaixa(ac, el, el.D || 0, el.N || 0)
   const n = el.tipo === 'caixa' ? el.n || 0 : 0
   if (n > 0 && el.abertura === 'correr') portasCorrer(ac, el, pux)
-  else if (n > 0) portasGiro(ac, { L: el.L, A: el.A, P: el.P, e: el.e, R: el.R || 0, y: el.y || 0 }, configs(el.cfgPortas, n), el, pux, raioDe(el))
+  else if (n > 0) portasGiro(ac, { L: el.L, A: el.A, P: el.P, e: el.e, R: el.R || 0, y: el.y || 0 }, configs(el.cfgPortas, n, el), el, pux, raioDe(el))
   led(ac, el, el.D || 0)
   return ac.lista
 }
@@ -261,12 +261,23 @@ function led({ add, lista }, el, D) {
   }
 }
 
-/** Configuração de cada porta; o lado padrão abre para fora a partir do meio. */
-export function configs(cfgs = [], n) {
+/**
+ * Configuração de cada porta; o lado padrão abre para fora a partir do meio. Sem número de dobradiças
+ * escolhido, a porta leva as recomendadas pela altura (pela largura no basculante): porta nunca nasce sem.
+ */
+export function configs(cfgs = [], n, el = null) {
   return Array.from({ length: n }, (_, i) => {
     const c = cfgs[i] || {}
-    return { lado: c.lado || (i < n / 2 ? 'esquerda' : 'direita'), dob: c.dob ?? 0, tipoDob: c.tipoDob || 'reta', angulo: c.angulo || 110, amort: c.amort ?? true, folha: c.folha || 'chapa', pistao: c.pistao ?? true }
+    const lado = c.lado || (i < n / 2 ? 'esquerda' : 'direita')
+    return { lado, dob: c.dob ?? dobPadrao(el, n, lado), tipoDob: c.tipoDob || 'reta', angulo: c.angulo || 110, amort: c.amort ?? true, folha: c.folha || 'chapa', pistao: c.pistao ?? true }
   })
+}
+
+/** Dobradiças que a porta leva quando ninguém escolheu (0 só para quem pediu 0). */
+function dobPadrao(el, n, lado) {
+  if (!el) return 2
+  if (lado === 'cima') return 2
+  return dobRecomendadas(el.tipo === 'porta' ? el.A : el.A - (el.R || 0))
 }
 
 /** Dobradiças recomendadas pela altura da porta (ou largura, no basculante). */
@@ -439,7 +450,7 @@ function deslocar(p, dx, dy, dz) {
 /** Porta avulsa: a mesma porta sobreposta de uma caixa, sem a caixa. */
 function pecasPorta(el, pux) {
   const ac = acumulador()
-  portasGiro(ac, { L: el.L + 4, A: el.A + 4, P: 0, e: el.e ?? 18, R: 0, y: el.y || 0 }, configs(el.cfgPortas, 1), el, pux, 0)
+  portasGiro(ac, { L: el.L + 4, A: el.A + 4, P: 0, e: el.e ?? 18, R: 0, y: el.y || 0 }, configs(el.cfgPortas, 1, el), el, pux, 0)
   return ac.lista.map((p) => deslocar(p, -2, -2, 0))
 }
 

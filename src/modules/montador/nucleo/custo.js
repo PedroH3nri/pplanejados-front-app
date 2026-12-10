@@ -49,8 +49,8 @@ function qtdFrentes(el) {
 
 /** Configuração de cada porta de giro do elemento (vazio para correr e outros tipos). */
 function portasGiro(el) {
-  if (el.tipo === 'caixa' && (el.abertura || 'giro') === 'giro') return configs(el.cfgPortas, el.n || 0)
-  if (el.tipo === 'porta') return configs(el.cfgPortas, 1)
+  if (el.tipo === 'caixa' && (el.abertura || 'giro') === 'giro') return configs(el.cfgPortas, el.n || 0, el)
+  if (el.tipo === 'porta') return configs(el.cfgPortas, 1, el)
   return []
 }
 

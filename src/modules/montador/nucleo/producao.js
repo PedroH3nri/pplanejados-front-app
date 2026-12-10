@@ -32,8 +32,8 @@ const correr = (el) => el.tipo === 'caixa' && el.abertura === 'correr'
 
 /** Configuração das portas de giro do elemento (caixa ou porta avulsa). */
 function giro(el) {
-  if (el.tipo === 'caixa' && !correr(el)) return configs(el.cfgPortas, el.n || 0)
-  if (el.tipo === 'porta') return configs(el.cfgPortas, 1)
+  if (el.tipo === 'caixa' && !correr(el)) return configs(el.cfgPortas, el.n || 0, el)
+  if (el.tipo === 'porta') return configs(el.cfgPortas, 1, el)
   return []
 }
 

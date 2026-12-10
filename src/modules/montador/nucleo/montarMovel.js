@@ -4,6 +4,7 @@
 import { caixaDe, proximoId, TIPOS } from './edicao.js'
 import { montarVao, vaoDe } from './vaos.js'
 import { nomeDoItem } from './interno.js'
+import { emModulos } from './modulos.js'
 
 /** Copia profunda de dados JSON do projeto. */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -266,15 +267,16 @@ function montarComInterno(projeto, chapaId, pedido, hBase) {
     x, y: pes ? y + hBase : y, z, L, A: pes ? A - hBase : A, P, e, R: pes ? 0 : hBase, D, N: pedido.prateleiras || 0,
     n: portasDoInterno(pedido.portas, L, D, e), fundo, interno: pedido.interno.slice(0, D + 1).map((it) => ({ ...it })),
   }
-  novo.elementos.push(caixa)
-  const ids = [caixa.id]
+  const modulos = emModulos(caixa, () => `e${prox++}`)
+  novo.elementos.push(...modulos)
+  const ids = modulos.map((m) => m.id)
   if (pes) {
     const id = `e${prox++}`
     novo.elementos.push({ ...TIPOS.pes.novo, id, tipo: 'pes', movel, rot: 0, x, y, z, L, A: hBase, P })
     ids.push(id)
   }
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
-  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado como caixa com interno em ${D + 1} ${D ? 'colunas' : 'coluna'}${chapa ? ' (no lugar da chapa)' : ''}; troque cada coluna no grupo Interno` }
+  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado em ${modulos.length} ${modulos.length > 1 ? 'módulos' : 'módulo'}${chapa ? ' (no lugar da chapa)' : ''}: clique num módulo para trocar o interno, as portas e as dobradiças` }
 }
 
 /** Campos da caixa que valem para as portas (puxador, frente lisa ou com moldura, miolo e furos). */
