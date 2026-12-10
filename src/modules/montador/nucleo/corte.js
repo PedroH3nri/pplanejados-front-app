@@ -24,13 +24,13 @@ export const ESTOQUE_EXEMPLO = [
 ]
 
 const TUBOS = new Set(['montante', 'travessa-fr', 'travessa-lat', 'quadro-met', 'barra-met'])
-const FERRAGENS = new Set(['dobradica', 'trilho', 'puxador', 'trilho-correr', 'perfil-porta', 'pistao'])
+const FERRAGENS = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide', 'trilho', 'puxador', 'trilho-correr', 'perfil-porta', 'pistao'])
 const ESPECIAIS = { led: 'led', 'vidro-met': 'vidro', canto: 'flexivel', recorte: 'usinagem' }
-const FITA_4_LADOS = new Set(['porta', 'frente', 'painel', 'prat-met'])
+const FITA_4_LADOS = new Set(['porta', 'frente', 'gav-frente', 'painel', 'prat-met'])
 const SEM_FITA = new Set(['fundo', 'gav-fundo', 'canto'])
 const NOMES = {
   ripa: 'Ripa', 'miolo-met': 'Miolo da porta', 'fundo-met': 'Fundo', lateral: 'Lateral', divisoria: 'Divisória', prateleira: 'Prateleira', rodape: 'Rodapé', fundo: 'Fundo', porta: 'Porta',
-  'quadro-porta': 'Régua da moldura', 'quadro-frente': 'Régua da moldura', 'prat-met': 'Prateleira', frente: 'Frente', 'gav-lateral': 'Lateral', 'gav-traseira': 'Contrafrente ou traseira', 'gav-fundo': 'Fundo', canto: 'Canto arredondado',
+  'quadro-porta': 'Régua da moldura', 'quadro-frente': 'Régua da moldura', 'prat-met': 'Prateleira', frente: 'Frente', 'gav-lateral': 'Lateral', 'gav-traseira': 'Contrafrente ou traseira', 'gav-fundo': 'Fundo', 'gav-frente': 'Frente interna', calco: 'Calço da gaveta interna', batente: 'Batente da sapateira', canto: 'Canto arredondado',
 }
 const NOMES_CHAPA = { horizontal: 'Chapa deitada', lateral: 'Chapa lateral', vertical: 'Chapa de frente' }
 const CORPO = new Set(['caixa', 'nicho', 'gaveteiro'])

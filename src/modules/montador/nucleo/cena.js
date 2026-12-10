@@ -4,6 +4,9 @@ import * as THREE from 'three'
 import { direcao } from './camera.js'
 import { paredesDaPlanta } from './paredes3d.js'
 
+/** Peças desenhadas como metal (dobradiça e cabideiro). */
+const METAL_CENA = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide'])
+
 /** Lê uma cor dos tokens de tema (nada de cor solta no código). */
 function token(nome) {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim() || '#888888'
@@ -66,7 +69,7 @@ export function criarCena(canvas) {
       const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro'
       const sel = selecionados.has(p.el) || destaque(p)
       const ehLed = p.g === 'led' && !sel
-      const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : p.g === 'dobradica' ? matMetal : p.cor ? matCor(p.cor) : mat
+      const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : METAL_CENA.has(p.g) ? matMetal : p.cor ? matCor(p.cor) : mat
       const material = raioX ? transparente(base) : base
       const malha = new THREE.Mesh(geo, material)
       malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }

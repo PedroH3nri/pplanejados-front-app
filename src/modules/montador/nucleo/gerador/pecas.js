@@ -59,6 +59,9 @@ export function modulos(largura, maximo) {
   return Array.from({ length: n }, (_, i) => (i === n - 1 ? largura - w * (n - 1) : w))
 }
 
+/** Interno das colunas do guarda-roupa, na ordem: gaveteiro com cabide, cabide longo, prateleiras e cabide curto. */
+const INTERNOS = [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }, { tipo: 'cabideiro_longo' }, { tipo: 'prateleiras', n: 4 }, { tipo: 'cabideiro_curto' }]
+
 /**
  * Guarda-roupa até perto do teto: corpo de até 2.200 mm e maleiro em cima; portas de giro em
  * módulos de até 900 mm, ou de correr em módulos de até 1.800 mm quando falta espaço na frente.
@@ -75,7 +78,8 @@ export function guardaRoupa(est, largura, alturaLivre, { correr = false, prof = 
     const folha = !correr && vidro && ultimo ? { folha: 'vidro' } : {}
     const extra = !correr && palhinha && ultimo ? { frente: 'shaker', molMiolo: PALHINHA } : {}
     if (b.pes) els.push(pes(x, w, prof))
-    els.push(caixa(est, { x, y: b.y, L: w, A: corpo, P: prof, R: b.R, N: 2, n, ...(correr ? { abertura: 'correr' } : { cfgPortas: portas(n, corpo, null, folha) }), ...extra }))
+    const interno = correr ? [INTERNOS[(2 * i) % 4], INTERNOS[(2 * i + 1) % 4]] : [INTERNOS[i % 4]]
+    els.push(caixa(est, { x, y: b.y, L: w, A: corpo, P: prof, R: b.R, N: 2, n, D: correr ? 1 : 0, interno, ...(correr ? { abertura: 'correr' } : { cfgPortas: portas(n, corpo, null, folha) }), ...extra }))
     if (maleiro >= 250) els.push(caixa(est, { x, y: b.y + corpo, L: w, A: maleiro, P: prof, N: 0, n, cfgPortas: portas(n, maleiro, correr ? 'cima' : null) }))
     x += w
   })

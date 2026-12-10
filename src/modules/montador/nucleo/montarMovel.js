@@ -202,6 +202,7 @@ export function podeSepararCaixa(el) {
   if (el.rot) return 'Gire a caixa de volta para 0° antes.'
   if (el.raio > 0) return 'Caixa com cantos curvos continua inteira.'
   if (el.abertura === 'correr') return 'Caixa com portas de correr continua inteira.'
+  if (el.interno?.length) return 'Caixa com interno (cabideiro, gaveteiro) continua inteira; troque o interno no grupo Interno.'
   return ''
 }
 
