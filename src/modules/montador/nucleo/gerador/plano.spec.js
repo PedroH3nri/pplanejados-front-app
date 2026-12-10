@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { caixaDe, dimsEl } from '../edicao.js'
 import { movelPorRegras } from './pecas.js'
 import { dentro, normalizar } from '../planta.js'
-import { ESTILOS_PADRAO, montarMoveisIa, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
+import { conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
 
 const [CLARO] = ESTILOS_PADRAO
 const PORTA = { id: 'a1', tipo: 'porta', parede: 2, x: 300, largura: 800, altura: 2100 }
@@ -79,6 +79,17 @@ describe('montar os móveis que a IA compôs', () => {
   it('sem nenhum móvel que coube, não há projeto', () => {
     const r = montarMoveisIa({ planta: ret(4000, 3500), estilo: CLARO, arranjo: { moveis: [movel({ nome: 'X', parede: 'Z', inicio_mm: 0, largura_mm: 600 })] }, moveis: [[caixa(0, 600, 2400)]] })
     expect(r.projeto).toBeNull()
+  })
+
+  it('acha o móvel que bate em outro de outra parede no canto', () => {
+    const arranjo = { moveis: [
+      movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 3000, largura_mm: 1000 }),
+      movel({ nome: 'Cama', parede: 'B', inicio_mm: 0, largura_mm: 1600, altura_mm: 1100 }),
+      movel({ nome: 'Estante', parede: 'B', inicio_mm: 2000, largura_mm: 800 }),
+    ] }
+    const avisos = conflitosDoArranjo({ planta: ret(4000, 3500), arranjo })
+    expect(avisos).toHaveLength(1)
+    expect(avisos[0]).toContain('Cama (parede B) bate em Guarda-roupa (parede A) no canto')
   })
 
   it('resume a planta para a IA: paredes, aberturas e trechos livres', () => {
