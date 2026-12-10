@@ -355,17 +355,4 @@
 .montador .sel .in:hover {
   background: var(--montador-sutil);
 }
-.montador .sel-lista {
-  border: 0;
-  border-radius: 12px;
-  box-shadow: var(--montador-sombra);
-}
-.montador .sel-opcao {
-  padding: 6px 8px;
-}
-.montador .sel-opcao.on {
-  background: var(--montador-hover);
-}
-.montador .sel-opcao[aria-selected='true'] {
-  color: var(--texto);
-}
+/* A lista do SelectBusca vai para o <body>: o estilo do montador nela é .sel-lista--montador (base.css). */

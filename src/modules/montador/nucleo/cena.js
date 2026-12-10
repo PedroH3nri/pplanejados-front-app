@@ -41,6 +41,7 @@ export function criarCena(canvas) {
   let eixoRealcado = null
   const raio = new THREE.Raycaster()
   let selecionados = new Set()
+  let raioX = false
   let ultimaCam = null
 
   const abertura = new Map()
@@ -65,7 +66,8 @@ export function criarCena(canvas) {
       const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro'
       const sel = selecionados.has(p.el) || destaque(p)
       const ehLed = p.g === 'led' && !sel
-      const material = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : p.g === 'dobradica' ? matMetal : p.cor ? matCor(p.cor) : mat
+      const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : p.g === 'dobradica' ? matMetal : p.cor ? matCor(p.cor) : mat
+      const material = raioX ? transparente(base) : base
       const malha = new THREE.Mesh(geo, material)
       malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
       if (p.g !== 'dobradica' && !ehLed) malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
@@ -82,6 +84,18 @@ export function criarCena(canvas) {
     for (const [k, a] of luz) if (!refsLuz.some((r) => r.chave === k)) luz.delete(k)
     aplicarLuzes()
     if (!animando && [...abertura.values(), ...luz.values()].some((a) => a.t !== a.alvo)) animar(performance.now())
+  }
+
+  /** Cópia translúcida do material para o raio-X (as arestas continuam inteiras). */
+  function transparente(m) {
+    const c = m.clone()
+    Object.assign(c, { transparent: true, opacity: Math.min(m.opacity ?? 1, 0.28), depthWrite: false })
+    return c
+  }
+
+  /** Liga ou desliga o raio-X (vale no próximo desenhar). */
+  function definirRaioX(ligado) {
+    raioX = !!ligado
   }
 
   /** Material da fita de LED: acende (emissivo) conforme a animação da luz. */
@@ -189,6 +203,29 @@ export function criarCena(canvas) {
     raio.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera)
     const hit = raio.intersectObjects(pecasGrupo.children, false)[0]
     return hit ? hit.object.userData : null
+  }
+
+  /** Raio do ponteiro na cena (coordenadas normalizadas). */
+  function mirar(clientX, clientY) {
+    const r = canvas.getBoundingClientRect()
+    raio.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera)
+  }
+
+  /** Peça sob o ponteiro com o ponto tocado e a normal da face (no ambiente), ou null. */
+  function pegarPonto(clientX, clientY) {
+    mirar(clientX, clientY)
+    const hit = raio.intersectObjects(pecasGrupo.children, false).find((h) => h.object.visible)
+    if (!hit) return null
+    const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 0, 1)
+    return { ...hit.object.userData, ponto: hit.point.toArray(), normal: normal.toArray() }
+  }
+
+  /** Ponto onde o ponteiro cruza o plano eixo = valor (ex.: chão y = 0), ou null. */
+  function noPlano(clientX, clientY, eixo, valor) {
+    mirar(clientX, clientY)
+    const n = new THREE.Vector3(eixo === 'x' ? 1 : 0, eixo === 'y' ? 1 : 0, eixo === 'z' ? 1 : 0)
+    const alvo = new THREE.Vector3()
+    return raio.ray.intersectPlane(new THREE.Plane(n, -valor), alvo) ? alvo.toArray() : null
   }
 
   /** Quantos pixels da tela anda 1 mm em cada eixo (x, y, z), para arrastar na guia. */
@@ -369,7 +406,7 @@ export function criarCena(canvas) {
     renderer.dispose()
   }
 
-  return { desenhar, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
+  return { canvasRect: () => canvas.getBoundingClientRect(), desenhar, definirRaioX, pegarPonto, noPlano, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
 }
 
 /** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */

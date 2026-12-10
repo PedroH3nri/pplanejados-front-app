@@ -22,6 +22,37 @@ export function modeloPuxador(el, catalogo = PUXADORES_PADRAO) {
   return catalogo.find((m) => m.id === (el.puxModelo || PUXADOR_PADRAO)) || catalogo[0] || { forma: 'toque' }
 }
 
+/** Modelo de moldura da frente com os padrões (desenho, medidas, custo); o 3D sai das medidas. */
+const MD = (id, nome, desenho, o) => ({ id, nome, desenho, larg: 65, prof: 4, perfil: 'reto', cantos: 'retos', raio: 0, vao: 20, filete: 10, sentido: 'vertical', canal: 8, passo: 30, margem: 0, miolo: false, usinagem: 38, pintar: true, codigo: '', ...o })
+
+export const MOLDURAS_PADRAO = [
+  MD('shaker-65', 'Shaker 65', 'quadro', { miolo: true, codigo: 'MD-SH65' }),
+  MD('shaker-fino', 'Shaker fino 35', 'quadro', { larg: 35, perfil: 'chanfrado', miolo: true, codigo: 'MD-SH35' }),
+  MD('quadro-duplo', 'Quadro duplo com filete', 'duplo', { larg: 55, vao: 25, filete: 10, usinagem: 52, codigo: 'MD-QD' }),
+  MD('cantos-redondos', 'Quadro de cantos redondos', 'quadro', { larg: 60, cantos: 'redondos', raio: 60, usinagem: 48, codigo: 'MD-CR' }),
+  MD('arco', 'Moldura em arco', 'quadro', { larg: 60, cantos: 'arco', usinagem: 65, codigo: 'MD-ARC' }),
+  MD('ripado-vertical', 'Ripado vertical', 'canais', { canal: 8, passo: 30, usinagem: 70, codigo: 'MD-RPV' }),
+  MD('frisos-horizontais', 'Frisos horizontais', 'canais', { sentido: 'horizontal', canal: 6, passo: 120, prof: 3, usinagem: 45, codigo: 'MD-FRH' }),
+]
+export const MOLDURA_PADRAO = 'shaker-65'
+
+/** Modelo de moldura do elemento; móvel antigo (sem modelo) usa o shaker com as medidas guardadas nele. */
+export function modeloMoldura(el, catalogo = MOLDURAS_PADRAO) {
+  if (el.modeloMoldura) return el.modeloMoldura
+  const m = el.molModelo && catalogo.find((x) => x.id === el.molModelo)
+  return m || MD('', 'Shaker', 'quadro', { larg: el.molLarg || 65, prof: el.molProf || 4, perfil: el.molPerfil || 'reto', miolo: true })
+}
+
+/** A frente leva miolo (palhinha, vidro, perfurada) numa moldura de réguas? Só se o modelo aceita. */
+export const temMiolo = (el) => el.frente === 'shaker' && !!el.molMiolo && el.molMiolo !== 'chapa' && modeloMoldura(el).miolo
+
+/** Põe ou troca um modelo de moldura no catálogo (depois de salvar no cadastro). */
+export function registrarMoldura(m) {
+  const i = MOLDURAS_PADRAO.findIndex((x) => x.id === m.id)
+  if (i >= 0) MOLDURAS_PADRAO.splice(i, 1, { ...MD(m.id, m.nome, m.desenho), ...m })
+  else MOLDURAS_PADRAO.push({ ...MD(m.id, m.nome, m.desenho), ...m })
+}
+
 const T = (grupo, metal) => ([id, nome, g, tipo, base, veio]) => (metal ? { id, nome, grupo, tipo: g, base: tipo, veio: base, metal } : { id, nome, grupo: g, tipo, base, veio, metal: false })
 export const TEXTURAS_PADRAO = [
   ['padrao', 'Cinza padrão', 'Sem textura', 'liso', '#cfcfcc', ''], ['branco-tx', 'Branco TX', 'Unicolor', 'liso', '#efeee9', ''], ['off-white', 'Off-white', 'Unicolor', 'liso', '#e9e3d6', ''],
@@ -49,7 +80,8 @@ export const PEDRAS = [
 ]
 
 /** Troca, no lugar, o catálogo pelo dos cadastros; itens fora de linha ficam para abrir móveis antigos. */
-export function aplicarCadastros({ texturas, puxadores, pedras } = {}) {
+export function aplicarCadastros({ texturas, puxadores, pedras, molduras } = {}) {
+  if (molduras?.length) MOLDURAS_PADRAO.splice(0, MOLDURAS_PADRAO.length, ...molduras.map(({ tem_foto: _, ...m }) => ({ ...MD(m.id, m.nome, m.desenho), ...m })))
   if (texturas?.length) {
     const novas = texturas.map(({ id, nome, grupo, tipo, base, veio, metal, adicional, ativo }) => ({ id, nome, grupo, tipo, base, veio, metal, adicional, ativo }))
     if (!novas.some((t) => t.id === 'padrao')) novas.unshift(TEXTURAS_PADRAO.find((t) => t.id === 'padrao'))

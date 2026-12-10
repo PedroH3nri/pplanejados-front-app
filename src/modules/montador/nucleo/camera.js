@@ -22,7 +22,7 @@ export function aplicarZoom(cam, cliques) {
 /** Gira a vista pelo arraste do mouse (graus por pixel do protótipo). */
 export function girar(cam, dx, dy) {
   const yaw = ((cam.yaw - dx * 0.45 + 540) % 360) - 180
-  return { ...cam, yaw, pitch: limitar(cam.pitch + dy * 0.35, 0, PITCH_MAX) }
+  return { ...cam, yaw, pitch: limitar(cam.pitch + dy * 0.35, 0, Math.max(PITCH_MAX, Math.min(89.9, cam.pitch))) }
 }
 
 /** Caixa que envolve todas as peças, ou null quando não há peças. */
@@ -54,4 +54,53 @@ export function precisaEnquadrar(cam, pecas) {
 export function direcao(cam) {
   const th = (cam.yaw * Math.PI) / 180, ph = (cam.pitch * Math.PI) / 180
   return [Math.sin(th) * Math.cos(ph), Math.sin(ph), Math.cos(th) * Math.cos(ph)]
+}
+
+/** Vetores da tela no ambiente: direita e cima da câmera (unitários). */
+export function eixosCamera(cam) {
+  const d = direcao(cam)
+  const f = [-d[0], -d[1], -d[2]]
+  let dir = [-f[2], 0, f[0]]
+  const n = Math.hypot(dir[0], dir[2]) || 1
+  dir = [dir[0] / n, 0, dir[2] / n]
+  const cima = [dir[1] * f[2] - dir[2] * f[1], dir[2] * f[0] - dir[0] * f[2], dir[0] * f[1] - dir[1] * f[0]]
+  return { dir, cima }
+}
+
+/** Milímetros por pixel da tela, com a vista ortográfica no zoom atual. */
+export function mmPorPixel(cam, larg, alt) {
+  const meia = cam.raio / cam.zoom, asp = larg / Math.max(1, alt)
+  return (2 * meia) / Math.min(1, asp) / Math.max(1, alt)
+}
+
+/** Arrasta a vista (pan): o ambiente acompanha o mouse, dx e dy em pixels. */
+export function deslocar(cam, dx, dy, larg, alt) {
+  const s = mmPorPixel(cam, larg, alt), { dir, cima } = eixosCamera(cam)
+  return { ...cam, centro: cam.centro.map((c, i) => c - dir[i] * dx * s + cima[i] * dy * s) }
+}
+
+/** Zoom no cursor: o ponto sob o mouse (ox, oy a partir do meio da tela, em px) fica parado. */
+export function zoomNoCursor(cam, cliques, ox, oy, larg, alt) {
+  const novo = aplicarZoom(cam, cliques)
+  if (novo.zoom === cam.zoom) return novo
+  const s = mmPorPixel(cam, larg, alt), { dir, cima } = eixosCamera(cam)
+  const k = 1 - cam.zoom / novo.zoom
+  return { ...novo, centro: cam.centro.map((c, i) => c + (dir[i] * ox - cima[i] * oy) * s * k) }
+}
+
+/** Vistas padrão (teclas 1 a 6, como as Vistas padrão do SketchUp). */
+export const VISTAS = {
+  1: { nome: 'Isométrica', yaw: 35, pitch: 30 },
+  2: { nome: 'Topo', yaw: 0, pitch: 89.9 },
+  3: { nome: 'Frente', yaw: 0, pitch: 0 },
+  4: { nome: 'Direita', yaw: 90, pitch: 0 },
+  5: { nome: 'Trás', yaw: 180, pitch: 0 },
+  6: { nome: 'Esquerda', yaw: -90, pitch: 0 },
+}
+
+/** Meio do caminho entre duas câmeras (t de 0 a 1), girando pelo lado mais curto. */
+export function interpolar(a, b, t) {
+  let dy = ((b.yaw - a.yaw + 540) % 360) - 180
+  const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+  return { ...b, yaw: a.yaw + dy * e, pitch: a.pitch + (b.pitch - a.pitch) * e, zoom: a.zoom + (b.zoom - a.zoom) * e, centro: a.centro.map((c, i) => c + (b.centro[i] - c) * e), raio: a.raio + (b.raio - a.raio) * e }
 }

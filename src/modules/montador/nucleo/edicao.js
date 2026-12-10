@@ -26,6 +26,9 @@ export const TIPOS = {
 
 const EIXO = { x: 0, y: 1, z: 2 }
 
+/** Campos que cada cópia de um componente guarda só para si (posição, giro, móvel, nome). */
+export const CAMPOS_DA_COPIA = ['id', 'x', 'y', 'z', 'rot', 'movel', 'comp', 'nome']
+
 /** Largura, altura e profundidade da pegada do elemento, já considerando o giro. */
 export function dimsEl(el) {
   let d = [el.L, el.A, el.P]
@@ -171,9 +174,13 @@ export function colar(projeto, itens) {
   const x1 = Math.max(...itens.map((c) => c.el.x + dimsEl(c.el)[0]))
   const novo = clonar(projeto)
   const ids = []
+  const blocos = new Map()
   for (const c of itens) {
     const id = proximoId(novo)
-    novo.elementos.push({ ...clonar(c.el), id, x: c.el.x + (x1 - x0) })
+    const el = { ...clonar(c.el), id, x: c.el.x + (x1 - x0) }
+    // A cópia de um móvel de chapas vira um bloco novo (o "Montar no vão" não junta com o original).
+    if (el.bloco) el.bloco = blocos.get(el.bloco) || blocos.set(el.bloco, `b${id}`).get(el.bloco)
+    novo.elementos.push(el)
     for (const [suf, v] of Object.entries(c.ov)) novo.ov[id + suf] = v
     ids.push(id)
   }

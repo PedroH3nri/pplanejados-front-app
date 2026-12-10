@@ -1,5 +1,7 @@
 <script setup>
 // Select com busca (no lugar do Select2): abre a lista, filtra pelo texto, setas escolhem e Enter confirma.
+// A lista vai para o <body> (Teleport) com posição fixa calculada do botão: nenhum painel com rolagem,
+// grupo recolhível ou janela corta ou cobre a lista; abre para cima quando falta espaço embaixo.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const valor = defineModel({ type: [String, Number, null], default: null })
@@ -15,6 +17,23 @@ const termo = ref('')
 const marcada = ref(0)
 const raiz = ref(null)
 const busca = ref(null)
+const lista = ref(null)
+const posicao = ref({})
+const noMontador = ref(false)
+const ALTURA_LISTA = 280
+
+/** Coloca a lista colada ao botão (embaixo, ou em cima quando não cabe). */
+function posicionar() {
+  const b = document.getElementById(props.id)?.getBoundingClientRect()
+  if (!b) return
+  const embaixo = window.innerHeight - b.bottom - 8, emCima = b.top - 8
+  const sobe = embaixo < Math.min(ALTURA_LISTA, 200) && emCima > embaixo
+  const largura = Math.max(b.width, 200)
+  const left = Math.min(b.left, window.innerWidth - largura - 8)
+  posicao.value = sobe
+    ? { left: `${left}px`, width: `${largura}px`, bottom: `${window.innerHeight - b.top + 4}px`, maxHeight: `${Math.min(ALTURA_LISTA, emCima)}px` }
+    : { left: `${left}px`, width: `${largura}px`, top: `${b.bottom + 4}px`, maxHeight: `${Math.min(ALTURA_LISTA, embaixo)}px` }
+}
 
 const escolhida = computed(() => props.opcoes.find((o) => o.valor === valor.value) ?? null)
 const filtradas = computed(() => {
@@ -23,6 +42,8 @@ const filtradas = computed(() => {
 })
 
 async function abrir() {
+  noMontador.value = !!raiz.value?.closest('.montador')
+  posicionar()
   aberto.value = true
   termo.value = ''
   marcada.value = Math.max(0, filtradas.value.findIndex((o) => o.valor === valor.value))
@@ -56,11 +77,24 @@ function teclas(evento) {
 }
 
 function fora(evento) {
-  if (aberto.value && !raiz.value?.contains(evento.target)) fechar(false)
+  if (aberto.value && !raiz.value?.contains(evento.target) && !lista.value?.contains(evento.target)) fechar(false)
 }
 
-onMounted(() => document.addEventListener('mousedown', fora))
-onBeforeUnmount(() => document.removeEventListener('mousedown', fora))
+/** Rolagem de fora da lista ou mudança de tamanho da tela: acompanha o botão. */
+function acompanhar(evento) {
+  if (aberto.value && !lista.value?.contains(evento.target)) posicionar()
+}
+
+onMounted(() => {
+  document.addEventListener('mousedown', fora)
+  window.addEventListener('scroll', acompanhar, true)
+  window.addEventListener('resize', acompanhar)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', fora)
+  window.removeEventListener('scroll', acompanhar, true)
+  window.removeEventListener('resize', acompanhar)
+})
 </script>
 
 <template>
@@ -77,7 +111,8 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', fora))
     >
       <span :class="{ 'vazio-sel': !escolhida }">{{ escolhida?.rotulo ?? vazio }}</span>
     </button>
-    <div v-if="aberto" class="sel-lista" @keydown="teclas">
+    <Teleport to="body">
+    <div v-if="aberto" ref="lista" class="sel-lista sel-lista--solta" :class="{ 'sel-lista--montador': noMontador }" :style="posicao" @keydown="teclas">
       <input
         ref="busca"
         v-model="termo"
@@ -109,5 +144,6 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', fora))
         <li v-if="!filtradas.length" class="sel-nada" role="presentation">Nada encontrado.</li>
       </ul>
     </div>
+    </Teleport>
   </div>
 </template>

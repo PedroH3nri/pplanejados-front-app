@@ -1,5 +1,6 @@
 <script setup>
-// Novo ou editar item dos Cadastros do montador (textura, modelo de puxador ou pedra).
+// Novo ou editar item dos Cadastros do montador (textura, modelo de puxador, modelo de moldura ou pedra).
+// O modelo de moldura tem prévia ao vivo, gerada das mesmas faces do 3D.
 // Mudança vale para orçamentos novos; o que já foi salvo fica com o preço congelado.
 import { computed, reactive, ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
@@ -7,8 +8,12 @@ import CampoDinheiro from '@/components/global/forms/CampoDinheiro.vue'
 import CampoPercentual from '@/components/global/forms/CampoPercentual.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { useAvisosStore } from '@/stores/avisos'
+import PreviaMoldura from './PreviaMoldura.vue'
 import {
+  CANTOS_MOLDURA,
   CONTORNOS,
+  DESENHOS_MOLDURA,
+  PERFIS_MOLDURA,
   FORMAS_PUXADOR,
   TIPOS_TEXTURA,
   idDoNome,
@@ -18,17 +23,18 @@ import {
 } from '../services/cadastros'
 
 const props = defineProps({
-  tipo: { type: String, required: true }, // texturas | puxadores | pedras
+  tipo: { type: String, required: true }, // texturas | puxadores | molduras | pedras
   item: { type: Object, default: null },
   existentes: { type: Array, default: () => [] },
   grupos: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['fechar', 'salvo'])
 const avisos = useAvisosStore()
-const NOMES = { texturas: 'textura', puxadores: 'modelo de puxador', pedras: 'pedra' }
+const NOMES = { texturas: 'textura', puxadores: 'modelo de puxador', molduras: 'modelo de moldura', pedras: 'pedra' }
 const NOVOS = {
   texturas: { nome: '', grupo: 'Unicolor', tipo: 'liso', base: '#d9d9d6', veio: '', metal: false, adicional: 10, espessuras: [15, 18], ativo: true },
   puxadores: { nome: '', forma: 'sobreposto', contorno: 'barra', C: 150, H: 12, Pj: 30, furos: 128, prof: 0, inteiro: false, onde: 'centro', recuo: 40, preco: 0, unidade: 'un', codigo: '', ativo: true },
+  molduras: { nome: '', desenho: 'quadro', larg: 65, prof: 4, perfil: 'reto', cantos: 'retos', raio: 40, vao: 20, filete: 10, sentido: 'vertical', canal: 8, passo: 30, margem: 0, miolo: false, usinagem: 38, pintar: true, codigo: '', ativo: true },
   pedras: { nome: '', espessuras: [20, 30], preco_m2: 0, recorte: 120, fornecedor: 'Marmoraria parceira', ativo: true },
 }
 
@@ -46,6 +52,20 @@ const medidas = computed(() => {
   const m = { sobreposto: ['C', 'H', 'Pj', 'furos'], perfil: ['C', 'H', 'Pj'], embutido: ['C', 'H', 'prof'], recorte: ['C', 'H', 'prof', 'recuo'], toque: [] }
   return m[f.forma] ?? []
 })
+/** Medidas que o desenho da moldura usa, com rótulo e limites. */
+const camposMoldura = computed(() => {
+  const c = [['prof', 'Rebaixo', 1, 12]]
+  if (f.desenho === 'canais') return [['canal', 'Largura do canal', 2, 40], ['passo', 'Um canal a cada', 10, 400], ['margem', 'Margem lisa', 0, 200], ...c]
+  const q = [['larg', 'Largura do quadro', 15, 200], ...c]
+  if (f.cantos === 'redondos') q.push(['raio', 'Raio dos cantos', 5, 300])
+  if (f.desenho === 'duplo') q.push(['vao', 'Até o filete', 5, 200], ['filete', 'Largura do filete', 4, 60])
+  return q
+})
+const aceitaMiolo = computed(() => f.desenho === 'quadro' && f.cantos === 'retos')
+const MEDIDAS_PREVIA = [['porta', 'Porta', 450, 700], ['gaveta', 'Gaveta', 600, 180], ['alta', 'Porta alta', 450, 2000]]
+const previa = ref('porta')
+const tamanhoPrevia = computed(() => MEDIDAS_PREVIA.find((p) => p[0] === previa.value))
+
 const ROTULO_MEDIDA = { C: 'Comprimento (mm)', H: 'Altura (mm)', Pj: 'Projeção (mm)', furos: 'Entre furos (mm)', prof: 'Profundidade do rebaixo (mm)', recuo: 'Distância da borda (mm)' }
 
 /** Lê a imagem escolhida e reduz para no máximo 480 px (JPEG), para caber no cadastro. */
@@ -79,6 +99,11 @@ function corpo() {
   const id = props.item?.id ?? idDoNome(f.nome, props.existentes)
   const { tem_foto: _, ...resto } = f
   const dados = { ...resto, id, nome: f.nome.trim() }
+  if (props.tipo === 'molduras') {
+    for (const m of ['larg', 'prof', 'raio', 'vao', 'filete', 'canal', 'passo', 'margem', 'usinagem']) dados[m] = Math.max(0, Number(dados[m]) || 0)
+    dados.miolo = aceitaMiolo.value && !!dados.miolo
+    return dados
+  }
   if (props.tipo !== 'puxadores') dados.espessuras = lerEspessuras(espessuras.value)
   if (props.tipo === 'texturas') dados.veio = temVeio.value ? f.veio || '#000000' : ''
   if (props.tipo === 'puxadores') for (const m of ['C', 'H', 'Pj', 'furos', 'prof', 'recuo']) dados[m] = Number(dados[m]) || 0
@@ -93,7 +118,7 @@ async function salvar() {
     const salvo = await salvarCadastro(props.tipo, corpo())
     if (foto.value !== undefined) await trocarFotoCadastro(props.tipo, salvo.id, foto.value)
     avisos.mostrar(`${salvo.nome} salvo. Vale para orçamentos novos.`)
-    emit('salvo')
+    emit('salvo', salvo)
   } catch (e) {
     erro.value = e.message || 'Não foi possível salvar.'
   } finally {
@@ -150,6 +175,57 @@ async function salvar() {
         <label class="campo">Código<input v-model.trim="f.codigo" class="in" maxlength="40" placeholder="PX-128P" /></label>
       </template>
 
+      <template v-else-if="tipo === 'molduras'">
+        <div class="campo-largo cad-moldura">
+          <div class="cad-moldura__campos">
+            <div class="campo">
+              <label for="cad-desenho">Desenho</label>
+              <SelectBusca id="cad-desenho" v-model="f.desenho" :opcoes="DESENHOS_MOLDURA" />
+            </div>
+            <template v-if="f.desenho === 'canais'">
+              <div class="campo">
+                <span class="cad-rotulo">Sentido</span>
+                <div class="seg cad-seg" role="group" aria-label="Sentido dos canais">
+                  <button v-for="[v, t] in [['vertical', 'Ripado'], ['horizontal', 'Frisos']]" :key="v" type="button" :aria-pressed="f.sentido === v" @click="f.sentido = v">{{ t }}</button>
+                </div>
+              </div>
+            </template>
+            <template v-else>
+              <div class="campo">
+                <label for="cad-cantos">Cantos de dentro</label>
+                <SelectBusca id="cad-cantos" v-model="f.cantos" :opcoes="CANTOS_MOLDURA" />
+              </div>
+              <div class="campo">
+                <label for="cad-perfil">Perfil da borda</label>
+                <SelectBusca id="cad-perfil" v-model="f.perfil" :opcoes="PERFIS_MOLDURA" />
+              </div>
+            </template>
+            <label v-for="[m, r, min, max] in camposMoldura" :key="m" class="campo" :title="m === 'margem' ? '0 = canais até a borda' : undefined">
+              {{ r }}
+              <span class="in-suf"><input v-model.number="f[m]" class="in num" type="number" :min="min" :max="max" /><span>mm</span></span>
+            </label>
+            <label v-if="aceitaMiolo" class="caixa-marcar"><input v-model="f.miolo" type="checkbox" /><span>Aceita miolo de palhinha, vidro ou chapa perfurada (vira moldura de réguas)</span></label>
+            <label class="caixa-marcar"><input v-model="f.pintar" type="checkbox" /><span>Fresada em MDF cru e pintada (entra a pintura PU no custo)</span></label>
+            <div class="campo">
+              <label for="cad-usinagem">Usinagem por frente</label>
+              <CampoDinheiro id="cad-usinagem" v-model="f.usinagem" />
+            </div>
+            <label class="campo">Código<input v-model.trim="f.codigo" class="in" maxlength="40" placeholder="MD-SH65" /></label>
+          </div>
+          <figure class="cad-moldura__previa">
+            <div class="cad-moldura__desenho">
+              <PreviaMoldura :modelo="f" :largura="tamanhoPrevia[2]" :altura="tamanhoPrevia[3]" />
+            </div>
+            <figcaption>
+              <div class="seg" role="group" aria-label="Tamanho da prévia">
+                <button v-for="[v, t] in MEDIDAS_PREVIA" :key="v" type="button" :aria-pressed="previa === v" @click="previa = v">{{ t }}</button>
+              </div>
+              <span>{{ tamanhoPrevia[2] }} × {{ tamanhoPrevia[3] }} mm · o mesmo desenho do 3D</span>
+            </figcaption>
+          </figure>
+        </div>
+      </template>
+
       <template v-else>
         <label class="campo">Espessuras (mm)<input v-model="espessuras" class="in" placeholder="20, 30" /></label>
         <div class="campo">
@@ -163,8 +239,8 @@ async function salvar() {
         <label class="campo">Fornecedor<input v-model.trim="f.fornecedor" class="in" maxlength="80" /></label>
       </template>
 
-      <label class="campo campo-largo">Foto (JPEG, PNG ou WebP)<input class="in" type="file" accept="image/jpeg,image/png,image/webp" @change="escolherFoto" /></label>
-      <button v-if="item?.tem_foto && foto === undefined" class="lk pequeno campo-largo" type="button" @click="foto = null">Tirar a foto atual</button>
+      <label v-if="tipo !== 'molduras'" class="campo campo-largo">Foto (JPEG, PNG ou WebP)<input class="in" type="file" accept="image/jpeg,image/png,image/webp" @change="escolherFoto" /></label>
+      <button v-if="tipo !== 'molduras' && item?.tem_foto && foto === undefined" class="lk pequeno campo-largo" type="button" @click="foto = null">Tirar a foto atual</button>
       <label class="caixa-marcar campo-largo"><input v-model="f.ativo" type="checkbox" /><span>Em linha (aparece no montador e nos orçamentos novos)</span></label>
     </div>
     <p v-if="erro" class="aviso-erro" role="alert">{{ erro }}</p>
@@ -174,3 +250,73 @@ async function salvar() {
     </template>
   </JanelaModal>
 </template>
+
+<style scoped>
+.cad-moldura {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 20px;
+  align-items: start;
+}
+.cad-moldura__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.cad-moldura input[type='number'] {
+  appearance: textfield;
+}
+.cad-moldura input[type='number']::-webkit-inner-spin-button,
+.cad-moldura input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.cad-moldura__campos > .campo {
+  justify-content: space-between;
+}
+.cad-moldura__campos .caixa-marcar {
+  grid-column: 1 / -1;
+}
+.cad-seg {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+.cad-seg button {
+  flex: 1;
+  padding-inline: 6px;
+}
+.cad-rotulo {
+  display: block;
+  margin-bottom: 4px;
+}
+.cad-moldura__previa {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+.cad-moldura__desenho {
+  height: 300px;
+}
+.cad-moldura__previa figcaption {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--texto-suave);
+  text-align: center;
+}
+.cad-moldura__previa .seg {
+  justify-self: center;
+}
+@media (max-width: 720px) {
+  .cad-moldura {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

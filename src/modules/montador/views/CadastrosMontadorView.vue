@@ -1,6 +1,6 @@
 <script setup>
 // Cadastros do montador (protótipo aprovado): tudo o que o montador usa para desenhar e calcular.
-// Texturas, puxadores e pedras: gerente e marceneiro editam. Mão de obra e margem: só o gerente
+// Texturas, puxadores, molduras e pedras: gerente e marceneiro editam. Mão de obra e margem: só o gerente
 // (vendas não vê). Regras e permissões: só leitura.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -16,11 +16,14 @@ import {
   listarCadastro,
   listarPermissoes,
   listarRegras,
+  medidasMoldura,
   medidasPuxador,
   obterValores,
   textoEspessuras,
+  tipoMoldura,
   tipoPuxador,
 } from '../services/cadastros'
+import PreviaMoldura from '../components/PreviaMoldura.vue'
 
 const sessao = useSessaoStore()
 const rota = useRoute()
@@ -32,12 +35,13 @@ const veCustos = sessao.pode('ver_custos')
 const ABAS = [
   { id: 'texturas', rotulo: 'Texturas', novo: 'Nova textura', nota: 'Textura não muda o preço base da chapa; o adicional cobre a diferença do fornecedor.' },
   { id: 'puxadores', rotulo: 'Modelos de puxador', novo: 'Novo modelo de puxador', nota: 'O 3D do puxador é gerado das medidas do modelo, sem mexer em código.' },
+  { id: 'molduras', rotulo: 'Modelos de moldura', novo: 'Novo modelo de moldura', nota: 'O 3D da frente é gerado do desenho e das medidas do modelo: moldura nova da moda entra aqui, sem mexer em código.' },
   { id: 'pedras', rotulo: 'Pedras', novo: 'Nova pedra', nota: 'Pedra não entra no plano de corte: vira pedido para a marmoraria parceira, que tira o gabarito e instala.' },
   { id: 'regras', rotulo: 'Regras do montador', nota: 'Chapas, fitas, ferragens e iluminação ficam em Produtos, com o custo médio das notas. Aqui ficam as regras que o montador aplica.' },
   { id: 'valores', rotulo: 'Mão de obra e margem', custos: true, nota: 'Margem e desconto valem para o orçamento inteiro, não por móvel. Indicação sai do lucro.' },
   { id: 'permissoes', rotulo: 'Permissões', nota: 'Quem não tem permissão vê os cadastros, mas não altera. Toda alteração fica registrada com quem fez e quando.' },
 ].filter((a) => !a.custos || veCustos)
-const CATALOGO = ['texturas', 'puxadores', 'pedras']
+const CATALOGO = ['texturas', 'puxadores', 'molduras', 'pedras']
 
 const aba = ref(ABAS.some((a) => a.id === rota.query.aba) ? rota.query.aba : 'texturas')
 const dados = ref([])
@@ -119,6 +123,7 @@ onMounted(carregar)
         <thead>
           <tr v-if="aba === 'texturas'"><th class="col-foto">Foto</th><th>Textura</th><th>Linha</th><th>Espessuras</th><th class="direita">Adicional</th><th>Situação</th><th><span class="sr-only">Ações</span></th></tr>
           <tr v-else-if="aba === 'puxadores'"><th class="col-foto">Foto</th><th>Modelo</th><th>Tipo</th><th>Medidas</th><th class="direita">Preço</th><th>Código</th><th>Situação</th><th><span class="sr-only">Ações</span></th></tr>
+          <tr v-else-if="aba === 'molduras'"><th class="col-foto">Prévia</th><th>Modelo</th><th>Desenho</th><th>Medidas</th><th class="direita">Usinagem</th><th>Código</th><th>Situação</th><th><span class="sr-only">Ações</span></th></tr>
           <tr v-else-if="aba === 'pedras'"><th class="col-foto">Foto</th><th>Pedra</th><th>Espessuras</th><th class="direita">Preço</th><th class="direita">Recorte</th><th>Fornecedor</th><th>Situação</th><th><span class="sr-only">Ações</span></th></tr>
           <tr v-else-if="aba === 'regras'"><th>Regra</th><th>Valor</th><th>Usado em</th></tr>
           <tr v-else-if="aba === 'valores'"><th>Valor</th><th class="direita">Atual</th><th>Usado em</th><th><span class="sr-only">Ações</span></th></tr>
@@ -127,7 +132,8 @@ onMounted(carregar)
         <tbody>
           <template v-if="ehCatalogo">
             <tr v-for="item in visiveis" :key="item.id">
-              <td><FotoCadastro :tipo="aba" :item="item" /></td>
+              <td v-if="aba === 'molduras'"><span class="previa-moldura"><PreviaMoldura :modelo="item" :largura="400" :altura="560" /></span></td>
+              <td v-else><FotoCadastro :tipo="aba" :item="item" /></td>
               <td><strong>{{ item.nome }}</strong></td>
               <template v-if="aba === 'texturas'">
                 <td class="sub-linha">{{ linhaTextura(item) }}</td>
@@ -138,6 +144,12 @@ onMounted(carregar)
                 <td class="sub-linha">{{ tipoPuxador(item) }}</td>
                 <td class="sub-linha">{{ medidasPuxador(item) }}</td>
                 <td class="direita num sem-quebra">{{ reais(item.preco) }}/{{ item.unidade }}</td>
+                <td class="sub-linha">{{ item.codigo || '—' }}</td>
+              </template>
+              <template v-else-if="aba === 'molduras'">
+                <td class="sub-linha">{{ tipoMoldura(item) }}</td>
+                <td class="sub-linha">{{ medidasMoldura(item) }}</td>
+                <td class="direita num sem-quebra">{{ reais(item.usinagem) }}/frente</td>
                 <td class="sub-linha">{{ item.codigo || '—' }}</td>
               </template>
               <template v-else>
@@ -187,3 +199,11 @@ onMounted(carregar)
     <ValoresModal v-if="editando === 'valores'" :valores="valores" @fechar="editando = null" @salvo="depoisDeSalvar" />
   </section>
 </template>
+
+<style scoped>
+.previa-moldura {
+  display: block;
+  width: 40px;
+  height: 54px;
+}
+</style>
