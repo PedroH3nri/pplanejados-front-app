@@ -132,6 +132,15 @@ describe('montar os móveis que a IA compôs', () => {
     expect(conflitosDoArranjo({ planta, arranjo: bom })).toEqual([])
   })
 
+  it('avisa quando a TV está na parede de frente mas fora do eixo da cama', () => {
+    const planta = ret(4000, 3500)
+    const cama = movel({ nome: 'Cama de casal', parede: 'A', inicio_mm: 500, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 })
+    const tv = (inicio) => movel({ nome: 'Painel de TV', parede: 'C', inicio_mm: inicio, largura_mm: 1600, altura_mm: 1800, profundidade_mm: 150 })
+    expect(conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(1900)] } })).toEqual([])
+    const fora = conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(300)] } })
+    expect(fora[0]).toContain('1600 mm fora do eixo de Cama de casal')
+  })
+
   it('não acusa bloqueio no canto em L, onde a ponta do balcão já é morta', () => {
     const planta = ret(3200, 2800)
     const cozinha = { moveis: [
