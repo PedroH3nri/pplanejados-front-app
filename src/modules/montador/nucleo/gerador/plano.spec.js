@@ -3,7 +3,7 @@ import { caixaDe, dimsEl } from '../edicao.js'
 import { movelPorRegras } from './pecas.js'
 import { dentro, normalizar } from '../planta.js'
 import { paredesDoComodo } from './espaco.js'
-import { alinharTvNaCama, conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
+import { alinharCamaNaParede, alinharTvNaCama, conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
 
 const [CLARO] = ESTILOS_PADRAO
 const PORTA = { id: 'a1', tipo: 'porta', parede: 2, x: 300, largura: 800, altura: 2100 }
@@ -155,6 +155,19 @@ describe('montar os móveis que a IA compôs', () => {
     expect(preso.moveis[1].inicio_mm).toBe(1400)
   })
 
+  it('centraliza a cama na janela da parede dela, ou no trecho livre entre os vizinhos', () => {
+    const planta = ret(4000, 3500), ps = paredesDoComodo(planta)
+    const cama = (parede, inicio) => movel({ nome: 'Cama de casal', parede, inicio_mm: inicio, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 })
+    const naJanela = alinharCamaNaParede(planta, ps, { moveis: [cama('B', 0)] })
+    expect(naJanela.moveis[0].inicio_mm).toBe(600)
+    const roupeiro = movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 0, largura_mm: 1800 })
+    const semJanela = alinharCamaNaParede(planta, ps, { moveis: [roupeiro, cama('D', 2000)] })
+    expect(semJanela.moveis[1].inicio_mm).toBe(650)
+    const comCriados = [{ tipo: 'painel', x: 0, L: 2600 }, { tipo: 'aparelho', ap: 'cama', x: 500, L: 1600 }]
+    const larga = alinharCamaNaParede(planta, ps, { moveis: [{ ...cama('B', 0), largura_mm: 2600 }] }, [comCriados])
+    expect(larga.moveis[0].inicio_mm).toBe(100)
+  })
+
   it('não acusa bloqueio no canto em L, onde a ponta do balcão já é morta', () => {
     const planta = ret(3200, 2800)
     const cozinha = { moveis: [
@@ -180,7 +193,8 @@ describe('montar os móveis que a IA compôs', () => {
     expect(avisos.some((a) => a.startsWith('Parede C: 0 '))).toBe(false)
     const r = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis: [[], [], []] })
     const nomes = r.projeto.moveis.map((m) => m.nome)
-    expect(nomes).toEqual(expect.arrayContaining(['Estante (parede A)', 'Balcão baixo (parede B)', 'Estante (parede C)']))
+    expect(nomes).toEqual(expect.arrayContaining(['Estante (parede B)', 'Estante (parede C)']))
+    expect(r.motivos.some((m) => m.startsWith('Cama de casal'))).toBe(true)
     expect(r.motivos.filter((m) => m.includes('(completado pelo sistema)'))).toHaveLength(nomes.length - 3)
     conferir(planta, r.projeto)
     const aParte = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis: [[], [], []], completar: false })
