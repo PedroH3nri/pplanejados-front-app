@@ -76,6 +76,27 @@ describe('montar os móveis que a IA compôs', () => {
     }
   })
 
+  it('pelas regras, reconhece o móvel pelo nome: cama não vira balcão, painel não vira armário', () => {
+    const casos = [
+      [{ nome: 'Cama de casal com cabeceira', intencao: 'cabeceira estofada e criados', largura_mm: 2600, altura_mm: 1200, profundidade_mm: 2100 }, (els) => els.some((el) => el.ap === 'cama') && els.some((el) => el.tipo === 'gaveteiro')],
+      [{ nome: 'Cabeceira', intencao: 'painel atrás da cama', largura_mm: 1800, altura_mm: 1100, profundidade_mm: 40 }, (els) => els.every((el) => el.tipo === 'painel')],
+      [{ nome: 'Painel da TV', intencao: 'painel ripado', largura_mm: 2400, altura_mm: 2600, profundidade_mm: 500 }, (els) => els.some((el) => el.ap === 'tv')],
+      [{ nome: 'Painel da TV', intencao: 'só o painel', largura_mm: 2400, altura_mm: 2600, profundidade_mm: 40 }, (els) => els.every((el) => el.tipo === 'painel')],
+      [{ nome: 'Escrivaninha', intencao: 'tampo com gavetas', largura_mm: 1400, altura_mm: 1700, profundidade_mm: 600 }, (els) => els.some((el) => el.tipo === 'painel' && el.orient === 'horizontal')],
+      [{ nome: 'Móvel X', intencao: 'baixo', largura_mm: 1800, altura_mm: 900, profundidade_mm: 580 }, (els) => els.some((el) => el.tipo === 'gaveteiro')],
+    ]
+    for (const [vol, confere] of casos) {
+      const els = movelPorRegras(CLARO, vol)
+      expect(confere(els), vol.nome).toBe(true)
+      for (const el of els) {
+        const [L, A, P] = dimsEl(el)
+        expect(el.x + L).toBeLessThanOrEqual(vol.largura_mm + 1)
+        expect((el.y || 0) + A).toBeLessThanOrEqual(vol.altura_mm + 1)
+        expect((el.z || 0) + P).toBeLessThanOrEqual(vol.profundidade_mm + 1)
+      }
+    }
+  })
+
   it('sem nenhum móvel que coube, não há projeto', () => {
     const r = montarMoveisIa({ planta: ret(4000, 3500), estilo: CLARO, arranjo: { moveis: [movel({ nome: 'X', parede: 'Z', inicio_mm: 0, largura_mm: 600 })] }, moveis: [[caixa(0, 600, 2400)]] })
     expect(r.projeto).toBeNull()
