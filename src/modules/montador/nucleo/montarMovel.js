@@ -3,7 +3,7 @@
 // e usa o mesmo "Montar no vão" do painel para fundo, divisórias, prateleiras, portas e gavetas.
 import { caixaDe, proximoId, TIPOS } from './edicao.js'
 import { montarVao, vaoDe } from './vaos.js'
-import { nomeDoItem } from './interno.js'
+import { itemDaColuna, nomeDoItem } from './interno.js'
 import { emModulos } from './modulos.js'
 
 /** Copia profunda de dados JSON do projeto. */
@@ -290,7 +290,6 @@ export function podeSepararCaixa(el) {
   if (el.rot) return 'Gire a caixa de volta para 0° antes.'
   if (el.raio > 0) return 'Caixa com cantos curvos continua inteira.'
   if (el.abertura === 'correr') return 'Caixa com portas de correr continua inteira.'
-  if (el.interno?.length) return 'Caixa com interno (cabideiro, gaveteiro) continua inteira; troque o interno no grupo Interno.'
   return ''
 }
 
@@ -307,7 +306,7 @@ export function separarCaixa(projeto, caixaId) {
   const hBase = cx.R || 0
   const temporaria = { ...TIPOS.painel.novo, id: cx.id, tipo: 'painel', orient: 'lateral', papel: 'lateral', mat: cx.matCaixa || 'mdf', movel: cx.movel, rot: 0, x: cx.x || 0, y: (cx.y || 0) + hBase, z: cx.z || 0, A: cx.A - hBase, P: cx.P, e, L: e }
   const base = { ...projeto, elementos: projeto.elementos.map((o) => (o.id === cx.id ? temporaria : o)) }
-  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
+  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.interno?.length ? 0 : cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
   const r = montarMovel(base, cx.id, pedido)
   if (r.erro) return r
   const novo = r.projeto
@@ -321,5 +320,42 @@ export function separarCaixa(projeto, caixaId) {
     if (tex) ov[`${o.id}/${o.tipo === 'porta' ? 'porta-1' : 'painel-1'}`] = tex
   }
   const nome = cx.nome ? ` "${cx.nome}"` : ''
+  if (cx.interno?.length) {
+    const p = internoNoMapa({ ...novo, ov }, cx)
+    // Gaveta interna leva a textura da caixa (por dentro), não fica cinza.
+    const tex = ovAntes[`${cx.id}/lateral-1`]
+    if (tex) for (const g of p.elementos.filter((o) => o.interna)) for (let k = 1; k <= g.G; k++) p.ov[`${g.id}/frente-${k}`] = tex
+    return { projeto: p, lateral: cx.id, ids: r.ids, msg: `Caixa${nome} separada em chapas, com o interno de cada coluna dentro dos módulos do mapa` }
+  }
   return { projeto: { ...novo, ov }, lateral: cx.id, ids: r.ids, msg: `Caixa${nome} separada em ${r.ids.length} chapas: escolha a coluna e o módulo no mapa do vão` }
+}
+
+/**
+ * Passa o interno da caixa (um item por coluna) para os módulos do mapa: prateleiras soltas,
+ * cabideiro com a altura, gavetas internas e, no cabideiro duplo, dois módulos com um tubo cada.
+ */
+function internoNoMapa(projeto, cx) {
+  let p = projeto
+  const lat = () => p.elementos.find((o) => o.id === cx.id)
+  const D = cx.D || 0
+  for (let k = 0; k <= D; k++) {
+    const item = itemDaColuna(cx, k)
+    const col = () => vaoDe(p.elementos, lat()).vaos[k]
+    const celulas = () => vaoDe(p.elementos, lat()).celulas.map((r, i) => ({ r, i })).filter(({ r }) => r.a > col()[0] - 1 && r.b < col()[1] + 1)
+    const aplica = (oque, n, i) => {
+      const m = montarVao(p, lat(), oque, n, i)
+      if (!m.erro) p = m.projeto
+    }
+    const [{ r, i }] = celulas()
+    const alto = r.d - r.c >= 1900
+    const topo = (q) => Math.round(q.d - (alto ? 380 : 80))
+    if (item.tipo === 'cabideiro_duplo') {
+      aplica('regiao', { modo: 'mod', N: 2 }, i)
+      for (const c of celulas()) aplica('dentro', { cabide: Math.round(c.r.d - 80) }, c.i)
+    } else if (item.tipo === 'cabideiro_gaveteiro') aplica('dentro', { gavInt: Math.min(4, Math.max(1, item.gavetas || 3)), cabide: topo(r), N: alto ? 1 : 0 }, i)
+    else if (item.tipo.startsWith('cabideiro')) aplica('dentro', { cabide: topo(r), N: alto ? 1 : 0 }, i)
+    else if (item.tipo === 'sapateira') aplica('dentro', { espMin: 180 }, i)
+    else if (item.n) aplica('dentro', { N: item.n }, i)
+  }
+  return p
 }

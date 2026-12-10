@@ -97,15 +97,21 @@ describe('montar móvel com interno escrito', () => {
     expect(interpretar('balcão 120x82x56 com 2 portas e 3 gavetas').pedido.interno).toBeUndefined()
   })
 
-  it('monta uma caixa inteira com uma coluna por item e porta por vão', () => {
+  it('monta um módulo por item de interno, e o mapa dos vãos leva o interno para dentro dos módulos', () => {
     const pedido = { ...pedidoInicial(null, 'roupeiro'), ...interpretar('guarda-roupa 180x240x60 com cabideiro com gaveteiro, cabideiro longo').pedido }
     const r = montarMovel({ elementos: [] }, null, pedido)
-    expect(r.ids).toHaveLength(1)
-    const cx = r.projeto.elementos[0]
-    expect(cx).toMatchObject({ tipo: 'caixa', L: 1800, A: 2400, P: 600, R: 100, D: 1, n: 4, interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }, { tipo: 'cabideiro_longo' }] })
-    const gs = pecasNoAmbiente(cx).map((p) => p.g)
-    expect(gs).toEqual(expect.arrayContaining(['tubo-cabide', 'gav-frente']))
-    expect(podeSepararCaixa(cx)).toMatch(/interno/)
+    expect(r.ids).toHaveLength(2)
+    const [m1] = r.projeto.elementos
+    expect(m1).toMatchObject({ tipo: 'caixa', interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }] })
+    expect(podeSepararCaixa(m1)).toBe('')
+    const s = separarCaixa(r.projeto, m1.id)
+    expect(s.erro).toBeUndefined()
+    const gav = s.projeto.elementos.find((o) => o.tipo === 'gavetas' && o.interna)
+    expect(gav.G).toBe(3)
+    expect(s.projeto.elementos.some((o) => o.tipo === 'cabideiro')).toBe(true)
+    const v = vaoDe(s.projeto.elementos, s.projeto.elementos.find((o) => o.id === s.lateral))
+    expect(v.celulas[0].internas).toEqual([gav.id])
+    expect(v.celulas[0].fills.length).toBeGreaterThan(0)
   })
 
   it('com pés, a caixa sobe e os pés ficam embaixo; colunas estreitas demais dão erro', () => {

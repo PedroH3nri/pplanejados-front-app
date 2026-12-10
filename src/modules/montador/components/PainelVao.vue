@@ -50,7 +50,8 @@ function frenteDe(r) {
 function rotulo(r) {
   const f = frenteDe(r)
   const frente = { aberto: '', porta: f.lado === 'direita' ? 'Porta →' : 'Porta ←', p2: '2 portas', pc: 'Basc.', gav: `${f.G} gav.` }[f.modo]
-  return [frente, r.cabides.length ? 'Cabide' : '', r.soltas.length ? `${r.soltas.length} prat.` : ''].filter(Boolean).join(' · ') || 'Aberto'
+  const gi = elementosDe(r.internas)[0]
+  return [frente, gi ? `${gi.G} gav. int.` : '', r.cabides.length ? 'Cabide' : '', r.soltas.length ? `${r.soltas.length} prat.` : ''].filter(Boolean).join(' · ') || 'Aberto'
 }
 
 /** Marca ou desmarca um módulo. */
@@ -185,6 +186,10 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
       <OpcoesBotoes v-if="frente.modo === 'gav'" rotulo="Quantas gavetas" :opcoes="[1, 2, 3, 4, 5].map((n) => [n, `${n} gav.`])" :model-value="frente.G" @update:model-value="mudarFrente('gav', { G: $event })" />
 
       <span class="vao__rotulo">Dentro</span>
+      <div v-if="dentro.gavInt" class="vao__item">
+        <div class="vao__cabeca"><span>Gavetas internas (atrás da porta)</span><BotaoMontador invisivel @click="mudarDentro({ gavInt: null })">Tirar</BotaoMontador></div>
+        <OpcoesBotoes rotulo="Quantas gavetas internas" :opcoes="[1, 2, 3, 4].map((n) => [n, String(n)])" :model-value="dentro.gavInt" @update:model-value="mudarDentro({ gavInt: $event })" />
+      </div>
       <div v-if="dentro.cabide != null" class="vao__item">
         <div class="vao__cabeca"><span>Cabideiro</span><BotaoMontador invisivel @click="mudarDentro({ cabide: null })">Tirar</BotaoMontador></div>
         <CampoMedida rotulo="Altura do chão" :model-value="dentro.cabide" :minimo="0" @update:model-value="mudarDentro({ cabide: $event })" @passo="(dir, p) => mudarDentro({ cabide: dentro.cabide + dir * p })" />
@@ -199,6 +204,7 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
       <div class="vao__linha">
         <BotaoMontador v-if="!dentro.N && !mostrarPrat" @click="mostrarPrat = true; mudarDentro({ N: 1, espMin: null })">+ Prateleiras</BotaoMontador>
         <BotaoMontador v-if="dentro.cabide == null" @click="mudarDentro({ cabide: cabidePadrao(um) })">+ Cabideiro</BotaoMontador>
+        <BotaoMontador v-if="!dentro.gavInt" @click="mudarDentro({ gavInt: 2 })">+ Gavetas internas</BotaoMontador>
       </div>
     </div>
   </section>

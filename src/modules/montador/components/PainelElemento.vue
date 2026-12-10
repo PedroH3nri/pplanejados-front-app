@@ -154,13 +154,13 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
             <BotaoMontador primario @click="store.separarEmModulos(el.id)">Separar em {{ (el.D || 0) + 1 }} módulos</BotaoMontador>
           </template>
           <template v-else>
-            <p class="m-nota">Para escolher o que vai em cada vão (marcar um ou vários no mapa: aberto, prateleiras, porta, basculante, gavetas), abra o mapa dos vãos. A caixa vira chapas no mesmo lugar; medidas, portas, dobradiças e texturas continuam iguais.</p>
+            <p class="m-nota">Para configurar cada módulo (juntar, dividir, frente, prateleiras, cabideiro, gavetas internas), abra o mapa dos vãos. A caixa vira chapas no mesmo lugar; medidas, portas, dobradiças, texturas e o interno continuam iguais.</p>
             <BotaoMontador :disabled="!!motivoSeparar" :title="motivoSeparar" @click="configurarPorModulo">Abrir o mapa dos vãos</BotaoMontador>
             <p v-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
           </template>
         </GrupoPainel>
 
-        <GrupoPainel v-if="el.tipo === 'caixa'" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
+        <GrupoPainel v-if="el.tipo === 'caixa' && (motivoSeparar || viraModulos(el))" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
           <PainelInterno />
         </GrupoPainel>
 
