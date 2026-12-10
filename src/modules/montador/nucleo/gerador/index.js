@@ -389,7 +389,7 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = 
   const est = { ...ESTILOS_PADRAO[0], ...estilo }
   const ps = paredesDoComodo(pl)
   const postos = [], motivos = [], avisos = []
-  arranjo = alinharTvNaCama(ps, arranjo, moveis)
+  arranjo = alinharTvNaCama(ps, alinharCamaNaParede(pl, ps, arranjo, moveis), moveis)
   arranjo.moveis.forEach((mv, i) => {
     const p = ps.find((x) => x.letra === mv.parede)
     if (!p?.esquadro) return avisos.push(`${mv.nome}: a parede ${mv.parede} não serve para móvel.`)
@@ -476,6 +476,46 @@ function centroDoAparelho(mv, els, ap) {
   const el = (els || []).find((o) => o.tipo === 'aparelho' && o.ap === ap)
   return mv.inicio_mm + (el ? (el.x || 0) + el.L / 2 : mv.largura_mm / 2)
 }
+
+/**
+ * Cama no eixo da janela da parede dela, ou no meio do trecho livre da parede (entre portas e os
+ * móveis vizinhos). Desliza a cama com os criados sem bater em outro móvel; se não couber inteira,
+ * chega o mais perto possível.
+ */
+export function alinharCamaNaParede(pl, ps, arranjo, moveis = []) {
+  const lista = arranjo.moveis.map((mv, i) => ({ mv, i, p: ps.find((x) => x.letra === mv.parede) })).filter((o) => o.p?.esquadro)
+  const cama = lista.find((o) => ehCama(o.mv))
+  if (!cama) return arranjo
+  const centro = centroDoAparelho(cama.mv, moveis[cama.i], 'cama')
+  let lo = 0, hi = cama.p.comprimento
+  const fecha = ([a, b]) => {
+    if (b <= centro) lo = Math.max(lo, b)
+    else if (a >= centro) hi = Math.min(hi, a)
+  }
+  const outros = lista.filter((o) => o !== cama).map((o) => ({ ocupa: ocupaNaParede(o.p, o.mv, o.mv.inicio_mm), faixa: faixaDoMovel(o.mv) }))
+  for (const o of outros) {
+    const b = sombraNaParede(cama.p, o.ocupa, cama.mv.profundidade_mm)
+    if (b) fecha(b)
+  }
+  const aberturas = (pl.aberturas || []).filter((o) => o.parede === cama.p.i)
+  for (const o of aberturas.filter((o) => o.tipo !== 'janela')) fecha([o.x, o.x + o.largura])
+  const janela = aberturas.filter((o) => o.tipo === 'janela' && o.x + o.largura / 2 > lo && o.x + o.largura / 2 < hi)
+    .sort((a, b) => Math.abs(a.x + a.largura / 2 - centro) - Math.abs(b.x + b.largura / 2 - centro))[0]
+  const alvo = janela ? janela.x + janela.largura / 2 : (lo + hi) / 2
+  const desvio = Math.round(alvo - centro)
+  if (Math.abs(desvio) < 5) return arranjo
+  const maximo = cama.p.comprimento - cama.mv.largura_mm
+  for (let d = desvio; Math.abs(d) >= 5; d -= Math.sign(desvio) * 10) {
+    const inicio = Math.round(Math.min(maximo, Math.max(0, cama.mv.inicio_mm + d)))
+    const ocupa = ocupaNaParede(cama.p, cama.mv, inicio)
+    if (outros.some((o) => cruzaPlanta(o.ocupa, ocupa) && cruza(o.faixa, faixaDoMovel(cama.mv)))) continue
+    return { ...arranjo, moveis: arranjo.moveis.map((mv, i) => (i === cama.i ? { ...mv, inicio_mm: inicio } : mv)) }
+  }
+  return arranjo
+}
+
+/** Faixa de altura (do chão) que o móvel ocupa. */
+const faixaDoMovel = (mv) => [mv.altura_do_chao_mm || 0, (mv.altura_do_chao_mm || 0) + mv.altura_mm]
 
 /**
  * TV no eixo da cama sem depender da IA: com cama e TV em paredes de frente, desliza o móvel da TV
