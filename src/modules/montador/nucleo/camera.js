@@ -25,6 +25,27 @@ export function girar(cam, dx, dy) {
   return { ...cam, yaw, pitch: limitar(cam.pitch + dy * 0.35, 0, Math.max(PITCH_MAX, Math.min(89.9, cam.pitch))) }
 }
 
+const escalar = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+/**
+ * Gira a vista em torno de um ponto fixo (o meio do ambiente): o ponto fica parado na tela, mesmo
+ * depois de zoom no cursor ou de arrastar a vista. Sem pivô, gira em torno do centro da câmera.
+ */
+export function girarEmTorno(cam, dx, dy, pivo) {
+  const novo = girar(cam, dx, dy)
+  if (!pivo) return novo
+  const a = eixosCamera(cam), b = eixosCamera(novo), fa = direcao(cam), fb = direcao(novo)
+  const v = cam.centro.map((c, i) => c - pivo[i])
+  const [x, y, z] = [escalar(v, a.dir), escalar(v, a.cima), escalar(v, fa)]
+  return { ...novo, centro: pivo.map((p, i) => p + x * b.dir[i] + y * b.cima[i] + z * fb[i]) }
+}
+
+/** Meio da caixa que envolve as peças (o eixo do giro), ou null sem peças. */
+export function meio(pecas) {
+  const b = limites(pecas)
+  return b ? [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2] : null
+}
+
 /** Caixa que envolve todas as peças, ou null quando não há peças. */
 export function limites(pecas) {
   if (!pecas.length) return null
