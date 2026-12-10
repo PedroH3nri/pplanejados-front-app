@@ -9,7 +9,7 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
-import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
+import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoPivo } from '../nucleo/camera.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
 import CamadaVista from '../components/CamadaVista.vue'
@@ -296,12 +296,12 @@ function aoSoltar() {
   gesto = null
 }
 
-/** Zoom pela roda: um clique por evento de roda, proporcional no trackpad. */
+/** Zoom pela roda no eixo do ambiente (o meio, o mesmo do giro); proporcional no trackpad. */
 function aoRolar(ev) {
   ev.preventDefault()
   cancelarAnimacao()
   const p = noCanvas(ev)
-  cam.value = zoomNoCursor(cam.value, -ev.deltaY / 120, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)
+  cam.value = zoomNoPivo(cam.value, -ev.deltaY / 120, meio(pecasVista()), p.w, p.h)
   render()
 }
 
@@ -312,7 +312,8 @@ function cancelarAnimacao() {
 
 /** Aproxima (1) ou afasta (-1) a vista um passo, pelos botões da faixa. */
 function zoomPasso(cliques) {
-  cam.value = aplicarZoom(cam.value, cliques)
+  const c = canvas.value
+  cam.value = c ? zoomNoPivo(cam.value, cliques, meio(pecasVista()), c.clientWidth, c.clientHeight) : aplicarZoom(cam.value, cliques)
   render()
 }
 
@@ -716,7 +717,7 @@ onBeforeUnmount(() => {
               <dl>
                 <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita (arrastar com o esquerdo no fundo ou numa peça não selecionada também; peça selecionada se move)</dd>
                 <dt><kbd class="m-tecla">Shift + meio</kbd></dt><dd>arrasta a vista</dd>
-                <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom onde está o mouse</dd>
+                <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom no meio do ambiente (o mesmo eixo do giro)</dd>
                 <dt><kbd class="m-tecla">Shift+Z</kbd></dt><dd>enquadra tudo</dd>
                 <dt><kbd class="m-tecla">1 a 6</kbd></dt><dd>isométrica, topo, frente, direita, trás, esquerda</dd>
                 <dt><kbd class="m-tecla">K</kbd> <kbd class="m-tecla">X</kbd></dt><dd>cotas no 3D, raio-X</dd>
