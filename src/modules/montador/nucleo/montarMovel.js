@@ -184,17 +184,19 @@ export function montarMovel(projeto, chapaId, pedido) {
   const y0 = c0 ? Math.max(0, Math.round(c0.y0) - (chapa.orient === 'lateral' ? hBase : 0)) : pedido.y || 0
   const z0 = c0 ? Math.round(c0.z0) : 0
   const yb = y0 + hBase
+  // Com rodapé as laterais descem até o chão, como na caixa inteira; o rodapé fica recuado entre elas.
+  const yl = pedido.base === 'rodape' ? y0 : yb, Al = pedido.base === 'rodape' ? A : Ac
   const movel = chapa?.movel || 'm1'
   const antes = new Set(projeto.elementos.map((o) => o.id))
   let prox = Number(proximoId(novo).slice(1))
   // Bloco: as chapas deste móvel formam um conjunto só delas no "Montar no vão", mesmo encostadas em outras.
   const bloco = `b${chapa?.id || `e${prox}`}`
   const pc = (o) => ({ ...TIPOS.painel.novo, tipo: 'painel', mat: chapa?.mat || 'mdf', raio: 0, rot: 0, movel, e, bloco, ...o, id: o.id || `e${prox++}` })
-  const esq = pc({ id: chapa?.id, papel: 'lateral', orient: 'lateral', x: x0, y: yb, z: z0, A: Ac, P, e: chapa?.e || e })
+  const esq = pc({ id: chapa?.id, papel: 'lateral', orient: 'lateral', x: x0, y: yl, z: z0, A: Al, P, e: chapa?.e || e })
   if (chapa) novo.elementos = novo.elementos.filter((o) => o.id !== chapa.id)
   novo.elementos.push(
     esq,
-    pc({ papel: 'lateral', orient: 'lateral', x: x0 + L - e, y: yb, z: z0, A: Ac, P }),
+    pc({ papel: 'lateral', orient: 'lateral', x: x0 + L - e, y: yl, z: z0, A: Al, P }),
     pc({ papel: 'base', orient: 'horizontal', x: x0 + e, y: yb, z: z0, L: L - 2 * e, P }),
     pc({ papel: 'tampo', orient: 'horizontal', x: x0 + e, y: yb + Ac - e, z: z0, L: L - 2 * e, P }),
   )
