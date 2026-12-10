@@ -126,6 +126,7 @@ function receitaCamaCasal(m, principal) {
   const largura = Math.min(c.livre, 2580)
   const els = P.camaComCriados(m.estilo, largura, { ripada, nichos })
   colocar(m, 'Cama e criados', c.p, centro(c.trecho, largura), els, req)
+  m.paredeCama = c.p
   m.motivos.push(`Cama na parede ${c.p.letra}, no meio do trecho livre, com cabeceira${ripada ? ' ripada' : ''}${largura >= 2180 ? ' e criados dos dois lados' : ' (sem espaço para criados)'}; ficam 600 mm livres nos pés.`)
 }
 
@@ -136,6 +137,7 @@ function receitaCamaSolteiro(m) {
   if (!c) return m.avisos.push('Não coube a cama de solteiro: falta uma parede com 1,9 m livre.')
   const els = [P.objeto('cama', { x: 0, z: 0, L: 880, P: 1880, rot: 90 }), P.nicho({ x: 340, y: 1100, z: 0, L: 1200, A: 300, P: 250, D: 2 })]
   colocar(m, 'Cama', c.p, c.trecho[0], els, req)
+  m.paredeCama = c.p
   m.motivos.push(`Cama de solteiro de lado na parede ${c.p.letra} (libera o meio do quarto), com nicho em cima.`)
 }
 
@@ -273,6 +275,26 @@ function receitaCloset(m) {
   if (!m.moveis.length) m.avisos.push('Não coube closet: falta uma parede com 0,6 m livre e 1,25 m até o outro lado.')
 }
 
+/** O vendedor marcou o item nas perguntas da IA (sem respostas, vale a receita de sempre). */
+const pediu = (m, re) => (m.precisa || []).some((t) => re.test(P.semAcento(t)))
+const temMovel = (m, re) => m.moveis.some((mv) => re.test(P.semAcento(mv.nome)))
+
+/** Painel de TV pedido fora da sala: de frente para a cama quando há cama, senão na maior parede livre. */
+function receitaTvPedida(m) {
+  if (temMovel(m, /\btv\b|painel/)) return
+  const { personalidade } = m.estilo, req = { prof: 500, passagem: PASSAGEM, alto: true, minimo: 1400 }
+  const c = (m.paredeCama && escolher(m, { ...req, paralelaA: m.paredeCama })) || escolher(m, req)
+  if (!c) return m.avisos.push('O painel de TV pedido não coube: falta uma parede com 1,4 m livre sem porta ou janela.')
+  const largura = Math.min(c.livre, 2200)
+  colocar(m, 'Painel de TV', c.p, centro(c.trecho, largura), P.paredeDaTv(m.estilo, largura, c.p.livres.altura_livre, { ripada: personalidade === 'ripado', palhinha: personalidade === 'palhinha' }), req)
+  m.motivos.push(`Painel de TV de ${metros(largura)} na parede ${c.p.letra}${m.paredeCama ? ', de frente para a cama' : ''}, como foi pedido.`)
+}
+
+/** Itens marcados nas perguntas que a receita do cômodo não traz: TV e estante. */
+function receitasPedidas(m) {
+  if (pediu(m, /\btv\b|televis/)) receitaTvPedida(m)
+}
+
 /** Estante de metalon quando o estilo pede metalon à mostra. */
 function receitaMetalon(m) {
   const req = { prof: 350, passagem: PASSAGEM, alto: true, minimo: 800 }
@@ -284,8 +306,8 @@ function receitaMetalon(m) {
 
 const RECEITAS = {
   quarto_casal: (m) => { receitaGuardaRoupa(m, 3600, true); receitaCamaCasal(m) },
-  quarto_solteiro: (m) => { receitaGuardaRoupa(m, 1800, true); receitaCamaSolteiro(m); receitaEscrivaninha(m, 1200) },
-  quarto_infantil: (m) => { receitaGuardaRoupa(m, 1500, true); receitaCamaSolteiro(m); receitaEscrivaninha(m, 1000) },
+  quarto_solteiro: (m) => { receitaGuardaRoupa(m, 1800, true); receitaCamaSolteiro(m); if (!m.precisa?.length || pediu(m, /escrivaninha/)) receitaEscrivaninha(m, 1200) },
+  quarto_infantil: (m) => { receitaGuardaRoupa(m, 1500, true); receitaCamaSolteiro(m); if (!m.precisa?.length || pediu(m, /escrivaninha/)) receitaEscrivaninha(m, 1000) },
   cozinha: receitaCozinha,
   area_gourmet: receitaCozinha,
   sala: receitaSala,
@@ -325,22 +347,24 @@ function fechar(moveis, estilo) {
  * Gera o ambiente planejado: { projeto: { moveis, elementos, ov }, motivos, avisos, opcoes }.
  * Sem planta, usa o retângulo L × P × A do ambiente. Paredes diagonais ficam sem móveis.
  */
-export function gerarAmbiente({ planta, amb, tipo, estilo, variante = 0 }) {
+export function gerarAmbiente({ planta, amb, tipo, estilo, variante = 0, precisa = [] }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
   const est = { ...ESTILOS_PADRAO[0], ...estilo }
   if (!RECEITAS[tipo]) return { projeto: null, motivos: [], avisos: ['Escolha o tipo do cômodo.'], opcoes: 0 }
-  const primeira = montar(pl, est, tipo, 0)
-  const todas = [primeira, ...Array.from({ length: primeira.opcoes - 1 }, (_, k) => montar(pl, est, tipo, k + 1))]
+  const primeira = montar(pl, est, tipo, 0, precisa)
+  const todas = [primeira, ...Array.from({ length: primeira.opcoes - 1 }, (_, k) => montar(pl, est, tipo, k + 1, precisa))]
   const boas = todas.filter((r) => r.projeto).sort((a, b) => a.avisos.length - b.avisos.length || b.projeto.moveis.length - a.projeto.moveis.length)
   if (!boas.length) return { ...primeira, opcoes: 0 }
   return { ...boas[variante % boas.length], opcoes: boas.length }
 }
 
 /** Uma montagem com a peça principal na parede de índice 'variante' entre as que servem. */
-function montar(pl, est, tipo, variante) {
-  const m = novaMontagem(pl, est, variante)
+function montar(pl, est, tipo, variante, precisa = []) {
+  const m = { ...novaMontagem(pl, est, variante), precisa }
   RECEITAS[tipo](m)
+  receitasPedidas(m)
   if (est.metalon || est.personalidade === 'metalon') receitaMetalon(m)
+  if (pediu(m, /estante/) && !temMovel(m, /estante|cristaleira/)) receitaEstante(m, est.personalidade === 'vidro')
   const diagonais = m.ps.filter((p) => !p.esquadro).map((p) => p.letra)
   if (diagonais.length) m.motivos.push(`Parede${diagonais.length > 1 ? 's' : ''} ${diagonais.join(', ')} em diagonal ficou sem móvel nesta versão.`)
   if (m.moveis.length) {
