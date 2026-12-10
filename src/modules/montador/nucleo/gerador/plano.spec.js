@@ -132,6 +132,17 @@ describe('montar os móveis que a IA compôs', () => {
     expect(conflitosDoArranjo({ planta, arranjo: bom })).toEqual([])
   })
 
+  it('não acusa bloqueio no canto em L, onde a ponta do balcão já é morta', () => {
+    const planta = ret(3200, 2800)
+    const cozinha = { moveis: [
+      movel({ nome: 'Balcão', parede: 'A', inicio_mm: 0, largura_mm: 3200, altura_mm: 900, profundidade_mm: 600 }),
+      movel({ nome: 'Torre quente', parede: 'B', inicio_mm: 1000, largura_mm: 700, altura_mm: 2450, profundidade_mm: 600 }),
+    ] }
+    expect(conflitosDoArranjo({ planta, arranjo: cozinha })).toEqual([])
+    const meio = { moveis: [cozinha.moveis[0], movel({ nome: 'Ilha', parede: 'C', inicio_mm: 1000, largura_mm: 1200, altura_mm: 900, profundidade_mm: 2100 })] }
+    expect(conflitosDoArranjo({ planta, arranjo: meio })[0]).toContain('Ilha (parede C) bloqueia a frente de Balcão')
+  })
+
   it('resume a planta para a IA: paredes, aberturas e trechos livres', () => {
     const s = resumoParaIa({ planta: ret(4000, 3500) })
     expect(s.paredes.map((p) => p.letra)).toEqual(['A', 'B', 'C', 'D'])
