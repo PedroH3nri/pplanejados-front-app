@@ -25,6 +25,16 @@ export function limparRespostas(r = {}) {
   }
 }
 
+/**
+ * Motivo da falha da IA para o chat: o que a API explicou (limite, arranjo inválido, tempo esgotado)
+ * ou, num erro do próprio montador, o aviso genérico com o erro no console para conferir.
+ */
+function motivoDaFalha(e) {
+  if (e?.status && e.message) return limpo(e.message, 240)
+  console.error('Geração com IA falhou no montador', e)
+  return `A IA não conseguiu desta vez (erro no montador: ${limpo(e?.message || 'sem detalhe', 160)}).`
+}
+
 export const useAmbientesStore = defineStore('montador-ambientes', {
   state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0, moveis: [] }, chat: { aberto: false, mensagens: [] } }),
   getters: {
@@ -95,7 +105,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       } catch (e) {
         if (rodada !== this.ia.rodada) return
         if (e.status === 429) this.ia.restantes = 0
-        return this.cairNasRegras(e.status === 429 ? e.message : 'A IA não conseguiu desta vez.')
+        return this.cairNasRegras(motivoDaFalha(e))
       } finally {
         if (rodada === this.ia.rodada) this.ia.etapa = ''
       }
