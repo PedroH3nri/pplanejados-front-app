@@ -19,6 +19,17 @@ import { moveisNaPlanta } from '../nucleo/desenhoPlanta.js'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
 import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/cadastros.js'
+import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
+
+const CHAVE_CONTRASTE = 'montador.contraste'
+/** Última combinação de contraste usada neste navegador (ou a padrão). */
+function lerContraste() {
+  try {
+    return { ...CONTRASTE_PADRAO, ...JSON.parse(localStorage.getItem(CHAVE_CONTRASTE) || '{}') }
+  } catch {
+    return { ...CONTRASTE_PADRAO }
+  }
+}
 
 const corDaTextura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)?.base
 
@@ -42,7 +53,7 @@ export function nomeElemento(projeto, el) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null } }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
@@ -125,6 +136,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Guarda o estado atual para desfazer (uma vez por gesto). */
     guardar() {
+      this.sessaoContraste = null
       this.passado.push(copia(this.projeto))
       if (this.passado.length > LIMITE_HISTORICO) this.passado.shift()
       this.futuro = []
@@ -326,6 +338,34 @@ export const useProjetoStore = defineStore('montador-projeto', {
         }
       })
       this.avisar(`Textura aplicada em ${alvo.length} peças`)
+    },
+    /** Tecla C: abre a textura com contraste; sem seleção, pega todos os elementos de chapa à vista. */
+    pedirContraste() {
+      if (!this.selecao.length) this.selecao = this.projeto.elementos.filter((el) => !['aparelho', 'pes', 'metalon', 'barra'].includes(el.tipo)).map((el) => el.id)
+      if (this.selecao.length) this.pedidoContraste++
+    },
+    /** Textura com contraste nos elementos selecionados; ajustes seguidos na mesma sessão viram um só passo do desfazer. */
+    aplicarContraste({ principal, contraste, pontos }, sessao) {
+      const pecas = this.pecas.filter((p) => this.selecao.includes(p.el))
+      const dist = distribuir(pecas, this.selecionados, pontos)
+      if (!dist.length) return
+      const fn = (p) => {
+        p.ov = { ...(p.ov || {}) }
+        for (const { peca, lado } of dist) {
+          const tex = lado === 'contraste' ? contraste : principal
+          if (tex === 'padrao') delete p.ov[`${peca.el}/${peca.id}`]
+          else p.ov[`${peca.el}/${peca.id}`] = { tex }
+        }
+      }
+      if (sessao && this.sessaoContraste === sessao) this.aplicar(fn)
+      else this.mudar(fn)
+      this.sessaoContraste = sessao
+      this.contraste = { principal, contraste, pontos: [...pontos] }
+      try {
+        localStorage.setItem(CHAVE_CONTRASTE, JSON.stringify(this.contraste))
+      } catch {
+        /* navegador sem armazenamento: só não lembra a combinação */
+      }
     },
     /** Copia a seleção (Ctrl+C). */
     copiarSelecao() {

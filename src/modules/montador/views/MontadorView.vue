@@ -120,7 +120,7 @@ const acesa = (p) => !p.sensor || (store.abertas[p.el] || []).length > 0
 /** Redesenha as peças com a seleção atual. */
 function redesenhar() {
   const vm = store.vistaMontagem
-  cena?.selecionar(vm ? [] : store.selecao)
+  cena?.selecionar(vm || store.previaTextura ? [] : store.selecao)
   cena?.definirRaioX(f.raioX)
   const visiveis = store.pecas.filter((p) => f.visivel(p.el))
   cena?.desenhar(vm ? visiveis.filter(vm.visivel) : visiveis, (p) => store.estaAberta(p), vm?.destaque, acesa)
@@ -333,7 +333,8 @@ function aoMenu(ev) {
       ...(store.ativo?.tipo === 'painel' ? [{ rotulo: 'Montar móvel a partir desta chapa', atalho: 'A', separar: !!frente, fazer: store.abrirMontarMovel }] : []),
       { rotulo: 'Girar 90°', separar: !!frente && store.ativo?.tipo !== 'painel', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
       ...(chapa ? [{ rotulo: store.ativo.tipo === 'barra' ? 'Mudar a direção da barra' : store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
-      { rotulo: 'Copiar', atalho: 'Ctrl+C', separar: true, desabilitado: !tem, fazer: store.copiarSelecao },
+      { rotulo: 'Textura com contraste', atalho: 'C', separar: true, desabilitado: !tem, fazer: store.pedirContraste },
+      { rotulo: 'Copiar', atalho: 'Ctrl+C', desabilitado: !tem, fazer: store.copiarSelecao },
       { rotulo: 'Colar ao lado', atalho: 'Ctrl+V', desabilitado: !store.clip, fazer: store.colarClip },
       { rotulo: 'Duplicar', atalho: 'Ctrl+D', desabilitado: !tem, fazer: store.duplicarSelecao },
       { rotulo: store.selecionados.some((el) => el.comp) ? 'Tornar único' : 'Criar componente', atalho: store.selecionados.some((el) => el.comp) ? '' : 'G', separar: true, desabilitado: !tem, fazer: store.selecionados.some((el) => el.comp) ? store.tornarUnico : store.criarComponente, dica: 'Cópias de um componente mudam juntas' },
@@ -400,6 +401,7 @@ function teclaSketchup(ev) {
   if (k === 'x') return !!(f.raioX = !f.raioX) || true
   if (k === 'g') return store.criarComponente() || true
   if (k === 'a' && !store.modoAmbiente) return store.abrirMontarMovel() || true
+  if (k === 'c') return store.pedirContraste() || true
   return false
 }
 
@@ -481,7 +483,7 @@ watch(() => (store.comParedes ? JSON.stringify(store.ambiente) : ''), () => {
   enquadrarAgora()
 })
 
-watch(() => [f.raioX, f.ocultos, f.isolados], redesenhar)
+watch(() => [f.raioX, f.ocultos, f.isolados, store.previaTextura], redesenhar)
 
 watch(() => store.eixoTeclado, (eixo) => {
   cena?.realcarEixo(eixo)
@@ -721,6 +723,7 @@ onBeforeUnmount(() => {
               <p class="m-menu__titulo">Elemento</p>
               <dl>
                 <dt><kbd class="m-tecla">A</kbd></dt><dd>montar móvel (a partir da chapa selecionada)</dd>
+                <dt><kbd class="m-tecla">C</kbd></dt><dd>textura com contraste (principal + pontos de contraste)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
                 <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>abre ou fecha porta e gaveta</dd>
