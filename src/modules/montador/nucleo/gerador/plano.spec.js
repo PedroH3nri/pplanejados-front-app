@@ -29,7 +29,7 @@ describe('montar os móveis que a IA compôs', () => {
       movel({ nome: 'Aéreo', parede: 'D', inicio_mm: 300, largura_mm: 900, altura_mm: 500, altura_do_chao_mm: 1800 }),
     ] }
     const moveis = [[caixa(0, 600, 2400), caixa(600, 600, 2400)], [caixa(0, 900, 500, { cor: 'contraste' })]]
-    const r = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis })
+    const r = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis, completar: false })
     expect(r.avisos).toEqual([])
     expect(r.projeto.moveis.map((m) => m.nome)).toEqual(['Roupeiro', 'Aéreo'])
     expect(r.projeto.elementos).toHaveLength(3)
@@ -48,7 +48,7 @@ describe('montar os móveis que a IA compôs', () => {
       movel({ nome: 'Canto 2', parede: 'B', inicio_mm: 0, largura_mm: 600 }),
     ] }
     const um = [caixa(0, 600, 2400)]
-    const r = montarMoveisIa({ planta: EM_L, estilo: CLARO, arranjo, moveis: [[], um, um, um] })
+    const r = montarMoveisIa({ planta: EM_L, estilo: CLARO, arranjo, moveis: [[], um, um, um], completar: false })
     expect(r.avisos).toHaveLength(3)
     expect(r.avisos[0]).toContain('pelo gerador por regras')
     expect(r.avisos[1]).toContain('não serve')
@@ -109,7 +109,7 @@ describe('montar os móveis que a IA compôs', () => {
       movel({ nome: 'Cama', parede: 'B', inicio_mm: 0, largura_mm: 1600, altura_mm: 1100 }),
       movel({ nome: 'Estante', parede: 'B', inicio_mm: 2000, largura_mm: 800 }),
     ] }
-    const avisos = conflitosDoArranjo({ planta: ret(4000, 3500), arranjo })
+    const avisos = conflitosDoArranjo({ planta: ret(4000, 3500), arranjo, sobras: false })
     expect(avisos).toHaveLength(1)
     expect(avisos[0]).toContain('Cama (parede B) bate em Guarda-roupa (parede A) no canto')
   })
@@ -121,7 +121,7 @@ describe('montar os móveis que a IA compôs', () => {
       movel({ nome: 'Cama de casal', parede: 'B', inicio_mm: 700, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 }),
       movel({ nome: 'Painel de TV', parede: 'A', inicio_mm: 2600, largura_mm: 1000, altura_mm: 1800, profundidade_mm: 150 }),
     ] }
-    const avisos = conflitosDoArranjo({ planta, arranjo })
+    const avisos = conflitosDoArranjo({ planta, arranjo, sobras: false })
     expect(avisos).toHaveLength(2)
     expect(avisos[0]).toContain('Cama de casal (parede B) bloqueia a frente de Guarda-roupa (parede A)')
     expect(avisos[1]).toContain('Painel de TV (parede A) não fica de frente para Cama de casal (parede B): ponha a TV na parede D')
@@ -130,15 +130,15 @@ describe('montar os móveis que a IA compôs', () => {
       movel({ nome: 'Cama de casal', parede: 'B', inicio_mm: 1200, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 }),
       movel({ nome: 'Painel de TV', parede: 'D', inicio_mm: 1200, largura_mm: 1000, altura_mm: 1800, profundidade_mm: 150 }),
     ] }
-    expect(conflitosDoArranjo({ planta, arranjo: bom })).toEqual([])
+    expect(conflitosDoArranjo({ planta, arranjo: bom, sobras: false })).toEqual([])
   })
 
   it('avisa quando a TV está na parede de frente mas fora do eixo da cama', () => {
     const planta = ret(4000, 3500)
     const cama = movel({ nome: 'Cama de casal', parede: 'A', inicio_mm: 500, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 })
     const tv = (inicio) => movel({ nome: 'Painel de TV', parede: 'C', inicio_mm: inicio, largura_mm: 1600, altura_mm: 1800, profundidade_mm: 150 })
-    expect(conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(1900)] } })).toEqual([])
-    const fora = conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(300)] } })
+    expect(conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(1900)] }, sobras: false })).toEqual([])
+    const fora = conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(300)] }, sobras: false })
     expect(fora[0]).toContain('1600 mm fora do eixo de Cama de casal')
   })
 
@@ -149,7 +149,7 @@ describe('montar os móveis que a IA compôs', () => {
     const painel = [{ tipo: 'painel', x: 0, L: 1600 }, { tipo: 'aparelho', ap: 'tv', x: 100, L: 1000 }]
     const r = alinharTvNaCama(ps, { moveis: [cama, tv] }, [[], painel])
     expect(r.moveis[1].inicio_mm).toBe(2100)
-    expect(conflitosDoArranjo({ planta: ret(4000, 3500), arranjo: r })).toEqual([])
+    expect(conflitosDoArranjo({ planta: ret(4000, 3500), arranjo: r, sobras: false })).toEqual([])
     const armario = movel({ nome: 'Armário', parede: 'C', inicio_mm: 3000, largura_mm: 1000 })
     const preso = alinharTvNaCama(ps, { moveis: [cama, tv, armario] }, [[], painel, []])
     expect(preso.moveis[1].inicio_mm).toBe(1400)
@@ -161,9 +161,37 @@ describe('montar os móveis que a IA compôs', () => {
       movel({ nome: 'Balcão', parede: 'A', inicio_mm: 0, largura_mm: 3200, altura_mm: 900, profundidade_mm: 600 }),
       movel({ nome: 'Torre quente', parede: 'B', inicio_mm: 1000, largura_mm: 700, altura_mm: 2450, profundidade_mm: 600 }),
     ] }
-    expect(conflitosDoArranjo({ planta, arranjo: cozinha })).toEqual([])
+    expect(conflitosDoArranjo({ planta, arranjo: cozinha, sobras: false })).toEqual([])
     const meio = { moveis: [cozinha.moveis[0], movel({ nome: 'Ilha', parede: 'C', inicio_mm: 1000, largura_mm: 1200, altura_mm: 900, profundidade_mm: 2100 })] }
-    expect(conflitosDoArranjo({ planta, arranjo: meio })[0]).toContain('Ilha (parede C) bloqueia a frente de Balcão')
+    expect(conflitosDoArranjo({ planta, arranjo: meio, sobras: false })[0]).toContain('Ilha (parede C) bloqueia a frente de Balcão')
+  })
+
+  it('avisa a IA dos trechos de parede que ficaram sem uso e o sistema completa o que sobrar', () => {
+    const planta = ret(4000, 3500)
+    const arranjo = { moveis: [
+      movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 0, largura_mm: 1800 }),
+      movel({ nome: 'Cama de casal', parede: 'B', inicio_mm: 1200, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 }),
+      movel({ nome: 'Painel de TV', parede: 'D', inicio_mm: 1200, largura_mm: 1000, altura_mm: 1800, profundidade_mm: 150 }),
+    ] }
+    const avisos = conflitosDoArranjo({ planta, arranjo })
+    expect(avisos[0]).toBe('Parede A: 1800 a 4000 mm sem móvel. Estenda o vizinho ou ponha um de até 350 mm de fundo (estante ou armário até o teto).')
+    expect(avisos.find((a) => a.startsWith('Parede B'))).toContain('balcão baixo sob a janela')
+    expect(avisos.every((a) => a.length <= 200)).toBe(true)
+    expect(avisos.some((a) => a.startsWith('Parede C: 0 '))).toBe(false)
+    const r = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis: [[], [], []] })
+    const nomes = r.projeto.moveis.map((m) => m.nome)
+    expect(nomes).toEqual(expect.arrayContaining(['Estante (parede A)', 'Balcão baixo (parede B)', 'Estante (parede C)']))
+    expect(r.motivos.filter((m) => m.includes('(completado pelo sistema)'))).toHaveLength(nomes.length - 3)
+    conferir(planta, r.projeto)
+    const aParte = montarMoveisIa({ planta, estilo: CLARO, arranjo, moveis: [[], [], []], completar: false })
+    expect(aParte.projeto.moveis).toHaveLength(3)
+  })
+
+  it('não avisa trecho com menos de 450 mm', () => {
+    const arranjo = { moveis: [movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 0, largura_mm: 3600 })] }
+    const avisos = conflitosDoArranjo({ planta: ret(4000, 3500), arranjo })
+    expect(avisos.some((a) => a.startsWith('Parede A'))).toBe(false)
+    expect(avisos.some((a) => a.startsWith('Parede D'))).toBe(true)
   })
 
   it('resume a planta para a IA: paredes, aberturas e trechos livres', () => {
