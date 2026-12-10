@@ -116,6 +116,9 @@ const juntar = () => mantendo(() => store.montarNoVao('regiao', { modo: 'aberto'
 /** Divide cada módulo marcado em n módulos na altura. */
 const dividir = (n) => mantendo(() => store.montarNoVao('regiao', { modo: 'mod', N: n }, marcadas.value))
 
+/** Põe divisórias no módulo marcado: vira n módulos lado a lado. */
+const dividirLargura = (n) => mantendo(() => store.montarNoVao('regiao', { modo: 'col', N: n }, marcadas.value))
+
 /** Troca a frente dos módulos marcados (cada um com a sua). */
 function mudarFrente(modo, extra = {}) {
   const lado = extra.lado || frente.value.lado || 'esquerda'
@@ -164,10 +167,16 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
       </div>
       <p v-if="marcadas.length > 1" class="vao__info">Os valores são do primeiro módulo; o que você mudar vale para todos os marcados.</p>
 
+      <div v-if="marcadas.length > 1" class="vao__linha">
+        <BotaoMontador @click="juntar">Juntar em um</BotaoMontador>
+      </div>
       <div class="vao__linha">
-        <BotaoMontador v-if="marcadas.length > 1" @click="juntar">Juntar em um</BotaoMontador>
-        <span class="vao__mini">Dividir na altura em</span>
-        <BotaoMontador v-for="n in [2, 3, 4]" :key="n" @click="dividir(n)">{{ n }}</BotaoMontador>
+        <span class="vao__mini vao__mini--fixo">Dividir na altura em</span>
+        <BotaoMontador v-for="n in [2, 3, 4]" :key="n" pequeno @click="dividir(n)">{{ n }}</BotaoMontador>
+      </div>
+      <div class="vao__linha">
+        <span class="vao__mini vao__mini--fixo">Dividir na largura em</span>
+        <BotaoMontador v-for="n in [2, 3, 4]" :key="n" pequeno @click="dividirLargura(n)">{{ n }}</BotaoMontador>
       </div>
 
       <span class="vao__rotulo">Frente</span>
@@ -234,6 +243,10 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
 .vao__mini {
   font-size: 12px;
   color: var(--texto-suave);
+}
+.vao__mini--fixo {
+  flex: 1;
+  white-space: nowrap;
 }
 .vao__info {
   font-size: 12px;
