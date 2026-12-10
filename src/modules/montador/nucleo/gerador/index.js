@@ -401,6 +401,25 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis }) {
   return { projeto: postos.length ? fechar(postos, est) : null, motivos, avisos, opcoes: 1, resumo: arranjo.resumo || '' }
 }
 
+/**
+ * Móveis do arranjo que batem num móvel de outra parede no canto (a conferência do back só vê a
+ * mesma parede). Devolve um aviso por móvel, no formato que volta para a IA corrigir.
+ */
+export function conflitosDoArranjo({ planta, amb, arranjo }) {
+  const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
+  const ps = paredesDoComodo(pl), postos = [], avisos = []
+  for (const mv of arranjo.moveis) {
+    const p = ps.find((x) => x.letra === mv.parede)
+    if (!p?.esquadro) continue
+    const chao = mv.altura_do_chao_mm || 0, faixa = [chao, chao + mv.altura_mm]
+    const { ocupa } = levarAoMundo(p, mv.inicio_mm, [{ tipo: 'nicho', x: 0, y: chao, z: 0, L: mv.largura_mm, A: mv.altura_mm, P: mv.profundidade_mm }])
+    const bate = postos.find((o) => o.parede !== mv.parede && cruzaPlanta(o.ocupa, ocupa) && cruza(o.faixa, faixa))
+    if (bate) avisos.push(`${mv.nome} (parede ${mv.parede}) bate em ${bate.nome} (parede ${bate.parede}) no canto: comece depois da profundidade dele ou diminua a largura.`)
+    else postos.push({ nome: mv.nome, parede: mv.parede, ocupa, faixa })
+  }
+  return avisos
+}
+
 /** O que a IA precisa saber da planta: cada parede com comprimento, aberturas, pontos e trechos livres. */
 export function resumoParaIa({ planta, amb }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
