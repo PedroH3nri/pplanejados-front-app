@@ -390,7 +390,11 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = 
   const ps = paredesDoComodo(pl)
   const postos = [], motivos = [], avisos = []
   arranjo = alinharTvNaCama(ps, alinharCamaNaParede(pl, ps, arranjo, moveis), moveis)
+  const livres = liberarFrentes(pl, ps, arranjo)
+  arranjo = livres.arranjo
+  avisos.push(...livres.avisos)
   arranjo.moveis.forEach((mv, i) => {
+    if (livres.fora.has(i)) return
     const p = ps.find((x) => x.letra === mv.parede)
     if (!p?.esquadro) return avisos.push(`${mv.nome}: a parede ${mv.parede} não serve para móvel.`)
     const porRegras = !moveis[i]?.length
@@ -421,13 +425,16 @@ function frenteDoMovel(p, mv) {
   return { x0: Math.min(...xs) + 2, x1: Math.max(...xs) - 2, z0: Math.min(...zs) + 2, z1: Math.max(...zs) - 2 }
 }
 
+const ehLinhaDeCozinha = (mv) => /balcao|bancada|\bpia|cozinha|aereo|cooktop|torre|forno|geladeira|despens|lavanderia|tanque|gabinete/.test(P.semAcento(mv.nome))
+
 /**
- * Canto em L: o móvel que entra no canto tem a ponta morta; o da outra parede pode ocupar a frente
- * dela (a faixa da profundidade dele no começo ou no fim da parede) sem bloquear o resto. Só vale
- * para armário, balcão e painel (até 700 mm); cama e ilha bloqueiam.
+ * Canto em L da cozinha ou da lavanderia: o balcão que entra no canto tem a ponta morta; o da
+ * outra parede pode ocupar a frente dela (a faixa da profundidade dele no começo ou no fim da
+ * parede). Só vale entre móveis da linha (até 700 mm de fundo); na frente de guarda-roupa,
+ * armário ou estante com portas o canto também precisa ficar livre.
  */
 function soNoCanto(a, o, frente) {
-  if (o.parede === a.parede || o.mv.profundidade_mm > 700) return false
+  if (o.parede === a.parede || o.mv.profundidade_mm > 700 || !ehLinhaDeCozinha(a.mv) || !ehLinhaDeCozinha(o.mv)) return false
   const [p0, p1] = [a.p.mundo(0, 0), a.p.mundo(1, 0)]
   const dir = [p1[0] - p0[0], p1[1] - p0[1]]
   const x0 = Math.max(o.ocupa.x0, frente.x0), x1 = Math.min(o.ocupa.x1, frente.x1)
@@ -512,6 +519,55 @@ export function alinharCamaNaParede(pl, ps, arranjo, moveis = []) {
     return { ...arranjo, moveis: arranjo.moveis.map((mv, i) => (i === cama.i ? { ...mv, inicio_mm: inicio } : mv)) }
   }
   return arranjo
+}
+
+/** Móvel com portas ou gavetas na frente, que precisa dos 700 mm livres. */
+const protegeFrente = (mv) => !ehCama(mv) && mv.profundidade_mm >= 300
+
+/**
+ * Nada na frente das portas, nem no canto: móvel que invade os 700 mm na frente de outro desliza
+ * na própria parede, o mais perto possível de onde estava, até sair da frente sem bater em nada e
+ * sem tapar porta ou janela. Sem lugar, fica de fora com aviso (a cama fica, com aviso).
+ */
+export function liberarFrentes(pl, ps, arranjo) {
+  const obs = obstaculosDaPlanta(pl, ps), fora = new Set(), avisos = [], inicios = new Map()
+  const lista = arranjo.moveis.map((mv, i) => ({ mv, i, p: ps.find((x) => x.letra === mv.parede) })).filter((o) => o.p?.esquadro)
+  const inicio = (o) => inicios.get(o.i) ?? o.mv.inicio_mm
+  const posto = (o, s = inicio(o)) => ({ i: o.i, p: o.p, parede: o.mv.parede, mv: { ...o.mv, inicio_mm: s }, ocupa: ocupaNaParede(o.p, o.mv, s), faixa: faixaDoMovel(o.mv) })
+  const ativos = (o) => lista.filter((a) => a !== o && !fora.has(a.i)).map((a) => posto(a))
+  const naFrente = (a, b) => {
+    if (!protegeFrente(a.mv) || !cruza(a.faixa, b.faixa)) return false
+    const frente = frenteDoMovel(a.p, a.mv)
+    return cruzaPlanta(b.ocupa, frente) && !soNoCanto(a, b, frente)
+  }
+  const serve = (o, s, outros) => {
+    const aqui = posto(o, s)
+    return !outros.some((a) => (cruzaPlanta(a.ocupa, aqui.ocupa) && cruza(a.faixa, aqui.faixa)) || naFrente(a, aqui) || naFrente(aqui, a))
+  }
+  for (const o of lista) {
+    const outros = ativos(o), aqui = posto(o)
+    const tranca = outros.find((a) => naFrente(a, aqui))
+    if (!tranca) continue
+    const topo = (o.mv.altura_do_chao_mm || 0) + o.mv.altura_mm
+    const trechos = vagas(pl, o.p, obs, { prof: o.mv.profundidade_mm, passagem: PASSAGEM, alto: topo > 1100, ate: topo })
+    const candidatos = trechos.flatMap(([a, b]) => {
+      const out = []
+      for (let s = Math.ceil(a / 10) * 10; s + o.mv.largura_mm <= b; s += 10) out.push(s)
+      return out
+    }).sort((x, y) => Math.abs(x - o.mv.inicio_mm) - Math.abs(y - o.mv.inicio_mm))
+    const s = candidatos.find((c) => serve(o, c, outros))
+    if (s !== undefined) {
+      inicios.set(o.i, s)
+      avisos.push(`${o.mv.nome}: andei ${Math.abs(s - o.mv.inicio_mm)} mm na parede ${o.mv.parede} para não ficar na frente das portas de ${tranca.mv.nome}.`)
+    } else if (ehCama(o.mv)) {
+      avisos.push(`${o.mv.nome} fica na frente de ${tranca.mv.nome}: não achei outro lugar na parede ${o.mv.parede}.`)
+    } else {
+      fora.add(o.i)
+      avisos.push(`${o.mv.nome} ficou de fora: bloquearia as portas de ${tranca.mv.nome} e não coube em outro lugar da parede ${o.mv.parede}.`)
+    }
+  }
+  const moveis = arranjo.moveis.map((mv, i) => (inicios.has(i) ? { ...mv, inicio_mm: inicios.get(i) } : mv))
+  return { arranjo: { ...arranjo, moveis }, fora, avisos }
 }
 
 /** Faixa de altura (do chão) que o móvel ocupa. */
@@ -635,8 +691,8 @@ export function conflitosDoArranjo({ planta, amb, arranjo, sobras = true }) {
   for (const a of postos) {
     if (ehCama(a.mv) || a.mv.profundidade_mm < 300) continue
     const frente = frenteDoMovel(a.p, a.mv)
-    const tranca = postos.find((o) => o !== a && cruzaPlanta(o.ocupa, frente) && cruza(o.faixa, a.faixa) && !soNoCanto(a, o, frente))
-    if (tranca) avisos.push(`${tranca.nome} (parede ${tranca.parede}) bloqueia a frente de ${a.nome} (parede ${a.parede}): deixe ${FRENTE_LIVRE} mm livres na frente de armários, balcões e gaveteiros.`)
+    const trancas = postos.filter((o) => o !== a && cruzaPlanta(o.ocupa, frente) && cruza(o.faixa, a.faixa) && !soNoCanto(a, o, frente))
+    for (const tranca of trancas) avisos.push(`${tranca.nome} (parede ${tranca.parede}) bloqueia a frente de ${a.nome} (parede ${a.parede}): deixe ${FRENTE_LIVRE} mm livres na frente de armários, balcões e gaveteiros.`)
   }
   const baixos = postos.filter((o) => o.faixa[0] < 1200)
   return [...avisos, ...tvDeFrenteParaCama(ps, postos), ...(sobras ? sobrasDoArranjo(pl, ps, baixos).map(avisoDaSobra) : [])]
