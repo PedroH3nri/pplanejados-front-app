@@ -20,6 +20,12 @@ const ALTURA_BASE = { rodape: 100, pes: 150, nenhuma: 0 }
 const RECUO_RODAPE = 50
 
 const NUMEROS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 }
+const CONTAGENS = {
+  portas: /(\d+|uma?|dois|duas|tres|quatro|cinco|seis)\s*portas?\b/,
+  gavetas: /(\d+|uma?|dois|duas|tres|quatro|cinco|seis)\s*gavetas?\b/,
+  prateleiras: /(\d+|uma?|dois|duas|tres|quatro|cinco|seis)\s*prateleiras?\b/,
+  divisorias: /(\d+|uma?|dois|duas|tres|quatro|cinco|seis)\s*divis\w*/,
+}
 const PALAVRAS = [
   ['aereo', /\b(aereo|armario de cima|suspenso)\b/], ['gaveteiro', /\bgaveteiro\b/],
   ['roupeiro', /\b(guarda[- ]?roupas?|roupeiro|closet)\b/], ['estante', /\b(estante|livreiro|nicho)\b/],
@@ -59,18 +65,18 @@ export function interpretar(texto) {
     if (m) r[campo] = emMm(m[1], m[2] || unidade)
   }
   if (r.L || r.A || r.P) entendi.push([r.L, r.A, r.P].map((v) => v ?? '?').join(' × ') + ' mm')
-  const contar = (re) => {
-    const m = new RegExp(`(\\d+|${Object.keys(NUMEROS).join('|')})\\s*${re}`).exec(t)
+  const contar = (campo) => {
+    const m = CONTAGENS[campo].exec(t)
     return m ? Number(NUMEROS[m[1]] ?? m[1]) : null
   }
   if (/portas? por vao|uma porta (em )?cada vao/.test(t)) r.portas = 'vao'
   else {
-    const n = contar('portas?\\b')
+    const n = contar('portas')
     if (n !== null) r.portas = n
     else if (/\bsem portas?\b|\baberto\b/.test(t)) r.portas = 0
   }
-  for (const [campo, re, nome] of [['gavetas', 'gavetas?\\b', 'gaveta'], ['prateleiras', 'prateleiras?\\b', 'prateleira'], ['divisorias', 'divis\\w*', 'divisória']]) {
-    const n = contar(re)
+  for (const [campo, nome] of [['gavetas', 'gaveta'], ['prateleiras', 'prateleira'], ['divisorias', 'divisória']]) {
+    const n = contar(campo)
     if (n !== null) {
       r[campo] = n
       entendi.push(`${n} ${n === 1 ? nome : `${nome}s`}`)
