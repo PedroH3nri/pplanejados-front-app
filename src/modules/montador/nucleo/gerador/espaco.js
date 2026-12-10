@@ -64,7 +64,7 @@ function juntar(lista) {
 }
 
 /** Tira os blocos dos trechos. */
-function subtrair(trechos, blocos) {
+export function subtrair(trechos, blocos) {
   let out = trechos.map((t) => [...t])
   for (const [a, b] of juntar(blocos)) {
     out = out.flatMap(([x, y]) => (b <= x || a >= y ? [[x, y]] : [[x, a], [b, y]].filter(([p, q]) => q - p > 1)))

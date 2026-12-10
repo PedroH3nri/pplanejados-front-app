@@ -6,7 +6,7 @@ import { pecasDoElemento } from '../geometria.js'
 import { dimsEl } from '../edicao.js'
 import { PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
 import { normalizar, retangular } from '../planta.js'
-import { fundoLivre, levarAoMundo, obstaculosDaPlanta, paredesDoComodo, vagas } from './espaco.js'
+import { fundoLivre, levarAoMundo, obstaculosDaPlanta, paredesDoComodo, subtrair, vagas } from './espaco.js'
 import * as P from './pecas.js'
 
 export const TIPOS_COMODO = [
@@ -384,7 +384,7 @@ const cruzaPlanta = (a, b) => cruza([a.x0, a.x1], [b.x0, b.x1]) && cruza([a.z0, 
  * conseguiu montar vai pelo gerador de regras no mesmo volume; o que bate em outro no canto fica de
  * fora com aviso. Devolve o mesmo formato de gerarAmbiente.
  */
-export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = [] }) {
+export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = [], completar = true }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
   const est = { ...ESTILOS_PADRAO[0], ...estilo }
   const ps = paredesDoComodo(pl)
@@ -401,9 +401,10 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = 
     const r = levarAoMundo(p, mv.inicio_mm, locais)
     const bate = postos.find((o) => cruzaPlanta(o.ocupa, r.ocupa) && cruza(o.faixa, faixa))
     if (bate) return avisos.push(`${mv.nome}: bate em ${bate.nome} no canto e ficou de fora.`)
-    postos.push({ nome: mv.nome, elementos: r.elementos, ocupa: r.ocupa, faixa })
+    postos.push({ nome: mv.nome, elementos: r.elementos, ocupa: r.ocupa, faixa, frente: ehCama(mv) ? null : frenteDoMovel(p, mv) })
     motivos.push(`${mv.nome} na parede ${mv.parede}${porRegras ? ' (pelas regras)' : ''}: ${mv.porque || mv.intencao}`)
   })
+  if (completar && postos.length) completarSobras(pl, ps, est, postos, motivos)
   if (postos.length) motivos.push(`Estilo ${est.nome}: frentes ${nomeTextura(est.frente)}, interno ${nomeTextura(est.interno)}, puxador ${nomePuxador(est.puxador)}.`)
   return { projeto: postos.length ? fechar(postos, est) : null, motivos, avisos, opcoes: 1, resumo: arranjo.resumo || '' }
 }
@@ -505,13 +506,81 @@ export function alinharTvNaCama(ps, arranjo, moveis = []) {
   return arranjo
 }
 
+const SOBRA_MINIMA = 450
+const PROF_SOBRA = 350
+
+/** Trecho da parede (s0, s1) que o retângulo visto de cima ocupa, se ele estiver a até 'alcance' mm dela. */
+function sombraNaParede(p, r, alcance) {
+  const o = p.mundo(0, 0), u = p.mundo(1, 0), n = p.mundo(0, 1)
+  const dir = [u[0] - o[0], u[1] - o[1]], nrm = [n[0] - o[0], n[1] - o[1]]
+  const cs = [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]].map(([x, z]) => [(x - o[0]) * dir[0] + (z - o[1]) * dir[1], (x - o[0]) * nrm[0] + (z - o[1]) * nrm[1]])
+  if (Math.min(...cs.map((c) => c[1])) > alcance) return null
+  return [Math.min(...cs.map((c) => c[0])), Math.max(...cs.map((c) => c[0]))]
+}
+
+/**
+ * Trechos de parede que ficaram sem uso: livres na planta (fora portas, janelas baixas e pilares),
+ * sem móvel encostado e sem a frente ou a passagem de outro móvel na faixa de 350 + 600 mm.
+ * Devolve parede, início, fim e se o trecho aceita móvel alto (sem janela em cima).
+ */
+export function sobrasDoArranjo(pl, ps, postos) {
+  const obs = obstaculosDaPlanta(pl, ps), sobras = []
+  for (const p of ps.filter((x) => x.esquadro)) {
+    const livres = vagas(pl, p, obs, { prof: PROF_SOBRA, passagem: PASSAGEM, alto: false })
+    const altos = vagas(pl, p, obs, { prof: PROF_SOBRA, passagem: PASSAGEM, alto: true })
+    const blocos = []
+    for (const o of postos) {
+      for (const r of [o.ocupa, o.frente].filter(Boolean)) {
+        const b = sombraNaParede(p, r, PROF_SOBRA + PASSAGEM)
+        if (b) blocos.push(b)
+      }
+    }
+    for (const [a, b] of subtrair(livres, blocos)) {
+      if (b - a < SOBRA_MINIMA) continue
+      const alto = altos.some(([x, y]) => x <= a + 1 && y >= b - 1)
+      sobras.push({ parede: p.letra, p, inicio: Math.round(a), fim: Math.round(b), alto })
+    }
+  }
+  return sobras
+}
+
+/**
+ * O que a IA deixou vazio o sistema completa pelas regras: estante de 350 mm de fundo até perto do
+ * teto, ou balcão baixo onde há janela em cima. Entra no "Por que ficou assim".
+ */
+function completarSobras(pl, ps, est, postos, motivos) {
+  const teto = Math.round(pl.pe_direito || 2700)
+  for (const s of sobrasDoArranjo(pl, ps, postos)) {
+    const altura = s.alto ? Math.min(2400, teto - 100) : 900
+    const base = { nome: s.alto ? 'Estante' : 'Balcão baixo', intencao: 'aproveitar a parede livre', altura_mm: altura, profundidade_mm: PROF_SOBRA, altura_do_chao_mm: 0 }
+    const posto = recortesDaSobra(s).map(([inicio, largura]) => {
+      const mv = { ...base, inicio_mm: inicio, largura_mm: largura }
+      const r = levarAoMundo(s.p, inicio, P.movelPorRegras(est, mv).map(({ cor, id, movel, ...el }) => ({ ...el, ...(PAPEL_DA_COR[cor] ? { papel: PAPEL_DA_COR[cor] } : {}) })))
+      return { mv, r }
+    }).find(({ r }) => !postos.some((o) => cruzaPlanta(o.ocupa, r.ocupa)))
+    if (!posto) continue
+    const { mv, r } = posto
+    postos.push({ nome: `${mv.nome} (parede ${s.parede})`, elementos: r.elementos, ocupa: r.ocupa, faixa: [0, altura], frente: frenteDoMovel(s.p, mv) })
+    motivos.push(`${mv.nome} na parede ${s.parede} (completado pelo sistema): aproveita ${mv.largura_mm} mm que tinham ficado livres.`)
+  }
+}
+
+/** Início e largura (múltipla de 10 mm) para tentar a sobra: inteira, depois sem o canto de cada ponta. */
+function recortesDaSobra(s) {
+  const opcoes = [[s.inicio, s.fim], [s.inicio + PROF_SOBRA, s.fim], [s.inicio, s.fim - PROF_SOBRA], [s.inicio + PROF_SOBRA, s.fim - PROF_SOBRA]]
+  return opcoes.map(([a, b]) => [a, Math.floor((b - a) / 10) * 10]).filter(([, l]) => l >= SOBRA_MINIMA)
+}
+
+/** Aviso para a IA sobre um trecho de parede sem uso. */
+const avisoDaSobra = (s) => `Parede ${s.parede}: ${s.inicio} a ${s.fim} mm sem móvel. Estenda o vizinho ou ponha um de até ${PROF_SOBRA} mm de fundo (${s.alto ? 'estante ou armário até o teto' : 'balcão baixo sob a janela'}).`
+
 /**
  * Regras gerais do arranjo que a conferência do back não vê (ela olha uma parede por vez): móvel
  * que bate em outro de outra parede no canto, móvel que bloqueia a frente de outro (700 mm livres
  * para abrir portas e gavetas) e TV que não fica de frente para a cama. Devolve um aviso por
  * problema, no formato que volta para a IA corrigir.
  */
-export function conflitosDoArranjo({ planta, amb, arranjo }) {
+export function conflitosDoArranjo({ planta, amb, arranjo, sobras = true }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
   const ps = paredesDoComodo(pl), postos = [], avisos = []
   for (const mv of arranjo.moveis) {
@@ -521,7 +590,7 @@ export function conflitosDoArranjo({ planta, amb, arranjo }) {
     const { ocupa } = levarAoMundo(p, mv.inicio_mm, [{ tipo: 'nicho', x: 0, y: chao, z: 0, L: mv.largura_mm, A: mv.altura_mm, P: mv.profundidade_mm }])
     const bate = postos.find((o) => o.parede !== mv.parede && cruzaPlanta(o.ocupa, ocupa) && cruza(o.faixa, faixa))
     if (bate) avisos.push(`${mv.nome} (parede ${mv.parede}) bate em ${bate.nome} (parede ${bate.parede}) no canto: comece depois da profundidade dele ou diminua a largura.`)
-    else postos.push({ nome: mv.nome, parede: mv.parede, ocupa, faixa, mv, p })
+    else postos.push({ nome: mv.nome, parede: mv.parede, ocupa, faixa, mv, p, frente: ehCama(mv) ? null : frenteDoMovel(p, mv) })
   }
   for (const a of postos) {
     if (ehCama(a.mv) || a.mv.profundidade_mm < 300) continue
@@ -529,7 +598,8 @@ export function conflitosDoArranjo({ planta, amb, arranjo }) {
     const tranca = postos.find((o) => o !== a && cruzaPlanta(o.ocupa, frente) && cruza(o.faixa, a.faixa) && !soNoCanto(a, o, frente))
     if (tranca) avisos.push(`${tranca.nome} (parede ${tranca.parede}) bloqueia a frente de ${a.nome} (parede ${a.parede}): deixe ${FRENTE_LIVRE} mm livres na frente de armários, balcões e gaveteiros.`)
   }
-  return [...avisos, ...tvDeFrenteParaCama(ps, postos)]
+  const baixos = postos.filter((o) => o.faixa[0] < 1200)
+  return [...avisos, ...tvDeFrenteParaCama(ps, postos), ...(sobras ? sobrasDoArranjo(pl, ps, baixos).map(avisoDaSobra) : [])]
 }
 
 /** O que a IA precisa saber da planta: cada parede com comprimento, aberturas, pontos e trechos livres. */
