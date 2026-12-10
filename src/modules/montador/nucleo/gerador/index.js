@@ -443,12 +443,21 @@ const paraDentro = (p) => {
   return [b[0] - a[0], b[1] - a[1]]
 }
 
-/** Aviso quando há cama e TV e a TV não está na parede de frente para os pés da cama. */
+/** Aviso quando a TV, já na parede de frente, fica mais de 300 mm fora do eixo da cama. */
+function foraDoEixo(cama, tv) {
+  const centro = (o) => o.p.mundo(o.mv.inicio_mm + o.mv.largura_mm / 2, 0)
+  const [c, t] = [centro(cama), centro(tv)], [p0, p1] = [cama.p.mundo(0, 0), cama.p.mundo(1, 0)]
+  const desvio = Math.round(Math.abs((t[0] - c[0]) * (p1[0] - p0[0]) + (t[1] - c[1]) * (p1[1] - p0[1])))
+  if (desvio <= 300) return []
+  return [`${tv.nome} (parede ${tv.parede}) está ${desvio} mm fora do eixo de ${cama.nome}: alinhe o centro da TV com o centro da cama (até 300 mm de diferença).`]
+}
+
+/** Aviso quando há cama e TV e a TV não está na parede de frente para os pés da cama (ou fora do eixo dela). */
 function tvDeFrenteParaCama(ps, postos) {
   const cama = postos.find((o) => ehCama(o.mv)), tv = postos.find((o) => ehTv(o.mv))
   if (!cama || !tv) return []
   const [a, b] = [paraDentro(cama.p), paraDentro(tv.p)]
-  if (a[0] * b[0] + a[1] * b[1] < -0.9) return []
+  if (a[0] * b[0] + a[1] * b[1] < -0.9) return foraDoEixo(cama, tv)
   const opostas = ps.filter((x) => x.esquadro && (() => { const c = paraDentro(x); return a[0] * c[0] + a[1] * c[1] < -0.9 })()).map((x) => x.letra)
   const onde = opostas.length ? `na parede ${opostas.join(' ou ')}, de frente para os pés da cama` : 'de frente para os pés da cama'
   return [`${tv.nome} (parede ${tv.parede}) não fica de frente para ${cama.nome} (parede ${cama.parede}): ponha a TV ${onde}, ou a cama de frente para a TV.`]
