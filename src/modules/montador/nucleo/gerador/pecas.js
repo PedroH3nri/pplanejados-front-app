@@ -3,6 +3,7 @@
 // antes de o projeto ir para o montador.
 import { MEDIDAS_PADRAO } from '../aparelhos.js'
 import { dobRecomendadas } from '../cozinha.js'
+import { dimsEl } from '../edicao.js'
 
 export const PALHINHA = 'palhinha'
 const RIPA = 40
@@ -168,12 +169,54 @@ export function estante(est, largura, alturaLivre, { vidro = false } = {}) {
   return [nicho({ x: 0, y: 0, L: largura, A, P: 350, N: 5, D: largura > 700 ? 1 : 0, R: 100 })]
 }
 
+/** Nome e intenção do móvel em minúsculas e sem acento, para reconhecer o que ele é. */
+const semAcento = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** Se todos os elementos cabem no volume pedido (x, y e z a partir de 0). */
+function cabe(els, L, A, P) {
+  return els.length > 0 && els.every((el) => {
+    const [l, a, p] = dimsEl(el), y = el.y || 0, z = el.z || 0
+    return el.x >= 0 && y >= 0 && z >= 0 && el.x + l <= L + 1 && y + a <= A + 1 && z + p <= P + 1
+  })
+}
+
 /**
- * Móvel pelo gerador de regras dentro do volume que a IA pediu (quando a IA não conseguiu montá-lo):
- * alto e fundo vira guarda-roupa, alto e raso vira estante, suspenso vira aéreo de portas e baixo
- * vira balcão de gaveteiro e portas.
+ * Peças prontas que combinam com o nome e a intenção do móvel, da mais completa para a mais
+ * simples. A primeira que couber no volume é usada; nenhuma cabendo, vale a regra pelo volume.
  */
-export function movelPorRegras(est, { largura_mm: L, altura_mm: A, profundidade_mm: P, altura_do_chao_mm: chao = 0 }) {
+function candidatas(est, { nome, intencao }, L, A, P) {
+  const t = semAcento(`${nome} ${intencao}`), tem = (re) => re.test(t)
+  const ripada = est.personalidade === 'ripado', palhinha = est.personalidade === 'palhinha'
+  const painel = (rip) => (rip ? ripado(0, L, 0, A) : [{ ...chapa({ orient: 'vertical', x: 0, y: 0, L, A, P: 18 }), papel: 'frente' }])
+  if (tem(/\bcama|cabeceira|criado/)) {
+    const solteiro = tem(/solteiro|infantil|crianca/) || L < 1300
+    return [() => camaComCriados(est, L, { solteiro, ripada, nichos: est.personalidade === 'nicho' }), () => camaComCriados(est, L, { solteiro }), () => camaComCriados(est, L, { solteiro: true }), () => painel(ripada), () => painel(false)]
+  }
+  if (tem(/\btv\b|televis|home theater|\brack\b/)) return [() => paredeDaTv(est, L, A + 30, { ripada, palhinha }), () => paredeDaTv(est, L, A + 30), () => painel(ripada), () => painel(false)]
+  if (tem(/painel|ripad|testeira|revestimento/)) return [() => painel(ripada || tem(/ripad/)), () => painel(false)]
+  if (tem(/escrivaninha|bancada de estudo|home office|mesa/)) return [() => escrivaninha(est, L), () => escrivaninha(est, L, { nichos: false })]
+  if (tem(/gabinete|cuba|espelheira|banheiro/)) return [() => gabinete(est, L)]
+  if (tem(/lavanderia|tanque/)) return [() => lavanderia(est, L, A + 30)]
+  if (tem(/closet/)) return [() => closet(est, L, A + 30)]
+  if (tem(/guarda.?roupa|roupeiro|armario/) && A >= 1800) return [() => guardaRoupa({ ...est, base: 'rodape' }, L, A + 30, { prof: P, vidro: est.personalidade === 'vidro', palhinha })]
+  if (tem(/estante|cristaleira|adega|livros/) && A >= 1200) return [() => estante(est, L, A + 30, { vidro: est.personalidade === 'vidro' || tem(/cristaleira|vidro/) })]
+  return []
+}
+
+/**
+ * Móvel pelo gerador de regras dentro do volume que a IA pediu (quando a IA não conseguiu montá-lo).
+ * Primeiro pelo que o móvel é (cama, painel de TV, escrivaninha...), com a peça pronta que couber;
+ * senão pelo volume: alto e fundo vira guarda-roupa, alto e raso vira estante, suspenso vira aéreo
+ * de portas e baixo vira balcão de gaveteiro e portas.
+ */
+export function movelPorRegras(est, mv) {
+  const { largura_mm: L, altura_mm: A, profundidade_mm: P, altura_do_chao_mm: chao = 0 } = mv
+  if (!chao) {
+    for (const fazer of candidatas(est, mv, L, A, P)) {
+      const els = fazer()
+      if (cabe(els, L, A, P)) return els
+    }
+  }
   const ws = modulos(L, 900)
   const em = (fazer) => ws.map((w, i) => fazer(w, ws.slice(0, i).reduce((s, v) => s + v, 0), i))
   if (chao > 0) {
