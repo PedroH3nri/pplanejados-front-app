@@ -138,6 +138,16 @@ describe('ambientes do montador', () => {
       expect(segunda.anterior).toEqual(ARRANJO)
     })
 
+    it('móvel que bate em outro no canto também volta para a IA corrigir o arranjo', async () => {
+      const { a } = preparar()
+      const canto = { ...ARRANJO, moveis: [movel({ nome: 'Roupeiro', parede: 'A', inicio_mm: 3000, largura_mm: 1000 }), movel({ nome: 'Estante', parede: 'B', inicio_mm: 0, largura_mm: 600 })] }
+      arranjoIa.mockResolvedValueOnce(arranjo({ arranjo: canto })).mockResolvedValueOnce(arranjo())
+      montarMovelIa.mockResolvedValue(composicao([caixa(0, 600)]))
+      await a.gerarIa(RESP)
+      expect(arranjoIa).toHaveBeenCalledTimes(2)
+      expect(arranjoIa.mock.calls[1][0].avisos[0]).toContain('no canto')
+    })
+
     it('móvel com problema volta para a IA no máximo 2 vezes e fica com o que foi aceito', async () => {
       const { a } = preparar()
       arranjoIa.mockResolvedValue(arranjo())

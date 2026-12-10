@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { useProjetoStore } from './projeto.js'
-import { ESTILOS_PADRAO, gerarAmbiente, montarMoveisIa, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
+import { conflitosDoArranjo, ESTILOS_PADRAO, gerarAmbiente, montarMoveisIa, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
 import { abrirAmbiente, ambienteCopiado, arranjoIa, atualizarAmbiente, copiarAmbiente, listarEstilos, montarMovelIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
 
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
@@ -80,7 +80,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.ia.moveis = []
       let achado = null
       try {
-        const r = await this.pedirArranjo(base, ajuste, rodada)
+        const r = await this.pedirArranjo(base, ajuste, rodada, { planta, amb: ambiente })
         if (!r) return
         this.ia.etapa = 'Montando os móveis'
         this.ia.moveis = r.arranjo.moveis.map((m) => ({ nome: m.nome, estado: 'montando', elementos: 0 }))
@@ -101,17 +101,18 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.aplicar(achado, { origem: 'ia', variante: 0, opcoes: 1, respostas: resp })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado com IA no estilo ${this.estilo.nome}. Use “Usar este”, peça um ajuste no chat ou “Desfazer”.`)
     },
-    /** Pede o arranjo; se a conferência descartou móveis, pede uma correção (sem gastar o limite). */
-    async pedirArranjo(base, ajuste, rodada) {
+    /** Pede o arranjo; se a conferência descartou móveis ou algum bate no canto, pede uma correção (sem gastar o limite). */
+    async pedirArranjo(base, ajuste, rodada, geo) {
       this.ia.etapa = 'Pensando o arranjo'
       const anterior = ajuste ? this.gerado?.arranjoIa || null : null
       let r = await arranjoIa({ ...base, ajuste: limpo(ajuste, 500), anterior })
       if (rodada !== this.ia.rodada) return null
       this.ia.restantes = r.restantes_hoje
-      if (!r.descartados.length) return r
+      const cantos = conflitosDoArranjo({ ...geo, arranjo: r.arranjo })
+      if (!r.descartados.length && !cantos.length) return r
       this.ia.etapa = 'Corrigindo o arranjo'
       try {
-        const avisos = r.descartados.slice(0, 20).map((a) => limpo(a, 200))
+        const avisos = [...r.descartados, ...cantos].slice(0, 20).map((a) => limpo(a, 200))
         const c = await arranjoIa({ ...base, corrige: r.geracao_id, anterior: r.arranjo, avisos })
         r = c
       } catch {
