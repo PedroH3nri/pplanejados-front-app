@@ -4,6 +4,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useProjetoStore, nomeElemento } from '../stores/projeto.js'
 import { caixaDe } from '../nucleo/edicao.js'
+import { pecasDoElemento } from '../nucleo/geometria.js'
+import { nomeDoItem } from '../nucleo/interno.js'
 import { BASES, interpretar, MODELOS, montarMovel, pedidoInicial } from '../nucleo/montarMovel.js'
 import BotaoMontador from './BotaoMontador.vue'
 import CampoMedida from './CampoMedida.vue'
@@ -21,21 +23,34 @@ const CONTAS = [['portas', 'Portas', [[0, 'Sem'], [1, '1'], [2, '2'], ['vao', 'U
 /** O que foi escrito manda: troca o tipo (com a construção típica dele) e por cima os campos citados. */
 watch(() => lido.value.pedido, (p, antes) => {
   if (p.tipo && p.tipo !== antes?.tipo) pedido.value = pedidoInicial(chapa.value, p.tipo)
+  if (!p.interno) delete pedido.value.interno
   Object.assign(pedido.value, p)
 })
 
 /** Escolher o tipo pelos botões aplica a construção típica, mantendo as medidas já digitadas no texto. */
 function escolherTipo(tipo) {
   const p = lido.value.pedido
-  pedido.value = { ...pedidoInicial(chapa.value, tipo), ...Object.fromEntries(['L', 'A', 'P'].filter((k) => p[k]).map((k) => [k, p[k]])) }
+  pedido.value = { ...pedidoInicial(chapa.value, tipo), ...Object.fromEntries(['L', 'A', 'P', 'interno'].filter((k) => p[k]).map((k) => [k, p[k]])) }
 }
 
 const resultado = computed(() => montarMovel(store.projeto, chapa.value?.id, pedido.value))
+
+/** Peças da caixa com interno vistas de frente, sem portas, para mostrar cabideiros e gavetas internas. */
+const DESENHO_INTERNO = { lateral: 'chapa', basetampo: 'chapa', divisoria: 'chapa', prateleira: 'chapa', calco: 'chapa', batente: 'chapa', rodape: 'rodape', 'gav-frente': 'frente', 'tubo-cabide': 'tubo' }
+
+/** Desenho de frente da caixa com interno (portas abertas). */
+function frenteComInterno(cx, ids) {
+  const topo = cx.A
+  const ret = pecasDoElemento({ ...cx, n: 0 }).filter((p) => DESENHO_INTERNO[p.g]).map((p) => ({ x: p.x0, y: topo - p.y1, w: Math.max(4, p.x1 - p.x0), h: Math.max(4, p.y1 - p.y0), tipo: DESENHO_INTERNO[p.g] }))
+  return { vb: `${-60} ${-60} ${cx.L + 120} ${cx.A + 120}`, ret, L: cx.L, A: cx.A, pecas: ids.length, interno: true }
+}
 
 /** Frente do móvel desenhada (vista de frente), só com as peças novas. */
 const frente = computed(() => {
   const r = resultado.value
   if (r.erro) return null
+  const cx = r.projeto.elementos.find((o) => r.ids.includes(o.id) && o.interno?.length)
+  if (cx) return frenteComInterno(cx, r.ids)
   const els = r.projeto.elementos.filter((o) => r.ids.includes(o.id))
   const cs = els.map((o) => ({ o, c: caixaDe(o) }))
   const x0 = Math.min(...cs.map((k) => k.c.x0)), x1 = Math.max(...cs.map((k) => k.c.x1)), y0 = Math.min(...cs.map((k) => k.c.y0)), y1 = Math.max(...cs.map((k) => k.c.y1))
@@ -88,7 +103,7 @@ onMounted(() => nextTick(() => caixaTexto.value?.focus()))
           <label class="mm__rotulo" for="mm-texto">O que você quer?</label>
           <textarea id="mm-texto" ref="caixaTexto" v-model="texto" class="m-entrada" rows="2" placeholder="Ex.: balcão de pia 120 x 82 x 56 com 2 portas e 3 gavetas" />
           <div class="mm__entendi" aria-live="polite">
-            <span class="mm__nota">{{ lido.entendi.length ? 'Entendi:' : 'Escreva do seu jeito: tipo, medidas (cm ou mm), portas, gavetas, prateleiras, pés ou rodapé.' }}</span>
+            <span class="mm__nota">{{ lido.entendi.length ? 'Entendi:' : 'Escreva do seu jeito: tipo, medidas (cm ou mm), portas, gavetas, prateleiras, pés ou rodapé, e no guarda-roupa cabideiro, gaveteiro interno ou sapateira.' }}</span>
             <span v-for="t in lido.entendi" :key="t" class="mm__chip">{{ t }}</span>
           </div>
 
@@ -112,7 +127,7 @@ onMounted(() => nextTick(() => caixaTexto.value?.focus()))
         </section>
 
         <section class="mm__coluna mm__previa">
-          <span class="mm__rotulo">Como vai ficar (de frente)</span>
+          <span class="mm__rotulo">{{ frente?.interno ? 'Como vai ficar (de frente, sem as portas)' : 'Como vai ficar (de frente)' }}</span>
           <svg v-if="frente" class="mm__desenho" :viewBox="frente.vb" role="img" :aria-label="`Frente do móvel, ${frente.L} por ${frente.A} mm`">
             <rect v-for="(r, i) in frente.ret" :key="i" :x="r.x" :y="r.y" :width="r.w" :height="r.h" :class="`mm__${r.tipo}`" />
             <template v-for="(r, i) in frente.ret" :key="`p${i}`">
@@ -124,9 +139,11 @@ onMounted(() => nextTick(() => caixaTexto.value?.focus()))
           <p v-else class="mm__erro" role="alert">{{ resultado.erro }}</p>
           <div v-if="frente" class="mm__resumo">
             <span><b>{{ pedido.L }} × {{ pedido.A }} × {{ pedido.P }}</b> mm</span>
-            <span>{{ frente.pecas }} peças, chapas de 18 mm</span>
+            <span v-if="frente.interno">{{ pedido.interno.map(nomeDoItem).join(' · ') }}</span>
+            <span v-else>{{ frente.pecas }} peças, chapas de 18 mm</span>
           </div>
-          <span class="mm__nota">Monta peça por peça: depois dá para empurrar/puxar (P), trocar portas e gavetas no "Montar no vão" e desfazer com Ctrl+Z.</span>
+          <span v-if="frente?.interno" class="mm__nota">Com interno o móvel nasce como uma caixa inteira, uma coluna por item; depois troque cada coluna no grupo Interno.</span>
+          <span v-else class="mm__nota">Monta peça por peça: depois dá para empurrar/puxar (P), trocar portas e gavetas no "Montar no vão" e desfazer com Ctrl+Z.</span>
         </section>
       </div>
 
@@ -229,6 +246,9 @@ onMounted(() => nextTick(() => caixaTexto.value?.focus()))
 }
 .mm__pe {
   fill: var(--texto);
+}
+.mm__tubo {
+  fill: var(--texto-suave);
 }
 .mm__puxador {
   stroke: var(--texto);
