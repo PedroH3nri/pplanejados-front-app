@@ -32,8 +32,16 @@ window.fetch = (url, opcoes = {}) => {
     salvos.set(`${cadastro[1]}/${cadastro[2]}`, item)
     return json(item)
   }
+  // Modelos de móvel em memória, no formato da API (id numérico, autor e data).
+  if (caminho.includes('/montador/modelos')) {
+    const id = Number(caminho.split('/').pop())
+    if (opcoes.method === 'POST') { const m = { ...JSON.parse(opcoes.body), id: modelos.length + 1, autor: 'Protótipo', criado_em: new Date().toISOString() }; modelos.push(m); return json(m) }
+    if (opcoes.method === 'DELETE') { modelos.splice(modelos.findIndex((m) => m.id === id), 1); return Promise.resolve(new Response(null, { status: 204 })) }
+    return json(modelos)
+  }
   return json([])
 }
+const modelos = []
 
 const router = createRouter({
   history: createMemoryHistory(),
