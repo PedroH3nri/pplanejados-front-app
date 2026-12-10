@@ -297,16 +297,16 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
   height: 28px;
   font: inherit;
   font-size: 12px;
-  color: var(--texto);
-  background: var(--montador-botao);
-  border: 1px solid var(--linha);
+  color: var(--sobre-botao);
+  background: var(--botao);
+  border: 1px solid rgb(31 35 40 / 15%);
   border-radius: var(--raio);
   padding: 0 8px;
   cursor: pointer;
   transition: background-color var(--tempo) ease;
 }
 .painel__opcao:hover:not(:disabled) {
-  background: var(--montador-sutil);
+  background: var(--botao-hover);
 }
 .painel__opcao:focus-visible {
   outline: 2px solid var(--destaque);

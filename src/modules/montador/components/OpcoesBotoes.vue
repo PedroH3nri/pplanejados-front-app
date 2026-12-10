@@ -44,8 +44,9 @@ const emit = defineEmits(['update:modelValue'])
 }
 .opcoes__item[aria-checked='true'] {
   font-weight: 600;
+  color: var(--destaque);
   background: var(--cartao);
-  box-shadow: 0 0 0 1px var(--linha), 0 1px 2px rgb(31 35 40 / 8%);
+  box-shadow: 0 0 0 1px var(--destaque), 0 1px 2px rgb(31 35 40 / 8%);
 }
 @media (prefers-reduced-motion: reduce) {
   .opcoes__item {
