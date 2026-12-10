@@ -401,9 +401,40 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = 
   return { projeto: postos.length ? fechar(postos, est) : null, motivos, avisos, opcoes: 1, resumo: arranjo.resumo || '' }
 }
 
+const FRENTE_LIVRE = 700
+const ehCama = (mv) => /\bcama|cabeceira/.test(P.semAcento(mv.nome))
+const ehTv = (mv) => /\btv\b|televis|home theater/.test(P.semAcento(`${mv.nome} ${mv.intencao || ''}`)) && !ehCama(mv)
+
+/** Faixa de 700 mm na frente do móvel, vista de cima, que precisa ficar livre para abrir portas e gavetas. */
+function frenteDoMovel(p, mv) {
+  const s0 = mv.inicio_mm, s1 = mv.inicio_mm + mv.largura_mm, d0 = mv.profundidade_mm, d1 = d0 + FRENTE_LIVRE
+  const pts = [[s0, d0], [s1, d0], [s0, d1], [s1, d1]].map(([s, d]) => p.mundo(s, d))
+  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1])
+  return { x0: Math.min(...xs) + 2, x1: Math.max(...xs) - 2, z0: Math.min(...zs) + 2, z1: Math.max(...zs) - 2 }
+}
+
+/** Direção para dentro do cômodo, perpendicular à parede. */
+const paraDentro = (p) => {
+  const [a, b] = [p.mundo(0, 0), p.mundo(0, 1)]
+  return [b[0] - a[0], b[1] - a[1]]
+}
+
+/** Aviso quando há cama e TV e a TV não está na parede de frente para os pés da cama. */
+function tvDeFrenteParaCama(ps, postos) {
+  const cama = postos.find((o) => ehCama(o.mv)), tv = postos.find((o) => ehTv(o.mv))
+  if (!cama || !tv) return []
+  const [a, b] = [paraDentro(cama.p), paraDentro(tv.p)]
+  if (a[0] * b[0] + a[1] * b[1] < -0.9) return []
+  const opostas = ps.filter((x) => x.esquadro && (() => { const c = paraDentro(x); return a[0] * c[0] + a[1] * c[1] < -0.9 })()).map((x) => x.letra)
+  const onde = opostas.length ? `na parede ${opostas.join(' ou ')}, de frente para os pés da cama` : 'de frente para os pés da cama'
+  return [`${tv.nome} (parede ${tv.parede}) não fica de frente para ${cama.nome} (parede ${cama.parede}): ponha a TV ${onde}, ou a cama de frente para a TV.`]
+}
+
 /**
- * Móveis do arranjo que batem num móvel de outra parede no canto (a conferência do back só vê a
- * mesma parede). Devolve um aviso por móvel, no formato que volta para a IA corrigir.
+ * Regras gerais do arranjo que a conferência do back não vê (ela olha uma parede por vez): móvel
+ * que bate em outro de outra parede no canto, móvel que bloqueia a frente de outro (700 mm livres
+ * para abrir portas e gavetas) e TV que não fica de frente para a cama. Devolve um aviso por
+ * problema, no formato que volta para a IA corrigir.
  */
 export function conflitosDoArranjo({ planta, amb, arranjo }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
@@ -415,9 +446,15 @@ export function conflitosDoArranjo({ planta, amb, arranjo }) {
     const { ocupa } = levarAoMundo(p, mv.inicio_mm, [{ tipo: 'nicho', x: 0, y: chao, z: 0, L: mv.largura_mm, A: mv.altura_mm, P: mv.profundidade_mm }])
     const bate = postos.find((o) => o.parede !== mv.parede && cruzaPlanta(o.ocupa, ocupa) && cruza(o.faixa, faixa))
     if (bate) avisos.push(`${mv.nome} (parede ${mv.parede}) bate em ${bate.nome} (parede ${bate.parede}) no canto: comece depois da profundidade dele ou diminua a largura.`)
-    else postos.push({ nome: mv.nome, parede: mv.parede, ocupa, faixa })
+    else postos.push({ nome: mv.nome, parede: mv.parede, ocupa, faixa, mv, p })
   }
-  return avisos
+  for (const a of postos) {
+    if (ehCama(a.mv) || a.mv.profundidade_mm < 300) continue
+    const frente = frenteDoMovel(a.p, a.mv)
+    const tranca = postos.find((o) => o !== a && cruzaPlanta(o.ocupa, frente) && cruza(o.faixa, a.faixa))
+    if (tranca) avisos.push(`${tranca.nome} (parede ${tranca.parede}) bloqueia a frente de ${a.nome} (parede ${a.parede}): deixe ${FRENTE_LIVRE} mm livres na frente de armários, balcões e gaveteiros.`)
+  }
+  return [...avisos, ...tvDeFrenteParaCama(ps, postos)]
 }
 
 /** O que a IA precisa saber da planta: cada parede com comprimento, aberturas, pontos e trechos livres. */

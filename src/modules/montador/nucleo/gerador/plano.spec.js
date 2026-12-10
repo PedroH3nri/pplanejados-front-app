@@ -113,6 +113,25 @@ describe('montar os móveis que a IA compôs', () => {
     expect(avisos[0]).toContain('Cama (parede B) bate em Guarda-roupa (parede A) no canto')
   })
 
+  it('avisa quando um móvel bloqueia a frente de outro e quando a TV não fica de frente para a cama', () => {
+    const planta = ret(4000, 3500)
+    const arranjo = { moveis: [
+      movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 0, largura_mm: 2400 }),
+      movel({ nome: 'Cama de casal', parede: 'B', inicio_mm: 700, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 }),
+      movel({ nome: 'Painel de TV', parede: 'A', inicio_mm: 2600, largura_mm: 1000, altura_mm: 1800, profundidade_mm: 150 }),
+    ] }
+    const avisos = conflitosDoArranjo({ planta, arranjo })
+    expect(avisos).toHaveLength(2)
+    expect(avisos[0]).toContain('Cama de casal (parede B) bloqueia a frente de Guarda-roupa (parede A)')
+    expect(avisos[1]).toContain('Painel de TV (parede A) não fica de frente para Cama de casal (parede B): ponha a TV na parede D')
+    const bom = { moveis: [
+      movel({ nome: 'Guarda-roupa', parede: 'A', inicio_mm: 0, largura_mm: 1800 }),
+      movel({ nome: 'Cama de casal', parede: 'B', inicio_mm: 1200, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 }),
+      movel({ nome: 'Painel de TV', parede: 'D', inicio_mm: 1200, largura_mm: 1000, altura_mm: 1800, profundidade_mm: 150 }),
+    ] }
+    expect(conflitosDoArranjo({ planta, arranjo: bom })).toEqual([])
+  })
+
   it('resume a planta para a IA: paredes, aberturas e trechos livres', () => {
     const s = resumoParaIa({ planta: ret(4000, 3500) })
     expect(s.paredes.map((p) => p.letra)).toEqual(['A', 'B', 'C', 'D'])
