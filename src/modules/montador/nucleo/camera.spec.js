@@ -41,16 +41,21 @@ describe('giro em torno do meio do ambiente', () => {
   })
 })
 
-describe('zoom no eixo do ambiente', () => {
-  it('o meio do ambiente fica parado na tela ao aproximar e afastar', async () => {
-    const { zoomNoPivo, eixosCamera } = await import('./camera.js')
-    const pivo = [2000, 1350, 1750]
-    const cam = { ...cameraInicial(), centro: [3000, 1000, 500], raio: 3000 }
-    const tela = (c) => { const { dir, cima } = eixosCamera(c); const v = pivo.map((p, i) => p - c.centro[i]); return [v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2], v[0] * cima[0] + v[1] * cima[1] + v[2] * cima[2]].map((x) => x * c.zoom) }
-    for (const cliques of [3, -2]) {
-      const novo = zoomNoPivo(cam, cliques, pivo, 1200, 800)
+describe('zoom no cursor', () => {
+  it('o ponto sob o mouse fica parado na tela, mesmo longe do meio (móvel no canto)', async () => {
+    const { zoomNoCursor, eixosCamera, mmPorPixel } = await import('./camera.js')
+    const cam = { ...cameraInicial(), centro: [4000, 1200, 2000], raio: 6000 }
+    const [ox, oy] = [500, -300]
+    const s = mmPorPixel(cam, 1200, 800), { dir, cima } = eixosCamera(cam)
+    const ponto = cam.centro.map((c, i) => c + (dir[i] * ox - cima[i] * oy) * s)
+    const naTela = (c) => {
+      const e = eixosCamera(c), k = mmPorPixel(c, 1200, 800), v = ponto.map((p, i) => p - c.centro[i])
+      return [(v[0] * e.dir[0] + v[1] * e.dir[1] + v[2] * e.dir[2]) / k, -(v[0] * e.cima[0] + v[1] * e.cima[1] + v[2] * e.cima[2]) / k]
+    }
+    for (const cliques of [4, -2]) {
+      const novo = zoomNoCursor(cam, cliques, ox, oy, 1200, 800)
       expect(novo.zoom).not.toBe(cam.zoom)
-      tela(novo).forEach((v, i) => expect(v).toBeCloseTo(tela(cam)[i], 6))
+      naTela(novo).forEach((v, i) => expect(v).toBeCloseTo([ox, oy][i], 4))
     }
   })
 })
