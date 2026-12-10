@@ -173,10 +173,10 @@ function aoApertar(ev) {
   }
   if (!hit) {
     if (store.modoAmbiente) store.selecionarMovel(null)
-    else if (!ev.shiftKey) store.selecionar(null)
-    if (f.navSketchup && ev.shiftKey && !store.modoAmbiente) {
+    else if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey) store.selecionar(null)
+    if ((ev.ctrlKey || ev.metaKey) && !store.modoAmbiente) {
       const p = noCanvas(ev)
-      gesto = { modo: 'janela', x: ev.clientX, y: ev.clientY, somar: ev.shiftKey }
+      gesto = { modo: 'janela', x: ev.clientX, y: ev.clientY, somar: true }
       janela.value = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }
       return
     }
@@ -184,7 +184,7 @@ function aoApertar(ev) {
     return
   }
   if (store.modoAmbiente) store.selecionarMovel(hit.movel)
-  else if (ev.shiftKey) store.selecionar(hit.el, true)
+  else if (ev.shiftKey || ev.ctrlKey || ev.metaKey) store.selecionar(hit.el, true)
   else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
   const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
   const caixa = store.comParedes ? caixaDasPecas(store.pecas.filter((p) => origem[p.el] && !SEM_ENCOSTO.includes(p.g))) : null
@@ -690,7 +690,7 @@ onBeforeUnmount(() => {
               <div class="montador__nav">
                 <span id="nav-sketchup">
                   <strong>Navegação do SketchUp</strong>
-                  <small>Shift + arrastar no fundo seleciona por janela e a vista só se reenquadra no Shift+Z. No sistema, fica em Ajustes.</small>
+                  <small>A vista só se reenquadra no Shift+Z, como no SketchUp. No sistema, fica em Ajustes.</small>
                 </span>
                 <button type="button" role="switch" class="m-chave" aria-labelledby="nav-sketchup" :aria-checked="f.navSketchup" @click="f.definirNavegacao(!f.navSketchup)" />
               </div>
@@ -705,7 +705,9 @@ onBeforeUnmount(() => {
               </dl>
               <p class="m-menu__titulo">Ferramentas</p>
               <dl>
-                <dt><kbd class="m-tecla">Espaço</kbd></dt><dd>selecionar (Shift soma)</dd>
+                <dt><kbd class="m-tecla">Espaço</kbd></dt><dd>selecionar</dd>
+                <dt><kbd class="m-tecla">Shift/Ctrl + clique</kbd></dt><dd>soma ou tira peças da seleção</dd>
+                <dt><kbd class="m-tecla">Ctrl + arrastar</kbd></dt><dd>no fundo, seleciona por janela (para a esquerda, cruzando)</dd>
                 <dt><kbd class="m-tecla">M</kbd></dt><dd>mover; Ctrl no 1º clique copia</dd>
                 <dt><kbd class="m-tecla">Q</kbd></dt><dd>girar 90°</dd>
                 <dt><kbd class="m-tecla">P</kbd></dt><dd>empurrar/puxar uma face</dd>

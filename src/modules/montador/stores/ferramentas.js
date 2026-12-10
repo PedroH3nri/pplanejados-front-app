@@ -11,7 +11,7 @@ const EIXOS = ['x', 'y', 'z']
 
 /** Ferramentas com a letra do SketchUp e a dica da barra de status. */
 export const FERRAMENTAS = {
-  selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique numa peça para selecionar (Shift soma). Arraste no fundo para girar a vista; Shift + arrastar no fundo seleciona por janela.' },
+  selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona; Shift ou Ctrl + clique soma. Arrastar no fundo gira a vista; Ctrl + arrastar no fundo seleciona por janela.' },
   mover: { nome: 'Mover', tecla: 'M', dica: 'Clique num ponto do elemento, depois no destino. Digite a distância e Enter. Com Ctrl no 1º clique, move uma cópia.', medida: 'Distância' },
   girar: { nome: 'Girar', tecla: 'Q', dica: 'Clique no elemento para girar 90°. Com elementos selecionados, digite 90, 180 ou 270 e Enter.', medida: 'Ângulo' },
   empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Digite a medida e Enter.', medida: 'Distância' },
