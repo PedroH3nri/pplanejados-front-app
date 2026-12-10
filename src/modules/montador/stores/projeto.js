@@ -5,10 +5,8 @@ import { pecasNoAmbiente } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
-import { gerarLinha } from '../nucleo/cozinha.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { cubaNoTampo, ehCuba, FURO_DA_CUBA, ligarCubas, migrarCubas } from '../nucleo/cubas.js'
-import EXEMPLOS from '../nucleo/exemplos.json'
 import { aplicarCadastros, corFixa, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
@@ -514,29 +512,11 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.projeto = ligarCubas(aplicarCorrecao(this.projeto, conexao.correcao))
       this.avisar(`Ajustado: ${conexao.correcao.texto.toLowerCase()}`)
     },
-    /** Guarda o projeto atual antes de abrir um exemplo ou montar a linha. */
+    /** Guarda o projeto atual antes de gerar um ambiente por cima dele. */
     guardarAntes() {
       if (!this.antesDoExemplo) this.antesDoExemplo = copia(this.projeto)
     },
-    /** Abre um projeto de exemplo no Ambiente; o atual fica guardado. */
-    abrirExemplo(chave) {
-      this.guardarAntes()
-      this.abrir(EXEMPLOS[chave])
-      this.modoAmbiente = true
-      this.movelSel = null
-      this.avisar(`${EXEMPLOS[chave].nome} aberto. O que você estava montando ficou guardado.`)
-    },
-    /** Monta a cozinha pela linha, encostada na parede do fundo. */
-    montarLinha(linha, alturas) {
-      if (!linha.mods.length) return this.avisar('Adicione pelo menos um módulo à linha')
-      this.guardarAntes()
-      const g = gerarLinha(linha, alturas)
-      this.abrir({ versao_esquema: 1, nome: g.moveis[0]?.nome || 'Cozinha', amb: this.ambiente, moveis: g.moveis, elementos: g.elementos, ov: g.ov, ocultas: {} })
-      this.modoAmbiente = true
-      this.avisar(`Cozinha montada pela linha: ${linha.mods.length} módulos`)
-      return g.larguraUsada
-    },
-    /** Volta ao projeto que estava aberto antes do exemplo ou da linha. */
+    /** Volta ao projeto que estava aberto antes do ambiente gerado. */
     voltarDoExemplo() {
       if (!this.antesDoExemplo) return
       this.abrir(this.antesDoExemplo)
@@ -544,7 +524,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.modoAmbiente = !!this.projeto.amb && this.moveis.length > 1
       this.avisar('Voltou ao seu projeto, do jeito que estava')
     },
-    /** Fica com o exemplo como o projeto atual. */
+    /** Fica com o ambiente gerado como o projeto atual. */
     manterExemplo() {
       this.antesDoExemplo = null
       this.avisar('Pronto: este projeto agora é o seu')

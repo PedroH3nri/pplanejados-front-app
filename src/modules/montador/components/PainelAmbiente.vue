@@ -7,7 +7,6 @@ import { area, LETRAS, paredes } from '../nucleo/planta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
-import PainelLinha from './PainelLinha.vue'
 import EsteAmbiente from './EsteAmbiente.vue'
 import PainelGerado from './PainelGerado.vue'
 import { useAmbientesStore } from '../stores/ambientes.js'
@@ -19,9 +18,7 @@ const pendenteIa = computed(() => ambientes.gerado?.origem === 'ia' || !!ambient
 const daIa = computed(() => ambientes.chat.aberto || !!ambientes.ia.etapa || ambientes.gerado?.origem === 'ia' || !!ambientes.gerado?.falhaIa)
 const emit = defineEmits(['planta'])
 const aberto = ref(true)
-const linhaAberta = ref(false)
 const conexaoSel = ref(null)
-const EXEMPLOS = [['referencia', 'Cozinha completa'], ['ilha', 'Cozinha com ilha'], ['industrial', 'Cozinha industrial'], ['sala', 'Sala e cozinha integradas']]
 const PAREDES = [['L', 'Largura da parede do fundo'], ['P', 'Parede lateral'], ['A', 'Pé-direito']]
 const VAOS = [['vaoMin', 'Vão mínimo bancada e aéreo'], ['vaoCook', 'Vão mínimo sobre o cooktop']]
 const POSICAO = [['x', 'Da parede esquerda', 'x0'], ['y', 'Do chão', 'y0'], ['z', 'Da parede do fundo', 'z0']]
@@ -90,15 +87,6 @@ function editar() {
         <BotaoMontador @click="store.voltarDoExemplo()">Voltar ao meu projeto</BotaoMontador>
         <BotaoMontador @click="store.manterExemplo()">Ficar com este</BotaoMontador>
       </div>
-
-      <section class="amb__grupo">
-        <h3>Exemplos e linha de cozinha</h3>
-        <div class="amb__opcoes">
-          <button v-for="[k, t] in EXEMPLOS" :key="k" type="button" class="amb__opcao" @click="store.abrirExemplo(k)">{{ t }}</button>
-        </div>
-        <BotaoMontador :aria-expanded="linhaAberta" @click="linhaAberta = !linhaAberta">{{ linhaAberta ? 'Fechar a linha de cozinha' : 'Linha de cozinha' }}</BotaoMontador>
-        <PainelLinha v-if="linhaAberta" />
-      </section>
 
       <section class="amb__grupo">
         <h3>Móveis</h3>

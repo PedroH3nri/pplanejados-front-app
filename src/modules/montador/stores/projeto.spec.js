@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useProjetoStore } from './projeto.js'
+import EXEMPLOS from '../nucleo/exemplos.json'
 
 vi.mock('@/modules/orcamentos/services/orcamentos', () => ({ salvarMovel: vi.fn(), guardarFotoDaObra: vi.fn(), salvarPlantaDoComodo: vi.fn() }))
 import { guardarFotoDaObra, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
@@ -83,10 +84,12 @@ describe('ações de edição', () => {
     expect(s.projeto.elementos.at(-1).movel).toBe(mid)
   })
 
-  it('abre um exemplo, corrige um vão e volta ao projeto de antes', () => {
+  it('abre um projeto por cima, corrige um vão e volta ao projeto de antes', () => {
     const s = useProjetoStore()
     s.mudar((p) => p.elementos.push(chapa))
-    s.abrirExemplo('referencia')
+    s.guardarAntes()
+    s.abrir(EXEMPLOS.referencia)
+    s.modoAmbiente = true
     expect(s.conferencia.resumo).toBe('Tudo encaixado')
     const aereos = s.moveis.find((m) => m.nome === 'Aéreos').id
     s.moverMovel(aereos, 0, -100, 0)
@@ -95,15 +98,6 @@ describe('ações de edição', () => {
     expect(s.conferencia.resumo).toBe('Tudo encaixado')
     s.voltarDoExemplo()
     expect(s.projeto.elementos).toEqual([chapa])
-  })
-
-  it('monta a cozinha pela linha', () => {
-    const s = useProjetoStore()
-    s.entrarAmbiente()
-    const usada = s.montarLinha({ mods: [{ tipo: 'pia', L: 800, n: 2, aereo: true }, { tipo: 'geladeira', L: 740, aereo: true }] })
-    expect(usada).toBe(1540)
-    expect(s.moveis.map((m) => m.nome)).toEqual(['Balcões', 'Geladeira', 'Aéreos'])
-    expect(s.conferencia.conexoes.some((c) => c.tipo === 'erro')).toBe(false)
   })
 
   it('calcula produção e preço só com a janela aberta e reage aos parâmetros', () => {
