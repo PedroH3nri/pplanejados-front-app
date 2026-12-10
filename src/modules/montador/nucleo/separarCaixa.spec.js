@@ -42,17 +42,35 @@ describe('separar a caixa em chapas', () => {
 })
 
 describe('prateleiras dentro de um módulo', () => {
-  it('uma coluna sem prateleiras vira 4 módulos com 3 prateleiras no vão marcado', async () => {
+  it('dividir em módulos cria módulos no mapa; prateleiras ficam dentro do módulo', async () => {
     const { montarVao } = await import('./vaos.js')
     const r = separarCaixa({ elementos: [{ ...caixa, D: 1, N: 0, n: 0 }], ov: {} }, 'e1')
-    const lat = r.projeto.elementos.find((o) => o.id === r.lateral)
-    const v = vaoDe(r.projeto.elementos, lat)
-    expect(v.celulas.length).toBe(2)
-    const m = montarVao(r.projeto, lat, 'regiao', { modo: 'prat', N: 3 }, [0])
+    const lat = () => m.projeto.elementos.find((o) => o.id === r.lateral)
+    let m = montarVao(r.projeto, r.projeto.elementos.find((o) => o.id === r.lateral), 'regiao', { modo: 'mod', N: 4 }, [0])
     expect(m.erro).toBeUndefined()
-    const depois = vaoDe(m.projeto.elementos, m.projeto.elementos.find((o) => o.id === r.lateral))
-    expect(depois.celulas.length).toBe(5)
     expect(m.msg).toMatch(/4 módulos/)
+    expect(vaoDe(m.projeto.elementos, lat()).celulas.length).toBe(5)
+    m = montarVao(m.projeto, lat(), 'regiao', { modo: 'prat', N: 1 }, [0, 1, 2, 3])
+    expect(m.erro).toBeUndefined()
+    const v = vaoDe(m.projeto.elementos, lat())
+    expect(v.celulas.length).toBe(5)
+    expect(v.celulas.slice(0, 4).map((c) => c.soltas.length)).toEqual([1, 1, 1, 1])
+    m = montarVao(m.projeto, lat(), 'regiao', { modo: 'prat', N: 0 }, [0])
+    expect(vaoDe(m.projeto.elementos, lat()).soltas.length).toBe(3)
+  })
+
+  it('muda a largura de cada coluna e o conteúdo acompanha', async () => {
+    const { montarVao } = await import('./vaos.js')
+    const r = separarCaixa({ elementos: [{ ...caixa, D: 1, N: 1, n: 0 }], ov: {} }, 'e1')
+    const lat = (p) => p.elementos.find((o) => o.id === r.lateral)
+    const v = vaoDe(r.projeto.elementos, lat(r.projeto))
+    const total = v.vaos.reduce((a, [x0, x1]) => a + x1 - x0, 0)
+    const m = montarVao(r.projeto, lat(r.projeto), 'larguras', [300, total - 300])
+    expect(m.erro).toBeUndefined()
+    const d = vaoDe(m.projeto.elementos, lat(m.projeto))
+    expect(d.vaos.map(([x0, x1]) => Math.round(x1 - x0))).toEqual([300, Math.round(total - 300)])
+    expect(d.celulas.length).toBe(4)
+    expect(montarVao(r.projeto, lat(r.projeto), 'larguras', [50, total - 50]).erro).toMatch(/100 mm/)
   })
 
   it('não deixa espremer prateleiras num vão baixo', async () => {

@@ -51,7 +51,9 @@ export function vaoDe(elementos, el) {
   if (grupo.length < 2 || estr.length < 2) return null
   const B = uniao(estr.map(caixaDe))
   const lat = estr.filter((o) => o.orient === 'lateral').sort((a, b) => a.x - b.x)
-  const hor = estr.filter((o) => o.orient === 'horizontal').sort((a, b) => a.y - b.y)
+  // Prateleira "solta" é conteúdo do módulo: não divide o mapa nem conta como base ou tampo.
+  const hor = estr.filter((o) => o.orient === 'horizontal' && !o.solta).sort((a, b) => a.y - b.y)
+  const soltas = estr.filter((o) => o.orient === 'horizontal' && o.solta)
   const fr = estr.filter((o) => o.orient === 'vertical').sort((a, b) => a.z - b.z)
   const esq = lat.find((o) => o.x <= B.x0 + 1)
   const dir = [...lat].reverse().find((o) => o.x + o.e >= B.x1 - 1 && o !== esq)
@@ -84,8 +86,9 @@ export function vaoDe(elementos, el) {
     r.coluna = colunas.indexOf(Math.round(r.a))
     r.linha = celulas.filter((q) => Math.abs(q.a - r.a) < 1 && q.c < r.c).length
     r.fills = frontaisEm(frontais, { x0: r.a, x1: r.b, y0: r.c, y1: r.d }, V, B).map((o) => o.id)
+    r.soltas = soltas.filter((o) => o.x + o.L / 2 > r.a && o.x + o.L / 2 < r.b && o.y > r.c - 1 && o.y + o.e < r.d + 1).map((o) => o.id)
   })
-  return { grupo: grupo.map((o) => o.id), B, V, esq: esq?.id, divs, prats, vaos, portas: frontaisEm(frontais, B, V, B), fundos: grupo.filter((o) => o.papel === 'fundo'), celulas, e, ref: esq || el }
+  return { grupo: grupo.map((o) => o.id), B, V, esq: esq?.id, divs, prats, soltas, vaos, portas: frontaisEm(frontais, B, V, B), fundos: grupo.filter((o) => o.papel === 'fundo'), celulas, e, ref: esq || el }
 }
 
 /** Coloca no vão da chapa: divisórias ('div'), prateleiras ('prat'), portas ('porta'), fundo ('fundo') ou o conteúdo de células ('regiao'). */
@@ -112,9 +115,9 @@ export function montarVao(projeto, el, oque, n, celI) {
     return [porta(r.ox0, r.ox1, r.oy0, r.oy1, lado, lado !== 'cima' && curva(lado))]
   }
   /** N prateleiras com espaços iguais entre as alturas c e d, na largura de a a b. */
-  const prateleirasEntre = (a, b, c, d, N) => {
+  const prateleirasEntre = (a, b, c, d, N, solta = false) => {
     const sp = (d - c - N * e) / (N + 1)
-    return Array.from({ length: N }, (_, j) => chapa({ papel: 'prateleira', orient: 'horizontal', e, x: Math.round(a + 1), L: Math.round(b - a - 2), y: Math.round(c + sp * (j + 1) + e * j), z: Math.round(V.z0), P: Math.round(V.z1 - V.z0 - 20) }))
+    return Array.from({ length: N }, (_, j) => chapa({ papel: 'prateleira', orient: 'horizontal', ...(solta ? { solta: true } : {}), e, x: Math.round(a + 1), L: Math.round(b - a - 2), y: Math.round(c + sp * (j + 1) + e * j), z: Math.round(V.z0), P: Math.round(V.z1 - V.z0 - 20) }))
   }
   const prateleiras = (vaos, N) => vaos.flatMap(([a, b]) => prateleirasEntre(a, b, V.y0, V.y1, N))
   const conteudo = (r, modo, G) => {
@@ -127,14 +130,22 @@ export function montarVao(projeto, el, oque, n, celI) {
     if (!cels.length) return { erro: 'Escolha um vão no mapa' }
     const G = n.G || 3
     if (n.modo === 'prat') {
-      const N = n.N || 1
+      const N = n.N ?? 1
       const pequeno = cels.find((r) => (r.d - r.c - N * e) / (N + 1) < 60)
-      if (pequeno) return { erro: `Não cabem ${N} prateleiras nesse vão de ${mm(pequeno.d - pequeno.c)} mm de altura` }
+      if (pequeno) return { erro: `Não cabem ${N} prateleiras nesse módulo de ${mm(pequeno.d - pequeno.c)} mm de altura` }
+      tira = cels.flatMap((r) => r.soltas)
+      novos = cels.flatMap((r) => prateleirasEntre(r.a, r.b, r.c, r.d, N, true))
+      const onde = cels.length > 1 ? `em cada um dos ${cels.length} módulos` : 'no módulo'
+      msg = N ? `${N} ${N === 1 ? 'prateleira' : 'prateleiras'} ${onde}, espaços de ${mm((cels[0].d - cels[0].c - N * e) / (N + 1))} mm` : `Prateleiras retiradas ${onde}`
+    } else if (n.modo === 'mod') {
+      const N = (n.N || 2) - 1
+      const pequeno = cels.find((r) => (r.d - r.c - N * e) / (N + 1) < 60)
+      if (pequeno) return { erro: `Não cabem ${N + 1} módulos nesse vão de ${mm(pequeno.d - pequeno.c)} mm de altura` }
+      tira = cels.flatMap((r) => r.soltas)
       novos = cels.flatMap((r) => prateleirasEntre(r.a, r.b, r.c, r.d, N))
-      const vira = cels.length * (N + 1)
-      msg = `${N} ${N === 1 ? 'prateleira' : 'prateleiras'} ${cels.length > 1 ? `em cada um dos ${cels.length} vãos` : 'no vão'}: agora são ${vira} módulos, ${mm((cels[0].d - cels[0].c - N * e) / (N + 1))} mm de altura cada`
+      msg = `${cels.length > 1 ? `Cada um dos ${cels.length} vãos virou` : 'O vão virou'} ${N + 1} módulos de ${mm((cels[0].d - cels[0].c - N * e) / (N + 1))} mm de altura`
     } else tira = cels.flatMap((r) => r.fills)
-    if (n.modo === 'prat') {
+    if (n.modo === 'prat' || n.modo === 'mod') {
       /* prateleiras já colocadas acima */
     } else if (n.juntar && cels.length > 1) {
       const R = { a: Math.min(...cels.map((r) => r.a)), b: Math.max(...cels.map((r) => r.b)), c: Math.min(...cels.map((r) => r.c)), d: Math.max(...cels.map((r) => r.d)) }
@@ -143,7 +154,7 @@ export function montarVao(projeto, el, oque, n, celI) {
       const dentroX = (o) => o.x >= R.a - 2 && o.x + o.L <= R.b + 2
       const pratsMeio = v.prats.filter((o) => dentroX(o) && o.y > R.c - 1 && o.y + o.e < R.d + 1)
       const divsMeio = v.divs.filter((o) => o.x > R.a - 1 && o.x + o.e < R.b + 1)
-      tira = tira.concat(pratsMeio.map((o) => o.id))
+      tira = tira.concat(pratsMeio.map((o) => o.id), cels.flatMap((r) => r.soltas))
       if (divsMeio.length) {
         tira = tira.concat(divsMeio.map((o) => o.id))
         for (const d of divsMeio) {
@@ -166,7 +177,7 @@ export function montarVao(projeto, el, oque, n, celI) {
           : `${cels.length > 1 ? `Portas em ${cels.length} vãos` : `${novos.length === 1 ? 'Porta' : '2 portas'} de ${mm(novos[0].L)} × ${mm(novos[0].A)} mm`}, com dobradiças`
     }
   } else if (oque === 'div') {
-    tira = [...v.divs, ...v.prats].map((o) => o.id)
+    tira = [...v.divs, ...v.prats, ...v.soltas].map((o) => o.id)
     const sp = (V.x1 - V.x0 - n * e) / (n + 1)
     const divs = Array.from({ length: n }, (_, i) => chapa({ papel: 'divisoria', orient: 'lateral', e, x: Math.round(V.x0 + sp * (i + 1) + e * i), y: Math.round(V.y0), A: Math.round(V.y1 - V.y0), z: Math.round(V.z0), P: Math.round(V.z1 - V.z0) }))
     const cortes = [V.x0, ...divs.flatMap((o) => [o.x, o.x + e]), V.x1], vaos = []
@@ -175,7 +186,7 @@ export function montarVao(projeto, el, oque, n, celI) {
     novos = divs.concat(nPrat ? prateleiras(vaos, nPrat) : [])
     msg = n ? `${n} ${n === 1 ? 'divisória no meio' : `divisórias com vãos iguais de ${mm(sp)} mm`}` : 'Divisórias retiradas'
   } else if (oque === 'prat') {
-    tira = v.prats.map((o) => o.id)
+    tira = [...v.prats, ...v.soltas].map((o) => o.id)
     novos = n ? prateleiras(v.vaos, n) : []
     msg = n ? `${n} ${n === 1 ? 'prateleira' : 'prateleiras'} em cada vão, espaços iguais de ${mm((V.y1 - V.y0 - n * e) / (n + 1))} mm` : 'Prateleiras retiradas'
   } else if (oque === 'porta') {
@@ -191,6 +202,10 @@ export function montarVao(projeto, el, oque, n, celI) {
     }
     novos = faixas.map(([a, b]) => porta(a, b, y, y + A, (a + b) / 2 < (B.x0 + B.x1) / 2 ? 'esquerda' : 'direita', faixas.length > 1 && n === 'vao'))
     msg = novos.length ? `${novos.length} ${novos.length === 1 ? 'porta sobreposta' : 'portas sobrepostas'} de ${mm(novos[0].L)} × ${mm(A)} mm, com ${novos[0].cfgPortas[0].dob} dobradiças cada` : 'Portas retiradas'
+  } else if (oque === 'larguras') {
+    const r = mudarLarguras(projeto, v, n)
+    if (r.erro) return r
+    return { projeto: r.projeto, msg: `${r.msg}.`, ficou: el.id, novos: [] }
   } else if (oque === 'fundo') {
     tira = v.fundos.map((o) => o.id)
     novos = n ? [chapa({ papel: 'fundo', orient: 'vertical', e: 3, mat: 'hdf', x: Math.round(B.x0), L: Math.round(B.x1 - B.x0), y: Math.round(B.y0), A: Math.round(B.y1 - B.y0), z: Math.round(B.z0 - 3) })] : []
@@ -202,4 +217,51 @@ export function montarVao(projeto, el, oque, n, celI) {
   const texRef = projeto.ov?.[`${ref.id}/painel-1`]
   if (texRef) for (const o of novos) if (o.papel !== 'fundo') novo.ov[`${o.id}/painel-1`] = texRef
   return { projeto: novo, msg: `${msg}.`, ficou: sai.has(el.id) ? ref.id : el.id, novos: novos.map((o) => o.id) }
+}
+
+/**
+ * Muda a largura de cada coluna do vão (n = larguras internas, uma por coluna): as divisórias andam
+ * e o que está em cada coluna (prateleiras, portas, gavetas) estica junto; a espessura não muda.
+ */
+export function mudarLarguras(projeto, v, larguras) {
+  const { V, divs, e } = v
+  if (larguras.length !== v.vaos.length) return { erro: 'Uma largura para cada coluna' }
+  if (larguras.some((w) => !(w >= 100))) return { erro: 'Cada coluna precisa de pelo menos 100 mm' }
+  const soma = larguras.reduce((a, w) => a + w, 0) + divs.reduce((a, d) => a + d.e, 0)
+  if (Math.abs(soma - (V.x1 - V.x0)) > 2) return { erro: `As colunas somam ${mm(soma)} mm, mas o vão tem ${mm(V.x1 - V.x0)} mm` }
+  // Pontos de quebra: borda do vão e as duas faces de cada divisória (a divisória só anda, não estica).
+  const velhos = [V.x0], novos = [V.x0]
+  let x = V.x0
+  divs.forEach((d, i) => {
+    x += larguras[i]
+    velhos.push(d.x, d.x + d.e)
+    novos.push(x, x + d.e)
+    x += d.e
+  })
+  velhos.push(V.x1), novos.push(V.x1)
+  const mapa = (px) => {
+    if (px <= V.x0 || px >= V.x1) return px
+    const i = velhos.findIndex((q, k) => k < velhos.length - 1 && px >= q && px <= velhos[k + 1])
+    const [a, b, a2, b2] = [velhos[i], velhos[i + 1], novos[i], novos[i + 1]]
+    return b - a < 0.5 ? a2 : a2 + ((px - a) * (b2 - a2)) / (b - a)
+  }
+  const novo = clonar(projeto)
+  const doVao = new Set([...v.grupo, ...v.portas.map((o) => o.id), ...v.celulas.flatMap((r) => r.fills)])
+  const frontais = new Set(projeto.elementos.filter((o) => o.tipo === 'porta' || o.tipo === 'gavetas').map((o) => o.id))
+  for (const o of novo.elementos) {
+    if (!doVao.has(o.id) && !(frontais.has(o.id) && o.x > V.x0 - 30 && o.x + o.L < V.x1 + 30 && o.y >= V.y0 - 30 && o.y + o.A <= V.y1 + 30)) continue
+    if (o.tipo === 'painel' && o.orient === 'lateral') {
+      o.x = Math.round(mapa(o.x))
+      continue
+    }
+    const x0 = mapa(o.x), x1 = mapa(o.x + o.L)
+    if (o.tipo === 'gavetas' && o.fx0 != null) {
+      const f0 = mapa(o.x + o.fx0), f1 = mapa(o.x + o.fx1)
+      o.fx0 = Math.round(f0 - x0)
+      o.fx1 = Math.round(f1 - x0)
+    }
+    o.x = Math.round(x0)
+    o.L = Math.round(x1 - x0)
+  }
+  return { projeto: novo, msg: `Colunas de ${larguras.map((w) => mm(w)).join(', ')} mm` }
 }
