@@ -9,7 +9,7 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
-import { aplicarZoom, cameraInicial, deslocar, enquadrar, girar, interpolar, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
+import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
 import CamadaVista from '../components/CamadaVista.vue'
@@ -253,7 +253,8 @@ function aoMover(ev) {
   if (gesto.modo === 'girar') {
     if (gesto.clique && !gesto.moveu && Math.hypot(dx, dy) < 4) return
     gesto.moveu = true
-    cam.value = girar(gesto.cam, dx, dy)
+    gesto.pivo ||= meio(pecasVista())
+    cam.value = girarEmTorno(gesto.cam, dx, dy, gesto.pivo)
     render()
     return
   }
@@ -472,7 +473,7 @@ function aoTeclar(ev) {
   if (!seta) return
   ev.preventDefault()
   if (!store.selecao.length) {
-    cam.value = girar(cam.value, seta[0] === 'x' ? -seta[1] * 20 : 0, seta[0] === 'y' ? seta[1] * 20 : 0)
+    cam.value = girarEmTorno(cam.value, seta[0] === 'x' ? -seta[1] * 20 : 0, seta[0] === 'y' ? seta[1] * 20 : 0, meio(pecasVista()))
     render()
     return
   }
