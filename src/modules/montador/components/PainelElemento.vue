@@ -7,10 +7,12 @@ import { ORIENTACOES, TIPOS } from '../nucleo/edicao.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { vaoDe } from '../nucleo/vaos.js'
 import { podeSepararCaixa } from '../nucleo/montarMovel.js'
+import { itemDaColuna, nomeDoItem } from '../nucleo/interno.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import GrupoPainel, { abertos } from './GrupoPainel.vue'
 import PainelVao from './PainelVao.vue'
+import PainelInterno from './PainelInterno.vue'
 import PainelFrentes from './PainelFrentes.vue'
 import PainelAparelho from './PainelAparelho.vue'
 import OpcoesBotoes from './OpcoesBotoes.vue'
@@ -50,6 +52,7 @@ const temRaio = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo) || (e
 const temLed = computed(() => ['caixa', 'nicho', 'gaveteiro'].includes(el.value?.tipo))
 const temFrentes = computed(() => ['caixa', 'porta', 'gaveteiro', 'gavetas'].includes(el.value?.tipo))
 const temVao = computed(() => el.value?.tipo === 'painel' && !!vaoDe(store.projeto.elementos, el.value))
+const resumoInterno = computed(() => (el.value?.interno?.length ? Array.from({ length: (el.value.D || 0) + 1 }, (_, v) => nomeDoItem(itemDaColuna(el.value, v))).join(', ') : 'só prateleiras'))
 const temColunas = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo))
 const ATE_5 = [1, 2, 3, 4, 5].map((n) => [n, String(n)])
 const DE_0_A_5 = [0, 1, 2, 3, 4, 5].map((n) => [n, n ? String(n) : 'Sem'])
@@ -139,11 +142,17 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
         <GrupoPainel v-if="temColunas" chave="colunas" titulo="Colunas e módulos" :resumo="resumoColunas" aberto>
           <p class="m-rotulo">Colunas</p>
           <OpcoesBotoes rotulo="Colunas" :opcoes="ATE_5" :model-value="(el.D || 0) + 1" @update:model-value="store.atualizar(el.id, { D: $event - 1 })" />
+          <template v-if="!el.interno?.length">
           <p class="m-rotulo">Prateleiras em cada coluna</p>
           <OpcoesBotoes rotulo="Prateleiras em cada coluna" :opcoes="DE_0_A_5" :model-value="el.N || 0" @update:model-value="store.atualizar(el.id, { N: $event })" />
+          </template>
           <p class="m-nota">Para organizar cada módulo do seu jeito (uma coluna com 4 módulos, prateleiras diferentes em cada, gavetas num deles), separe a caixa em chapas. Medidas, portas e texturas continuam iguais.</p>
           <BotaoMontador :disabled="!!motivoSeparar" :title="motivoSeparar" @click="configurarPorModulo">Configurar cada módulo</BotaoMontador>
           <p v-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
+        </GrupoPainel>
+
+        <GrupoPainel v-if="el.tipo === 'caixa'" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
+          <PainelInterno />
         </GrupoPainel>
 
         <GrupoPainel v-if="temVao" chave="vao" titulo="Montar no vão" resumo="divisórias, prateleiras, portas">

@@ -68,7 +68,7 @@ export const TEXTURAS_PADRAO = [
 ].map(T('Pintura do metalon', true)))
 
 /** Peças de ferragem e acessório: não recebem textura de chapa. */
-export const SEM_TEXTURA = new Set(['dobradica', 'trilho', 'trilho-correr', 'puxador', 'recorte', 'led', 'pistao'])
+export const SEM_TEXTURA = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide', 'trilho', 'trilho-correr', 'puxador', 'recorte', 'led', 'pistao'])
 
 /** Pedras do tampo (marmoraria parceira); preço por m² de exemplo, vem do cadastro na fase 6. */
 export const PEDRAS = [
