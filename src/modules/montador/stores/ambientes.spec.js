@@ -190,15 +190,21 @@ describe('ambientes do montador', () => {
 
     it('falha da IA ou limite do dia caem no gerador por regras', async () => {
       const { p, a } = preparar()
-      arranjoIa.mockRejectedValue(Object.assign(new Error('O servidor não respondeu.'), { status: 503 }))
+      arranjoIa.mockRejectedValue(Object.assign(new Error('A IA não respondeu um arranjo válido: a IA passou de 50 s sem responder.'), { status: 503 }))
       await a.gerarIa(RESP)
       expect(a.gerado.origem).toBe('regras')
-      expect(a.gerado.falhaIa).toContain('não conseguiu')
+      expect(a.gerado.falhaIa).toBe('A IA não respondeu um arranjo válido: a IA passou de 50 s sem responder.')
       expect(p.moveis.length).toBeGreaterThan(0)
       arranjoIa.mockRejectedValue(Object.assign(new Error('Limite de 30 gerações com IA por dia atingido.'), { status: 429 }))
       await a.gerarIa(RESP)
       expect(a.gerado.falhaIa).toContain('Limite')
       expect(a.ia.restantes).toBe(0)
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
+      arranjoIa.mockRejectedValue(new TypeError('x is undefined'))
+      await a.gerarIa(RESP)
+      expect(a.gerado.falhaIa).toBe('A IA não conseguiu desta vez (erro no montador: x is undefined).')
+      expect(erro).toHaveBeenCalled()
+      erro.mockRestore()
     }, 20000)
 
     it('cancelar ignora a resposta que chegar depois', async () => {
