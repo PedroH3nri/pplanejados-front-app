@@ -85,4 +85,18 @@ describe('gerador de ambiente', () => {
     expect(r.projeto).toBeNull()
     expect(r.avisos[0]).toContain('Não coube')
   })
+
+  it('nas regras de reserva, traz a TV e a estante que o vendedor marcou e tira a escrivaninha não pedida', () => {
+    const planta = ret(4000, 3600)
+    const precisa = ['Guarda-roupa', 'Cama com cabeceira', 'Estante', 'Painel de TV']
+    const r = gerarAmbiente({ planta, tipo: 'quarto_solteiro', estilo: CLARO, precisa })
+    const nomes = r.projeto.moveis.map((m) => m.nome)
+    expect(nomes).toContain('Painel de TV')
+    expect(nomes.some((n) => /Estante|Cristaleira/.test(n))).toBe(true)
+    expect(nomes).not.toContain('Escrivaninha')
+    expect(r.motivos.some((t) => t.includes('Painel de TV') && t.includes('como foi pedido'))).toBe(true)
+    conferir(planta, r.projeto)
+    const sem = gerarAmbiente({ planta, tipo: 'quarto_solteiro', estilo: CLARO })
+    expect(sem.projeto.moveis.map((m) => m.nome)).toContain('Escrivaninha')
+  })
 })

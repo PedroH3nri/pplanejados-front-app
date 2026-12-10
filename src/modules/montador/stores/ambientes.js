@@ -105,11 +105,11 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       } catch (e) {
         if (rodada !== this.ia.rodada) return
         if (e.status === 429) this.ia.restantes = 0
-        return this.cairNasRegras(motivoDaFalha(e))
+        return this.cairNasRegras(motivoDaFalha(e), resp.precisa)
       } finally {
         if (rodada === this.ia.rodada) this.ia.etapa = ''
       }
-      if (!achado?.projeto) return this.cairNasRegras('Os móveis da IA não couberam neste cômodo.')
+      if (!achado?.projeto) return this.cairNasRegras('Os móveis da IA não couberam neste cômodo.', resp.precisa)
       this.aplicar(achado, { origem: 'ia', variante: 0, opcoes: 1, respostas: resp })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado com IA no estilo ${this.estilo.nome}. Use “Usar este”, peça um ajuste no chat ou “Desfazer”.`)
     },
@@ -162,27 +162,27 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.ia.etapa = ''
       this.ia.moveis = []
     },
-    /** Gera pelo gerador de regras e marca que a IA não conseguiu. */
-    cairNasRegras(motivo) {
-      this.gerar(0)
+    /** Gera pelo gerador de regras (com o que o vendedor marcou) e marca que a IA não conseguiu. */
+    cairNasRegras(motivo, precisa = []) {
+      this.gerar(0, precisa)
       if (this.gerado) this.gerado = { ...this.gerado, falhaIa: motivo }
     },
     /** Gera o ambiente pelo tipo e estilo; o projeto anterior fica guardado para desfazer. */
-    gerar(variante = 0) {
+    gerar(variante = 0, precisa = []) {
       const p = useProjetoStore(), amb = p.ambiente
       if (!amb.tipo) return p.avisar('Escolha o tipo do cômodo antes de gerar.')
       const planta = p.plantaDoAmbiente()
-      const r = gerarAmbiente({ planta, amb, tipo: amb.tipo, estilo: this.estilo, variante })
+      const r = gerarAmbiente({ planta, amb, tipo: amb.tipo, estilo: this.estilo, variante, precisa })
       if (!r.projeto) {
         this.gerado = { ...r, variante }
         return p.avisar(r.avisos[0] || 'Não coube nenhum móvel neste cômodo.')
       }
-      this.aplicar(r, { variante, origem: 'regras' })
+      this.aplicar(r, { variante, origem: 'regras', precisa })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado no estilo ${this.estilo.nome}. Use “Usar este” ou “Desfazer”.`)
     },
     /** Próxima opção de parede para a peça principal. */
     outraOpcao() {
-      if (this.gerado) this.gerar((this.gerado.variante + 1) % Math.max(1, this.gerado.opcoes))
+      if (this.gerado) this.gerar((this.gerado.variante + 1) % Math.max(1, this.gerado.opcoes), this.gerado.precisa || [])
     },
     /** Fica com o ambiente gerado. */
     usarGerado() {
