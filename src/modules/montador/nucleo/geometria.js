@@ -293,7 +293,8 @@ function portasGiro({ add, solido, lista }, c0, cfgs, ac, pux, r) {
     if ((c.folha === 'vidro' || c.folha === 'espelho') && !ponta) {
       const f = 22
       add('porta', x + f, x + wd - f, py0 + f, py1 - f, P + e / 2 - 2, P + e / 2 + 2, { ...meta, folha: c.folha })
-      add('perfil-porta', x, x + wd, py0, py1, P, P + e, meta)
+      const q = (a0, a1, b0, b1) => ext([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], 0, e)
+      solido('perfil-porta', [q(x, x + f, py0, py1), q(x + wd - f, x + wd, py0, py1), q(x + f, x + wd - f, py0, py0 + f), q(x + f, x + wd - f, py1 - f, py1)], meta)
     } else if (r > 0 && (cantos === null || cantos.length)) solido('porta', [ext(retArred(x, x + wd, py0, py1, Math.max(1, r - 2), 8, cantos), 0, e)], { ...meta, folha: c.folha })
     else if (c.folha === 'chapa' && temMiolo(ac)) {
       const q = quadroMiolo(x, x + wd, py0, py1, e, ac, ext)

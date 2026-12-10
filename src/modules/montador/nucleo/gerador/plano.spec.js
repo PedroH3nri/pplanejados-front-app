@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { caixaDe, dimsEl } from '../edicao.js'
 import { movelPorRegras } from './pecas.js'
 import { dentro, normalizar } from '../planta.js'
-import { conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
+import { paredesDoComodo } from './espaco.js'
+import { alinharTvNaCama, conflitosDoArranjo, ESTILOS_PADRAO, montarMoveisIa, NIVEIS_IA, OPCOES_PRECISA, PRIORIDADES_IA, resumoParaIa } from './index.js'
 
 const [CLARO] = ESTILOS_PADRAO
 const PORTA = { id: 'a1', tipo: 'porta', parede: 2, x: 300, largura: 800, altura: 2100 }
@@ -139,6 +140,19 @@ describe('montar os móveis que a IA compôs', () => {
     expect(conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(1900)] } })).toEqual([])
     const fora = conflitosDoArranjo({ planta, arranjo: { moveis: [cama, tv(300)] } })
     expect(fora[0]).toContain('1600 mm fora do eixo de Cama de casal')
+  })
+
+  it('desliza o painel na parede até a TV ficar no centro da cama, sem bater em outro móvel', () => {
+    const ps = paredesDoComodo(ret(4000, 3500))
+    const cama = movel({ nome: 'Cama de casal', parede: 'A', inicio_mm: 500, largura_mm: 1600, altura_mm: 1100, profundidade_mm: 2100 })
+    const tv = movel({ nome: 'Painel de TV', parede: 'C', inicio_mm: 1200, largura_mm: 1600, altura_mm: 1800, profundidade_mm: 150 })
+    const painel = [{ tipo: 'painel', x: 0, L: 1600 }, { tipo: 'aparelho', ap: 'tv', x: 100, L: 1000 }]
+    const r = alinharTvNaCama(ps, { moveis: [cama, tv] }, [[], painel])
+    expect(r.moveis[1].inicio_mm).toBe(2100)
+    expect(conflitosDoArranjo({ planta: ret(4000, 3500), arranjo: r })).toEqual([])
+    const armario = movel({ nome: 'Armário', parede: 'C', inicio_mm: 3000, largura_mm: 1000 })
+    const preso = alinharTvNaCama(ps, { moveis: [cama, tv, armario] }, [[], painel, []])
+    expect(preso.moveis[1].inicio_mm).toBe(1400)
   })
 
   it('não acusa bloqueio no canto em L, onde a ponta do balcão já é morta', () => {

@@ -389,6 +389,7 @@ export function montarMoveisIa({ planta, amb, estilo, arranjo, moveis, falhas = 
   const est = { ...ESTILOS_PADRAO[0], ...estilo }
   const ps = paredesDoComodo(pl)
   const postos = [], motivos = [], avisos = []
+  arranjo = alinharTvNaCama(ps, arranjo, moveis)
   arranjo.moveis.forEach((mv, i) => {
     const p = ps.find((x) => x.letra === mv.parede)
     if (!p?.esquadro) return avisos.push(`${mv.nome}: a parede ${mv.parede} não serve para móvel.`)
@@ -461,6 +462,47 @@ function tvDeFrenteParaCama(ps, postos) {
   const opostas = ps.filter((x) => x.esquadro && (() => { const c = paraDentro(x); return a[0] * c[0] + a[1] * c[1] < -0.9 })()).map((x) => x.letra)
   const onde = opostas.length ? `na parede ${opostas.join(' ou ')}, de frente para os pés da cama` : 'de frente para os pés da cama'
   return [`${tv.nome} (parede ${tv.parede}) não fica de frente para ${cama.nome} (parede ${cama.parede}): ponha a TV ${onde}, ou a cama de frente para a TV.`]
+}
+
+/** Caixa do móvel vista de cima, no mundo, com o início dado na parede. */
+function ocupaNaParede(p, mv, inicio) {
+  const chao = mv.altura_do_chao_mm || 0
+  return levarAoMundo(p, inicio, [{ tipo: 'nicho', x: 0, y: chao, z: 0, L: mv.largura_mm, A: mv.altura_mm, P: mv.profundidade_mm }]).ocupa
+}
+
+/** Centro do aparelho (cama ou tv) dentro do móvel, ao longo da parede; sem ele, o meio do móvel. */
+function centroDoAparelho(mv, els, ap) {
+  const el = (els || []).find((o) => o.tipo === 'aparelho' && o.ap === ap)
+  return mv.inicio_mm + (el ? (el.x || 0) + el.L / 2 : mv.largura_mm / 2)
+}
+
+/**
+ * TV no eixo da cama sem depender da IA: com cama e TV em paredes de frente, desliza o móvel da TV
+ * na parede até o centro da TV ficar no centro da cama. Fica na parede e não bate em outro móvel;
+ * se não couber inteiro, chega o mais perto possível.
+ */
+export function alinharTvNaCama(ps, arranjo, moveis = []) {
+  const lista = arranjo.moveis.map((mv, i) => ({ mv, i, p: ps.find((x) => x.letra === mv.parede) })).filter((o) => o.p?.esquadro)
+  const cama = lista.find((o) => ehCama(o.mv)), tv = lista.find((o) => ehTv(o.mv))
+  if (!cama || !tv) return arranjo
+  const [a, b] = [paraDentro(cama.p), paraDentro(tv.p)]
+  if (a[0] * b[0] + a[1] * b[1] >= -0.9) return arranjo
+  const [p0, p1] = [cama.p.mundo(0, 0), cama.p.mundo(1, 0)], dir = [p1[0] - p0[0], p1[1] - p0[1]]
+  const c = cama.p.mundo(centroDoAparelho(cama.mv, moveis[cama.i], 'cama'), 0)
+  const t = tv.p.mundo(centroDoAparelho(tv.mv, moveis[tv.i], 'tv'), 0)
+  const desvio = Math.round((t[0] - c[0]) * dir[0] + (t[1] - c[1]) * dir[1])
+  if (Math.abs(desvio) < 5) return arranjo
+  const faixa = (mv) => [mv.altura_do_chao_mm || 0, (mv.altura_do_chao_mm || 0) + mv.altura_mm]
+  const outros = lista.filter((o) => o !== tv).map((o) => ({ ocupa: ocupaNaParede(o.p, o.mv, o.mv.inicio_mm), faixa: faixa(o.mv) }))
+  const maximo = tv.p.comprimento - tv.mv.largura_mm
+  for (let d = desvio; Math.abs(d) >= 5; d -= Math.sign(desvio) * 10) {
+    const inicio = Math.round(Math.min(maximo, Math.max(0, tv.mv.inicio_mm + d)))
+    const ocupa = ocupaNaParede(tv.p, tv.mv, inicio)
+    if (outros.some((o) => cruzaPlanta(o.ocupa, ocupa) && cruza(o.faixa, faixa(tv.mv)))) continue
+    const novos = arranjo.moveis.map((mv, i) => (i === tv.i ? { ...mv, inicio_mm: inicio } : mv))
+    return { ...arranjo, moveis: novos }
+  }
+  return arranjo
 }
 
 /**
