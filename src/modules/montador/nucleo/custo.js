@@ -1,4 +1,5 @@
 import { configs, pecasDoElemento, recortesTampo } from './geometria.js'
+import { trilhoInterno } from './interno.js'
 import { modeloMoldura, modeloPuxador, PEDRAS, PUXADORES_PADRAO, temMiolo, TEXTURAS_PADRAO } from './catalogo.js'
 import { ESTOQUE_EXEMPLO, listaDeCorte, nomeElemento, planoCorte } from './corte.js'
 
@@ -57,6 +58,18 @@ function portasGiro(el) {
 const trilho = (el) => TRILHOS_GAVETA.filter((t) => t <= el.P - 10).pop() || 0
 const correr = (el) => el.tipo === 'caixa' && el.abertura === 'correr' && el.n > 0
 
+/** Tubos cortados na medida, suportes, corrediças e parafusos das gavetas internas. */
+function internoFerragens(el, fz) {
+  const pecas = pecasDoElemento(el)
+  const tubos = pecas.filter((p) => p.g === 'tubo-cabide')
+  for (const t of tubos) fz(`Tubo oval cromado 30 × 15 mm, corte de ${Math.round(t.x1 - t.x0)} mm`, 1, 'un', 'barra de 3 m')
+  fz('Suporte de tubo oval (flange)', 2 * tubos.length, 'un', 'um em cada ponta')
+  const g = pecas.filter((p) => p.g === 'gav-frente').length, tl = trilhoInterno(el.P, el.e)
+  if (tl) fz(`Corrediça telescópica ${tl} mm (par)`, g, 'par', 'um par por gaveta')
+  fz('Parafuso 3,5 × 12 (fixar corrediça)', g * 14, 'un', '7 por corrediça')
+  fz('Parafuso 3,5 × 35 (caixa da gaveta)', g * 8, 'un')
+}
+
 /** Ferragens e parafusos do móvel (parafusos são estimativa, a confirmar com a marcenaria). */
 export function ferragens(projeto, catalogo = PUXADORES_PADRAO) {
   const itens = new Map()
@@ -84,8 +97,10 @@ export function ferragens(projeto, catalogo = PUXADORES_PADRAO) {
     if (el.tipo === 'caixa' || el.tipo === 'nicho') {
       const d = el.D || 0, n = el.N || 0
       fz('Parafuso 4,0 × 50 (estrutura)', 8 + 4 * d, 'un')
-      fz('Suporte de prateleira (pino)', 4 * n * (d + 1), 'un')
+      const pinos = el.interno?.length ? pecasDoElemento(el).filter((p) => p.g === 'prateleira').length : n * (d + 1)
+      fz('Suporte de prateleira (pino)', 4 * pinos, 'un')
       grampos(el)
+      if (el.interno?.length) internoFerragens(el, fz)
     }
     const qtd = qtdFrentes(el), m = qtd ? modeloPuxador(el, catalogo) : null
     if (m && m.forma === 'sobreposto' && m.unidade !== 'm') {
@@ -99,6 +114,7 @@ export function ferragens(projeto, catalogo = PUXADORES_PADRAO) {
 /** Preço de exemplo da barra de 6 m de metalon por bitola (o real vem do cadastro). */
 export const PRECO_BARRA_METALON = { 20: 48, 25: 56, 30: 64, 40: 88 }
 const BARRA_COMERCIAL = 6000
+const BARRA_TUBO_OVAL = 3000
 
 /** Barras avulsas de metalon somadas por bitola, compradas em barras de 6 m (com perda de 5%). */
 function barrasDeMetalon(add, projeto) {
@@ -191,11 +207,23 @@ function porElemento(add, cont, projeto, el, catalogo) {
     const oculto = el.trilho === 'oculto'
     add('Ferragens', `Par de trilhos ${oculto ? 'ocultos com amortecedor' : 'telescópicos'} ${trilho(el)} mm`, el.G, 'par', oculto ? 95 : 38)
   }
+  if ((el.tipo === 'caixa' || el.tipo === 'nicho') && el.interno?.length) internoCusto(add, cont, el)
   const qtd = qtdFrentes(el)
   if (qtd) puxadorEFrentes(add, projeto, el, qtd, catalogo)
   if (['caixa', 'nicho', 'gaveteiro'].includes(el.tipo) && el.raio > 0) add('Usinagem', `Curvatura dos cantos (${nomeElemento(projeto, el)})`, 4, 'canto', 18)
   if (el.tipo === 'metalon' && !(el.suspenso || el.pendurado)) add('Ferragens', 'Sapata niveladora', 4, 'un', 3.5)
   if (el.tipo === 'pes') add('Ferragens', `Pé palito de metal preto ${el.A} mm, com placa e parafusos`, 4, 'un', 24)
+}
+
+/** Tubo oval por barra de 3 m (5% de perda), suportes e trilhos das gavetas internas. */
+function internoCusto(add, cont, el) {
+  const pecas = pecasDoElemento(el)
+  const tubo = pecas.filter((p) => p.g === 'tubo-cabide').reduce((a, p) => a + p.x1 - p.x0, 0)
+  add('Ferragens', 'Tubo oval cromado 30 × 15 mm (barra de 3 m)', Math.ceil((tubo * 1.05) / BARRA_TUBO_OVAL), 'barra', 38)
+  add('Ferragens', 'Suporte de tubo oval (par)', pecas.filter((p) => p.g === 'suporte-cabide').length / 2, 'par', 3.5)
+  const g = pecas.filter((p) => p.g === 'gav-frente').length
+  cont.gavetas += g
+  add('Ferragens', `Par de trilhos telescópicos ${trilhoInterno(el.P, el.e)} mm`, g, 'par', 38)
 }
 
 /** Diâmetro do furo e distância entre furos do miolo (palhinha 6/10, perfurada 5/12). */

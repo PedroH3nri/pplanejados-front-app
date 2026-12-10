@@ -8,7 +8,7 @@ import { PUXADORES_PADRAO, TEXTURAS_PADRAO } from './catalogo.js'
 // Eletrodomésticos e objetos de contexto ficam de fora: na obra aparece o que a marcenaria entrega.
 
 const COR_PADRAO = '#cfcfcc', COR_METAL = '#a7a9ad', COR_PEDRA = '#e9e6df', COR_VIDRO = '#cfe3ea'
-const METAL = new Set(['dobradica', 'puxador', 'trilho', 'trilho-correr', 'perfil-porta', 'pistao'])
+const METAL = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide', 'puxador', 'trilho', 'trilho-correr', 'perfil-porta', 'pistao'])
 const FORA = new Set(['recorte', 'queimador', 'led'])
 const FACES = [
   [[1, 0, 0], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]]],

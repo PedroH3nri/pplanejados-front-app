@@ -2,7 +2,7 @@
 // e o projeto do tampo de pedra para a marmoraria (vista de cima com cotas em mm).
 // As cores ficam no CSS (tokens); aqui só sai geometria e o tipo de cada traço.
 
-const FORA_DA_MINI = new Set(['dobradica', 'led', 'pistao', 'puxador', 'recorte', 'trilho', 'trilho-correr', 'perfil-porta', 'queimador'])
+const FORA_DA_MINI = new Set(['dobradica', 'suporte-cabide', 'led', 'pistao', 'puxador', 'recorte', 'trilho', 'trilho-correr', 'perfil-porta', 'queimador'])
 const K = 0.42, CX = 0.866 * K, CY = 0.5 * K
 
 /** Projeção oblíqua usada na miniatura (x para a direita, y para cima, z na diagonal). */

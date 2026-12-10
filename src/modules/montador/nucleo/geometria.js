@@ -1,4 +1,5 @@
 import { alturaPuxador, cantoCurvo, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
+import { itemDaColuna, pecasDoInterno } from './interno.js'
 import { modeloPuxador, temMiolo } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
 import { dimsBarra } from './edicao.js'
@@ -221,8 +222,13 @@ function corpoCaixa({ add, solido }, el, D, N) {
     add('divisoria', x, x + e, R + e, A - e, 0, P)
   }
   const gap = (A - R - 2 * e - N * e) / (N + 1)
+  let gavetasInternas = 0
   for (let v = 0; v <= D; v++) {
     const x = e + v * (lv + e)
+    if (el.interno?.length) {
+      gavetasInternas += pecasDoInterno(add, { x0: x, x1: x + lv, y0: R + e, y1: A - e, P }, itemDaColuna(el, v), e, gavetasInternas)
+      continue
+    }
     for (let k = 0; k < N; k++) {
       const y = R + e + (k + 1) * gap + k * e
       add('prateleira', x + 1, x + lv - 1, y, y + e, 0, P - 20)
