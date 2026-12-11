@@ -182,9 +182,11 @@ describe('montar os móveis que a IA compôs', () => {
     const planta = ret(3200, 2800)
     const cozinha = { moveis: [
       movel({ nome: 'Balcão', parede: 'A', inicio_mm: 0, largura_mm: 3200, altura_mm: 900, profundidade_mm: 600 }),
-      movel({ nome: 'Torre quente', parede: 'B', inicio_mm: 1000, largura_mm: 700, altura_mm: 2450, profundidade_mm: 600 }),
+      movel({ nome: 'Balcão do cooktop', parede: 'B', inicio_mm: 600, largura_mm: 1200, altura_mm: 900, profundidade_mm: 600 }),
     ] }
     expect(conflitosDoArranjo({ planta, arranjo: cozinha, sobras: false })).toEqual([])
+    const torre = { moveis: [cozinha.moveis[0], movel({ nome: 'Torre quente', parede: 'B', inicio_mm: 1000, largura_mm: 700, altura_mm: 2450, profundidade_mm: 600 })] }
+    expect(conflitosDoArranjo({ planta, arranjo: torre, sobras: false })[0]).toContain('Torre quente (parede B) bloqueia a frente de Balcão')
     const meio = { moveis: [cozinha.moveis[0], movel({ nome: 'Ilha', parede: 'C', inicio_mm: 1000, largura_mm: 1200, altura_mm: 900, profundidade_mm: 2100 })] }
     expect(conflitosDoArranjo({ planta, arranjo: meio, sobras: false })[0]).toContain('Ilha (parede C) bloqueia a frente de Balcão')
   })
