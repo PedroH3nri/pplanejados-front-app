@@ -2,7 +2,7 @@
 // Parte do painel do elemento para eletrodomésticos, objetos da casa e tampo de pedra (recortes).
 import { computed } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
-import { MEDIDAS_PADRAO, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
+import { FAIXAS_APARELHOS, MEDIDAS_PADRAO, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { PEDRAS } from '../nucleo/catalogo.js'
 import { recortesTampo } from '../nucleo/geometria.js'
 import { ehCuba, FURO_DA_CUBA, tampoDaCuba } from '../nucleo/cubas.js'
@@ -18,6 +18,10 @@ const pedra = computed(() => tampo.value && el.value.mat === 'pedra')
 const recortes = computed(() => (tampo.value ? recortesTampo(el.value) : []))
 const APARELHOS = Object.entries(NOMES_APARELHOS)
 const tampoLigado = computed(() => (el.value && ehCuba(el.value) ? tampoDaCuba(store.projeto.elementos, el.value) : null))
+const faixa = computed(() => {
+  const f = FAIXAS_APARELHOS[el.value?.ap]
+  return f ? ['L', 'A', 'P'].map((k) => `${k} ${f[k][0]} a ${f[k][1]}`).join(' · ') : ''
+})
 const RECORTE_CUBA = { simples: '470 × 370', dupla: '780 × 400' }
 
 /** Muda campos do elemento ativo. */
@@ -38,6 +42,7 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
     <OpcoesBotoes rotulo="Qual aparelho" :opcoes="APARELHOS" :model-value="el.ap" @update:model-value="trocarAparelho" />
     <p v-if="ehCuba(el)" class="aparelho__info">{{ tampoLigado ? `Apoiada em ${nomeElemento(store.projeto, tampoLigado)}: o tampo ganhou o recorte de ${RECORTE_CUBA[FURO_DA_CUBA[el.ap]]} mm (vai para a marmoraria e para o custo).` : 'Ainda fora de um tampo: arraste até ficar em cima de um tampo deitado para ele ganhar o recorte.' }}</p>
     <p v-else class="aparelho__info">Volume de referência com as medidas típicas; confira o manual do aparelho. Fora do plano de corte e do preço.</p>
+    <p v-if="faixa" class="aparelho__info">Tamanho típico (mm): {{ faixa }}.</p>
     <OpcoesBotoes v-if="['geladeira', 'forno', 'micro', 'coifa', 'lavalouca'].includes(el.ap)" rotulo="Acabamento" :opcoes="[[false, 'Inox'], [true, 'Inox preto']]" :model-value="!!el.escuro" @update:model-value="mudar({ escuro: $event })" />
     <OpcoesBotoes v-if="el.ap === 'coifa'" rotulo="Chaminé" :opcoes="[[false, 'Sem chaminé'], [true, 'Com chaminé até o teto']]" :model-value="!!el.chamine" @update:model-value="mudar({ chamine: $event })" />
     <OpcoesBotoes v-if="el.ap === 'pendente'" rotulo="Cúpula" :opcoes="[[false, 'Simples'], [true, 'Domo industrial']]" :model-value="!!el.domo" @update:model-value="mudar({ domo: $event })" />
