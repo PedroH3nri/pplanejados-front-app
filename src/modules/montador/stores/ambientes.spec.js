@@ -129,38 +129,37 @@ describe('ambientes do montador', () => {
       expect(arranjoIa.mock.calls[0][0].origem).toEqual({ orcamento_id: 'o1', comodo_id: 'c1' })
     })
 
-    it('arranjo com móvel descartado pede uma correção ao back', async () => {
+    it('a correção do arranjo é do back: o front pede uma vez e mostra o que sobrou', async () => {
       const { a } = preparar()
-      arranjoIa.mockResolvedValueOnce(arranjo({ descartados: ['Cama: passa da parede.'] })).mockResolvedValueOnce(arranjo({ restantes_hoje: 28 }))
+      arranjoIa.mockResolvedValue(arranjo({ descartados: ['Cama: passa da parede.'], avisos: ['Armário 1 e Armário 2 (parede D) têm topos com 50 mm de diferença.'] }))
       montarMovelIa.mockResolvedValue(composicao([caixa(0, 600)]))
       await a.gerarIa(RESP)
-      expect(arranjoIa).toHaveBeenCalledTimes(2)
-      const segunda = arranjoIa.mock.calls[1][0]
-      expect(segunda.corrige).toBe('g1')
-      expect(segunda.avisos[0]).toBe('Cama: passa da parede.')
-      expect(segunda.anterior).toEqual(ARRANJO)
+      expect(arranjoIa).toHaveBeenCalledTimes(1)
+      expect(a.gerado.avisos).toContain('Cama: passa da parede.')
+      expect(a.gerado.avisos.some((t) => t.includes('topos com 50 mm'))).toBe(true)
     })
 
-    it('móvel que bate em outro no canto também volta para a IA corrigir o arranjo', async () => {
+    it('manda a geometria das paredes para o back conferir vizinhos', async () => {
       const { a } = preparar()
-      const canto = { ...ARRANJO, moveis: [movel({ nome: 'Roupeiro', parede: 'A', inicio_mm: 3000, largura_mm: 1000 }), movel({ nome: 'Estante', parede: 'B', inicio_mm: 0, largura_mm: 600 })] }
-      arranjoIa.mockResolvedValueOnce(arranjo({ arranjo: canto })).mockResolvedValueOnce(arranjo())
+      arranjoIa.mockResolvedValue(arranjo())
       montarMovelIa.mockResolvedValue(composicao([caixa(0, 600)]))
       await a.gerarIa(RESP)
-      expect(arranjoIa).toHaveBeenCalledTimes(2)
-      expect(arranjoIa.mock.calls[1][0].avisos[0]).toContain('no canto')
+      const [A] = arranjoIa.mock.calls[0][0].planta.paredes
+      expect(A.origem).toHaveLength(2)
+      expect(Math.hypot(...A.direcao)).toBeCloseTo(1)
+      expect(Math.hypot(...A.para_dentro)).toBeCloseTo(1)
+      expect(A.direcao[0] * A.para_dentro[0] + A.direcao[1] * A.para_dentro[1]).toBeCloseTo(0)
     })
 
-    it('móvel com problema volta para a IA no máximo 2 vezes e fica com o que foi aceito', async () => {
+    it('móvel é pedido uma vez (o back corrige) e o problema que sobrou vira aviso', async () => {
       const { a } = preparar()
       arranjoIa.mockResolvedValue(arranjo())
       montarMovelIa.mockImplementation(async (_, i) => (i === 0 ? composicao([caixa(0, 600)], ['Elemento 2 (caixa): passa da largura do móvel.']) : composicao([caixa(0, 600)])))
       await a.gerarIa(RESP)
-      expect(montarMovelIa.mock.calls.filter((c) => c[1] === 0)).toHaveLength(3)
-      const correcao = montarMovelIa.mock.calls.filter((c) => c[1] === 0)[1][2]
-      expect(correcao.avisos[0]).toContain('passa da largura')
+      expect(montarMovelIa.mock.calls.filter((c) => c[1] === 0)).toHaveLength(1)
+      expect(montarMovelIa.mock.calls[0][2]).not.toHaveProperty('avisos')
       expect(a.gerado.origem).toBe('ia')
-      expect(a.gerado.avisos.some((t) => t.startsWith('Roupeiro:'))).toBe(true)
+      expect(a.gerado.avisos.some((t) => t.startsWith('Roupeiro:') && t.includes('Ficou de fora'))).toBe(true)
     })
 
     it('móvel que falha vai pelo gerador de regras no mesmo lugar, com aviso', async () => {

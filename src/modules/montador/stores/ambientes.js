@@ -2,12 +2,11 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { useProjetoStore } from './projeto.js'
-import { conflitosDoArranjo, ESTILOS_PADRAO, gerarAmbiente, montarMoveisIa, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
+import { ESTILOS_PADRAO, gerarAmbiente, montarMoveisIa, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
 import { abrirAmbiente, ambienteCopiado, arranjoIa, atualizarAmbiente, copiarAmbiente, listarEstilos, montarMovelIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
 
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 const CAMPOS_ESTILO = ['id', 'nome', 'descricao', 'frente', 'interno', 'tampo', 'puxador', 'base', 'personalidade', 'metalon']
-const CORRECOES = 2
 /** Texto que a API aceita: sem < > nem caracteres de controle, no tamanho máximo. */
 const limpo = (t, max) => String(t || '').replace(/[<>\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, max)
 const soEstilo = (e) => Object.fromEntries(CAMPOS_ESTILO.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]))
@@ -92,7 +91,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.ia.moveis = []
       let achado = null
       try {
-        const r = await this.pedirArranjo(base, ajuste, rodada, { planta, amb: ambiente })
+        const r = await this.pedirArranjo(base, ajuste, rodada)
         if (!r) return
         this.ia.etapa = 'Montando os móveis'
         this.ia.moveis = r.arranjo.moveis.map((m) => ({ nome: m.nome, estado: 'montando', elementos: 0 }))
@@ -100,7 +99,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
         if (rodada !== this.ia.rodada) return
         this.ia.etapa = 'Conferindo no cômodo'
         const montado = montarMoveisIa({ planta, amb: ambiente, estilo: this.estilo, arranjo: r.arranjo, moveis: montados.map((m) => m.elementos), falhas: montados.map((m) => m.falha || '') })
-        const avisos = [...r.descartados, ...montados.flatMap((m) => m.avisos), ...montado.avisos]
+        const avisos = [...r.descartados, ...(r.avisos || []), ...montados.flatMap((m) => m.avisos), ...montado.avisos]
         achado = { ...montado, avisos, arranjoIa: r.arranjo, resumoIa: r.arranjo.resumo }
       } catch (e) {
         if (rodada !== this.ia.rodada) return
@@ -113,48 +112,32 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.aplicar(achado, { origem: 'ia', variante: 0, opcoes: 1, respostas: resp })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado com IA no estilo ${this.estilo.nome}. Use “Usar este”, peça um ajuste no chat ou “Desfazer”.`)
     },
-    /** Pede o arranjo; se a conferência descartou móveis ou algum bate no canto, pede uma correção (sem gastar o limite). */
-    async pedirArranjo(base, ajuste, rodada, geo) {
+    /** Pede o arranjo; o back confere (planta, vizinhos, TV, sobras) e já pede as correções à IA. */
+    async pedirArranjo(base, ajuste, rodada) {
       this.ia.etapa = 'Pensando o arranjo'
       const anterior = ajuste ? this.gerado?.arranjoIa || null : null
-      let r = await arranjoIa({ ...base, ajuste: limpo(ajuste, 500), anterior })
+      const r = await arranjoIa({ ...base, ajuste: limpo(ajuste, 500), anterior })
       if (rodada !== this.ia.rodada) return null
       this.ia.restantes = r.restantes_hoje
-      const cantos = conflitosDoArranjo({ ...geo, arranjo: r.arranjo })
-      if (!r.descartados.length && !cantos.length) return r
-      this.ia.etapa = 'Corrigindo o arranjo'
-      try {
-        const avisos = [...r.descartados, ...cantos].slice(0, 20).map((a) => limpo(a, 200))
-        const c = await arranjoIa({ ...base, corrige: r.geracao_id, anterior: r.arranjo, avisos })
-        r = c
-      } catch {
-        // a correção falhou: o back guardou o primeiro arranjo, que segue valendo
-      }
-      return rodada === this.ia.rodada ? r : null
+      return r
     },
-    /** Monta um móvel; o que a conferência recusa volta para a IA até 2 vezes. */
+    /** Monta um móvel; o back confere e corrige até 3 vezes; o que sobrar vira aviso. */
     async montarMovel(geracaoId, i, base, rodada) {
       const estado = this.ia.moveis[i]
-      let anterior = null, avisos = [], ultimo = null
-      for (let vez = 0; vez <= CORRECOES; vez++) {
-        try {
-          const r = await montarMovelIa(geracaoId, i, { ...base, anterior, avisos })
-          if (rodada !== this.ia.rodada) return { elementos: [], avisos: [] }
-          if (!ultimo || r.elementos.length >= ultimo.elementos.length) ultimo = r
-          if (!r.problemas.length) break
-          estado.estado = 'corrigindo'
-          anterior = r.composicao
-          avisos = r.problemas.slice(0, 20).map((a) => limpo(a, 200))
-        } catch (e) {
-          if (e.status === 429 || ultimo) break
-          estado.estado = 'falhou'
-          return { elementos: [], avisos: [], falha: limpo(e.message || '', 240) }
-        }
+      let r
+      try {
+        r = await montarMovelIa(geracaoId, i, base)
+      } catch (e) {
+        if (rodada !== this.ia.rodada) return { elementos: [], avisos: [] }
+        estado.estado = 'falhou'
+        return { elementos: [], avisos: [], falha: limpo(e.message || '', 240) }
       }
-      estado.estado = ultimo?.elementos.length ? 'pronto' : 'falhou'
-      estado.elementos = ultimo?.elementos.length || 0
-      const sobras = (ultimo?.problemas || []).slice(0, AVISOS_POR_MOVEL).map((t) => `${estado.nome}: ${t} Ficou de fora.`)
-      return { elementos: ultimo?.elementos || [], avisos: sobras }
+      if (rodada !== this.ia.rodada) return { elementos: [], avisos: [] }
+      estado.estado = r.elementos.length ? 'pronto' : 'falhou'
+      estado.elementos = r.elementos.length
+      const sobras = r.problemas.slice(0, AVISOS_POR_MOVEL).map((t) => `${estado.nome}: ${t} Ficou de fora.`)
+      const avisos = (r.avisos || []).slice(0, AVISOS_POR_MOVEL).map((t) => `${estado.nome}: ${t}`)
+      return { elementos: r.elementos, avisos: [...sobras, ...avisos] }
     },
     /** Para de esperar a IA (a geração em andamento é ignorada quando chegar). */
     cancelarIa() {
