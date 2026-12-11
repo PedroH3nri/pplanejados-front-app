@@ -4,7 +4,7 @@
 import { gerarLinha, SEM_TEXTURA as SEM_TEXTURA_COZINHA } from '../cozinha.js'
 import { pecasDoElemento } from '../geometria.js'
 import { dimsEl } from '../edicao.js'
-import { PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
+import { PECAS_DE_METAL, PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
 import { normalizar, retangular } from '../planta.js'
 import { fundoLivre, levarAoMundo, obstaculosDaPlanta, paredesDoComodo, subtrair, vagas } from './espaco.js'
 import * as P from './pecas.js'
@@ -317,11 +317,28 @@ const RECEITAS = {
   lavanderia: (m) => receitaSimples(m, 'Lavanderia', { prof: 600, passagem: PASSAGEM_ARMARIO, alto: true, minimo: 800, agua: true }, 2200, (l, h) => P.lavanderia(m.estilo, l, h), (p, l) => `Balcão do tanque de ${metros(l)} na parede ${p}${l >= 1500 ? ', com armário de vassouras na ponta' : ''} e aéreo em cima.`),
 }
 
+/** Pintura dos tubos: preto fosco no estilo com metalon (industrial), senão a padrão. */
+export const pinturaDoEstilo = (estilo) => (estilo.metalon || estilo.personalidade === 'metalon' ? 'aco-preto' : null)
+
+/** Metalon e barra: tubos com a pintura do estilo e prateleiras de MDF com a madeira do interno. */
+function pintarMetalon(el, estilo, ov) {
+  const pintura = pinturaDoEstilo(estilo)
+  for (const p of pecasDoElemento(el)) {
+    if (PECAS_DE_METAL.has(p.g)) {
+      if (pintura) ov[`${el.id}/${p.id}`] = { tex: pintura }
+    } else if (p.g === 'prat-met' && el.matPrat !== 'vidro') ov[`${el.id}/${p.id}`] = { tex: estilo.interno }
+  }
+}
+
 /** Textura de cada peça: frentes com a do estilo, interno com a outra; painel de papel definido. */
 export function pintar(elementos, estilo) {
   const ov = {}
   for (const el of elementos) {
-    if (el.tipo === 'aparelho' || el.tipo === 'pes' || el.tipo === 'metalon' || el.tipo === 'barra' || el.mat === 'pedra') continue
+    if (el.tipo === 'metalon' || el.tipo === 'barra') {
+      pintarMetalon(el, estilo, ov)
+      continue
+    }
+    if (el.tipo === 'aparelho' || el.tipo === 'pes' || el.mat === 'pedra') continue
     for (const p of pecasDoElemento(el)) {
       if (SEM_TEXTURA.has(p.g) || SEM_TEXTURA_COZINHA.has(p.g) || p.g.startsWith('gav-') || p.miolo || p.g === 'perfil-porta') continue
       const tex = el.papel === 'preto' ? 'preto-tx' : el.papel === 'frente' || FRENTES.has(p.g) ? estilo.frente : el.nichoEscuro ? 'preto-tx' : estilo.interno
@@ -450,6 +467,9 @@ function frenteDoMovel(p, mv) {
   return { x0: Math.min(...xs) + 2, x1: Math.max(...xs) - 2, z0: Math.min(...zs) + 2, z1: Math.max(...zs) - 2 }
 }
 
+const topoDe = (mv) => (mv.altura_do_chao_mm || 0) + mv.altura_mm
+/** Dois balcões (até 1.100 de topo) ou dois aéreos (de 1.200 para cima): torre nunca entra no canto. */
+const mesmoNivel = (a, b) => (topoDe(a) <= 1100 && topoDe(b) <= 1100) || ((a.altura_do_chao_mm || 0) >= 1200 && (b.altura_do_chao_mm || 0) >= 1200)
 const ehLinhaDeCozinha = (mv) => /balcao|bancada|\bpia|cozinha|aereo|cooktop|torre|forno|geladeira|despens|lavanderia|tanque|gabinete/.test(P.semAcento(mv.nome))
 
 /**
@@ -460,6 +480,7 @@ const ehLinhaDeCozinha = (mv) => /balcao|bancada|\bpia|cozinha|aereo|cooktop|tor
  */
 function soNoCanto(a, o, frente) {
   if (o.parede === a.parede || o.mv.profundidade_mm > 700 || !ehLinhaDeCozinha(a.mv) || !ehLinhaDeCozinha(o.mv)) return false
+  if (!mesmoNivel(a.mv, o.mv)) return false
   const [p0, p1] = [a.p.mundo(0, 0), a.p.mundo(1, 0)]
   const dir = [p1[0] - p0[0], p1[1] - p0[1]]
   const x0 = Math.max(o.ocupa.x0, frente.x0), x1 = Math.min(o.ocupa.x1, frente.x1)
@@ -741,7 +762,7 @@ export function resumoParaIa({ planta, amb }) {
       letra: p.letra,
       comprimento: Math.round(p.comprimento),
       diagonal: !p.esquadro,
-      aberturas: (pl.aberturas || []).filter((o) => o.parede === p.i).map((o) => ({ tipo: o.tipo, inicio: Math.round(o.x), largura: Math.round(o.largura) })),
+      aberturas: (pl.aberturas || []).filter((o) => o.parede === p.i).map((o) => ({ tipo: o.tipo, inicio: Math.round(o.x), largura: Math.round(o.largura), ...(o.tipo === 'porta' ? { lado: o.lado || 'esq', abre: o.abre || 'dentro' } : {}) })),
       pontos: [...new Set((pl.pontos || []).filter((q) => q.parede === p.i).map((q) => q.tipo))],
       livre_baixo: p.esquadro ? faixas(p, false) : [],
       livre_alto: p.esquadro ? faixas(p, true) : [],

@@ -14,6 +14,7 @@ export const MEDIDAS_PADRAO = {
   micro: { L: 480, A: 290, P: 360 },
   coifa: { L: 600, A: 100, P: 480 },
   lavalouca: { L: 596, A: 815, P: 540 },
+  lavadora: { L: 600, A: 850, P: 600 },
   coifailha: { L: 900, A: 1100, P: 600 },
   banqueta: { L: 420, A: 650, P: 420 },
   pendente: { L: 220, A: 1000, P: 220 },
@@ -30,6 +31,7 @@ export const NOMES_APARELHOS = {
   micro: 'Micro-ondas',
   coifa: 'Coifa (depurador)',
   lavalouca: 'Lava-louças',
+  lavadora: 'Máquina de lavar',
   coifailha: 'Coifa de ilha',
   banqueta: 'Banqueta',
   pendente: 'Pendente',
@@ -262,6 +264,17 @@ function lavalouca({ L, A, P }, b) {
   b('ap-inox', L / 2 - 40, L / 2 + 40, 140, 150, P, P + 1)
 }
 
+/** Máquina de lavar de abrir na frente: corpo, painel com botões, aro e visor redondo. */
+function lavadora({ L, A, P }, b) {
+  const cx = L / 2, cy = (A - 120) / 2 + 40, zf = P - 20
+  b('ap-corpo', 0, L, 0, A, 0, zf)
+  b('ap-escuro', 0, L, A - 120, A, zf, P)
+  b('ap-inox', 20, 180, A - 100, A - 30, P, P + 4)
+  for (let k = 0; k < 3; k++) botao(b, L - 160 + k * 50, A - 60, P, 12)
+  for (const [meio, peca, fundo] of [[210, 'ap-inox', 6], [180, 'ap-escuro', 8], [150, 'ap-visor', 10]]) b(peca, cx - meio, cx + meio, cy - meio, cy + meio, zf, P + fundo)
+  b('ap-escuro', 40, L - 40, 10, 40, zf, P)
+}
+
 /** Coifa de ilha: corpo inox, filtro, luzes, botões e duto até a laje. */
 function coifaIlha({ L, A, P }, b) {
   const ch = 280, cx = L / 2, cz = P / 2
@@ -373,4 +386,4 @@ function generico({ L, A, P }, b) {
   b('ap-escuro', 0, L, 0, 12, P - 70, P)
 }
 
-const DESENHOS = { cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente, cama }
+const DESENHOS = { cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, lavadora, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente, cama }
