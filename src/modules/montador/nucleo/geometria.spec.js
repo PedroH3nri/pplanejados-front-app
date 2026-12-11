@@ -22,3 +22,17 @@ describe('geometria do montador', () => {
     expect(() => pecasGiradas({ tipo: 'foguete' })).toThrow()
   })
 })
+
+describe('puxador em porta baixa', () => {
+  it('fica deitado no alto e inteiro dentro da porta quando não cabe em pé', () => {
+    const caixa = { id: 'e1', tipo: 'caixa', x: 0, y: 140, z: 0, L: 400, A: 180, P: 350, e: 18, D: 0, N: 0, n: 1, R: 0, fundo: true, frente: 'lisa', matCaixa: 'mdf', matPortas: 'mdf', puxModelo: 'alca-128' }
+    const pecas = pecasGiradas(caixa)
+    const porta = pecas.find((p) => p.g === 'porta'), pux = pecas.filter((p) => p.g === 'puxador')
+    expect(pux.length).toBeGreaterThan(0)
+    for (const p of pux) {
+      expect(p.y0).toBeGreaterThanOrEqual(porta.y0 - 0.01)
+      expect(p.y1).toBeLessThanOrEqual(porta.y1 + 0.01)
+      expect(p.x1 - p.x0).toBeGreaterThan(p.y1 - p.y0)
+    }
+  })
+})
