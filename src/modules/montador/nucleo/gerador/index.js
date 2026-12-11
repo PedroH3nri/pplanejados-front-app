@@ -467,6 +467,9 @@ function frenteDoMovel(p, mv) {
   return { x0: Math.min(...xs) + 2, x1: Math.max(...xs) - 2, z0: Math.min(...zs) + 2, z1: Math.max(...zs) - 2 }
 }
 
+const topoDe = (mv) => (mv.altura_do_chao_mm || 0) + mv.altura_mm
+/** Dois balcões (até 1.100 de topo) ou dois aéreos (de 1.200 para cima): torre nunca entra no canto. */
+const mesmoNivel = (a, b) => (topoDe(a) <= 1100 && topoDe(b) <= 1100) || ((a.altura_do_chao_mm || 0) >= 1200 && (b.altura_do_chao_mm || 0) >= 1200)
 const ehLinhaDeCozinha = (mv) => /balcao|bancada|\bpia|cozinha|aereo|cooktop|torre|forno|geladeira|despens|lavanderia|tanque|gabinete/.test(P.semAcento(mv.nome))
 
 /**
@@ -477,6 +480,7 @@ const ehLinhaDeCozinha = (mv) => /balcao|bancada|\bpia|cozinha|aereo|cooktop|tor
  */
 function soNoCanto(a, o, frente) {
   if (o.parede === a.parede || o.mv.profundidade_mm > 700 || !ehLinhaDeCozinha(a.mv) || !ehLinhaDeCozinha(o.mv)) return false
+  if (!mesmoNivel(a.mv, o.mv)) return false
   const [p0, p1] = [a.p.mundo(0, 0), a.p.mundo(1, 0)]
   const dir = [p1[0] - p0[0], p1[1] - p0[1]]
   const x0 = Math.max(o.ocupa.x0, frente.x0), x1 = Math.min(o.ocupa.x1, frente.x1)
@@ -758,7 +762,7 @@ export function resumoParaIa({ planta, amb }) {
       letra: p.letra,
       comprimento: Math.round(p.comprimento),
       diagonal: !p.esquadro,
-      aberturas: (pl.aberturas || []).filter((o) => o.parede === p.i).map((o) => ({ tipo: o.tipo, inicio: Math.round(o.x), largura: Math.round(o.largura) })),
+      aberturas: (pl.aberturas || []).filter((o) => o.parede === p.i).map((o) => ({ tipo: o.tipo, inicio: Math.round(o.x), largura: Math.round(o.largura), ...(o.tipo === 'porta' ? { lado: o.lado || 'esq', abre: o.abre || 'dentro' } : {}) })),
       pontos: [...new Set((pl.pontos || []).filter((q) => q.parede === p.i).map((q) => q.tipo))],
       livre_baixo: p.esquadro ? faixas(p, false) : [],
       livre_alto: p.esquadro ? faixas(p, true) : [],
