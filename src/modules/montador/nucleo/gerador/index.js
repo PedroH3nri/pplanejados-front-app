@@ -723,6 +723,13 @@ export function conflitosDoArranjo({ planta, amb, arranjo, sobras = true }) {
   return [...avisos, ...tvDeFrenteParaCama(ps, postos), ...(sobras ? sobrasDoArranjo(pl, ps, baixos).map(avisoDaSobra) : [])]
 }
 
+/** Origem, direção e lado de dentro da parede: o back confere vizinhos e frentes com isso (não vai para a IA). */
+function geometriaDaParede(p) {
+  const [o, u, n] = [p.mundo(0, 0), p.mundo(1, 0), p.mundo(0, 1)]
+  const vetor = (q) => [q[0] - o[0], q[1] - o[1]].map((v) => Math.round(v * 10000) / 10000)
+  return { origem: o.map((v) => Math.round(v * 10) / 10), direcao: vetor(u), para_dentro: vetor(n) }
+}
+
 /** O que a IA precisa saber da planta: cada parede com comprimento, aberturas, pontos e trechos livres. */
 export function resumoParaIa({ planta, amb }) {
   const pl = normalizar(planta || retangular(amb.L, amb.P, amb.A))
@@ -738,6 +745,7 @@ export function resumoParaIa({ planta, amb }) {
       pontos: [...new Set((pl.pontos || []).filter((q) => q.parede === p.i).map((q) => q.tipo))],
       livre_baixo: p.esquadro ? faixas(p, false) : [],
       livre_alto: p.esquadro ? faixas(p, true) : [],
+      ...geometriaDaParede(p),
     })),
     colunas: (pl.colunas || []).length,
   }
