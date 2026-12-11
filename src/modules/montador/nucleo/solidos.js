@@ -88,9 +88,13 @@ export function puxadorPecas(m, w, h, borda, sc, centro) {
 /** Centro do puxador na porta: aéreo embaixo, balcão em cima, torre a 1 m do chão. */
 export function alturaPuxador(y, A, py0, hD, comp) {
   const m = comp / 2 + 60
+  if (hD < 2 * m) return hD / 2
   const v = y >= 1200 ? m : y + A <= 1100 ? hD - m : 1000 - y - py0
   return Math.min(hD - m, Math.max(m, v))
 }
+
+/** Porta baixa demais para o puxador em pé (comprimento + 60 mm de cada lado): ele vai deitado no alto, como na gaveta. */
+export const puxadorDeitado = (hD, comp) => hD < comp + 120
 
 const ret = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]
 
