@@ -4,7 +4,7 @@
 import { gerarLinha, SEM_TEXTURA as SEM_TEXTURA_COZINHA } from '../cozinha.js'
 import { pecasDoElemento } from '../geometria.js'
 import { dimsEl } from '../edicao.js'
-import { PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
+import { PECAS_DE_METAL, PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
 import { normalizar, retangular } from '../planta.js'
 import { fundoLivre, levarAoMundo, obstaculosDaPlanta, paredesDoComodo, subtrair, vagas } from './espaco.js'
 import * as P from './pecas.js'
@@ -317,11 +317,28 @@ const RECEITAS = {
   lavanderia: (m) => receitaSimples(m, 'Lavanderia', { prof: 600, passagem: PASSAGEM_ARMARIO, alto: true, minimo: 800, agua: true }, 2200, (l, h) => P.lavanderia(m.estilo, l, h), (p, l) => `Balcão do tanque de ${metros(l)} na parede ${p}${l >= 1500 ? ', com armário de vassouras na ponta' : ''} e aéreo em cima.`),
 }
 
+/** Pintura dos tubos: preto fosco no estilo com metalon (industrial), senão a padrão. */
+export const pinturaDoEstilo = (estilo) => (estilo.metalon || estilo.personalidade === 'metalon' ? 'aco-preto' : null)
+
+/** Metalon e barra: tubos com a pintura do estilo e prateleiras de MDF com a madeira do interno. */
+function pintarMetalon(el, estilo, ov) {
+  const pintura = pinturaDoEstilo(estilo)
+  for (const p of pecasDoElemento(el)) {
+    if (PECAS_DE_METAL.has(p.g)) {
+      if (pintura) ov[`${el.id}/${p.id}`] = { tex: pintura }
+    } else if (p.g === 'prat-met' && el.matPrat !== 'vidro') ov[`${el.id}/${p.id}`] = { tex: estilo.interno }
+  }
+}
+
 /** Textura de cada peça: frentes com a do estilo, interno com a outra; painel de papel definido. */
 export function pintar(elementos, estilo) {
   const ov = {}
   for (const el of elementos) {
-    if (el.tipo === 'aparelho' || el.tipo === 'pes' || el.tipo === 'metalon' || el.tipo === 'barra' || el.mat === 'pedra') continue
+    if (el.tipo === 'metalon' || el.tipo === 'barra') {
+      pintarMetalon(el, estilo, ov)
+      continue
+    }
+    if (el.tipo === 'aparelho' || el.tipo === 'pes' || el.mat === 'pedra') continue
     for (const p of pecasDoElemento(el)) {
       if (SEM_TEXTURA.has(p.g) || SEM_TEXTURA_COZINHA.has(p.g) || p.g.startsWith('gav-') || p.miolo || p.g === 'perfil-porta') continue
       const tex = el.papel === 'preto' ? 'preto-tx' : el.papel === 'frente' || FRENTES.has(p.g) ? estilo.frente : el.nichoEscuro ? 'preto-tx' : estilo.interno

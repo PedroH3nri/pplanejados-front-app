@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { caixaDe } from '../edicao.js'
 import { dentro, normalizar } from '../planta.js'
-import { ESTILOS_PADRAO, gerarAmbiente, modulosDaCozinha } from './index.js'
+import { ESTILOS_PADRAO, gerarAmbiente, modulosDaCozinha, pintar } from './index.js'
 
 const [CLARO, INDUSTRIAL] = ESTILOS_PADRAO
 const PORTA = { id: 'a1', tipo: 'porta', parede: 2, x: 300, largura: 800, altura: 2100 }
@@ -98,5 +98,24 @@ describe('gerador de ambiente', () => {
     conferir(planta, r.projeto)
     const sem = gerarAmbiente({ planta, tipo: 'quarto_solteiro', estilo: CLARO })
     expect(sem.projeto.moveis.map((m) => m.nome)).toContain('Escrivaninha')
+  })
+})
+
+describe('pintura do metalon', () => {
+  const estante = { id: 'e1', tipo: 'metalon', x: 0, y: 0, z: 0, L: 900, A: 1800, P: 350, e: 18, tubo: 30, matPrat: 'mdf', N: 4 }
+  const barra = { id: 'e2', tipo: 'barra', x: 0, y: 0, z: 0, L: 1000, orient: 'h', tubo: 30 }
+  const texturas = (ov, id) => [...new Set(Object.entries(ov).filter(([k]) => k.startsWith(`${id}/`)).map(([, v]) => v.tex))].sort()
+
+  it('industrial: tubos em aço preto e prateleiras na madeira do interno', () => {
+    const industrial = ESTILOS_PADRAO.find((e) => e.id === 'industrial')
+    const ov = pintar([estante, barra], industrial)
+    expect(texturas(ov, 'e1')).toEqual(['aco-preto', industrial.interno].sort())
+    expect(texturas(ov, 'e2')).toEqual(['aco-preto'])
+  })
+
+  it('estilo sem metalon: tubos na pintura padrão, prateleiras em madeira', () => {
+    const claro = ESTILOS_PADRAO.find((e) => e.id === 'claro')
+    expect(texturas(pintar([estante, barra], claro), 'e1')).toEqual([claro.interno])
+    expect(texturas(pintar([estante, barra], claro), 'e2')).toEqual([])
   })
 })
