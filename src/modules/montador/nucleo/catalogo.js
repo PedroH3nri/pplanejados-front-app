@@ -112,7 +112,7 @@ export const emLinha = (lista) => lista.filter((x) => x.ativo !== false)
 export const CORES_APARELHO = {
   cooktop: '#1c1d20', queimador: '#4a4c52', cuba: '#c9ced3', 'ap-corpo': '#c5c9ce', 'ap-porta': '#d6dadf', 'ap-escuro': '#26282c', 'ap-vidro': '#121316',
   'ap-inox': '#aeb3b9', 'ap-pe': '#1b1b1d', 'ap-madeira': '#9c7149', 'ap-luz': '#ffe2a6', 'ap-borracha': '#3b3d42', 'ap-visor': '#5ec8f2', 'ap-tecido': '#6d6a66',
-  'ap-garrafa': '#2e4535', 'ap-lacre': '#7d2230', 'ap-papel': '#f3f1ec', 'ap-couro': '#9a6238', 'ap-tapete': '#4a4744', 'ap-tapete2': '#5b5753', 'rev-tijolo': '#9a5a40', 'rev-cimento': '#8e8c88',
+  'ap-garrafa': '#2e4535', 'ap-lacre': '#7d2230', 'ap-papel': '#f3f1ec', 'ap-couro': '#9a6238', 'ap-tapete': '#4a4744', 'ap-tapete2': '#5b5753', 'ap-louca': '#f4f4f1', 'ap-cristal': '#dfe9ee', 'ap-espelho': '#cfd9df', 'ap-cortina': '#d8d0c2', 'rev-tijolo': '#9a5a40', 'rev-cimento': '#8e8c88',
 }
 
 /** Aparelho em acabamento escuro (inox preto): corpo, porta e inox escurecidos. */
