@@ -1,4 +1,4 @@
-import { alturaPuxador, cantoCurvo, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
+import { alturaPuxador, cantoCurvo, puxadorDeitado, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
 import { itemDaColuna, pecasDoInterno } from './interno.js'
 import { modeloPuxador, temMiolo } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
@@ -327,8 +327,9 @@ function portasGiro({ add, solido, lista }, c0, cfgs, ac, pux, r) {
       colocarCaneco(folha, c, caixa, x, wd, P)
     }
     if (pux.forma === 'toque') return
-    const cima = c.lado === 'cima', borda = cima ? 'baixo' : c.lado === 'esquerda' ? 'dir' : 'esq'
-    const sc = cima ? wd / 2 : alturaPuxador(c0.y, A, py0, hD, compPux(pux))
+    const cima = c.lado === 'cima', deitado = !cima && puxadorDeitado(hD, compPux(pux))
+    const borda = cima ? 'baixo' : deitado ? 'cima' : c.lado === 'esquerda' ? 'dir' : 'esq'
+    const sc = cima || deitado ? wd / 2 : alturaPuxador(c0.y, A, py0, hD, compPux(pux))
     for (const pc of puxadorPecas(pux, wd, hD, borda, sc, false)) solido(pc.g, mapearSolidos(pc.solidos, (q) => [x + q[0], py0 + q[1], P + e + q[2]]), meta)
   })
 }
