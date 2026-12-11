@@ -66,7 +66,7 @@ export function criarCena(canvas) {
     for (const p of pecas) {
       const centro = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2]
       const geo = p.solidos ? geometriaSolida(p.solidos, centro) : new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
-      const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro'
+      const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro' || p.g === 'ap-cristal'
       const sel = selecionados.has(p.el) || destaque(p)
       const ehLed = p.g === 'led' && !sel
       const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : METAL_CENA.has(p.g) ? matMetal : p.cor ? matCor(p.cor) : mat
