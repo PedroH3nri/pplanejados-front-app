@@ -18,10 +18,16 @@ export function criarCena(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   const cena = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 100000)
-  cena.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2))
-  const sol = new THREE.DirectionalLight(0xffffff, 1.2)
+  // Luz pensada para o branco ler branco: céu e chão claros, sol de cima e uma luz que acompanha
+  // a câmera (a face virada para quem olha não fica na sombra). O tone mapping neutro segura o que
+  // passaria de 100% sem mudar as cores médias (madeiras, cinzas, azul).
+  renderer.toneMapping = THREE.NeutralToneMapping
+  cena.add(new THREE.HemisphereLight(0xffffff, 0x9a958c, 2.4))
+  const sol = new THREE.DirectionalLight(0xffffff, 0.8)
   sol.position.set(3000, 6000, 4000)
   cena.add(sol)
+  const frente = new THREE.DirectionalLight(0xffffff, 1.2)
+  cena.add(frente, frente.target)
   const chao = new THREE.GridHelper(40000, 400, token('--montador-grade-forte'), token('--montador-grade'))
   cena.add(chao)
   const pecasGrupo = new THREE.Group()
@@ -373,6 +379,9 @@ export function criarCena(canvas) {
     for (const m of paredesGrupo.children) m.visible = m.userData.ve(d)
     camera.position.set(cam.centro[0] + d[0] * dist, cam.centro[1] + d[1] * dist, cam.centro[2] + d[2] * dist)
     camera.lookAt(...cam.centro)
+    // a luz de frente vem de trás de quem olha, um pouco do alto e da esquerda, para as faces não ficarem iguais
+    frente.position.set(cam.centro[0] + (d[0] - d[2] * 0.35) * dist, cam.centro[1] + (d[1] + 0.3) * dist, cam.centro[2] + (d[2] + d[0] * 0.35) * dist)
+    frente.target.position.set(...cam.centro)
     gizmo.scale.setScalar(meia / 900)
     renderer.render(cena, camera)
   }
