@@ -35,7 +35,7 @@ describe('Estilos', () => {
   it('mostra os estilos com texturas, puxador e personalidade; só leitura sem permissão', async () => {
     const tela = await montar(['usar_montador'])
     const cartoes = tela.findAll('.est-cartao')
-    expect(cartoes).toHaveLength(2)
+    expect(cartoes).toHaveLength(ESTILOS_PADRAO.length)
     expect(cartoes[1].text()).toContain('Grafite')
     expect(cartoes[1].text()).toContain('Alça barra 160')
     expect(cartoes[1].text()).toContain('metalon aparente')

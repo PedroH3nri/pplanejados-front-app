@@ -117,7 +117,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
       const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
       const metal = PECAS_DE_METAL.has(p.g)
-      const cor = corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : metal ? corDaTextura(PINTURA_PADRAO) : undefined)
+      const cor = s.projeto.cores?.[p.g] || (p.miolo === 'palhinha' && s.projeto.cores?.['miolo-palhinha']) || corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : metal ? corDaTextura(PINTURA_PADRAO) : undefined)
       return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor, ...(p.g === 'led' ? { rot: el.rot || 0 } : {}) }
     })),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),

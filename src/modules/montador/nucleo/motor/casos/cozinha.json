@@ -1,0 +1,543 @@
+{
+ "origem": "rodadas aprovadas (rodadas-cozinha, última rodada de cada estilo)",
+ "plantas": {
+  "principal": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     4400,
+     0
+    ],
+    [
+     4400,
+     3800
+    ],
+    [
+     0,
+     3800
+    ]
+   ],
+   "pe_direito": 2700,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 0,
+     "x": 2200,
+     "largura": 1000,
+     "altura": 1000,
+     "peitoril": 1100
+    },
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 3,
+     "x": 300,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "agua",
+     "tipo": "agua",
+     "parede": 0,
+     "x": 2700,
+     "y": 600
+    },
+    {
+     "id": "esgoto",
+     "tipo": "esgoto",
+     "parede": 0,
+     "x": 2750,
+     "y": 500
+    },
+    {
+     "id": "gas",
+     "tipo": "gas",
+     "parede": 0,
+     "x": 1300,
+     "y": 500
+    },
+    {
+     "id": "t1",
+     "tipo": "tomada",
+     "parede": 0,
+     "x": 600,
+     "y": 1100
+    },
+    {
+     "id": "t2",
+     "tipo": "tomada",
+     "parede": 1,
+     "x": 1500,
+     "y": 1100
+    }
+   ]
+  },
+  "p1": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     3400,
+     0
+    ],
+    [
+     3400,
+     3000
+    ],
+    [
+     0,
+     3000
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 0,
+     "x": 1700,
+     "largura": 1000,
+     "altura": 1000,
+     "peitoril": 1100
+    },
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 2,
+     "x": 300,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "agua",
+     "tipo": "agua",
+     "parede": 0,
+     "x": 2200,
+     "y": 600
+    },
+    {
+     "id": "esgoto",
+     "tipo": "esgoto",
+     "parede": 0,
+     "x": 2250,
+     "y": 500
+    },
+    {
+     "id": "gas",
+     "tipo": "gas",
+     "parede": 1,
+     "x": 1200,
+     "y": 500
+    }
+   ]
+  },
+  "p2": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     5000,
+     0
+    ],
+    [
+     5000,
+     2600
+    ],
+    [
+     0,
+     2600
+    ]
+   ],
+   "pe_direito": 2700,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 1,
+     "x": 700,
+     "largura": 1200,
+     "altura": 1100,
+     "peitoril": 1100
+    },
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 3,
+     "x": 900,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "agua",
+     "tipo": "agua",
+     "parede": 0,
+     "x": 3200,
+     "y": 600
+    },
+    {
+     "id": "esgoto",
+     "tipo": "esgoto",
+     "parede": 0,
+     "x": 3250,
+     "y": 500
+    },
+    {
+     "id": "gas",
+     "tipo": "gas",
+     "parede": 0,
+     "x": 1500,
+     "y": 500
+    }
+   ]
+  },
+  "p3": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     5200,
+     0
+    ],
+    [
+     5200,
+     4400
+    ],
+    [
+     0,
+     4400
+    ]
+   ],
+   "pe_direito": 2800,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 0,
+     "x": 2000,
+     "largura": 1400,
+     "altura": 1100,
+     "peitoril": 1100
+    },
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 2,
+     "x": 3600,
+     "largura": 900,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "agua",
+     "tipo": "agua",
+     "parede": 0,
+     "x": 2700,
+     "y": 600
+    },
+    {
+     "id": "esgoto",
+     "tipo": "esgoto",
+     "parede": 0,
+     "x": 2750,
+     "y": 500
+    },
+    {
+     "id": "gas",
+     "tipo": "gas",
+     "parede": 0,
+     "x": 4300,
+     "y": 500
+    }
+   ]
+  }
+ },
+ "esperado": {
+  "principal/claro": {
+   "hash": "c3b59241424ec84749c1ee2eb502ceea241fbb43",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede B",
+    "Ilha"
+   ],
+   "elementos": 59
+  },
+  "principal/industrial": {
+   "hash": "eb67b48635cb6d21c7714b9ecf367a13fb0aa680",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede A",
+    "Ilha"
+   ],
+   "elementos": 41
+  },
+  "principal/americano": {
+   "hash": "7ed844c8cc7050d9cf77bf1f8e9bba37ec0c47a2",
+   "moveis": [
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede A",
+    "Colunas da parede B",
+    "Ilha"
+   ],
+   "elementos": 85
+  },
+  "principal/japandi": {
+   "hash": "2066be72a971f48a13f27da7d4ae5f67b242c8ca",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 50
+  },
+  "principal/organico": {
+   "hash": "8938e519ea812ee938071c812108e83317934237",
+   "moveis": [
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede B",
+    "Ilha"
+   ],
+   "elementos": 77
+  },
+  "principal/midcentury": {
+   "hash": "7e21e259ce08e0f9a90341b26879458f1f5ee7e7",
+   "moveis": [
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede B",
+    "Mesa de refeição"
+   ],
+   "elementos": 84
+  },
+  "principal/rustico": {
+   "hash": "45b2fc689a6856fa847a9f41975d340b9bf38590",
+   "moveis": [
+    "Bancada da parede D",
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede B",
+    "Mesa de refeição"
+   ],
+   "elementos": 73
+  },
+  "p1/claro": {
+   "hash": "d71557cc7c451cea2df492db9488c16dfcc040c2",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C"
+   ],
+   "elementos": 43
+  },
+  "p1/industrial": {
+   "hash": "25dc42f81b172ede138df69d1afa060277e3a2c4",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C"
+   ],
+   "elementos": 28
+  },
+  "p1/americano": {
+   "hash": "6c99681a7839bf0335477b052b0edd9a9b669e73",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C"
+   ],
+   "elementos": 42
+  },
+  "p1/japandi": {
+   "hash": "668a9909745e6f2f03426c3f7923fc3335a74bf5",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C"
+   ],
+   "elementos": 28
+  },
+  "p1/organico": {
+   "hash": "9b9be62f26ef144967afbf484e7ca1068db4ea7b",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C"
+   ],
+   "elementos": 36
+  },
+  "p1/midcentury": {
+   "hash": "d09a967cc516f11c79c67c0d1cbec2b88f8f0a2f",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C"
+   ],
+   "elementos": 43
+  },
+  "p1/rustico": {
+   "hash": "36847bb64322f1a45e29021ba520a622687dd56a",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C"
+   ],
+   "elementos": 31
+  },
+  "p2/claro": {
+   "hash": "d4e3828192cfbfe6a0681cc6ef8e3ac68d1328cc",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 52
+  },
+  "p2/industrial": {
+   "hash": "b768f18907bd51516b6046fc6a195a19c38620f0",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 35
+  },
+  "p2/americano": {
+   "hash": "5da63b13dcad6db7399c17898da983986f252891",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 48
+  },
+  "p2/japandi": {
+   "hash": "7828db8eb47a915fb0fcab916b94f98d297006fc",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 48
+  },
+  "p2/organico": {
+   "hash": "b74b6efa2db4be410e97d341d17ac03a47fa82f2",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 44
+  },
+  "p2/midcentury": {
+   "hash": "2f7020f91cb9defa0febcf8afd777d6a3d1d05df",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 53
+  },
+  "p2/rustico": {
+   "hash": "67e478993d30fe106d695055bdab022ab8e25f13",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 42
+  },
+  "p3/claro": {
+   "hash": "4db7933e7ee4743a3909a43bfd766353d48b9a36",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede B",
+    "Ilha"
+   ],
+   "elementos": 61
+  },
+  "p3/industrial": {
+   "hash": "05af78be711ce35df8c488901816d918ec85d2f1",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede A",
+    "Ilha"
+   ],
+   "elementos": 42
+  },
+  "p3/americano": {
+   "hash": "81f1c1ac3585696cb03b42353e3444850195266f",
+   "moveis": [
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede A",
+    "Colunas da parede B",
+    "Ilha"
+   ],
+   "elementos": 89
+  },
+  "p3/japandi": {
+   "hash": "396d43af1e5260905cb18ed0836792d695ac4e97",
+   "moveis": [
+    "Bancada da parede A",
+    "Colunas da parede C",
+    "Mesa de refeição"
+   ],
+   "elementos": 46
+  },
+  "p3/organico": {
+   "hash": "85078b6e4dbb9b9dd5fb81a7b658ffbae4d0a3ff",
+   "moveis": [
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede A",
+    "Colunas da parede B",
+    "Ilha"
+   ],
+   "elementos": 82
+  },
+  "p3/midcentury": {
+   "hash": "55cbc2a7e0b398a758a79e53206df7bd0061210b",
+   "moveis": [
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede B",
+    "Mesa de refeição"
+   ],
+   "elementos": 85
+  },
+  "p3/rustico": {
+   "hash": "4a8f7aa5082d121448f1be18e881c4ffbd99d543",
+   "moveis": [
+    "Bancada da parede D",
+    "Bancada da parede A",
+    "Bancada da parede B",
+    "Colunas da parede B",
+    "Mesa de refeição"
+   ],
+   "elementos": 78
+  }
+ }
+}

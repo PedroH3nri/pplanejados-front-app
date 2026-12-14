@@ -1,0 +1,132 @@
+// Ficha do móvel: lê a árvore de vãos do móvel e devolve o arranjo e os elementos do
+// montador, sem IA. Estrutura e vãos viram chapas; folhas de correr e de abrir usam a caixa.
+
+const E = 18
+const PAINEL = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
+const CAIXA = { frente: 'lisa', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', matCaixa: 'mdf', e: E, D: 0, N: 0, fundo: true, raio: 0, ledCor: 'quente', ledAcion: 'interruptor', rot: 0 }
+const RECUO = 20
+
+let seq = 0
+const id = () => `m${++seq}`
+const lateral = (x, y, z, A, P, cor = 'interno') => ({ ...PAINEL, id: id(), orient: 'lateral', x, y, z, L: E, A, P, e: E, cor })
+const deitado = (x, y, z, L, P, cor = 'interno') => ({ ...PAINEL, id: id(), orient: 'horizontal', x, y, z, L, A: E, P, e: E, cor })
+const empe = (x, y, z, L, A, cor = 'interno', e = E) => ({ ...PAINEL, id: id(), orient: 'vertical', x, y, z, L, A, P: e, e, cor })
+
+/** Medidas dos filhos de uma divisão: números fixos e um "resto" com o que sobra. */
+function medidas(filhos, total, campo) {
+  const fixos = filhos.reduce((s, f) => s + (f[campo] === 'resto' ? 0 : f[campo]), 0)
+  const resto = total - E * (filhos.length - 1) - fixos
+  if (resto < 0) throw new Error(`os filhos não cabem: faltam ${-resto} mm`)
+  return filhos.map((f) => (f[campo] === 'resto' ? resto : f[campo]))
+}
+
+/** Desce a árvore de vãos: divisórias, prateleiras fixas e o conteúdo de cada vão final. */
+function vao(no, c, P, els) {
+  if (no.divide === 'colunas') {
+    let x = c.x0
+    medidas(no.filhos, c.x1 - c.x0, 'largura').forEach((w, i) => {
+      vao(no.filhos[i], { ...c, x0: x, x1: x + w }, P, els)
+      x += w
+      if (i < no.filhos.length - 1) { els.push(lateral(x, c.y0, 0, c.y1 - c.y0, P - RECUO)); x += E }
+    })
+    return
+  }
+  if (no.divide === 'linhas') {
+    let y = c.y0
+    medidas(no.filhos, c.y1 - c.y0, 'altura').forEach((h, i) => {
+      vao(no.filhos[i], { ...c, y0: y, y1: y + h }, P, els)
+      y += h
+      if (i < no.filhos.length - 1) { els.push(deitado(c.x0, y, 0, c.x1 - c.x0, P - RECUO)); y += E }
+    })
+    return
+  }
+  for (const item of no.conteudo || []) conteudo(item, c, P, els)
+}
+
+/** Prateleiras iguais no vão. */
+function prateleiras(c, P, n, els) {
+  const gap = (c.y1 - c.y0 - n * E) / (n + 1)
+  for (let k = 0; k < n; k++) els.push(deitado(c.x0 + 1, c.y0 + (k + 1) * gap + k * E, 0, c.x1 - c.x0 - 2, P - RECUO))
+}
+
+/** Cada item do vão final vira peça do montador. */
+function conteudo(item, c, P, els) {
+  const w = c.x1 - c.x0, h = c.y1 - c.y0
+  if (item.item === 'cabideiro') {
+    const y = Math.min(c.y0 + (item.altura_do_chao_do_vao ?? h - 80), c.y1 - 70)
+    els.push({ id: id(), tipo: 'cabideiro', x: c.x0, y, z: 0, L: w, A: 42, P, rot: 0 })
+  } else if (item.item === 'gavetas_internas') {
+    els.push({ ...CAIXA, id: id(), tipo: 'gaveteiro', x: c.x0, y: c.y0, z: 0, L: w, A: h, P: P - RECUO - 30, R: 0, G: item.quantidade || 3, trilho: 'telescopico', puxModelo: item.puxador?.modelo || 'cava-reta', n: 0 })
+  } else if (item.item === 'sapateira') {
+    prateleiras(c, P, item.prateleiras || 3, els)
+  } else if (item.item === 'prateleiras') {
+    const n = item.quantidade ?? Math.max(0, Math.floor((h + E) / ((item.espaco_minimo || 250) + E)) - 1)
+    prateleiras(c, P, n, els)
+  }
+}
+
+/** Corpo com portas (caixa do montador) e a árvore de vãos por dentro. */
+function corpo(ficha, parte, env) {
+  const R = ficha.estrutura?.base?.altura ?? 100
+  const correr = parte.frente?.tipo === 'correr'
+  const folhas = parte.frente?.folhas || []
+  const Pcorpo = correr ? env.profundidade - 50 : env.profundidade - E
+  const caixa = {
+    ...CAIXA, id: id(), tipo: 'caixa', x: 0, y: 0, z: 0, L: env.largura, A: env.altura, P: Pcorpo, R,
+    abertura: correr ? 'correr' : 'giro', n: folhas.length,
+    puxModelo: folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al',
+    folhasCorrer: folhas.map((f) => (f.vidro ? 'vidro' : 'mdf')),
+    ...(correr ? {} : { cfgPortas: folhas.map((f) => ({ lado: f.lado === 'esquerdo' ? 'esquerda' : 'direita', dob: f.dobradica?.quantidade || 4, tipoDob: 'reta', angulo: 110, amort: true })) }),
+  }
+  const els = [caixa]
+  if (parte.vao) vao(parte.vao, { x0: E, x1: env.largura - E, y0: R + E, y1: env.altura - E }, Pcorpo, els)
+  const t = ficha.estrutura?.topo?.testeira
+  if (t) els.push(empe(0, env.altura, Pcorpo - (t.recuo || 80), env.largura, t.altura, 'contraste'))
+  return els
+}
+
+/** Módulo de canto em L: planta em L (as duas pernas têm a mesma profundidade), frentes alinhadas
+ *  às das pernas, base, tampo e maleiro em L, cabideiro e as duas folhas da quina de dentro. */
+function canto(ficha, c, pernas) {
+  const R = ficha.estrutura?.base?.altura ?? 100
+  const L = c.envelope.largura, A = c.envelope.altura, P = pernas
+  const aba = L - P
+  const emL = (y, cor = 'interno') => [deitado(0, y, 0, L, P, cor), deitado(0, y, P, P, aba, cor)]
+  const yMaleiro = A - E - 400 - E
+  const els = [
+    ...emL(R), ...emL(A - E), ...emL(yMaleiro),
+    empe(0, R, 0, L, A - R, 'interno', 6), lateral(0, R, 6, A - R, L - 6),
+    empe(P, 0, P - 50 - E, aba, R), lateral(P - 50 - E, 0, P, R, aba),
+    { id: id(), tipo: 'cabideiro', x: E, y: R + E + 1700, z: 0, L: L - 2 * E, A: 42, P, rot: 0 },
+    { ...empe(P, R, P - E, aba, A - R, 'frente'), portaCanto: true },
+    { ...lateral(P - E, R, P, A - R, aba, 'frente'), portaCanto: true },
+  ]
+  const t = ficha.estrutura?.topo?.testeira
+  if (t) {
+    const r = t.recuo || 80
+    els.push(empe(P - r - E, A, P - r - E, aba + r + E, t.altura, 'contraste'))
+    els.push(lateral(P - r - E, A, P - r, t.altura, aba + r, 'contraste'))
+  }
+  return els
+}
+
+/** Ficha → arranjo e elementos (um móvel do arranjo por parte: reto, ou canto + pernas). */
+export function montarFicha(ficha) {
+  seq = 0
+  const moveis = [], elementos = []
+  const pôr = (nome, parede, inicio, env, els, prof = env.profundidade) => {
+    moveis.push({ nome, parede, inicio_mm: inicio, largura_mm: env.largura, altura_mm: env.altura, profundidade_mm: prof, altura_do_chao_mm: env.do_chao || 0, intencao: nome, porque: 'Definido pela ficha.', atende: [], papel: 'apoio' })
+    elementos.push(els)
+  }
+  if (ficha.forma === 'em_l') {
+    const [a, b] = ficha.canto.lugar.canto.split('-')
+    const P = ficha.pernas[0].envelope.profundidade
+    // o canto encosta nas duas paredes; no arranjo ele vai na segunda parede do canto, a partir do início
+    pôr('Guarda-roupa em L · canto', b, 0, { ...ficha.canto.envelope, profundidade: ficha.canto.envelope.largura }, canto(ficha, ficha.canto, P), 290)
+    for (const p of ficha.pernas) pôr(`Guarda-roupa em L · perna ${p.lugar.parede}`, p.lugar.parede, p.lugar.de, p.envelope, corpo(ficha, p, p.envelope))
+    void a
+  } else {
+    pôr(ficha.nome, ficha.lugar.parede, ficha.lugar.de, ficha.envelope, corpo(ficha, ficha, ficha.envelope))
+  }
+  return { arranjo: { resumo: ficha.nome, moveis }, moveis: elementos }
+}
