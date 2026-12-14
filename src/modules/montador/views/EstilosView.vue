@@ -6,7 +6,8 @@ import { useRoute } from 'vue-router'
 import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import EstiloModal from '../components/EstiloModal.vue'
-import { BASES, PERSONALIDADES } from '../nucleo/gerador/index.js'
+import { BASES, ESTILOS_PADRAO, PERSONALIDADES } from '../nucleo/gerador/index.js'
+import { familiaDoEstilo } from '../nucleo/motor/comum/estilos.js'
 import { aplicarCadastros, PEDRAS, PUXADORES_PADRAO, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { listarCadastro } from '../services/cadastros.js'
 import { listarEstilos } from '../services/ambientes.js'
@@ -21,6 +22,7 @@ const catalogo = ref(0)
 
 const nome = (lista, id) => (catalogo.value >= 0 && lista.find((x) => x.id === id)?.nome) || id
 const rotulo = (pares, v) => Object.fromEntries(pares)[v] || v
+const FAMILIAS = ESTILOS_PADRAO.map((f) => [f.id, f.nome])
 const textura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)
 const existentes = computed(() => estilos.value.map((e) => e.id))
 
@@ -60,7 +62,7 @@ onMounted(async () => {
     <div class="cab">
       <div>
         <h1>Estilos</h1>
-        <p>Cadastro da empresa: gerente e marceneiro adicionam e editam. O gerador usa o estilo escolhido no ambiente, e o contexto de cada estilo vai junto para a IA.</p>
+        <p>Cadastro da empresa: gerente e marceneiro adicionam e editam. O gerador usa o estilo escolhido no ambiente, com o arranjo da família do motor.</p>
       </div>
       <button v-if="podeEditar" class="btn bp" type="button" @click="editando = { estilo: null, copia: false }">Novo estilo</button>
     </div>
@@ -85,12 +87,9 @@ onMounted(async () => {
           <div><dt>Tampo</dt><dd>{{ nome(PEDRAS, e.tampo) }}</dd></div>
           <div><dt>Puxador</dt><dd>{{ nome(PUXADORES_PADRAO, e.puxador) }}</dd></div>
           <div><dt>Base</dt><dd>{{ rotulo(BASES, e.base) }}</dd></div>
+          <div><dt>Família do motor</dt><dd>{{ rotulo(FAMILIAS, familiaDoEstilo(e)) }}</dd></div>
           <div><dt>Personalidade</dt><dd>{{ rotulo(PERSONALIDADES, e.personalidade) }}{{ e.metalon ? ' · metalon aparente' : '' }}</dd></div>
         </dl>
-        <div class="est-contexto">
-          <span>Contexto para a IA</span>
-          <p>{{ e.contexto || 'Sem contexto: a IA usa só as cores e a personalidade.' }}</p>
-        </div>
         <div v-if="podeEditar" class="est-acoes">
           <button class="btn bg bs" type="button" @click="editando = { estilo: e, copia: false }">Editar</button>
           <button class="btn bg bs" type="button" @click="editando = { estilo: e, copia: true }">Duplicar</button>
@@ -112,28 +111,6 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 16px;
-}
-.est-contexto {
-  background: var(--superficie);
-  border-radius: var(--raio);
-  padding: 10px 12px;
-  display: grid;
-  gap: 4px;
-}
-.est-contexto span {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--texto-suave);
-}
-.est-contexto p {
-  margin: 0;
-  font-size: 13px;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  white-space: pre-line;
 }
 .est-cartao {
   display: grid;

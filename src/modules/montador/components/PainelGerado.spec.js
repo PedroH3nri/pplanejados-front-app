@@ -4,41 +4,32 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import PainelGerado from './PainelGerado.vue'
 
-const GERADO = { projeto: {}, motivos: ['Guarda-roupa na parede A: parede inteira livre.'], avisos: [], opcoes: 1, variante: 0 }
+const GERADO = { projeto: {}, motivos: ['Guarda-roupa na parede A: parede inteira livre.'], avisos: ['Conferir: algo.'], opcoes: 2, variante: 0 }
 
 describe('painel do ambiente gerado', () => {
   let a
   beforeEach(() => {
     setActivePinia(createPinia())
     a = useAmbientesStore()
-    a.ia.configurada = true
-    a.ia.restantes = 10
   })
 
-  it('mostra as etapas enquanto a IA trabalha e deixa cancelar', async () => {
-    a.ia.etapa = 'Montando e conferindo'
-    a.cancelarIa = vi.fn()
+  it('enquanto o motor trabalha, deixa cancelar', async () => {
+    a.motor.gerando = true
+    a.cancelarMotor = vi.fn()
     const w = mount(PainelGerado)
-    expect(w.text()).toContain('Gerando com IA')
-    expect(w.find('.gerado__etapa--feita').text()).toBe('Pensando o arranjo')
-    expect(w.find('.gerado__etapa--agora').text()).toBe('Montando e conferindo')
+    expect(w.text()).toContain('Gerando o ambiente')
     await w.findAll('button').find((b) => b.text() === 'Cancelar').trigger('click')
-    expect(a.cancelarIa).toHaveBeenCalled()
+    expect(a.cancelarMotor).toHaveBeenCalled()
   })
 
-  it('gerado com IA: selo, resumo e ajuste pelo chat da IA', async () => {
-    a.gerado = { ...GERADO, origem: 'ia', resumoIa: 'Cama na parede da janela.', pedido: 'mais gavetas' }
+  it('gerado: motivos, avisos, outra opção, usar e desfazer', async () => {
+    a.gerado = { ...GERADO, origem: 'motor' }
+    a.outraOpcao = vi.fn()
     const w = mount(PainelGerado)
-    expect(w.find('.gerado__selo--ia').text()).toBe('Gerado com IA')
-    expect(w.text()).toContain('Cama na parede da janela.')
-    await w.findAll('button').find((b) => b.text() === 'Pedir ajuste no chat da IA').trigger('click')
-    expect(a.chat.aberto).toBe(true)
-  })
-
-  it('quando a IA falha, avisa que foi gerado por regras e não mostra ajuste', () => {
-    a.gerado = { ...GERADO, origem: 'regras', falhaIa: 'A IA não conseguiu desta vez.' }
-    const w = mount(PainelGerado)
-    expect(w.find('.gerado__selo').text()).toBe('Gerado por regras: A IA não conseguiu desta vez.')
-    expect(w.find('#gerado-ajuste').exists()).toBe(false)
+    expect(w.text()).toContain('Guarda-roupa na parede A')
+    expect(w.find('.gerado__avisos').text()).toBe('Conferir: algo.')
+    expect(w.text()).not.toMatch(/IA/)
+    await w.findAll('button').find((b) => b.text().startsWith('Outra opção')).trigger('click')
+    expect(a.outraOpcao).toHaveBeenCalled()
   })
 })

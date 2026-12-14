@@ -8,7 +8,6 @@ import { useProjetoStore } from '../stores/projeto.js'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import { TIPOS_COMODO } from '../nucleo/gerador/index.js'
 import BotaoMontador from './BotaoMontador.vue'
-import PainelIa from './PainelIa.vue'
 import PedidoMotor from './PedidoMotor.vue'
 
 const store = useProjetoStore()
@@ -19,16 +18,6 @@ const opcoesTipo = TIPOS_COMODO.map(([valor, rotulo]) => ({ valor, rotulo }))
 const tipo = computed({ get: () => amb.value.tipo || null, set: (v) => store.atualizarAmbiente({ tipo: v || undefined }) })
 const estiloId = computed(() => amb.value.estilo || ambientes.estilos[0]?.id)
 const podeColar = computed(() => ambientes.copiado && ambientes.copiado.id !== ambientes.salvo?.id)
-const nomeTipo = computed(() => opcoesTipo.find((o) => o.valor === amb.value.tipo)?.rotulo || '')
-const nomeEstilo = computed(() => ambientes.estilos.find((e) => e.id === estiloId.value)?.nome || '')
-const gerandoIa = computed(() => !!ambientes.ia.etapa || ambientes.motor.gerando)
-const semIa = computed(() => !ambientes.ia.configurada || ambientes.ia.restantes === 0)
-const dicaIa = computed(() => {
-  if (!ambientes.ia.configurada) return 'A geração com IA está desligada no servidor; use “Gerar ambiente”.'
-  if (ambientes.ia.restantes === 0) return 'Acabaram as gerações com IA de hoje; amanhã tem mais. “Gerar ambiente” continua funcionando.'
-  const resta = ambientes.ia.restantes ?? '–'
-  return `Restam ${resta} gerações com IA hoje. A IA recebe só a planta, o estilo e este pedido: não escreva nome ou dados do cliente.`
-})
 const novoEstilo = computed(() => router.resolve({ name: 'estilos-montador', query: { novo: 1 } }).href)
 
 /** Troca o nome do ambiente (sem espaços sobrando, até 80 letras). */
@@ -79,15 +68,12 @@ async function colar() {
     </div>
     <PedidoMotor />
     <div class="este__acoes">
-      <BotaoMontador :disabled="!amb.tipo || gerandoIa" @click="gerar">Gerar ambiente</BotaoMontador>
+      <BotaoMontador :disabled="!amb.tipo || ambientes.motor.gerando" @click="gerar">Gerar ambiente</BotaoMontador>
       <BotaoMontador :disabled="ambientes.salvando" @click="ambientes.salvar()">{{ ambientes.salvo ? `Salvar (versão ${ambientes.salvo.versao + 1})` : 'Salvar ambiente' }}</BotaoMontador>
       <BotaoMontador :disabled="!ambientes.salvo" title="Salve antes de copiar" @click="ambientes.copiar()">Copiar</BotaoMontador>
       <BotaoMontador v-if="podeColar" @click="colar">Colar “{{ ambientes.copiado.nome }}”</BotaoMontador>
     </div>
     <p v-if="ambientes.salvo" class="m-nota">Salvo como “{{ ambientes.salvo.nome }}”, versão {{ ambientes.salvo.versao }}.</p>
-    <Teleport defer to="#montador-submenu">
-      <PainelIa v-if="ambientes.chat.aberto" :tipo="nomeTipo" :estilo="nomeEstilo" :dica="dicaIa" :bloqueada="semIa" @fechar="ambientes.chat.aberto = false" />
-    </Teleport>
   </section>
 </template>
 

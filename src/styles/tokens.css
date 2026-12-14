@@ -61,8 +61,6 @@
   --montador-grade: #e4e4e7;
   --montador-grade-forte: #a1a1aa;
   --montador-selecao: #8cb4f0;
-  --montador-ia: var(--destaque);
-  --montador-ia-fundo: var(--destaque-suave);
   --montador-guia: #f08c2e;
   --montador-destaque: var(--botao);
   --montador-destaque-hover: var(--botao-hover);
@@ -139,8 +137,6 @@
   --montador-grade: #27272a;
   --montador-grade-forte: #3f3f46;
   --montador-selecao: #3b6fc4;
-  --montador-ia: var(--destaque);
-  --montador-ia-fundo: var(--destaque-suave);
   --montador-guia: #f5a04a;
   --montador-vidro: #4f8ca3;
   --montador-parede: #3a3a3e;
