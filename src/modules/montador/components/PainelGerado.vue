@@ -1,44 +1,22 @@
 <script setup>
-// Resultado do "Gerar ambiente" (regras ou IA): selo, por que ficou assim, avisos, ajuste, outra opção, usar ou desfazer.
+// Resultado do "Gerar ambiente" (motor ou regras): por que ficou assim, avisos, outra opção, usar ou desfazer.
 import { computed } from 'vue'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import BotaoMontador from './BotaoMontador.vue'
 
 const ambientes = useAmbientesStore()
-const ETAPAS = ['Pensando o arranjo', 'Montando e conferindo', 'Corrigindo o que não coube']
 const g = computed(() => ambientes.gerado)
-const daIa = computed(() => g.value?.origem === 'ia')
-const semIa = computed(() => !ambientes.ia.configurada || ambientes.ia.restantes === 0)
-const etapaAtual = computed(() => ETAPAS.indexOf(ambientes.ia.etapa))
-
-/** Outra opção: a IA tenta de novo com o mesmo pedido; nas regras, a próxima variante. */
-function outra() {
-  if (daIa.value) ambientes.gerarIa(g.value.pedido || '')
-  else ambientes.outraOpcao()
-}
 </script>
 
 <template>
-  <section v-if="ambientes.ia.etapa" class="gerado gerado--ia" aria-live="polite" aria-label="Gerando com IA">
-    <h3><span class="gerado__gira" aria-hidden="true" />Gerando com IA</h3>
-    <ol class="gerado__etapas">
-      <li v-for="(e, i) in ETAPAS" :key="e" :class="{ 'gerado__etapa--feita': i < etapaAtual, 'gerado__etapa--agora': i === etapaAtual }">{{ e }}</li>
-    </ol>
-    <div class="gerado__acoes">
-      <BotaoMontador @click="ambientes.cancelarIa()">Cancelar</BotaoMontador>
-    </div>
-  </section>
-  <section v-else-if="ambientes.motor.gerando" class="gerado" aria-live="polite" aria-label="Gerando o ambiente">
+  <section v-if="ambientes.motor.gerando" class="gerado" aria-live="polite" aria-label="Gerando o ambiente">
     <h3><span class="gerado__gira" aria-hidden="true" />Gerando o ambiente</h3>
     <p class="m-nota">O motor confere as zonas da planta e as regras de cada móvel; leva alguns segundos.</p>
     <div class="gerado__acoes">
       <BotaoMontador @click="ambientes.cancelarMotor()">Cancelar</BotaoMontador>
     </div>
   </section>
-  <section v-else-if="g" class="gerado" :class="{ 'gerado--ia': daIa }" aria-label="Ambiente gerado">
-    <p v-if="daIa" class="gerado__selo gerado__selo--ia">Gerado com IA</p>
-    <p v-else-if="g.falhaIa" class="gerado__selo">Gerado por regras: {{ g.falhaIa }}</p>
-    <p v-if="g.resumoIa" class="gerado__resumo">{{ g.resumoIa }}</p>
+  <section v-else-if="g" class="gerado" aria-label="Ambiente gerado">
     <h3>Por que ficou assim</h3>
     <ul>
       <li v-for="(m, i) in g.motivos" :key="i">{{ m }}</li>
@@ -46,12 +24,10 @@ function outra() {
     <ul v-if="g.avisos.length" class="gerado__avisos">
       <li v-for="(a, i) in g.avisos" :key="i">{{ a }}</li>
     </ul>
-    <BotaoMontador v-if="daIa" class="gerado__chat" @click="ambientes.chat.aberto = true">Pedir ajuste no chat da IA</BotaoMontador>
     <p class="m-nota">Tudo continua editável: mova, troque ou apague qualquer móvel.</p>
     <div class="gerado__acoes">
       <BotaoMontador primario :disabled="!g.projeto" @click="ambientes.usarGerado()">Usar este</BotaoMontador>
-      <BotaoMontador v-if="daIa" :disabled="semIa" @click="outra">Outra opção</BotaoMontador>
-      <BotaoMontador v-else :disabled="g.opcoes < 2" @click="outra">Outra opção ({{ g.variante + 1 }} de {{ g.opcoes }})</BotaoMontador>
+      <BotaoMontador :disabled="g.opcoes < 2" @click="ambientes.outraOpcao()">Outra opção ({{ g.variante + 1 }} de {{ g.opcoes }})</BotaoMontador>
       <BotaoMontador @click="ambientes.desfazerGerado()">Desfazer</BotaoMontador>
     </div>
   </section>
@@ -83,58 +59,21 @@ function outra() {
   gap: 4px;
   font-size: 13px;
 }
-.gerado__selo {
-  justify-self: start;
-  margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 0 8px;
-  line-height: 20px;
-  border-radius: 999px;
-  color: var(--montador-alerta);
-  border: 1px solid currentColor;
-}
-.gerado__selo--ia {
-  color: var(--montador-ia);
-  background: var(--montador-ia-fundo);
-}
-.gerado__resumo {
-  margin: 0;
-  font-size: 13px;
-}
 .gerado__avisos {
   color: var(--montador-alerta);
-}
-.gerado__etapas {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--texto-suave);
-}
-.gerado__etapa--feita {
-  color: var(--montador-ok);
-}
-.gerado__etapa--agora {
-  color: var(--texto);
-  font-weight: 600;
 }
 .gerado__gira {
   width: 14px;
   height: 14px;
   border-radius: 50%;
   border: 2px solid var(--linha);
-  border-top-color: var(--montador-ia);
+  border-top-color: var(--destaque);
   animation: gira 0.8s linear infinite;
 }
 @keyframes gira {
   to {
     transform: rotate(360deg);
   }
-}
-.gerado__chat {
-  justify-self: start;
 }
 .gerado__acoes {
   display: flex;

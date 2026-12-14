@@ -68,29 +68,24 @@ describe('Estilos', () => {
     expect(salvarEstilo.mock.calls[0][0]).toMatchObject({ id: 'claro-monocromatico-copia', frente: 'carvalho-claro' })
   })
 
-  it('contexto para a IA: aparece no cartão, salva aparado e recusa < >', async () => {
-    listarEstilos.mockResolvedValue([{ ...ESTILOS_PADRAO[0], contexto: 'Casa leve e clara.' }, ESTILOS_PADRAO[1]])
+  it('família do motor: aparece no cartão, vai ao salvar e o nome recusa < >', async () => {
+    listarEstilos.mockResolvedValue([{ ...ESTILOS_PADRAO[0], id: 'meu', familia: 'industrial' }, ESTILOS_PADRAO[1]])
     salvarEstilo.mockImplementation(async (e) => e)
     const tela = await montar(['usar_montador', 'editar_cadastros'], '/estilos?novo=1')
-    expect(tela.findAll('.est-contexto')[0].text()).toContain('Casa leve e clara.')
-    expect(tela.findAll('.est-contexto')[1].text()).toContain('Sem contexto')
+    expect(tela.text()).toContain('Família do motor')
+    expect(tela.text()).toContain('Industrial')
+    expect(tela.text()).not.toMatch(/\bIA\b/)
     const nome = document.querySelector('#es-nome')
-    nome.value = 'Rústico'
+    nome.value = '<b>Rústico</b>'
     nome.dispatchEvent(new Event('input'))
-    const contexto = document.querySelector('#es-contexto')
-    contexto.value = '<b>freijó</b>'
-    contexto.dispatchEvent(new Event('input'))
     botaoDaJanela('Salvar estilo').click()
     await flushPromises()
     expect(salvarEstilo).not.toHaveBeenCalled()
     expect(document.querySelector('.janela [role="alert"]').textContent).toContain('< ou >')
-    botaoDaJanela('Usar texto de exemplo').click()
-    await flushPromises()
-    expect(document.querySelector('#es-contexto').value).toContain('Ponto de personalidade')
-    contexto.value = '  Freijó e palhinha.\nSem metal.  '
-    contexto.dispatchEvent(new Event('input'))
+    nome.value = 'Rústico'
+    nome.dispatchEvent(new Event('input'))
     botaoDaJanela('Salvar estilo').click()
     await flushPromises()
-    expect(salvarEstilo).toHaveBeenCalledWith(expect.objectContaining({ contexto: 'Freijó e palhinha.\nSem metal.' }))
+    expect(salvarEstilo).toHaveBeenCalledWith(expect.objectContaining({ nome: 'Rústico', familia: 'claro' }))
   })
 })

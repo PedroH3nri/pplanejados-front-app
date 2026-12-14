@@ -1,6 +1,6 @@
 <script setup>
 // Novo estilo ou edição (protótipo aprovado, aba Estilos): texturas das frentes e do interno, pedra,
-// puxador, base, ponto de personalidade, metalon e o contexto que vai para a IA. As cores vêm das texturas do catálogo.
+// puxador, base, ponto de personalidade, metalon e a família do motor. As cores vêm das texturas do catálogo.
 import { computed, ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
@@ -16,7 +16,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['fechar', 'salvo'])
 
-const PADRAO = { nome: '', descricao: '', familia: 'claro', frente: 'carvalho-claro', interno: 'carvalho-claro', tampo: 'branco-dallas', puxador: 'perfil-al', base: 'pes', personalidade: 'vidro', metalon: false, contexto: '', ativo: true }
+const PADRAO = { nome: '', descricao: '', familia: 'claro', frente: 'carvalho-claro', interno: 'carvalho-claro', tampo: 'branco-dallas', puxador: 'perfil-al', base: 'pes', personalidade: 'vidro', metalon: false, ativo: true }
 const editando = !!props.estilo && !props.copia
 const form = ref({ ...PADRAO, ...(props.estilo || {}), ...(props.copia ? { nome: `${props.estilo.nome} (cópia)`.slice(0, 80), ativo: true } : {}) })
 if (!form.value.familia) form.value.familia = familiaDoEstilo(props.estilo)
@@ -26,8 +26,6 @@ const salvando = ref(false)
 const chapas = computed(() => emLinha(TEXTURAS_PADRAO).filter((t) => !t.metal && ['Unicolor', 'Madeirado'].includes(t.grupo)))
 const pedras = computed(() => emLinha(PEDRAS).map((p) => ({ valor: p.id, rotulo: p.nome })))
 const puxadores = computed(() => emLinha(PUXADORES_PADRAO).map((p) => ({ valor: p.id, rotulo: p.nome })))
-const MAX_CONTEXTO = 1500
-const contagem = computed(() => (form.value.contexto || '').length.toLocaleString('pt-BR'))
 const familias = ESTILOS_PADRAO.map((e) => ({ valor: e.id, rotulo: e.nome }))
 const GRUPOS = [['frente', 'Frentes'], ['interno', 'Interno (caixas e prateleiras)']]
 
@@ -39,25 +37,15 @@ function novoId(nome) {
   return id
 }
 
-/** Texto inicial a partir das escolhas do estilo, para o usuário ajustar. */
-function usarExemplo() {
-  const f = form.value
-  const textura = (id) => chapas.value.find((t) => t.id === id)?.nome.toLowerCase() || id
-  const pux = puxadores.value.find((p) => p.valor === f.puxador)?.rotulo.toLowerCase() || f.puxador
-  const pers = PERSONALIDADES.find(([v]) => v === f.personalidade)?.[1].toLowerCase() || f.personalidade
-  f.contexto = `Ambiente aconchegante e funcional. Materiais: ${textura(f.frente)} nas frentes e ${textura(f.interno)} por dentro, ${pux}. Ponto de personalidade: ${pers}. Valorize a luz e a circulação; evite lotar as paredes.`
-}
-
 /** Valida e grava o estilo; o gerador passa a usar na hora. */
 async function salvar() {
   const f = form.value
   if (!f.nome.trim()) return (erro.value = 'Dê um nome ao estilo.')
-  if (/[<>]/.test(f.nome + f.descricao + f.contexto)) return (erro.value = 'Nome, descrição e contexto não podem ter < ou >.')
-  if (/[\x00-\x09\x0b\x0c\x0e-\x1f]/.test(f.contexto)) return (erro.value = 'O contexto não pode ter tabulação nem caracteres de controle.')
+  if (/[<>]/.test(f.nome + f.descricao)) return (erro.value = 'Nome e descrição não podem ter < ou >.')
   salvando.value = true
   erro.value = ''
   try {
-    const dados = { ...f, nome: f.nome.trim(), descricao: f.descricao.trim(), contexto: (f.contexto || '').trim(), id: editando ? props.estilo.id : novoId(f.nome) }
+    const dados = { ...f, nome: f.nome.trim(), descricao: f.descricao.trim(), id: editando ? props.estilo.id : novoId(f.nome) }
     emit('salvo', await salvarEstilo(dados))
   } catch (e) {
     erro.value = e.status === 403 ? 'Só o gerente e o marceneiro editam estilos.' : e.message
@@ -123,16 +111,6 @@ async function salvar() {
       </div>
     </div>
     <label class="es-check"><input v-model="form.metalon" type="checkbox" /> Usa metalon aparente (estante de metalon no ambiente)</label>
-    <div class="campo">
-      <label for="es-contexto">Contexto para a IA</label>
-      <span class="dica">Explique o estilo como um designer explicaria ao projetista: clima, materiais, o que valorizar e o que evitar. A IA usa este texto junto com o pedido do vendedor para montar o ambiente.</span>
-      <textarea id="es-contexto" v-model="form.contexto" class="in es-contexto" :maxlength="MAX_CONTEXTO" rows="6" placeholder="Ex.: Ambientes claros e calmos, com muita madeira clara e linhas retas…" />
-      <div class="es-contexto-pe">
-        <button class="btn bg bs" type="button" @click="usarExemplo">Usar texto de exemplo</button>
-        <span class="dica">{{ contagem }} de 1.500 caracteres</span>
-      </div>
-      <p class="es-nota">O contexto orienta o gosto, não as regras: a IA continua sem poder sair da planta, bloquear porta ou mudar o formato do plano. O vendedor não vê nem muda este texto no montador; só quem edita estilos.</p>
-    </div>
     <label v-if="editando" class="es-check"><input v-model="form.ativo" type="checkbox" /> Ativo (aparece para escolher no ambiente)</label>
     <template #rodape>
       <button class="btn bg" type="button" @click="emit('fechar')">Cancelar</button>
@@ -193,28 +171,6 @@ async function salvar() {
   gap: 8px;
   align-items: center;
   font-size: 14px;
-}
-.es-contexto {
-  min-height: 140px;
-  padding: 10px 12px;
-  line-height: 1.5;
-  resize: vertical;
-}
-.es-contexto-pe {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.es-nota {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--raio);
-  background: var(--superficie);
-  color: var(--texto-suave);
-  font-size: 13px;
-  font-weight: 400;
 }
 @media (prefers-reduced-motion: reduce) {
   .es-amostra {
