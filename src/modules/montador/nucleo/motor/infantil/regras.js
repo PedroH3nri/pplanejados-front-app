@@ -1,0 +1,32 @@
+// Regras do quarto de solteiro/infantil (mm). Fonte: o plano de 14/12 (Claude Doc "Quarto infantil e de solteiro
+// útil: pesquisa e plano do motor sem IA") e as Regras firmes de designer-licoes.md, conferidas antes da rodada 1.
+export const REGRAS = {
+  passo: 50,
+  porta: { batente: 150 },
+  cortina: { sobra: 150, P: 120 },
+  // janela: nada com topo entre 300 e o peitoril a menos de 600 dela e 400 de cada lado (vira degrau)
+  degrau: { P: 600, lado: 400, de: 300 },
+  // cama de solteiro: caixa 940 × 1.940, painel de 30 na parede do lado e na cabeceira, colchão a ~480
+  cama: { L: 940, C: 1940, painel: 30, topo: 480, cabeceira: 1100, lateral: 900, bicama: 900, lado: 600 },
+  criado: { L: 400, P: 300, base: 450, A: 200, chao: { gav: 420, topo: 650 } },
+  // sobre a cama: só prateleira rasa, a partir de 1.400
+  sobreCama: { y0: 1450, P: 200, Pmax: 250, min: 1400 },
+  guarda: { P: 600, uma: [1800, 1700, 1600, 1500], duas: [2400, 2300, 2200, 2100, 2000], cede: [1400, 1300, 1200], cedeDuas: [1900, 1800, 1700, 1600], frente: 600, max: 2500 },
+  mesa: { topo: 750, tampo: 30, P: [600, 550], uma: [1200, 1100, 1000], duas: [2400, 2200, 2000], cede: [900], cedeDuas: [1800, 1600], pernas: 700, gaveta: { L: 400, A: 180 }, raio: 25, apoio: 1000 },
+  cadeira: 800,
+  // sobre a mesa: mural da criança de 900 a 1.400; prateleira e armário a partir de 1.450
+  mural: { y0: 900, y1: 1400 },
+  sobre: { y0: 1450, P: 300, nicho: 350 },
+  coluna: { P: 450, min: 250, max: 900 },
+  // estante de brinquedos: baixa (até 900) com nichos e cestos, armário de 1.500 ao teto em cima
+  estante: { P: 350, A: 900, alto: 1500, L: [1200, 1100, 1000, 900, 800], max: 1800, modulo: 600 },
+  aereo: { y0: 1900, P: 350, min: 400 },
+  brincar: { L: 1200 },
+  testeira: { max: 150, recuo: 80, A: 120 },
+  ergonomia: { gavetaTopo: 1500, portaInicio: 1900 },
+  seguranca: { quina: 1200, vidro: 1500, alca: 1300, raio: 25 },
+  porMax: 450,
+  frente: 550,
+  pessoa: 600,
+  vaoMorto: 450,
+}
