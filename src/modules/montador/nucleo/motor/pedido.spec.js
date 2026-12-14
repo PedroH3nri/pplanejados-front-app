@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import CASOS_BANHEIRO from './casos/banheiro.json'
+import CASOS_INFANTIL from './casos/infantil.json'
+import CASOS_QUARTO from './casos/quarto.json'
+import { SOLICITACAO as SOL_BANHEIRO } from './banheiro/solicitacao.js'
+import { gerarComMotor } from './index.js'
+import { PERGUNTAS_DO_MOTOR, plantaDoPedido, respostasValidas, solicitacaoDoPedido } from './pedido.js'
+import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
+import { SOLICITACAO_ESTAR } from './sala/solicitacao.js'
+
+const funcao = (sol, id) => sol.funcoes.find((f) => f.id === id)
+
+describe('pedido do cliente → solicitação do motor', () => {
+  it('sem resposta (ou com resposta fora das opções) devolve a solicitação padrão, sem copiar', () => {
+    expect(solicitacaoDoPedido('quarto_casal', SOL_QUARTO, null)).toBe(SOL_QUARTO)
+    expect(solicitacaoDoPedido('quarto_casal', SOL_QUARTO, { cama: 'solteiro', tv: 90, outra: 1 })).toBe(SOL_QUARTO)
+    expect(respostasValidas('cozinha', { cama: 'king' })).toEqual({})
+  })
+
+  it('quarto de casal: cama, guarda-roupa, mesa e TV mudam as funções sem tocar na original', () => {
+    const sol = solicitacaoDoPedido('quarto_casal', SOL_QUARTO, { cama: 'king', guarda_roupa: 'grande', mesa: false, tv: 65 })
+    expect(funcao(sol, 'dormir').cama).toEqual({ tipo: 'king', largura: 1930, comprimento: 2030 })
+    expect(funcao(sol, 'guardar_roupa')).toMatchObject({ largura_min: 3000, largura_desejada: 3600 })
+    expect(funcao(sol, 'trabalhar')).toBeUndefined()
+    expect(funcao(sol, 'ver_tv').polegadas).toBe(65)
+    expect(funcao(SOL_QUARTO, 'dormir').cama.tipo).toBe('queen')
+    expect(funcao(SOL_QUARTO, 'trabalhar')).toBeDefined()
+  })
+
+  it('sala de estar sem leitura, banheiro pelas pessoas, infantil e lavabo pela planta', () => {
+    expect(funcao(solicitacaoDoPedido('sala_estar', SOLICITACAO_ESTAR, { leitura: false }), 'ler')).toBeUndefined()
+    expect(funcao(solicitacaoDoPedido('banheiro', SOL_BANHEIRO, { pessoas: 6 }), 'guardar_toalhas').volume_l).toBe(180)
+    expect(plantaDoPedido('quarto_infantil', {}, { pessoas: 2, bicama: false })).toEqual({ pessoas: 2, bicama: false })
+    expect(plantaDoPedido('lavabo', { hidraulica: { box: {}, vaso: {} } }, null).hidraulica).toEqual({ vaso: {} })
+  })
+
+  it('toda pergunta tem o padrão entre as opções', () => {
+    for (const ps of Object.values(PERGUNTAS_DO_MOTOR)) for (const q of ps) expect(q.opcoes.map(([v]) => v)).toContain(q.padrao)
+  })
+})
+
+describe('pedido do cliente no gerador', () => {
+  it('quarto king sem mesa: sem escrivaninha e sem contar a mesa como cessão', () => {
+    const r = gerarComMotor({ planta: CASOS_QUARTO.plantas.p3, tipo: 'quarto_casal', estilo: { id: 'claro' }, pedido: { cama: 'king', mesa: false } })
+    expect(r.projeto.moveis.map((m) => m.nome)).not.toContain('Escrivaninha')
+    expect(r.motivos[0]).toBe('Para caber, o motor cedeu: cama queen, 1,58 m (pedido: king).')
+  })
+
+  it('infantil sem bicama: cama de solteiro sem dizer que cedeu', () => {
+    const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro' }, pedido: { bicama: false } })
+    expect(r.projeto.moveis.map((m) => m.nome)).toContain('Cama de solteiro')
+    expect(r.motivos.join(' ')).not.toMatch(/bicama/)
+  })
+
+  it('pedido que não cabe nem cedendo: gera com o padrão e avisa', () => {
+    const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.p1, tipo: 'quarto_solteiro', estilo: { id: 'claro' }, pedido: { pessoas: 2 } })
+    expect(r.projeto).toBeTruthy()
+    expect(r.motivos[0]).toMatch(/não coube nesta planta/)
+  })
+
+  it('lavabo: a planta com box gera sem o box', () => {
+    const r = gerarComMotor({ planta: CASOS_BANHEIRO.plantas.p4, tipo: 'lavabo', estilo: { id: 'claro' } })
+    expect(r.projeto.moveis.map((m) => m.nome)).not.toContain('Box')
+  })
+})

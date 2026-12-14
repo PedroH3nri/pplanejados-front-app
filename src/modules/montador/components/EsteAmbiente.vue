@@ -9,6 +9,7 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 import { TIPOS_COMODO } from '../nucleo/gerador/index.js'
 import BotaoMontador from './BotaoMontador.vue'
 import PainelIa from './PainelIa.vue'
+import PedidoMotor from './PedidoMotor.vue'
 
 const store = useProjetoStore()
 const ambientes = useAmbientesStore()
@@ -76,6 +77,7 @@ async function colar() {
       </button>
       <a class="este__novo" :href="novoEstilo" target="_blank" rel="noopener">+ Novo estilo</a>
     </div>
+    <PedidoMotor />
     <div class="este__acoes">
       <BotaoMontador :disabled="!amb.tipo || gerandoIa" @click="gerar">Gerar ambiente</BotaoMontador>
       <BotaoMontador :disabled="ambientes.salvando" @click="ambientes.salvar()">{{ ambientes.salvo ? `Salvar (versão ${ambientes.salvo.versao + 1})` : 'Salvar ambiente' }}</BotaoMontador>

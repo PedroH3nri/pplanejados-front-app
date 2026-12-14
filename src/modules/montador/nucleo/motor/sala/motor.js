@@ -29,6 +29,7 @@ let A_ = acabamentoSala('claro'), RODADA = Infinity
 // Sala de estar (Pedro, 12/12 19:09): não tem TV; o intuito é conversa e conforto. A parede da TV vira a parede de foco
 // (painel, quadro, peça de destaque do estilo) e os lugares ficam frente a frente.
 let SEM_TV = false
+let POL_PEDIDA = 65
 
 /** 1. Leitura da planta: a do quarto (giro, batente, entrada, janela) + a profundidade de cada parede. */
 export function lerSala(planta) {
@@ -220,7 +221,7 @@ function montarNucleo(L, T, tip, n, opc, nega) {
     for (const [a, b] of [[0, s - n.W / 2], [s + n.W / 2, T.comprimento]]) if (b - a > 1 && b - a < R.vaoMorto && !ab.some(([x, y]) => x < b && y > a)) { nega('vão morto ao lado do painel da TV'); return null }
   }
   if (w < 2200) cede.push(`sofá de ${w} mm (pedido: a partir de 2.200)`)
-  if (!SEM_TV && n.pol !== 65) cede.push(`TV de ${n.pol} pol (pedido: 65)`)
+  if (!SEM_TV && n.pol !== POL_PEDIDA) cede.push(`TV de ${n.pol} pol (pedido: ${POL_PEDIDA})`)
   return { T, parede: T.letra, tip, ...n, sofa: { s0, s1, dB, dF, P, ch: n.ch, assento, pe: sofa }, mesa, laterais, poltronas, aparador, tv, cede, corpo }
 }
 
@@ -702,6 +703,7 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
   const est = semLeitura ? { ...est0, semLeitura, extra: est0.extra === 'leitura' ? null : est0.extra } : est0
   const tvF = sol.funcoes.find((x) => x.id === 'ver_tv')
   SEM_TV = !tvF
+  POL_PEDIDA = tvF ? tvF.polegadas : 55
   // sala de estar: o foco (quadro/painel) tem a largura de uma TV de 55; arranjos de conversa primeiro
   const opc = { polegadas: tvF ? tvF.polegadas : 55 }
   if (SEM_TV) { const t = est.tvParede === 'metalon' ? ['L', 'U'] : ['U', 'L']; est.tipologias = [...t, ...est.tipologias.filter((x) => !t.includes(x))] }
@@ -1039,7 +1041,7 @@ function grupoSentar(c) {
       els.push({ ...CAIXA, id: 'apd', tipo: 'caixa', x: a.s0, y: 200, z: a.d0, L: c.w, A: R.aparador.A - 200, P: R.aparador.P, R: 0, N: 1, n, puxModelo: A_.puxPorta, cor: A_.caixa }, pesPalito('apdp', a.s0, a.d0, c.w, R.aparador.P, 200))
     } else els.push({ ...CAIXA, id: 'apd', tipo: 'caixa', x: a.s0, y: 0, z: a.d0, L: c.w, A: R.aparador.A, P: R.aparador.P, R: 60, N: 1, n, puxModelo: A_.puxPorta, cor: RODADA >= 11 && A_.bancadaTipo === 'tabua' ? 'madeira' : A_.caixa })
   }
-  return { mv: mv('Conversa e TV', c.T.letra, 0, c.T.comprimento, R.pe, so.dB, 'Sentar, ver TV e conversar'), els }
+  return { mv: SEM_TV ? mv('Conversa', c.T.letra, 0, c.T.comprimento, R.pe, so.dB, 'Sentar e conversar') : mv('Conversa e TV', c.T.letra, 0, c.T.comprimento, R.pe, so.dB, 'Sentar, ver TV e conversar'), els }
 }
 
 /** r11: estante própria do estilo numa parede livre (orgânico baixa e curva, mid-century aberta em trilhos, rústico de prateleiras). */

@@ -347,11 +347,13 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
   A_ = { ...acabamentoInf(estilo, rodada), estilo }; RODADA = rodada
   const L = lerQuarto(planta), cessoes = [], recusas = {}
   // escada de cessões: bicama → guarda-roupa menor → mesa de 900
-  const tentativas = L.pessoas > 1 ? [[false, false, false], [false, true, false], [false, true, true]] : [[true, false, false], [false, false, false], [false, true, false], [false, true, true]]
+  // sem bicama pedida (planta.bicama === false), a escada começa na cama sem bicama e isso não é cessão
+  const querBicama = L.pessoas === 1 && planta.bicama !== false
+  const tentativas = querBicama ? [[true, false, false], [false, false, false], [false, true, false], [false, true, true]] : [[false, false, false], [false, true, false], [false, true, true]]
   let b = null, t = null
   for (t of tentativas) { b = combinar(L, ...t); if (b) break }
   if (!b) return { L, melhores: [], cessoes, recusas: { cama: 'nenhuma combinação de cama, mesa e guarda-roupa cabe na planta' }, total: 0 }
-  if (L.pessoas === 1 && !t[0]) cessoes.push('cama sem bicama (a frente de 900 não cabe)')
+  if (querBicama && !t[0]) cessoes.push('cama sem bicama (a frente de 900 não cabe)')
   if (t[1]) cessoes.push(`guarda-roupa de ${b.guarda.w} (pedido: ${L.pessoas > 1 ? 2000 : 1500})`)
   if (t[2]) cessoes.push(`mesa de ${b.mesa.w} (pedido: ${L.pessoas > 1 ? 2000 : 1000})`)
   if (!b.estante) recusas.estante = 'nenhuma parede livre de 800 longe da janela, da porta e das frentes'

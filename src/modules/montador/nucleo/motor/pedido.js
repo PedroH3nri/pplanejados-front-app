@@ -1,0 +1,80 @@
+// Pedido do cliente: as perguntas de cada cômodo e como as respostas mudam a solicitação do motor.
+// Resposta em branco fica no padrão das rodadas aprovadas (o que vem marcado como "padrão").
+
+const CAMAS = { casal: { tipo: 'casal', largura: 1380, comprimento: 1880 }, queen: { tipo: 'queen', largura: 1580, comprimento: 1980 }, king: { tipo: 'king', largura: 1930, comprimento: 2030 } }
+const GUARDA = { compacto: [1800, 2400], medio: [2400, 3200], grande: [3000, 3600] }
+const TOALHAS = { 1: 40, 2: 60, 4: 120, 6: 180 }
+
+const TV = { id: 'tv', rotulo: 'TV', opcoes: [[43, '43"'], [50, '50"'], [55, '55"'], [65, '65"'], [75, '75"']] }
+
+/** Perguntas por tipo de cômodo: id, rótulo, opções [valor, rótulo] e o valor padrão das rodadas. */
+export const PERGUNTAS_DO_MOTOR = {
+  quarto_casal: [
+    { id: 'cama', rotulo: 'Cama', opcoes: [['casal', 'Casal 1,38'], ['queen', 'Queen 1,58'], ['king', 'King 1,93']], padrao: 'queen' },
+    { id: 'guarda_roupa', rotulo: 'Guarda-roupa', opcoes: [['compacto', 'Compacto'], ['medio', 'Médio'], ['grande', 'Grande']], padrao: 'medio', dica: 'Compacto a partir de 1,8 m, médio de 2,4 m, grande de 3,0 m.' },
+    { id: 'mesa', rotulo: 'Mesa de trabalho', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true },
+    { ...TV, padrao: 55 },
+  ],
+  sala: [
+    { ...TV, padrao: 65 },
+    { id: 'lugares', rotulo: 'Lugares', opcoes: [[4, '4'], [6, '6'], [8, '8']], padrao: 6 },
+  ],
+  sala_estar: [
+    { id: 'lugares', rotulo: 'Lugares', opcoes: [[4, '4'], [6, '6'], [8, '8']], padrao: 6 },
+    { id: 'leitura', rotulo: 'Canto de leitura', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true },
+  ],
+  banheiro: [
+    { id: 'pessoas', rotulo: 'Quem usa', opcoes: [[1, '1 pessoa'], [2, '2'], [4, '4'], [6, '6']], padrao: 4, dica: 'Muda quanto lugar fica para toalhas.' },
+  ],
+  home_office: [
+    { id: 'pessoas', rotulo: 'Quem trabalha', opcoes: [[1, '1 pessoa'], [2, '2 pessoas']], padrao: 1 },
+  ],
+  quarto_infantil: [
+    { id: 'pessoas', rotulo: 'Crianças', opcoes: [[1, '1'], [2, '2']], padrao: 1 },
+    { id: 'bicama', rotulo: 'Bicama', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true, dica: 'Só com uma criança; com duas, são duas camas.' },
+  ],
+}
+PERGUNTAS_DO_MOTOR.quarto_solteiro = PERGUNTAS_DO_MOTOR.quarto_infantil
+
+/** O que o motor já decide sozinho em cada cômodo (o padrão aprovado nas rodadas). */
+export const PADRAO_DO_MOTOR = {
+  cozinha: 'Linha com cuba e cooktop, torre quente, geladeira à mostra em vão com tampão, aéreos até o teto e vidro em sequência.',
+  lavanderia: 'Máquina e tanque onde estão marcados na planta, coluna de limpeza, aéreos e varal de teto.',
+  banheiro: 'Gabinete com gavetas sob a cuba, espelho com luz, nicho no box e toalheiro ao alcance.',
+  lavabo: 'Bancada com cuba, espelho com luz e armário no canto ao lado da porta.',
+}
+
+const funcao = (sol, id) => sol.funcoes.find((f) => f.id === id)
+
+/** Só as respostas conhecidas deste tipo (o resto fica de fora). */
+export function respostasValidas(tipo, pedido) {
+  const ps = PERGUNTAS_DO_MOTOR[tipo] || []
+  return Object.fromEntries(ps.filter((q) => pedido && q.opcoes.some(([v]) => v === pedido[q.id])).map((q) => [q.id, pedido[q.id]]))
+}
+
+/** Solicitação do motor com as respostas do pedido (sem resposta, a padrão; nunca muda a original). */
+export function solicitacaoDoPedido(tipo, base, pedido) {
+  const r = respostasValidas(tipo, pedido)
+  if (!Object.keys(r).length) return base
+  const sol = structuredClone(base)
+  if (r.cama) funcao(sol, 'dormir').cama = { ...CAMAS[r.cama] }
+  if (r.guarda_roupa) Object.assign(funcao(sol, 'guardar_roupa'), { largura_min: GUARDA[r.guarda_roupa][0], largura_desejada: GUARDA[r.guarda_roupa][1] })
+  if (r.mesa === false) sol.funcoes = sol.funcoes.filter((f) => f.id !== 'trabalhar')
+  if (r.tv && funcao(sol, 'ver_tv')) funcao(sol, 'ver_tv').polegadas = r.tv
+  if (r.lugares && funcao(sol, 'sentar')) funcao(sol, 'sentar').lugares = r.lugares
+  if (r.leitura === false) sol.funcoes = sol.funcoes.filter((f) => f.id !== 'ler')
+  if (r.pessoas && tipo === 'banheiro') funcao(sol, 'guardar_toalhas').volume_l = TOALHAS[r.pessoas]
+  return sol
+}
+
+/** Planta do motor com o que o motor lê da planta (pessoas, bicama, lavabo sem box). */
+export function plantaDoPedido(tipo, planta, pedido) {
+  const r = respostasValidas(tipo, pedido), pl = { ...planta }
+  if (r.pessoas && tipo !== 'banheiro') pl.pessoas = r.pessoas
+  if (r.bicama === false) pl.bicama = false
+  if (tipo === 'lavabo' && pl.hidraulica?.box) {
+    pl.hidraulica = { ...pl.hidraulica }
+    delete pl.hidraulica.box
+  }
+  return pl
+}
