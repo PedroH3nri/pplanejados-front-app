@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { usePlantaStore } from '../stores/planta.js'
 import { LETRAS, dentro } from '../nucleo/planta.js'
-import { ABERTURAS, DETALHES, PONTOS } from '../nucleo/desenhoPlanta.js'
+import { ABERTURAS, DETALHES, PECAS, infoPonto, pecasQueBatem } from '../nucleo/desenhoPlanta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 
@@ -14,7 +14,7 @@ const titulo = computed(() => {
   const o = item.value
   if (!o) return ''
   if (tipo.value === 'abertura') return ABERTURAS[o.tipo]
-  if (tipo.value === 'ponto') return PONTOS[o.tipo].rotulo
+  if (tipo.value === 'ponto') return infoPonto(o.tipo).rotulo
   if (tipo.value === 'detalhe') return DETALHES[o.tipo]
   if (tipo.value === 'coluna') return `Coluna ${o.id.slice(1)}`
   return 'Pilar'
@@ -24,6 +24,7 @@ const campos = computed(() => {
   if (!o) return []
   if (tipo.value === 'coluna') return []
   const lista = [['x', 'Distância do canto esquerdo', 0]]
+  if (peca.value) return [['x', 'Distância do canto esquerdo até o centro', 0], ...(o.tipo === 'box' ? [['largura', 'Largura', 300], ['prof', 'Fundo', 300]] : o.tipo === 'tanque' ? [['largura', 'Largura do tanque', 300]] : [])]
   if (tipo.value === 'ponto') return [...lista, ['y', 'Altura do chão (centro)', 0]]
   lista.push(['largura', 'Largura', 10])
   if (tipo.value === 'pilar') return [...lista, ['prof', 'Avanço para dentro', 10]]
@@ -32,9 +33,14 @@ const campos = computed(() => {
   if (o.tipo === 'janela') lista.push(['peitoril', 'Peitoril (do chão)', 0])
   return lista
 })
+const peca = computed(() => tipo.value === 'ponto' && PECAS[item.value?.tipo])
+const batem = computed(() => (peca.value ? pecasQueBatem(pl.planta).filter((t) => t.toLowerCase().includes(PECAS[item.value.tipo].rotulo.toLowerCase())) : []))
 const nota = computed(() => {
   const o = item.value
   if (!o) return ''
+  if (o.tipo === 'box') return 'Área molhada: o motor não põe móvel nela, e a porta do box abre do lado mais longe do vaso.'
+  if (o.tipo === 'aquecedor') return 'O motor deixa 150 mm livres de cada lado e o duto até o teto, e nunca fecha o aquecedor com porta.'
+  if (peca.value) return 'Medida até o centro da peça, no eixo do esgoto que a obra já tem. O motor monta os móveis em volta e não mexe nela.'
   if (o.tipo === 'janela') return 'Balcão passa por baixo se o peitoril tiver 950 mm ou mais. O aéreo não cobre a janela.'
   if (tipo.value === 'abertura') return 'Nenhum móvel pode ficar na passagem nem no giro da porta.'
   if (tipo.value === 'pilar') return 'Móveis nesta parede param no pilar ou são recortados.'
@@ -85,8 +91,17 @@ function posicionarColuna(eixo, v) {
       <span>Altura padrão</span>
       <button v-for="[v, r] in [[300, 'Baixa'], [1100, 'Média'], [2200, 'Alta']]" :key="v" type="button" class="pi__op" :aria-pressed="item.y === v" @click="opcao('y', v)">{{ r }}</button>
     </div>
+    <div v-if="peca && item.tipo === 'cuba'" class="pi__opcoes">
+      <span>Cuba</span>
+      <button v-for="[v, r] in [[false, 'Simples'], [true, 'Dupla']]" :key="r" type="button" class="pi__op" :aria-pressed="!!item.dupla === v" @click="opcao('dupla', v)">{{ r }}</button>
+    </div>
+    <div v-if="peca && item.tipo === 'maquina'" class="pi__opcoes">
+      <span>Tipo da máquina</span>
+      <button v-for="[v, r] in [['topo', 'Abre em cima'], ['frontal', 'Frontal'], ['torre', 'Torre lava e seca']]" :key="v" type="button" class="pi__op" :aria-pressed="item.modelo === v" @click="opcao('modelo', v)">{{ r }}</button>
+    </div>
     <label v-if="tipo === 'ponto'" class="pi__obs">Observação <input :value="item.obs" maxlength="200" @change="opcao('obs', $event.target.value.slice(0, 200))"></label>
     <p class="pi__nota">{{ nota }}</p>
+    <p v-for="t in batem" :key="t" class="pi__aviso" role="status">{{ t }}: afaste uma delas.</p>
     <BotaoMontador perigo @click="pl.removerItem()">Tirar da planta</BotaoMontador>
   </section>
 </template>
@@ -106,6 +121,7 @@ function posicionarColuna(eixo, v) {
 .pi__obs { display: grid; gap: 4px; font-size: 12px; color: var(--texto-suave); }
 .pi__obs input { font: inherit; font-size: 13px; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 6px 8px; transition: background var(--tempo) ease, border-color var(--tempo) ease; }
 .pi__obs input:hover { background: var(--superficie); }
+.pi__aviso { margin: 0; font-size: 12px; color: var(--alerta); background: var(--alerta-suave); border-radius: var(--raio-pequeno); padding: 6px 8px; }
 .pi__nota { margin: 0; font-size: 12px; color: var(--texto-suave); }
 @media (prefers-reduced-motion: reduce) {
   .pi__voltar, .pi__op, .pi__obs input { transition: none; }

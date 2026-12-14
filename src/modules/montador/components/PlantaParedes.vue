@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { usePlantaStore } from '../stores/planta.js'
 import { AEREO_DESDE, BALCAO_ATE, LETRAS, alturaCanto, paredes, trechosLivres } from '../nucleo/planta.js'
-import { ABERTURAS, COR_PONTO, DETALHES, PONTOS } from '../nucleo/desenhoPlanta.js'
+import { ABERTURAS, COR_PONTO, DETALHES, PECAS, PONTOS, alturaDaPeca, infoPonto, larguraDaPeca, pecasQueBatem } from '../nucleo/desenhoPlanta.js'
 import CampoMedida from './CampoMedida.vue'
 import PainelItemPlanta from './PainelItemPlanta.vue'
 
@@ -46,8 +46,22 @@ const blocos = computed(() => [
     const t = tetoEm(p.x + p.largura / 2)
     return { tipo: 'pilar', id: p.id, x: p.x, y: Y(t), w: p.largura, h: t, rotulo: 'Pilar', cls: 'pilar' }
   }),
+  ...naParede('pontos').filter((q) => PECAS[q.tipo]).map((q) => {
+    const w = larguraDaPeca(q), h = alturaDaPeca(q), base = PECAS[q.tipo].base || 0
+    return { tipo: 'ponto', id: q.id, x: q.x - w / 2, y: Y(base + h), w, h, rotulo: PECAS[q.tipo].rotulo, cls: q.tipo === 'box' ? 'peca alta__peca--box' : 'peca' }
+  }),
 ])
-const pontos = computed(() => naParede('pontos').map((q) => ({ ...q, cy: Y(q.y), cor: `var(${COR_PONTO[q.tipo]})`, sigla: PONTOS[q.tipo].sigla })))
+const pontos = computed(() => naParede('pontos').filter((q) => PONTOS[q.tipo]).map((q) => ({ ...q, cy: Y(q.y), cor: `var(${COR_PONTO[q.tipo]})`, sigla: PONTOS[q.tipo].sigla })))
+/** Peças da hidráulica por cômodo, para a paleta. */
+const gruposDePeca = [...new Set(Object.values(PECAS).map((p) => p.comodo))].map((c) => [c, Object.entries(PECAS).filter(([, p]) => p.comodo === c)])
+/** O que ainda falta marcar para o Gerar ambiente usar o motor do banheiro ou da lavanderia. */
+const faltaPeca = computed(() => {
+  const tem = new Set(pl.planta.pontos.map((q) => q.tipo))
+  if (!['vaso', 'cuba', 'maquina', 'tanque', 'box', 'secadora', 'aquecedor'].some((k) => tem.has(k))) return ''
+  const lav = ['maquina', 'tanque', 'secadora', 'aquecedor'].some((k) => tem.has(k)), falta = (lav ? ['maquina', 'tanque'] : ['vaso', 'cuba']).filter((k) => !tem.has(k))
+  return falta.length ? `Falta marcar: ${falta.map((k) => PECAS[k].rotulo.toLowerCase()).join(' e ')}. Sem isso, o Gerar ambiente usa o gerador antigo.` : ''
+})
+const batem = computed(() => pecasQueBatem(pl.planta))
 const livres = computed(() => trechosLivres(pl.planta, i.value))
 const cotas = computed(() => {
   const quebras = [0, L.value, ...naParede('aberturas').flatMap((o) => [o.x, o.x + o.largura]), ...naParede('pilares').flatMap((p) => [p.x, p.x + p.largura])]
@@ -117,7 +131,7 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
           </template>
         </g>
       </svg>
-      <p class="etapa__dica" role="status">{{ pl.colocando ? `Clique na parede onde fica o ponto: ${PONTOS[pl.colocando].rotulo.toLowerCase()}.` : 'Vista de dentro do cômodo; a esquerda é a de quem olha a parede. Faixas: até 950 mm é balcão, de 1.500 mm para cima é aéreo.' }}</p>
+      <p class="etapa__dica" role="status">{{ pl.colocando ? `Clique na parede onde fica ${PECAS[pl.colocando] ? 'a peça' : 'o ponto'}: ${infoPonto(pl.colocando).rotulo.toLowerCase()}.` : 'Vista de dentro do cômodo; a esquerda é a de quem olha a parede. Faixas: até 950 mm é balcão, de 1.500 mm para cima é aéreo.' }}</p>
     </div>
 
     <aside class="etapa__painel" aria-label="Paredes">
@@ -129,6 +143,18 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
             <button v-for="(t, k) in PONTOS" :key="k" type="button" class="op op--ponto" :aria-pressed="pl.colocando === k" @click="pl.escolherPonto(k)"><i :style="{ background: `var(${COR_PONTO[k]})` }">{{ t.sigla }}</i>{{ t.rotulo }}</button>
           </div>
           <p class="grupo__nota">Escolha o tipo e clique na parede. Depois ajuste a distância e a altura.</p>
+        </section>
+        <section class="grupo">
+          <h3>Peças da hidráulica</h3>
+          <template v-for="[comodo, lista] in gruposDePeca" :key="comodo">
+            <p class="grupo__sub">{{ comodo }}</p>
+            <div class="grupo__opcoes">
+              <button v-for="[k, t] in lista" :key="k" type="button" class="op op--ponto" :aria-pressed="pl.colocando === k" @click="pl.escolherPonto(k)"><i class="op__peca">{{ t.sigla }}</i>{{ t.rotulo }}</button>
+            </div>
+          </template>
+          <p class="grupo__nota">Onde a obra já tem cada peça. O Gerar ambiente monta o banheiro em volta do vaso e da cuba (sem box vira lavabo) e a lavanderia em volta da máquina e do tanque.</p>
+          <p v-if="faltaPeca" class="grupo__aviso" role="status">{{ faltaPeca }}</p>
+          <p v-for="t in batem" :key="t" class="grupo__aviso" role="status">{{ t }}: afaste uma delas.</p>
         </section>
         <section class="grupo">
           <h3>Detalhes</h3>
@@ -171,6 +197,9 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
 .alta__bloco text { fill: var(--texto); pointer-events: none; }
 .alta__vao { fill: var(--cartao); stroke: var(--texto-suave); stroke-width: 10; transition: fill var(--tempo) ease; }
 .alta__det { fill: var(--texto-suave); fill-opacity: 0.35; stroke: var(--texto-suave); stroke-width: 8; transition: fill-opacity var(--tempo) ease; }
+.alta__peca { fill: var(--superficie); stroke: var(--texto-suave); stroke-width: 10; transition: fill var(--tempo) ease; }
+.alta__peca--box { fill-opacity: 0.6; stroke-dasharray: 50 30; }
+.alta__bloco:hover .alta__peca { fill: var(--destaque-suave); }
 .alta__pilar { fill: var(--texto-suave); fill-opacity: 0.6; stroke: var(--texto-suave); stroke-width: 8; }
 .alta__bloco:hover .alta__vao { fill: var(--destaque-suave); }
 .alta__bloco:hover .alta__det { fill-opacity: 0.55; }
@@ -182,11 +211,14 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
 .alta__cota path { fill: none; stroke: var(--texto-suave); stroke-width: 8; }
 .alta__cota text { fill: var(--texto); }
 .op--ponto { display: inline-flex; gap: 6px; align-items: center; }
+.grupo__sub { margin: 0; font-size: 12px; color: var(--texto-suave); }
+.grupo__aviso { margin: 0; font-size: 12px; color: var(--alerta); background: var(--alerta-suave); border-radius: var(--raio-pequeno); padding: 6px 8px; }
+.op--ponto i.op__peca { background: var(--texto-suave); border-radius: var(--raio-pequeno); }
 .op--ponto i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--sobre-destaque); border-radius: 999px; min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 4px; }
 .livres { margin: 0; display: grid; gap: 4px; font-size: 13px; }
 .livres dt { color: var(--texto-suave); font-size: 12px; }
 .livres dd { margin: 0 0 4px; }
 @media (prefers-reduced-motion: reduce) {
-  .alta__vao, .alta__det, .alta__ponto circle { transition: none; }
+  .alta__vao, .alta__det, .alta__peca, .alta__ponto circle { transition: none; }
 }
 </style>
