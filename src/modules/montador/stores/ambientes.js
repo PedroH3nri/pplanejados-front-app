@@ -2,43 +2,15 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { useProjetoStore } from './projeto.js'
-import { ESTILOS_PADRAO, gerarAmbiente, montarMoveisIa, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
+import { ESTILOS_PADRAO, gerarAmbiente, NOME_TIPO } from '../nucleo/gerador/index.js'
 import { atendeComMotor } from '../nucleo/motor/index.js'
 import { gerarEmSegundoPlano, pararMotor } from '../nucleo/motor/segundoPlano.js'
 import { retangular } from '../nucleo/planta.js'
-import { abrirAmbiente, ambienteCopiado, arranjoIa, atualizarAmbiente, copiarAmbiente, listarEstilos, montarMovelIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
+import { abrirAmbiente, ambienteCopiado, atualizarAmbiente, copiarAmbiente, listarEstilos, salvarAmbiente } from '../services/ambientes.js'
 
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
-const CAMPOS_ESTILO = ['id', 'nome', 'descricao', 'frente', 'interno', 'tampo', 'puxador', 'base', 'personalidade', 'metalon']
-/** Texto que a API aceita: sem < > nem caracteres de controle, no tamanho máximo. */
-const limpo = (t, max) => String(t || '').replace(/[<>\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, max)
-const soEstilo = (e) => Object.fromEntries(CAMPOS_ESTILO.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]))
-const PRIORIDADES = ['guardar', 'circulacao', 'visual', 'custo']
-const NIVEIS = ['economico', 'intermediario', 'alto']
-const AVISOS_POR_MOVEL = 3
-/** Respostas das perguntas como o back aceita (textos limpos, prioridade e nível conhecidos). */
-export function limparRespostas(r = {}) {
-  return {
-    precisa: [...new Set((r.precisa || []).map((t) => limpo(t, 60)).filter(Boolean))].slice(0, 20),
-    precisa_outros: limpo(r.precisa_outros, 300),
-    prioridade: PRIORIDADES.includes(r.prioridade) ? r.prioridade : 'guardar',
-    nivel: NIVEIS.includes(r.nivel) ? r.nivel : 'intermediario',
-    preferencias: limpo(r.preferencias, 500),
-  }
-}
-
-/**
- * Motivo da falha da IA para o chat: o que a API explicou (limite, arranjo inválido, tempo esgotado)
- * ou, num erro do próprio montador, o aviso genérico com o erro no console para conferir.
- */
-function motivoDaFalha(e) {
-  if (e?.status && e.message) return limpo(e.message, 240)
-  console.error('Geração com IA falhou no montador', e)
-  return `A IA não conseguiu desta vez (erro no montador: ${limpo(e?.message || 'sem detalhe', 160)}).`
-}
-
 export const useAmbientesStore = defineStore('montador-ambientes', {
-  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0, moveis: [] }, motor: { gerando: false, rodada: 0 }, chat: { aberto: false, mensagens: [] } }),
+  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, motor: { gerando: false, rodada: 0 } }),
   getters: {
     /** Estilo escolhido no ambiente (ou o primeiro). */
     estilo() {
@@ -56,17 +28,6 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
         // sem rede ou sem acesso: segue com os estilos padrão
       }
       this.copiado = ambienteCopiado()
-      await this.carregarIa()
-    },
-    /** Se a IA está ligada no servidor e quantas gerações restam hoje (sem rede, fica desligada). */
-    async carregarIa() {
-      try {
-        const r = await situacaoIa()
-        this.ia.configurada = !!r.configurada
-        this.ia.restantes = r.restantes_hoje
-      } catch {
-        this.ia.configurada = false
-      }
     },
     /** Põe o resultado do gerador no montador; o projeto anterior fica guardado para desfazer. */
     aplicar(r, extra = {}) {
@@ -78,84 +39,8 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.gerado = { ...r, ...extra }
     },
     /**
-     * Gera com a IA em duas etapas: o arranjo (que móveis e onde) e cada móvel montado elemento por
-     * elemento, em paralelo. O que a conferência recusa volta para a IA até 2 vezes. Falhou tudo ou
-     * acabou o limite: cai no gerador por regras.
-     */
-    async gerarIa(respostas, ajuste = '') {
-      const p = useProjetoStore(), amb = p.ambiente
-      if (!amb.tipo) return p.avisar('Escolha o tipo do cômodo antes de gerar.')
-      const rodada = ++this.ia.rodada
-      const resp = limparRespostas(respostas)
-      p.atualizarAmbiente({ respostasIa: resp })
-      const planta = p.plantaDoAmbiente(), ambiente = p.projeto.amb || amb
-      const d = p.destino, origem = d?.orcamentoId && d?.comodoId ? { orcamento_id: d.orcamentoId, comodo_id: d.comodoId } : null
-      const base = { planta: resumoParaIa({ planta, amb: ambiente }), tipo: amb.tipo, estilo: soEstilo(this.estilo), respostas: resp, ...(origem ? { origem } : {}) }
-      this.ia.moveis = []
-      let achado = null
-      try {
-        const r = await this.pedirArranjo(base, ajuste, rodada)
-        if (!r) return
-        this.ia.etapa = 'Montando os móveis'
-        this.ia.moveis = r.arranjo.moveis.map((m) => ({ nome: m.nome, estado: 'montando', elementos: 0 }))
-        const montados = await Promise.all(r.arranjo.moveis.map((_, i) => this.montarMovel(r.geracao_id, i, base, rodada)))
-        if (rodada !== this.ia.rodada) return
-        this.ia.etapa = 'Conferindo no cômodo'
-        const montado = montarMoveisIa({ planta, amb: ambiente, estilo: this.estilo, arranjo: r.arranjo, moveis: montados.map((m) => m.elementos), falhas: montados.map((m) => m.falha || '') })
-        const avisos = [...r.descartados, ...(r.avisos || []), ...montados.flatMap((m) => m.avisos), ...montado.avisos]
-        achado = { ...montado, avisos, arranjoIa: r.arranjo, resumoIa: r.arranjo.resumo }
-      } catch (e) {
-        if (rodada !== this.ia.rodada) return
-        if (e.status === 429) this.ia.restantes = 0
-        return this.cairNasRegras(motivoDaFalha(e), resp.precisa)
-      } finally {
-        if (rodada === this.ia.rodada) this.ia.etapa = ''
-      }
-      if (!achado?.projeto) return this.cairNasRegras('Os móveis da IA não couberam neste cômodo.', resp.precisa)
-      this.aplicar(achado, { origem: 'ia', variante: 0, opcoes: 1, respostas: resp })
-      p.avisar(`${NOME_TIPO[amb.tipo]} gerado com IA no estilo ${this.estilo.nome}. Use “Usar este”, peça um ajuste no chat ou “Desfazer”.`)
-    },
-    /** Pede o arranjo; o back confere (planta, vizinhos, TV, sobras) e já pede as correções à IA. */
-    async pedirArranjo(base, ajuste, rodada) {
-      this.ia.etapa = 'Pensando o arranjo'
-      const anterior = ajuste ? this.gerado?.arranjoIa || null : null
-      const r = await arranjoIa({ ...base, ajuste: limpo(ajuste, 500), anterior })
-      if (rodada !== this.ia.rodada) return null
-      this.ia.restantes = r.restantes_hoje
-      return r
-    },
-    /** Monta um móvel; o back confere e corrige até 3 vezes; o que sobrar vira aviso. */
-    async montarMovel(geracaoId, i, base, rodada) {
-      const estado = this.ia.moveis[i]
-      let r
-      try {
-        r = await montarMovelIa(geracaoId, i, base)
-      } catch (e) {
-        if (rodada !== this.ia.rodada) return { elementos: [], avisos: [] }
-        estado.estado = 'falhou'
-        return { elementos: [], avisos: [], falha: limpo(e.message || '', 240) }
-      }
-      if (rodada !== this.ia.rodada) return { elementos: [], avisos: [] }
-      estado.estado = r.elementos.length ? 'pronto' : 'falhou'
-      estado.elementos = r.elementos.length
-      const sobras = r.problemas.slice(0, AVISOS_POR_MOVEL).map((t) => `${estado.nome}: ${t} Ficou de fora.`)
-      const avisos = (r.avisos || []).slice(0, AVISOS_POR_MOVEL).map((t) => `${estado.nome}: ${t}`)
-      return { elementos: r.elementos, avisos: [...sobras, ...avisos] }
-    },
-    /** Para de esperar a IA (a geração em andamento é ignorada quando chegar). */
-    cancelarIa() {
-      this.ia.rodada++
-      this.ia.etapa = ''
-      this.ia.moveis = []
-    },
-    /** Gera pelo gerador de regras (com o que o vendedor marcou) e marca que a IA não conseguiu. */
-    async cairNasRegras(motivo, precisa = []) {
-      await this.gerar(0, precisa)
-      if (this.gerado) this.gerado = { ...this.gerado, falhaIa: motivo }
-    },
-    /**
      * Gera o ambiente pelo tipo e estilo; o projeto anterior fica guardado para desfazer. Cômodo
-     * com motor sem IA (planta retangular) gera pelo motor das rodadas; o resto, pelas regras antigas.
+     * com motor (planta retangular) gera pelo motor das rodadas; o resto, pelas regras antigas.
      */
     async gerar(variante = 0, precisa = []) {
       const p = useProjetoStore(), amb = p.ambiente
