@@ -72,10 +72,12 @@ export function criarCena(canvas) {
     for (const p of pecas) {
       const centro = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2]
       const geo = p.solidos ? geometriaSolida(p.solidos, centro) : new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
-      const vidro = p.folha === 'vidro' || p.folha === 'espelho' || p.miolo === 'vidro' || p.g === 'ap-cristal'
+      // espelho é opaco e claro (reflete), não transparente como o vidro
+      const espelho = p.folha === 'espelho' && p.g === 'porta'
+      const vidro = !espelho && (p.folha === 'vidro' || p.miolo === 'vidro' || p.g === 'ap-cristal')
       const sel = selecionados.has(p.el) || destaque(p)
       const ehLed = p.g === 'led' && !sel
-      const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : METAL_CENA.has(p.g) ? matMetal : p.cor ? matCor(p.cor) : mat
+      const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : espelho ? matCor('#cfd9df') : METAL_CENA.has(p.g) ? matMetal : p.cor ? matCor(p.cor) : mat
       const material = raioX ? transparente(base) : base
       const malha = new THREE.Mesh(geo, material)
       malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
