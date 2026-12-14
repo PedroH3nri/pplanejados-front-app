@@ -32,7 +32,8 @@ export function pecasDoElemento(el, catalogo) {
   if (el.tipo === 'gavetas') return pecasGavetas(el, modeloPuxador(el, catalogo))
   if (el.tipo === 'aparelho' || el.tipo === 'pes') {
     const caixas = el.tipo === 'aparelho' ? caixasAparelho(el) : caixasPes(el)
-    return caixas.map(([g, x0, x1, y0, y1, z0, z1], i) => ({ id: `ap${i + 1}`, g, x0, x1, y0, y1, z0, z1, aparelho: el.tipo === 'aparelho' ? el.ap : 'pes' }))
+    // contorno opcional (8º item): peça de forma (espelho redondo, oval, em arco) extrudada em z
+    return caixas.map(([g, x0, x1, y0, y1, z0, z1, pol], i) => ({ id: `ap${i + 1}`, g, x0, x1, y0, y1, z0, z1, aparelho: el.tipo === 'aparelho' ? el.ap : 'pes', ...(pol ? { solidos: pol.solidos || [extZ(pol, z0, z1)] } : {}) }))
   }
   throw new Error(`tipo de elemento sem geometria: ${el.tipo}`)
 }
@@ -112,7 +113,15 @@ const SEM_PUX = { forma: 'toque' }
 function pecasPainel(el) {
   const { lista, add, solido } = acumulador()
   if (el.orient === 'lateral') add('painel', 0, el.e, 0, el.A, 0, el.P)
-  else if (el.raio > 0) {
+  else if (el.orient === 'horizontal' && el.formaL) {
+    // chapa em L (recorte de CNC): o retângulo L × P mais uma perna de largura w que vai da frente até a profundidade p.
+    // A malha é um leque a partir do 1º ponto: ele precisa ser o canto externo oposto ao canto de dentro do L.
+    const { lado, w, p } = el.formaL
+    const pol = lado === 'fim'
+      ? [[el.L, 0], [el.L, p], [el.L - w, p], [el.L - w, el.P], [0, el.P], [0, 0]]
+      : [[0, 0], [el.L, 0], [el.L, el.P], [w, el.P], [w, p], [0, p]]
+    solido('painel', [extZ(pol, 0, el.e).map((f) => f.map((q) => [q[0], q[2], q[1]]))])
+  } else if (el.raio > 0) {
     const deitada = el.orient === 'horizontal'
     const r = Math.min(el.raio, Math.min(el.L, deitada ? el.P : el.A) / 2 - 1)
     const pol = retArred(0, el.L, 0, deitada ? el.P : el.A, r, 8, el.cantos === 'frente' ? ['tr', 'tl'] : null)
@@ -138,7 +147,7 @@ function pecasPainel(el) {
 }
 
 const COOKTOPS = { 4: { w: 560, d: 490, aw: 580, ad: 510, nome: 'Cooktop 4 bocas' }, 5: { w: 730, d: 500, aw: 750, ad: 520, nome: 'Cooktop 5 bocas' } }
-const CUBAS = { simples: { w: 470, d: 370, nome: 'Cuba inox 50 × 40' }, dupla: { w: 780, d: 400, nome: 'Cuba dupla 80 × 43' } }
+const CUBAS = { simples: { w: 470, d: 370, nome: 'Cuba inox 50 × 40' }, dupla: { w: 780, d: 400, nome: 'Cuba dupla 80 × 43' }, banho: { w: 440, d: 320, nome: 'Cuba de embutir do banheiro', semCorpo: true }, tanque: { w: 500, d: 400, nome: 'Cuba de lavanderia inox 55 × 45' }, tanquep: { w: 360, d: 340, nome: 'Cuba de lavanderia inox 40 × 38' } }
 const QUEIMADORES_5 = [[0.2, 0.3, 55], [0.2, 0.72, 45], [0.5, 0.5, 70], [0.8, 0.3, 45], [0.8, 0.72, 55]]
 const QUEIMADORES_4 = [[0.27, 0.3, 50], [0.27, 0.72, 40], [0.73, 0.3, 40], [0.73, 0.72, 55]]
 
@@ -147,7 +156,7 @@ export function recortesTampo(el) {
   const out = [], ck = COOKTOPS[el.cooktop], cb = CUBAS[el.cuba]
   const zc = (d) => Math.max(d / 2 + 50, Math.min(el.P - d / 2 - 60, el.P / 2 + 10))
   if (ck) out.push({ tipo: 'cooktop', cx: el.cooktopX ?? el.L / 2, cz: el.cooktopZ ?? zc(ck.d), ...ck })
-  if (cb) out.push({ tipo: 'cuba', cx: el.cubaX ?? el.L / 4, cz: el.cubaZ ?? zc(cb.d), ...cb })
+  if (cb) out.push({ tipo: 'cuba', cx: el.cubaX ?? el.L / 4, cz: el.cubaZ ?? zc(cb.d), ...cb, ...(el.cubaW ? { w: el.cubaW } : {}), ...(el.cubaD ? { d: el.cubaD } : {}) })
   return out
 }
 
@@ -156,19 +165,36 @@ function caixaSolida(x0, x1, y0, y1, z0, z1) {
   return extZ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1)
 }
 
+/**
+ * Pedra inteira com os furos de cuba e cooktop: uma peça só, sem as emendas internas de vários blocos.
+ * As faces seguem uma grade nas bordas dos furos (sem junção em T), então só o contorno e os furos ficam marcados.
+ */
+function pedraComFuros(L, e, P, furos) {
+  const xs = [...new Set([0, L, ...furos.flatMap((f) => [f.x0, f.x1])])].sort((a, b) => a - b)
+  const zs = [...new Set([0, P, ...furos.flatMap((f) => [f.z0, f.z1])])].sort((a, b) => a - b)
+  const cheio = (i, j) => {
+    if (i < 0 || j < 0 || i >= xs.length - 1 || j >= zs.length - 1) return false
+    const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2
+    return !furos.some((f) => cx > f.x0 && cx < f.x1 && cz > f.z0 && cz < f.z1)
+  }
+  const faces = []
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+    if (!cheio(i, j)) continue
+    const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]]
+    faces.push([[x0, e, z0], [x1, e, z0], [x1, e, z1], [x0, e, z1]], [[x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]])
+    if (!cheio(i - 1, j)) faces.push([[x0, 0, z0], [x0, e, z0], [x0, e, z1], [x0, 0, z1]])
+    if (!cheio(i + 1, j)) faces.push([[x1, 0, z0], [x1, 0, z1], [x1, e, z1], [x1, e, z0]])
+    if (!cheio(i, j - 1)) faces.push([[x0, 0, z0], [x1, 0, z0], [x1, e, z0], [x0, e, z0]])
+    if (!cheio(i, j + 1)) faces.push([[x0, 0, z1], [x0, e, z1], [x1, e, z1], [x1, 0, z1]])
+  }
+  return faces
+}
+
 /** Tampo com os furos, o cooktop com queimadores e a cuba pendurada por baixo. */
 function tampoRecortado(el, add, solido, lista) {
   const { L, e, P } = el
   const furos = recortesTampo(el).map((r) => ({ ...r, x0: Math.max(1, r.cx - r.w / 2), x1: Math.min(L - 1, r.cx + r.w / 2), z0: Math.max(1, r.cz - r.d / 2), z1: Math.min(P - 1, r.cz + r.d / 2) })).sort((m, n) => m.x0 - n.x0)
-  const sol = []
-  let x = 0
-  for (const f of furos) {
-    if (f.x0 > x) sol.push(caixaSolida(x, f.x0, 0, e, 0, P))
-    sol.push(caixaSolida(f.x0, f.x1, 0, e, 0, f.z0), caixaSolida(f.x0, f.x1, 0, e, f.z1, P))
-    x = Math.max(x, f.x1)
-  }
-  if (x < L) sol.push(caixaSolida(x, L, 0, e, 0, P))
-  solido('painel', sol, { recortes: furos.map((f) => `${f.nome}: recorte ${f.w} × ${f.d} mm`) })
+  solido('painel', [pedraComFuros(L, e, P, furos)], { recortes: furos.map((f) => `${f.nome}: recorte ${f.w} × ${f.d} mm`) })
   Object.assign(lista[lista.length - 1], { x0: 0, x1: L, z0: 0, z1: P })
   for (const f of furos) {
     if (f.tipo === 'cooktop') {
@@ -180,7 +206,7 @@ function tampoRecortado(el, add, solido, lista) {
         const prisma = extZ(pol, e + 6, e + 9).map((face) => face.map((q) => [q[0], q[2], q[1]]))
         solido('queimador', [prisma])
       }
-    } else {
+    } else if (!f.semCorpo) {
       const t = 2, X0 = f.x0 + 2, X1 = f.x1 - 2, Z0 = f.z0 + 2, Z1 = f.z1 - 2, Y0 = -180
       solido('cuba', [caixaSolida(X0, X1, Y0, Y0 + t, Z0, Z1), caixaSolida(X0, X0 + t, Y0, e, Z0, Z1), caixaSolida(X1 - t, X1, Y0, e, Z0, Z1), caixaSolida(X0, X1, Y0, e, Z0, Z0 + t), caixaSolida(X0, X1, Y0, e, Z1 - t, Z1)])
     }
@@ -216,7 +242,9 @@ function corpoCaixa({ add, solido }, el, D, N) {
     add('lateral', 0, e, 0, A, 0, P)
     add('lateral', L - e, L, 0, A, 0, P)
     add('basetampo', e, L - e, R, R + e, 0, P)
-    add('basetampo', e, L - e, A - e, A, 0, P)
+    // caixa da pia: no lugar do tampo, duas travessas de 100 (a cuba desce entre elas)
+    if (el.travessas) for (const [z0, z1] of [[0, 100], [P - 100, P]]) add('basetampo', e, L - e, A - e, A, z0, z1)
+    else add('basetampo', e, L - e, A - e, A, 0, P)
   }
   for (let i = 0; i < D; i++) {
     const x = e + (i + 1) * lv + i * e
@@ -440,8 +468,14 @@ function portasCorrer({ add, solido }, el, pux) {
   add('trilho-correr', 0, L, R, R + 12, P, P + prof)
   for (let i = 0; i < n; i++) {
     const z0 = P + 3 + (i % 2 === 1 ? e + 5 : 0), x = 2 + i * (wd - ov)
-    const meta = { porta: i + 1, correr: i % 2 === 1 ? 'frente' : 'tras', abre: { tipo: 'desliza', d: [(i < n - 1 ? 1 : -1) * (wd - ov), 0, 0] } }
-    add('porta', x, x + wd, py0, py1, z0, z0 + e, meta)
+    const meta = { porta: i + 1, correr: i % 2 === 1 ? 'frente' : 'tras', abre: { tipo: 'desliza', d: [(i < n - 1 ? 1 : -1) * (wd - ov), 0, 0] }, ...(el.folhasCorrer?.[i] === 'vidro' ? { folha: 'vidro' } : {}) }
+    const ext = (pol, t0, t1) => extZ(pol, z0 + t0, z0 + t1)
+    if (!meta.folha && temMiolo(el)) {
+      const q = quadroMiolo(x, x + wd, py0, py1, e, el, ext)
+      solido('porta', q.miolo, { ...meta, miolo: el.molMiolo })
+      for (const rg of q.reguas) solido('quadro-porta', rg.solidos, { ...meta, regua: rg.regua })
+    } else if (!meta.folha && el.frente === 'shaker') solido('porta', molduraSolidos(x, x + wd, py0, py1, e, el, ext), { ...meta, moldura: true })
+    else add('porta', x, x + wd, py0, py1, z0, z0 + e, meta)
     if (pux.forma === 'toque') continue
     const sc = alturaPuxador(el.y || 0, A, py0, py1 - py0, compPux(pux))
     for (const pc of puxadorPecas(pux, wd, py1 - py0, i === n - 1 && n > 1 ? 'dir' : 'esq', sc, false)) solido(pc.g, mapearSolidos(pc.solidos, (q) => [x + q[0], py0 + q[1], z0 + e + q[2]]), meta)
@@ -498,12 +532,26 @@ function gavetas({ add, solido }, el, L, A, e, R, pux) {
     if (pux.forma !== 'toque') for (const pc of puxadorPecas(pux, L - 4, gv.hf, 'cima', (L - 4) / 2, pux.onde === 'centro')) solido(pc.g, mapearSolidos(pc.solidos, (q) => [2 + q[0], gv.y0 + q[1], P + e + q[2]]), sai)
     if (gv.tl <= 0) continue
     const xb0 = e + gv.folga, xb1 = L - e - gv.folga, yb = gv.y0 + 12, z0 = P - 2 - gv.tl, t = 15
-    const y1 = yb + Math.max(60, gv.hf - 40), zf = P - 2
+    let y1 = yb + Math.max(60, gv.hf - 40)
+    const zf = P - 2
+    // gaveta em U (sifao): a gaveta de cima passa abaixo da bacia (170 livres) e abre um recorte atrás, no meio, para o sifão
+    const emU = el.sifao && gv.k === G
+    if (emU) y1 = Math.max(yb + 80, Math.min(y1, A - e - 170))
     add('gav-lateral', xb0, xb0 + t, yb, y1, z0, zf, sai)
     add('gav-lateral', xb1 - t, xb1, yb, y1, z0, zf, sai)
-    add('gav-traseira', xb0 + t, xb1 - t, yb, y1, z0, z0 + t, sai)
+    if (!emU) add('gav-traseira', xb0 + t, xb1 - t, yb, y1, z0, z0 + t, sai)
     add('gav-traseira', xb0 + t, xb1 - t, yb, y1, zf - t, zf, sai)
-    add('gav-fundo', xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, sai)
+    if (emU) {
+      const cx = (xb0 + xb1) / 2, wn = Math.min(220, (xb1 - xb0) / 3), dn = Math.min(220, (zf - z0) / 2), a = cx - wn / 2, b = cx + wn / 2, zn = z0 + dn
+      add('gav-traseira', xb0 + t, a - t, yb, y1, z0, z0 + t, sai)
+      add('gav-traseira', b + t, xb1 - t, yb, y1, z0, z0 + t, sai)
+      add('gav-lateral', a - t, a, yb, y1, z0, zn + t, sai)
+      add('gav-lateral', b, b + t, yb, y1, z0, zn + t, sai)
+      add('gav-traseira', a, b, yb, y1, zn, zn + t, sai)
+      add('gav-fundo', xb0 + t, a - t, yb, yb + 6, z0 + t, zf - t, sai)
+      add('gav-fundo', b + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, sai)
+      add('gav-fundo', a - t, b + t, yb, yb + 6, zn + t, zf - t, sai)
+    } else add('gav-fundo', xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, sai)
     if (trilho === 'oculto') for (const x of [xb0 + 4, xb1 - 30]) add('trilho', x, x + 26, yb - 10, yb, z0, zf, { gaveta: gv.k })
     else for (const [a0, a1] of [[e, e + gv.folga], [L - e - gv.folga, L - e]]) add('trilho', a0, a1, gv.trilhoY - 22.5, gv.trilhoY + 22.5, z0, zf, { gaveta: gv.k })
   }

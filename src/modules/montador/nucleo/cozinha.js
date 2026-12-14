@@ -10,7 +10,7 @@ export const NOMES_MODULOS = { torre: 'Torre quente', portas: 'Balcão com porta
 export const NOMES_ANDARES = { porta: 'Porta', forno: 'Nicho do forno', micro: 'Nicho do micro-ondas', nicho: 'Nicho aberto', gavetas: '2 gavetas', basculante: 'Basculante' }
 const NOMES_MOVEIS = { m1: 'Torre quente', m2: 'Balcões', m3: 'Fogão', m4: 'Geladeira', m5: 'Aéreos' }
 const BALCOES = new Set(['portas', 'pia', 'gav'])
-export const SEM_TEXTURA = new Set(['ap-corpo', 'ap-porta', 'ap-escuro', 'ap-vidro', 'ap-inox', 'ap-pe', 'ap-madeira', 'ap-luz', 'ap-borracha', 'ap-visor', 'ap-tecido', 'ap-garrafa', 'ap-lacre', 'ap-papel', 'cooktop', 'queimador', 'cuba', 'led', 'dobradica', 'trilho', 'rodabanca', 'rev-tijolo', 'rev-cimento', 'ap-couro', 'ap-tapete', 'ap-tapete2'])
+export const SEM_TEXTURA = new Set(['ap-corpo', 'ap-porta', 'ap-escuro', 'ap-vidro', 'ap-inox', 'ap-pe', 'ap-madeira', 'ap-luz', 'ap-borracha', 'ap-visor', 'ap-tecido', 'ap-garrafa', 'ap-lacre', 'ap-papel', 'cooktop', 'queimador', 'cuba', 'led', 'dobradica', 'trilho', 'rodabanca', 'rev-tijolo', 'rev-junta', 'rev-cimento', 'ap-couro', 'ap-tapete', 'ap-tapete2'])
 
 /** Módulo novo com as medidas padrão do tipo. */
 export function moduloPadrao(tipo) {

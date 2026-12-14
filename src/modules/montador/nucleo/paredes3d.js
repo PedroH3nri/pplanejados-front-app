@@ -169,6 +169,7 @@ function aberturas3d(planta, ps, cor, linha, batidas) {
     const w = ps[o.parede]
     if (!w) continue
     const bate = batidas.has(o.id)
+    if (o.tipo === 'porta' && o.abre === 'vao') continue
     if (o.tipo === 'porta') {
       const g = giroDaPorta(planta, o)
       const folha = new THREE.BoxGeometry(35, Math.max(1, o.altura - 10), Math.max(1, o.largura - 10))
@@ -177,7 +178,8 @@ function aberturas3d(planta, ps, cor, linha, batidas) {
       m.position.set(c[0] + g.ao[0] * 18, o.altura / 2, c[1] + g.ao[1] * 18)
       m.rotation.y = Math.atan2(g.dir[0], g.dir[1])
       m.add(new THREE.LineSegments(new THREE.EdgesGeometry(folha), linha))
-      m.userData = { ve: () => true }
+      // a folha aberta some junto com a parede dela (parede da frente da câmera), senão tapa o cômodo; o arco no piso fica
+      m.userData = { ve: visivel(w) }
       r.push(m)
       const a0 = Math.atan2(g.ao[1], g.ao[0]), a1 = Math.atan2(g.dir[1], g.dir[0])
       let d = a1 - a0
