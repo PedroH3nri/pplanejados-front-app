@@ -2,20 +2,27 @@
 // gerador antigo e devolve o mesmo formato ({ projeto, motivos, avisos, opcoes }), para a tela não mudar.
 import { normalizar, retangular } from '../planta.js'
 import { familiaDoEstilo } from './comum/estilos.js'
+import { hidraulicaDaPlanta } from './comum/hidraulica.js'
 import { projetoDoMotor } from './comum/projeto.js'
+import * as banheiro from './banheiro/motor.js'
+import { SOLICITACAO as SOL_BANHEIRO } from './banheiro/solicitacao.js'
 import * as cozinha from './cozinha/motor.js'
 import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
 import * as homeOffice from './home_office/motor.js'
 import { SOLICITACAO as SOL_HOME } from './home_office/solicitacao.js'
 import * as infantil from './infantil/motor.js'
+import * as lavanderia from './lavanderia/motor.js'
+import { SOLICITACAO as SOL_LAVANDERIA } from './lavanderia/solicitacao.js'
 import { SOLICITACAO as SOL_INFANTIL } from './infantil/solicitacao.js'
 import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
 import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
 
-/** Motor de cada tipo de cômodo e a solicitação padrão (a das rodadas). */
+/** Motor de cada tipo de cômodo e a solicitação padrão (a das rodadas); banheiro e lavanderia pedem a hidráulica. */
 const MOTORES = {
+  banheiro: { motor: banheiro, solicitacao: SOL_BANHEIRO, hidraulica: ['vaso', 'cuba'] },
+  lavanderia: { motor: lavanderia, solicitacao: SOL_LAVANDERIA, hidraulica: ['maquina', 'tanque'] },
   quarto_casal: { motor: quarto, solicitacao: SOL_QUARTO },
   cozinha: { motor: cozinha, solicitacao: SOL_COZINHA },
   sala: { motor: sala, solicitacao: SOL_SALA },
@@ -32,13 +39,18 @@ export function plantaRetangular(planta) {
   return xs.size === 2 && zs.size === 2
 }
 
-/** O motor sem IA atende este tipo de cômodo nesta planta? */
-export const atendeComMotor = (tipo, planta) => Boolean(MOTORES[tipo]) && plantaRetangular(planta)
+/** O motor sem IA atende este tipo de cômodo nesta planta (retângulo e, onde pede, as peças da hidráulica marcadas)? */
+export function atendeComMotor(tipo, planta) {
+  const m = MOTORES[tipo]
+  if (!m || !plantaRetangular(planta)) return false
+  const h = m.hidraulica && hidraulicaDaPlanta(normalizar(planta))
+  return !m.hidraulica || m.hidraulica.every((k) => h?.[k])
+}
 
-/** Planta no formato dos motores: pontos pela altura do centro (a planta do app guarda em y). */
+/** Planta no formato dos motores: pontos pela altura do centro (a planta do app guarda em y) e a hidráulica. */
 function plantaDoMotor(planta) {
-  const pl = normalizar(planta)
-  return { ...pl, pontos: pl.pontos.map((q) => ({ ...q, altura: q.y })) }
+  const pl = normalizar(planta), hidraulica = hidraulicaDaPlanta(pl)
+  return { ...pl, pontos: pl.pontos.map((q) => ({ ...q, altura: q.y })), ...(hidraulica ? { hidraulica } : {}) }
 }
 
 /** Cores do motor; um estilo do cadastro que não é família do motor manda nas cores principais. */

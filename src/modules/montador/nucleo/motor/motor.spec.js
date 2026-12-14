@@ -1,11 +1,16 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import CASOS_BANHEIRO from './casos/banheiro.json'
 import CASOS_COZINHA from './casos/cozinha.json'
 import CASOS_HOME from './casos/home_office.json'
 import CASOS_INFANTIL from './casos/infantil.json'
+import CASOS_LAVANDERIA from './casos/lavanderia.json'
 import CASOS_QUARTO from './casos/quarto.json'
 import CASOS_SALA from './casos/sala.json'
+import { hidraulicaDaPlanta } from './comum/hidraulica.js'
 import { paraOContrato, projetoDoMotor } from './comum/projeto.js'
+import * as banheiro from './banheiro/motor.js'
+import { SOLICITACAO as SOL_BANHEIRO } from './banheiro/solicitacao.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { atendeComMotor, gerarComMotor, plantaRetangular } from './index.js'
 import * as cozinha from './cozinha/motor.js'
@@ -13,6 +18,8 @@ import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
 import * as homeOffice from './home_office/motor.js'
 import { SOLICITACAO as SOL_HOME } from './home_office/solicitacao.js'
 import * as infantil from './infantil/motor.js'
+import * as lavanderia from './lavanderia/motor.js'
+import { SOLICITACAO as SOL_LAVANDERIA } from './lavanderia/solicitacao.js'
 import { SOLICITACAO as SOL_INFANTIL } from './infantil/solicitacao.js'
 import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
@@ -28,6 +35,8 @@ const COMODOS = [
   ['cozinha', CASOS_COZINHA, cozinha, SOL_COZINHA],
   ['home office', CASOS_HOME, homeOffice, SOL_HOME],
   ['quarto infantil', CASOS_INFANTIL, infantil, SOL_INFANTIL],
+  ['banheiro', CASOS_BANHEIRO, banheiro, SOL_BANHEIRO],
+  ['lavanderia', CASOS_LAVANDERIA, lavanderia, SOL_LAVANDERIA],
   // a sala leva de 6 a 60 s por estilo: no teste vão só a planta mínima e a principal no claro
   ['sala', CASOS_SALA, sala, SOL_SALA, ['p1/claro', 'p1/industrial', 'principal/claro']],
 ]
@@ -55,6 +64,32 @@ for (const [nome, casos, motor, sol, so] of COMODOS) {
     }
   })
 }
+
+describe('hidráulica do banheiro e da lavanderia', () => {
+  const { hidraulica, ...semHidraulica } = CASOS_BANHEIRO.plantas.principal
+  const comPontos = {
+    ...semHidraulica,
+    pontos: [
+      { tipo: 'vaso', parede: hidraulica.vaso.parede, x: hidraulica.vaso.x, y: 0 },
+      { tipo: 'cuba', parede: hidraulica.cuba.parede, x: hidraulica.cuba.x, y: 850 },
+      { tipo: 'box', parede: hidraulica.box.parede, x: hidraulica.box.x + hidraulica.box.largura / 2, y: 0, largura: hidraulica.box.largura, prof: hidraulica.box.prof },
+    ],
+  }
+
+  it('lê vaso, cuba e box dos pontos da planta no formato do motor', () => {
+    expect(hidraulicaDaPlanta(comPontos)).toEqual(hidraulica)
+  })
+
+  it('sem as peças marcadas o banheiro fica no gerador antigo; com elas, gera igual às rodadas', () => {
+    expect(atendeComMotor('banheiro', semHidraulica)).toBe(false)
+    expect(atendeComMotor('banheiro', comPontos)).toBe(true)
+    const r = gerarComMotor({ planta: comPontos, tipo: 'banheiro', estilo: { id: 'claro', nome: 'Claro' } })
+    const esperado = CASOS_BANHEIRO.esperado['principal/claro']
+    expect(r.projeto.moveis.map((m) => m.nome)).toEqual(esperado.moveis)
+    expect(r.projeto.elementos.length).toBe(esperado.elementos)
+    expect(r.avisos.filter((a) => a.startsWith('Conferir'))).toEqual([])
+  })
+})
 
 describe('gerarComMotor', () => {
   it('gera o quarto no formato do gerador antigo, com móveis numerados e cores', () => {

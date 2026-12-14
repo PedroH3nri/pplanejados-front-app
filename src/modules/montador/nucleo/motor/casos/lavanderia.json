@@ -1,0 +1,554 @@
+{
+ "origem": "rodadas aprovadas (rodadas-lavanderia, última rodada de cada estilo)",
+ "plantas": {
+  "principal": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     1800,
+     0
+    ],
+    [
+     1800,
+     2700
+    ],
+    [
+     0,
+     2700
+    ]
+   ],
+   "pe_direito": 2500,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 100,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 350,
+     "largura": 1200,
+     "altura": 1100,
+     "peitoril": 1100
+    }
+   ],
+   "hidraulica": {
+    "maquina": {
+     "parede": 1,
+     "x": 1075
+    },
+    "tanque": {
+     "parede": 1,
+     "x": 1725
+    },
+    "aquecedor": {
+     "parede": 3,
+     "x": 500
+    }
+   },
+   "pontos": []
+  },
+  "p1": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     1400,
+     0
+    ],
+    [
+     1400,
+     2200
+    ],
+    [
+     0,
+     2200
+    ]
+   ],
+   "pe_direito": 2500,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 50,
+     "largura": 700,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 300,
+     "largura": 800,
+     "altura": 1000,
+     "peitoril": 1100
+    }
+   ],
+   "hidraulica": {
+    "maquina": {
+     "parede": 1,
+     "x": 1100,
+     "tipo": "frontal"
+    },
+    "tanque": {
+     "parede": 1,
+     "x": 1675,
+     "largura": 450
+    }
+   },
+   "pontos": []
+  },
+  "p2": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     2600,
+     0
+    ],
+    [
+     2600,
+     3200
+    ],
+    [
+     0,
+     3200
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 200,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "quintal",
+     "tipo": "porta",
+     "parede": 2,
+     "x": 1700,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "fora"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 200,
+     "largura": 1200,
+     "altura": 1100,
+     "peitoril": 1100
+    }
+   ],
+   "hidraulica": {
+    "maquina": {
+     "parede": 1,
+     "x": 1200,
+     "tipo": "frontal"
+    },
+    "secadora": {
+     "parede": 1,
+     "x": 1900
+    },
+    "tanque": {
+     "parede": 1,
+     "x": 2700
+    }
+   },
+   "pontos": []
+  },
+  "p3": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     2400,
+     0
+    ],
+    [
+     2400,
+     1700
+    ],
+    [
+     0,
+     1700
+    ]
+   ],
+   "pe_direito": 2500,
+   "escondida": true,
+   "aberturas": [
+    {
+     "id": "vao",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 200,
+     "largura": 2000,
+     "altura": 2400,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "vao"
+    }
+   ],
+   "hidraulica": {
+    "maquina": {
+     "parede": 2,
+     "x": 800,
+     "tipo": "torre"
+    },
+    "tanque": {
+     "parede": 2,
+     "x": 1450
+    }
+   },
+   "pontos": []
+  }
+ },
+ "esperado": {
+  "principal/claro": {
+   "hash": "821c486baeae8076b6e6b6f84b706492ddce0eae",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Aquecedor a gás",
+    "Haste de cabides",
+    "Varal de teto"
+   ],
+   "elementos": 25
+  },
+  "principal/industrial": {
+   "hash": "1a2f84e91638d5f19a782280fd7f658b1d12501e",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Aquecedor a gás",
+    "Haste de cabides",
+    "Varal de teto"
+   ],
+   "elementos": 43
+  },
+  "principal/americano": {
+   "hash": "764f38e5a0355c92e1853a2cc2a9c559ab0c83f9",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Aquecedor a gás",
+    "Haste de cabides",
+    "Varal de teto"
+   ],
+   "elementos": 26
+  },
+  "principal/japandi": {
+   "hash": "f2870000b4db0cc784a8509423bf7a6d1cd73d50",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Aquecedor a gás",
+    "Haste de cabides",
+    "Varal de teto"
+   ],
+   "elementos": 30
+  },
+  "principal/organico": {
+   "hash": "3f3557abcc09f121fc2c8003697a6b3ca7f44ca2",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Aquecedor a gás",
+    "Haste de cabides",
+    "Varal de teto"
+   ],
+   "elementos": 26
+  },
+  "principal/midcentury": {
+   "hash": "86bfd9a5ae9ef98fa45aa5ae0e631806e05c689d",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Aquecedor a gás",
+    "Haste de cabides",
+    "Varal de teto"
+   ],
+   "elementos": 27
+  },
+  "principal/rustico": {
+   "hash": "88fe475bf3ce78627fc95935da04ae3b27e1a967",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Aquecedor a gás",
+    "Haste de cabides",
+    "Varal de teto"
+   ],
+   "elementos": 37
+  },
+  "p1/claro": {
+   "hash": "4eb1c91c09246ced8d5e8b073fd723aecc5e43cf",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Varal de teto"
+   ],
+   "elementos": 15
+  },
+  "p1/industrial": {
+   "hash": "32fa9520227918ffd33f6fca3722574953c078b8",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Varal de teto"
+   ],
+   "elementos": 27
+  },
+  "p1/americano": {
+   "hash": "53d20bac37a37e084ae72cbb673fbf2266fb5352",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Varal de teto"
+   ],
+   "elementos": 16
+  },
+  "p1/japandi": {
+   "hash": "867596e9441701312c2ab81caae27aa182f96931",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Varal de teto"
+   ],
+   "elementos": 18
+  },
+  "p1/organico": {
+   "hash": "69bbf7e1b57cc68d78f73bfc31087c4969cdf3b5",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Varal de teto"
+   ],
+   "elementos": 15
+  },
+  "p1/midcentury": {
+   "hash": "5c53df53981e15ebac6fa985c911e67a3c6c686c",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Varal de teto"
+   ],
+   "elementos": 15
+  },
+  "p1/rustico": {
+   "hash": "be7f1dd4892c12e7c6ca4896d426ec079da2a9a7",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Varal de teto"
+   ],
+   "elementos": 26
+  },
+  "p2/claro": {
+   "hash": "5b89a055108896b60c7f89532c8121a0c3ffa2a2",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Haste de cabides",
+    "Varal de teto",
+    "Bancada de dobrar oposta",
+    "Aéreos da bancada oposta"
+   ],
+   "elementos": 34
+  },
+  "p2/industrial": {
+   "hash": "3880b6e7beecb39b262ec2e89a3584635740780e",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Haste de cabides",
+    "Varal de teto",
+    "Bancada de dobrar oposta",
+    "Aéreos da bancada oposta"
+   ],
+   "elementos": 46
+  },
+  "p2/americano": {
+   "hash": "f9288b9bf0b19ad620fcb77424e1a2f18a567919",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Haste de cabides",
+    "Varal de teto",
+    "Bancada de dobrar oposta",
+    "Aéreos da bancada oposta"
+   ],
+   "elementos": 34
+  },
+  "p2/japandi": {
+   "hash": "65223850ffc1f7edab27eee535f0d78d0246a4bd",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Haste de cabides",
+    "Varal de teto",
+    "Bancada de dobrar oposta",
+    "Aéreos da bancada oposta"
+   ],
+   "elementos": 39
+  },
+  "p2/organico": {
+   "hash": "a2c83805453fb46fd3173d3db7edb0aad2de44ae",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Haste de cabides",
+    "Varal de teto",
+    "Bancada de dobrar oposta",
+    "Aéreos da bancada oposta"
+   ],
+   "elementos": 34
+  },
+  "p2/midcentury": {
+   "hash": "23999e42cdd789c32599ec7b570d2121248cec2d",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Haste de cabides",
+    "Varal de teto",
+    "Bancada de dobrar oposta",
+    "Aéreos da bancada oposta"
+   ],
+   "elementos": 35
+  },
+  "p2/rustico": {
+   "hash": "558f281dc12f16e65b15ec76f47074674de5257c",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Haste de cabides",
+    "Varal de teto",
+    "Bancada de dobrar oposta",
+    "Aéreos da bancada oposta"
+   ],
+   "elementos": 45
+  },
+  "p3/claro": {
+   "hash": "47bb66d0c7853d7738ba0a2dffa1ad5f5661f5ff",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Portas de correr"
+   ],
+   "elementos": 26
+  },
+  "p3/industrial": {
+   "hash": "206aaab2795d2e0a06cd98b5ee6ff5836fe9ba88",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Portas de correr"
+   ],
+   "elementos": 36
+  },
+  "p3/americano": {
+   "hash": "5efed5f20f596eef86c5d9f70da8f306deaa89dc",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Portas de correr"
+   ],
+   "elementos": 26
+  },
+  "p3/japandi": {
+   "hash": "46bc7de1aeb2bb1ee6311a2c48bbe47633483db6",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Portas de correr"
+   ],
+   "elementos": 27
+  },
+  "p3/organico": {
+   "hash": "38651276139acba8742062dd7efd23254db1aa04",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Portas de correr"
+   ],
+   "elementos": 26
+  },
+  "p3/midcentury": {
+   "hash": "0af810b5272786851994d5da11b19faafc977145",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Portas de correr"
+   ],
+   "elementos": 26
+  },
+  "p3/rustico": {
+   "hash": "debeffa05f501761f781fbd08bab4b111315e0cf",
+   "moveis": [
+    "Linha da lavanderia",
+    "Aéreos até o teto",
+    "Testeira da coluna",
+    "Testeira da coluna",
+    "Portas de correr"
+   ],
+   "elementos": 34
+  }
+ }
+}
