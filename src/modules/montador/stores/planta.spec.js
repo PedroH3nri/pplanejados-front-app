@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePlantaStore } from './planta.js'
-import { anguloInterno, paredes } from '../nucleo/planta.js'
+import { anguloInterno, paredes, problema } from '../nucleo/planta.js'
+import { hidraulicaDaPlanta } from '../nucleo/motor/comum/hidraulica.js'
 
 const AMB = { L: 3600, P: 2800, A: 2700 }
 
@@ -246,5 +247,26 @@ describe('editor da planta do cômodo', () => {
     expect(pl.planta.pilares[0]).toMatchObject({ parede: 1, x: 2500 })
     expect(pl.erro).toBeNull()
   })
-})
 
+  it('marca as peças da hidráulica uma vez cada, dentro da parede, e o motor lê a hidráulica delas', () => {
+    const pl = usePlantaStore()
+    pl.abrir(null, AMB)
+    pl.parede = 3
+    pl.escolherPonto('vaso')
+    pl.colocarPonto(1300, 100)
+    pl.escolherPonto('box')
+    pl.colocarPonto(100, 900)
+    pl.escolherPonto('vaso')
+    pl.colocarPonto(1500, 100)
+    pl.escolherPonto('cuba')
+    pl.colocarPonto(2400, 800)
+    pl.mudarItem({ dupla: true })
+    const pecas = pl.planta.pontos.filter((q) => ['vaso', 'box', 'cuba'].includes(q.tipo))
+    expect(pecas.map((q) => q.tipo)).toEqual(['box', 'vaso', 'cuba'])
+    expect(pecas[0]).toMatchObject({ x: 600, largura: 1200, prof: 900, y: 0 })
+    expect(pecas[1].x).toBe(1500)
+    expect(pl.colocando).toBeNull()
+    expect(problema(pl.planta)).toBeNull()
+    expect(hidraulicaDaPlanta(pl.planta)).toEqual({ box: { parede: 3, x: 0, largura: 1200, prof: 900 }, vaso: { parede: 3, x: 1500 }, cuba: { parede: 3, x: 2400, dupla: true } })
+  })
+})

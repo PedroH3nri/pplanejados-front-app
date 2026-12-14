@@ -183,7 +183,8 @@ export function problema(planta) {
     for (const o of lista || []) {
       const p = ps[o.parede]
       if (!p) return `Um ${nome} está numa parede que não existe.`
-      if (o.x + (o.largura || 0) > p.comprimento + 1) return `Um ${nome} passa do fim da parede ${LETRAS[o.parede]}.`
+      const alem = nome === 'ponto' ? (o.largura || 0) / 2 : o.largura || 0 // peça da hidráulica: x no centro
+      if (o.x + alem > p.comprimento + 1) return `Um ${nome} passa do fim da parede ${LETRAS[o.parede]}.`
     }
   }
   if ((planta.colunas || []).some((c) => !dentro(planta, c.x, c.z))) return 'Uma coluna ficou fora do cômodo.'

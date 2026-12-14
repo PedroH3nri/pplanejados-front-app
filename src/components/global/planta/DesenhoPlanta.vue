@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { medida, unidade } from '@/services/medidas'
 import { LETRAS, anguloInterno, paredes } from '@/modules/montador/nucleo/planta.js'
-import { COR_PONTO, PONTOS, cotasColuna, externo, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
+import { COR_PONTO, PECAS, PONTOS, cotasColuna, externo, larguraDaPeca, pontoDoDesenho } from '@/modules/montador/nucleo/desenhoPlanta.js'
 
 const props = defineProps({
   planta: { type: Object, required: true },
@@ -156,7 +156,14 @@ const pilares = computed(() => props.planta.pilares.filter((p) => ps.value[p.par
   return { id: p.id, pontos: pts([p0, p1, somar(p1, w.n, -p.prof), somar(p0, w.n, -p.prof)]), on: props.sel?.tipo === 'pilar' && props.sel.id === p.id }
 }))
 
-const pontos = computed(() => (props.verPontos ? props.planta.pontos.filter((q) => ps.value[q.parede]) : []).map((q) => {
+/** Peças da hidráulica vistas de cima: o volume encostado na parede, com a sigla no meio. */
+const pecas = computed(() => props.planta.pontos.filter((q) => PECAS[q.tipo] && ps.value[q.parede]).map((q) => {
+  const w = ps.value[q.parede], l = larguraDaPeca(q), f = q.tipo === 'box' ? q.prof : PECAS[q.tipo].P
+  const p0 = somar(w.a, w.u, q.x - l / 2), p1 = somar(w.a, w.u, q.x + l / 2), c = somar(somar(w.a, w.u, q.x), w.n, -f / 2)
+  return { id: q.id, pontos: pts([p0, p1, somar(p1, w.n, -f), somar(p0, w.n, -f)]), x: c[0], y: c[1], sigla: PECAS[q.tipo].sigla, box: q.tipo === 'box', on: props.sel?.tipo === 'ponto' && props.sel.id === q.id }
+}))
+
+const pontos = computed(() => (props.verPontos ? props.planta.pontos.filter((q) => PONTOS[q.tipo] && ps.value[q.parede]) : []).map((q) => {
   const w = ps.value[q.parede], c = somar(somar(w.a, w.u, q.x), w.n, -90)
   return { id: q.id, x: c[0], y: c[1], cor: `var(${COR_PONTO[q.tipo]})`, sigla: PONTOS[q.tipo].sigla }
 }))
@@ -386,6 +393,10 @@ const pegar = (fn) => (ev) => {
       </g>
       <rect v-if="fantasmaColuna" :x="fantasmaColuna.x - 150" :y="fantasmaColuna.z - 150" width="300" height="300" class="pl__fantasma" />
       <polygon v-if="fantasmaD" :points="fantasmaD" class="pl__fantasma" />
+      <g v-for="q in pecas" :key="q.id" class="pl__peca" :class="{ 'pl__peca--box': q.box, 'pl__peca--on': q.on, 'pl__clica': interativo }" @click="pegar(() => emit('item', 'ponto', q.id))($event)">
+        <polygon :points="q.pontos" />
+        <text :x="q.x" :y="q.y" :font-size="fs * 0.7" text-anchor="middle" dominant-baseline="central">{{ q.sigla }}</text>
+      </g>
       <g v-for="q in pontos" :key="q.id" class="pl__ponto">
         <circle :cx="q.x" :cy="q.y" :r="fs * 0.55" :fill="q.cor" />
         <text :x="q.x" :y="q.y" :font-size="fs * 0.5" text-anchor="middle" dominant-baseline="central">{{ q.sigla }}</text>
@@ -439,6 +450,11 @@ const pegar = (fn) => (ev) => {
 .pl__clica:hover .pl__vao { fill: var(--destaque-suave); }
 .pl__vao--on { fill: var(--destaque-suave); stroke: var(--destaque); }
 .pl__traco { fill: none; stroke: var(--texto); stroke-width: 12; }
+.pl__peca polygon { fill: var(--superficie); stroke: var(--texto-suave); stroke-width: 10; transition: fill var(--tempo) ease; }
+.pl__peca text { fill: var(--texto-suave); font-weight: 600; pointer-events: none; }
+.pl__peca--box polygon { fill-opacity: 0.6; stroke-dasharray: 50 30; }
+.pl__peca.pl__clica:hover polygon { fill: var(--destaque-suave); }
+.pl__peca--on polygon { stroke: var(--destaque); stroke-width: 18; }
 .pl__pilar { fill: var(--linha); stroke: var(--texto-suave); stroke-width: 10; transition: fill var(--tempo) ease; }
 .pl__pilar.pl__clica:hover { fill: var(--texto-suave); }
 .pl__pilar--on { fill: var(--destaque); }
@@ -479,6 +495,6 @@ const pegar = (fn) => (ev) => {
 @keyframes pl-chama { to { stroke-width: 12; } }
 @media (prefers-reduced-motion: reduce) { .pl__canto--continua { animation: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .pl__parede, .pl__vao, .pl__pilar, .pl__coluna rect, .pl__coluna ellipse, .pl__alca-area, .pl__alca-ponto { transition: none; }
+  .pl__parede, .pl__vao, .pl__pilar, .pl__peca polygon, .pl__coluna rect, .pl__coluna ellipse, .pl__alca-area, .pl__alca-ponto { transition: none; }
 }
 </style>

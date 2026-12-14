@@ -2,7 +2,7 @@
 // Cada malha leva userData.ve(direcao): a parede entre a câmera e o cômodo some (corte de maquete).
 import * as THREE from 'three'
 import { alturaCanto, paredes } from './planta.js'
-import { COR_PONTO, externo } from './desenhoPlanta.js'
+import { COR_PONTO, PONTOS, externo } from './desenhoPlanta.js'
 import { giroDaPorta } from './batidas.js'
 
 /** Cores de tinta para as paredes (o padrão segue o tema). */
@@ -148,7 +148,8 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
     grupo.push(malha)
   }
   const porTipo = new Map()
-  for (const q of planta.pontos) {
+  // as peças da hidráulica (vaso, máquina...) não viram marca: o projeto desenha o aparelho no lugar
+  for (const q of planta.pontos.filter((p) => PONTOS[p.tipo])) {
     const nome = COR_PONTO[q.tipo] || '--texto'
     if (!porTipo.has(nome)) porTipo.set(nome, new THREE.MeshStandardMaterial({ color: cor(nome), roughness: 0.6 }))
     grupo.push(caixaNaParede(ps[q.parede], q.x - 40, 80, q.y - 40, q.y + 40, 12, porTipo.get(nome), null))

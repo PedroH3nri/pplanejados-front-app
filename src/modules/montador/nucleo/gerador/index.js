@@ -6,6 +6,7 @@ import { pecasDoElemento } from '../geometria.js'
 import { dimsEl } from '../edicao.js'
 import { PECAS_DE_METAL, PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
 import { normalizar, retangular } from '../planta.js'
+import { PONTOS } from '../desenhoPlanta.js'
 import { fundoLivre, levarAoMundo, obstaculosDaPlanta, paredesDoComodo, subtrair, vagas } from './espaco.js'
 import * as P from './pecas.js'
 import { listaEmModulos } from '../modulos.js'
@@ -768,7 +769,7 @@ export function resumoParaIa({ planta, amb }) {
       comprimento: Math.round(p.comprimento),
       diagonal: !p.esquadro,
       aberturas: (pl.aberturas || []).filter((o) => o.parede === p.i).map((o) => ({ tipo: o.tipo, inicio: Math.round(o.x), largura: Math.round(o.largura), ...(o.tipo === 'porta' ? { lado: o.lado || 'esq', abre: o.abre || 'dentro' } : {}) })),
-      pontos: [...new Set((pl.pontos || []).filter((q) => q.parede === p.i).map((q) => q.tipo))],
+      pontos: [...new Set((pl.pontos || []).filter((q) => q.parede === p.i && PONTOS[q.tipo]).map((q) => q.tipo))],
       livre_baixo: p.esquadro ? faixas(p, false) : [],
       livre_alto: p.esquadro ? faixas(p, true) : [],
       ...geometriaDaParede(p),

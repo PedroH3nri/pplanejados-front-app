@@ -2,7 +2,7 @@
 // A planta só vai para o projeto e para o cômodo do orçamento quando o editor salva.
 import { defineStore } from 'pinia'
 import { anguloEditavel, anguloInterno, dentro, mudarAngulo, paredes, mudarComprimento, normalizar, problema, retangular } from '../nucleo/planta.js'
-import { anguloPeloPonto, dividirParede, removerCanto, internasDosRamos, linhaMaisPerta, pontoArrastado, somarNoRamo, paredeMaisPerta, novaAbertura, novaColuna, centroDaPlanta, GRADE, novoDetalhe, novoPilar, novoPonto, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
+import { anguloPeloPonto, dividirParede, removerCanto, internasDosRamos, linhaMaisPerta, pontoArrastado, somarNoRamo, paredeMaisPerta, novaAbertura, novaColuna, centroDaPlanta, GRADE, novoDetalhe, novoPilar, novoPonto, novaPeca, PECAS, semItensSoltos, somarPonto } from '../nucleo/desenhoPlanta.js'
 
 const LISTAS = { abertura: 'aberturas', pilar: 'pilares', ponto: 'pontos', detalhe: 'detalhes', interna: 'internas', coluna: 'colunas' }
 const semDesenho = () => ({ desenhando: false, rascunho: [], pausado: false, ramos: [], ativo: null, soInternas: false })
@@ -282,8 +282,9 @@ export const usePlantaStore = defineStore('planta', {
     /** Marca o ponto escolhido onde a parede foi clicada. */
     colocarPonto(x, y) {
       if (!this.colocando) return
-      const novo = novoPonto(this.planta, this.parede, this.colocando, x, y)
-      this.mudar((p) => { p.pontos.push(novo) })
+      const peca = PECAS[this.colocando], novo = peca ? novaPeca(this.planta, this.parede, this.colocando, x) : novoPonto(this.planta, this.parede, this.colocando, x, y)
+      // cada peça da hidráulica existe uma vez no cômodo: marcar de novo muda o lugar dela
+      this.mudar((p) => { p.pontos = [...p.pontos.filter((q) => !peca || q.tipo !== novo.tipo), novo] })
       this.selecionar('ponto', novo.id)
     },
     /** Muda campos do item selecionado. */
