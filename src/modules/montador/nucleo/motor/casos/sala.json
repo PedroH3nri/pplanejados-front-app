@@ -1,0 +1,554 @@
+{
+ "origem": "rodadas aprovadas (rodadas-sala, última rodada de cada estilo)",
+ "plantas": {
+  "principal": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     5000,
+     0
+    ],
+    [
+     5000,
+     3800
+    ],
+    [
+     0,
+     3800
+    ]
+   ],
+   "pe_direito": 2700,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 0,
+     "x": 1500,
+     "largura": 2000,
+     "altura": 1200,
+     "peitoril": 1000
+    },
+    {
+     "id": "entrada",
+     "tipo": "porta",
+     "parede": 2,
+     "x": 3900,
+     "largura": 900,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "corredor",
+     "tipo": "porta",
+     "parede": 3,
+     "x": 300,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "tv",
+     "tipo": "tomada",
+     "parede": 1,
+     "x": 1900,
+     "y": 1100
+    },
+    {
+     "id": "t2",
+     "tipo": "tomada",
+     "parede": 3,
+     "x": 2000,
+     "y": 300
+    },
+    {
+     "id": "t3",
+     "tipo": "tomada",
+     "parede": 0,
+     "x": 700,
+     "y": 300
+    }
+   ]
+  },
+  "p1": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     3600,
+     0
+    ],
+    [
+     3600,
+     3300
+    ],
+    [
+     0,
+     3300
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 0,
+     "x": 1000,
+     "largura": 1600,
+     "altura": 1200,
+     "peitoril": 1000
+    },
+    {
+     "id": "entrada",
+     "tipo": "porta",
+     "parede": 2,
+     "x": 2600,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "tv",
+     "tipo": "tomada",
+     "parede": 3,
+     "x": 1600,
+     "y": 1100
+    }
+   ]
+  },
+  "p2": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     6400,
+     0
+    ],
+    [
+     6400,
+     3200
+    ],
+    [
+     0,
+     3200
+    ]
+   ],
+   "pe_direito": 2700,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 1,
+     "x": 600,
+     "largura": 2000,
+     "altura": 1300,
+     "peitoril": 900
+    },
+    {
+     "id": "entrada",
+     "tipo": "porta",
+     "parede": 3,
+     "x": 1200,
+     "largura": 900,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "corredor",
+     "tipo": "porta",
+     "parede": 2,
+     "x": 4800,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "tv",
+     "tipo": "tomada",
+     "parede": 0,
+     "x": 3300,
+     "y": 1100
+    }
+   ]
+  },
+  "p3": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     6000,
+     0
+    ],
+    [
+     6000,
+     4800
+    ],
+    [
+     0,
+     4800
+    ]
+   ],
+   "pe_direito": 2800,
+   "aberturas": [
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 0,
+     "x": 1500,
+     "largura": 3000,
+     "altura": 1400,
+     "peitoril": 800
+    },
+    {
+     "id": "entrada",
+     "tipo": "porta",
+     "parede": 2,
+     "x": 800,
+     "largura": 1000,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "corredor",
+     "tipo": "porta",
+     "parede": 3,
+     "x": 3600,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    }
+   ],
+   "pontos": [
+    {
+     "id": "tv",
+     "tipo": "tomada",
+     "parede": 3,
+     "x": 2000,
+     "y": 1100
+    }
+   ]
+  }
+ },
+ "esperado": {
+  "principal/claro": {
+   "hash": "5ec4dbd568d4d7c406b072ec0f6196cbcc45b291",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 26
+  },
+  "principal/industrial": {
+   "hash": "f0e6ef843bb36914a011e8c0dd7d1e1a5ee59b5c",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 19
+  },
+  "principal/americano": {
+   "hash": "215ee41ccb47871a40d07c76e79afef89f76cc52",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 33
+  },
+  "principal/japandi": {
+   "hash": "27460bfa45d15f8a6a5c0de3cd7be1ba246e947c",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 26
+  },
+  "principal/organico": {
+   "hash": "9365c0fd12d5cf8f71cace0d662750f34064ab83",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 28
+  },
+  "principal/midcentury": {
+   "hash": "f83edc4aa1cef1aefd2a3bda18cb4281117f3c02",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 25
+  },
+  "principal/rustico": {
+   "hash": "1eba599a2ee8c4c31421db8b855484641ac36243",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 48
+  },
+  "p1/claro": {
+   "hash": "9b3112c7a85f1b0f0b81003a8ab425d71d3bd698",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 20
+  },
+  "p1/industrial": {
+   "hash": "124b5a02152e5e3f30e5c5397ea8018d3bf20740",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 14
+  },
+  "p1/americano": {
+   "hash": "a1fce27592fc5f82a334c64eb21cac57cc3f30cd",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 45
+  },
+  "p1/japandi": {
+   "hash": "a4835028a06adbd2b63a1f1c87deebafa13354bf",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 16
+  },
+  "p1/organico": {
+   "hash": "da311b52467b6cf5551c9d0e227139845957eed5",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 16
+  },
+  "p1/midcentury": {
+   "hash": "3be3d616fd60b9f7948c015f35cea57685b2d2bb",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 19
+  },
+  "p1/rustico": {
+   "hash": "d09e9ae28e7e6d916da8f1375fedcfbe53ed8622",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 44
+  },
+  "p2/claro": {
+   "hash": "e809d966cabc0350d8ac33d76ad99970f4210246",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 51
+  },
+  "p2/industrial": {
+   "hash": "c77f03c274a32e6a1d142b0093f9c5a854c8da0c",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 28
+  },
+  "p2/americano": {
+   "hash": "510240a3601f8234d370a2113926a53f38a50193",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 57
+  },
+  "p2/japandi": {
+   "hash": "d550da032e7e9d3e1bfdb7301629a9d787262cc7",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 29
+  },
+  "p2/organico": {
+   "hash": "eec1c62b735fe567e6900148c8aae7ee499b689d",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Estante",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 27
+  },
+  "p2/midcentury": {
+   "hash": "ec991e94e7237a7869b20f3330a67482d69c85c6",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 24
+  },
+  "p2/rustico": {
+   "hash": "1feaa0394f47070953f611ae05dd206a41ce646f",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Pufe",
+    "Cortina"
+   ],
+   "elementos": 63
+  },
+  "p3/claro": {
+   "hash": "c5e06e758509c3b504dba6a79c89e0f6bf1cd7cb",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 37
+  },
+  "p3/industrial": {
+   "hash": "876440a4083530f56c0a2a6097413c594edaa8c8",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 25
+  },
+  "p3/americano": {
+   "hash": "7050e7f1516af562cb13ef81879d214655588091",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 47
+  },
+  "p3/japandi": {
+   "hash": "fa6d759396aaf82ecc8831332ffa54d90516d8d2",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 26
+  },
+  "p3/organico": {
+   "hash": "3ad859b5620ef599cfe88f3dbc878135485618ef",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Estante",
+    "Cortina"
+   ],
+   "elementos": 35
+  },
+  "p3/midcentury": {
+   "hash": "9279c704c3633374f74d17e67934b72814b7efa1",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Estante",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 27
+  },
+  "p3/rustico": {
+   "hash": "bb5e2e16e0e5fb0e3f2f513303ab90720803a100",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Bancada baixa",
+    "Cortina"
+   ],
+   "elementos": 50
+  }
+ }
+}

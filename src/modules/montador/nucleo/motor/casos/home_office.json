@@ -1,0 +1,773 @@
+{
+ "origem": "rodadas aprovadas (rodadas-homeoffice, última rodada de cada estilo)",
+ "plantas": {
+  "principal": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     2800,
+     0
+    ],
+    [
+     2800,
+     3200
+    ],
+    [
+     0,
+     3200
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 1000,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 700,
+     "largura": 1200,
+     "altura": 1200,
+     "peitoril": 1000
+    }
+   ],
+   "pessoas": 1,
+   "pontos": []
+  },
+  "p1": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     2000,
+     0
+    ],
+    [
+     2000,
+     2400
+    ],
+    [
+     0,
+     2400
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 1150,
+     "largura": 700,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 500,
+     "largura": 1000,
+     "altura": 1200,
+     "peitoril": 1000
+    }
+   ],
+   "pessoas": 1,
+   "pontos": []
+  },
+  "p2": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     3400,
+     0
+    ],
+    [
+     3400,
+     3600
+    ],
+    [
+     0,
+     3600
+    ]
+   ],
+   "pe_direito": 2700,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 200,
+     "largura": 900,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 1,
+     "x": 800,
+     "largura": 2000,
+     "altura": 1300,
+     "peitoril": 1000
+    }
+   ],
+   "pessoas": 2,
+   "pontos": []
+  },
+  "p3": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     1900,
+     0
+    ],
+    [
+     1900,
+     3600
+    ],
+    [
+     0,
+     3600
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 950,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 450,
+     "largura": 1000,
+     "altura": 1200,
+     "peitoril": 1000
+    }
+   ],
+   "pessoas": 1,
+   "pontos": []
+  },
+  "p4": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     3400,
+     0
+    ],
+    [
+     3400,
+     3800
+    ],
+    [
+     0,
+     3800
+    ]
+   ],
+   "pe_direito": 2700,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 1400,
+     "largura": 900,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "esq",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 1300,
+     "largura": 1200,
+     "altura": 1300,
+     "peitoril": 1000
+    }
+   ],
+   "pessoas": 1,
+   "pontos": []
+  }
+ },
+ "esperado": {
+  "principal/claro": {
+   "hash": "b107dedb16d283c98802045dda0d67850fe5b26b",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 34
+  },
+  "principal/industrial": {
+   "hash": "91a16f6084dbfa48f4f73ec2d75fb16ec1346424",
+   "moveis": [
+    "Cimento queimado atrás da mesa",
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 31
+  },
+  "principal/americano": {
+   "hash": "b2a6f53adbc71263f42a2de4a67d2784b6995849",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 40
+  },
+  "principal/japandi": {
+   "hash": "8a359018d5d111201e2a3dd847d0ed970a3ce57b",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 32
+  },
+  "principal/organico": {
+   "hash": "3065f2d2aa2d433e779acc0493d8a0273a876354",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 39
+  },
+  "principal/midcentury": {
+   "hash": "9031b20ccf5ab23748e41fcc373f0769e3868f6c",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 33
+  },
+  "principal/rustico": {
+   "hash": "f5e852b349f23562f1bee85cdf47c2ba315f6256",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 34
+  },
+  "p1/claro": {
+   "hash": "51b237ac34daf1c96d0be1ce24cb94444a4e591e",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna de arquivo e impressora",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 23
+  },
+  "p1/industrial": {
+   "hash": "6ce5586742efcb644930ff436b07c9069c9af5a9",
+   "moveis": [
+    "Cimento queimado atrás da mesa",
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna de arquivo e impressora",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 27
+  },
+  "p1/americano": {
+   "hash": "d6d5fb3973deeba5c250b2307bd3cc4634d9fa2c",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna de arquivo e impressora",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 20
+  },
+  "p1/japandi": {
+   "hash": "c90b6f45257d413f87d81017bbb52a3fec9421d8",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna de arquivo e impressora",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 20
+  },
+  "p1/organico": {
+   "hash": "95311a543de0eaacd9e37743633b761cb066d293",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna de arquivo e impressora",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 23
+  },
+  "p1/midcentury": {
+   "hash": "08e807f5f23662af5fd694c5c7153b34cb234d82",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna de arquivo e impressora",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 22
+  },
+  "p1/rustico": {
+   "hash": "b01340627ba93624fe678b335e787bc5ecd4ca03",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna de arquivo e impressora",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 20
+  },
+  "p2/claro": {
+   "hash": "8f70a8fe6195dd90abf4bec24739e9bf16ab2151",
+   "moveis": [
+    "Bancada de trabalho para dois",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 40
+  },
+  "p2/industrial": {
+   "hash": "90c3edf56a9b55db771e2f0eb8a1e9318e98aeb4",
+   "moveis": [
+    "Cimento queimado atrás da mesa",
+    "Bancada de trabalho para dois",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Estante de fundo",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 32
+  },
+  "p2/americano": {
+   "hash": "b4c158c1cbee2b4e44eb25690a39754dbfd8b0bb",
+   "moveis": [
+    "Bancada de trabalho para dois",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 36
+  },
+  "p2/japandi": {
+   "hash": "b6a1368c7434450e8f1716e927c937c1f0f87060",
+   "moveis": [
+    "Bancada de trabalho para dois",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 29
+  },
+  "p2/organico": {
+   "hash": "d30d27ad19075e53465c932da295db9a76f6f2df",
+   "moveis": [
+    "Bancada de trabalho para dois",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 37
+  },
+  "p2/midcentury": {
+   "hash": "f4550d36d027b872c7d7584803965f6e48ce374a",
+   "moveis": [
+    "Bancada de trabalho para dois",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 35
+  },
+  "p2/rustico": {
+   "hash": "16b794ec43279365fdb0ff9c1cc38df4166cd264",
+   "moveis": [
+    "Bancada de trabalho para dois",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Estante de fundo",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 33
+  },
+  "p3/claro": {
+   "hash": "f9d88a59feb166e32b1a909b7347b9a5848684d4",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 31
+  },
+  "p3/industrial": {
+   "hash": "395d7aa07e4289bb725e003c8ea89bd76f0e5d12",
+   "moveis": [
+    "Cimento queimado atrás da mesa",
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 33
+  },
+  "p3/americano": {
+   "hash": "16fce23a5c3d46190666f1879c2d8739ff67a026",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 34
+  },
+  "p3/japandi": {
+   "hash": "d4935bb23cc38f9498151d2cd57be9ca97b6284b",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 32
+  },
+  "p3/organico": {
+   "hash": "b8c9ea6c12e45c711e9b217307184b86ca239a01",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 37
+  },
+  "p3/midcentury": {
+   "hash": "2482e5df9ea1d0e100b1ec19ba4c357b303a51ff",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 30
+  },
+  "p3/rustico": {
+   "hash": "44477dc27b3ea1ed61e3371d401d9c6a92f91825",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Painel de fechamento",
+    "Coluna até o teto",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina"
+   ],
+   "elementos": 28
+  },
+  "p4/claro": {
+   "hash": "473939e4c38a56f587f9bd75aecd488250e3f252",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Retorno da mesa em L",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina até o peitoril"
+   ],
+   "elementos": 45
+  },
+  "p4/industrial": {
+   "hash": "27a702ded72938378d12d0ba12732baf43118814",
+   "moveis": [
+    "Cimento queimado atrás da mesa",
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Retorno da mesa em L",
+    "Testeira",
+    "Cortina até o peitoril"
+   ],
+   "elementos": 44
+  },
+  "p4/americano": {
+   "hash": "7e32d9d37d6f14bcd6f1719d363417f118b5a427",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Retorno da mesa em L",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina até o peitoril"
+   ],
+   "elementos": 48
+  },
+  "p4/japandi": {
+   "hash": "1d6fcbdcfd422c31edaf29b8e4c3485a8114557a",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Retorno da mesa em L",
+    "Testeira",
+    "Testeira",
+    "Cortina até o peitoril"
+   ],
+   "elementos": 46
+  },
+  "p4/organico": {
+   "hash": "53dd75828d87d095f3a1a38f3ec95802a75e50e3",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Retorno da mesa em L",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina até o peitoril"
+   ],
+   "elementos": 55
+  },
+  "p4/midcentury": {
+   "hash": "610368b04b3c29aa629cf8e3089dd8dbe6adab7e",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Retorno da mesa em L",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina até o peitoril"
+   ],
+   "elementos": 45
+  },
+  "p4/rustico": {
+   "hash": "3d4642a32d19b8c30f16ac89b2915a6622a19736",
+   "moveis": [
+    "Mesa de trabalho",
+    "Sobre a mesa",
+    "Coluna de arquivo e impressora",
+    "Coluna até o teto",
+    "Coluna até o teto",
+    "Estante de fundo",
+    "Retorno da mesa em L",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina até o peitoril"
+   ],
+   "elementos": 42
+  }
+ }
+}

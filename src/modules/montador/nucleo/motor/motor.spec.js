@@ -1,13 +1,22 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import CASOS_COZINHA from './casos/cozinha.json'
+import CASOS_HOME from './casos/home_office.json'
+import CASOS_INFANTIL from './casos/infantil.json'
 import CASOS_QUARTO from './casos/quarto.json'
+import CASOS_SALA from './casos/sala.json'
 import { paraOContrato, projetoDoMotor } from './comum/projeto.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { atendeComMotor, gerarComMotor, plantaRetangular } from './index.js'
 import * as cozinha from './cozinha/motor.js'
 import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
+import * as homeOffice from './home_office/motor.js'
+import { SOLICITACAO as SOL_HOME } from './home_office/solicitacao.js'
+import * as infantil from './infantil/motor.js'
+import { SOLICITACAO as SOL_INFANTIL } from './infantil/solicitacao.js'
 import * as quarto from './quarto/motor.js'
+import * as sala from './sala/motor.js'
+import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
 import { SOLICITACAO } from './quarto/solicitacao.js'
 
 const ESTILOS = ['claro', 'industrial', 'americano', 'japandi', 'organico', 'midcentury', 'rustico']
@@ -17,17 +26,23 @@ const comAltura = (p) => ({ ...p, pontos: (p.pontos || []).map((q) => ({ ...q, a
 const COMODOS = [
   ['quarto de casal', CASOS_QUARTO, quarto, SOLICITACAO],
   ['cozinha', CASOS_COZINHA, cozinha, SOL_COZINHA],
+  ['home office', CASOS_HOME, homeOffice, SOL_HOME],
+  ['quarto infantil', CASOS_INFANTIL, infantil, SOL_INFANTIL],
+  // a sala leva de 6 a 60 s por estilo: no teste vão só a planta mínima e a principal no claro
+  ['sala', CASOS_SALA, sala, SOL_SALA, ['p1/claro', 'p1/industrial', 'principal/claro']],
 ]
 
-for (const [nome, casos, motor, sol] of COMODOS) {
+for (const [nome, casos, motor, sol, so] of COMODOS) {
   describe(`motor da ${nome}: paridade com as rodadas aprovadas`, () => {
     for (const [id, planta] of Object.entries(casos.plantas)) {
-      it(`${id}: os 7 estilos geram o mesmo projeto da última rodada`, () => {
+      const estilos = ESTILOS.filter((e) => !so || so.includes(`${id}/${e}`))
+      if (!estilos.length) continue
+      it(`${id}: ${estilos.length === 7 ? 'os 7 estilos geram' : estilos.join(', ') + ' gera'} o mesmo projeto da última rodada`, () => {
         const pl = comAltura(planta)
         let r = null
-        for (const estilo of ESTILOS) {
-          // o quarto tem o mesmo arranjo nos 7 estilos; a cozinha tem uma tipologia por estilo
-          if (!r || motor === cozinha) r = motor.gerar(pl, { ...sol, estilo }, estilo)
+        for (const estilo of estilos) {
+          // o quarto de casal tem o mesmo arranjo nos 7 estilos; os outros cômodos, um arranjo por estilo
+          if (!r || motor !== quarto) r = motor.gerar(pl, { ...sol, estilo }, estilo)
           expect(r.melhores.length, `${id}/${estilo}`).toBeGreaterThan(0)
           const c = { ...r.melhores[0] }
           for (const k of ['cama', 'tv', 'guarda', 'mesa']) if (c[k]) c[k] = { ...c[k] }

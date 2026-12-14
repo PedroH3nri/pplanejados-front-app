@@ -53,6 +53,34 @@ function pintarTintas(els, ov, estilo) {
   }
 }
 
+const CHAPA_MAX = 100
+
+/** Medidas da chapa grossa como bloco: largura, altura e fundo pela orientação. */
+function blocoDaChapa(el) {
+  if (el.orient === 'vertical') return { L: el.L, A: el.A, P: el.e }
+  if (el.orient === 'lateral') return { L: el.e, A: el.A, P: el.P }
+  return { L: el.L, A: el.e, P: el.P }
+}
+
+/**
+ * Chapa mais grossa que 100 não existe: base reta de móvel vira caixa fechada (entra no corte);
+ * estofado vira estofado solto no tecido do estilo e bloco arredondado vira volume solto (os dois fora do corte e do preço).
+ */
+export function semChapaGrossa(el) {
+  if (el.tipo !== 'painel' || (el.e || 0) <= CHAPA_MAX) return el
+  const { x, y, z, rot = 0, id, papel, tinta } = el, medidas = blocoDaChapa(el), cor = { ...(papel ? { papel } : {}), ...(tinta ? { tinta } : {}) }
+  if (!el.raio && tinta !== 'tecido') return { tipo: 'caixa', id, x, y, z, rot, ...medidas, e: 18, D: 0, N: 0, n: 0, R: 0, fundo: true, ...cor }
+  return { tipo: 'aparelho', ap: tinta === 'tecido' ? 'estofado' : 'volume', id, x, y, z, rot, ...medidas, ...(el.raio ? { raio: el.raio } : {}), ...cor }
+}
+
+/** Textura do volume solto: a tinta do estilo ou o papel (preto, frente), senão o interno. */
+function pintarVolumes(els, ov, estilo) {
+  for (const el of els.filter((o) => o.ap === 'volume')) {
+    const tinta = el.tinta && estilo[el.tinta === 'destaque-frente' ? 'destaque' : el.tinta]
+    ov[`${el.id}/ap1`] = { tex: tinta || (el.papel === 'preto' ? 'preto-tx' : el.papel === 'frente' ? estilo.frente : estilo.interno) }
+  }
+}
+
 /** Elementos locais do móvel i, prontos para a parede: na altura do chão e com o papel de cor. */
 function locaisDoMovel(resultado, i, estilo) {
   const mv = resultado.arranjo.moveis[i]
@@ -61,7 +89,7 @@ function locaisDoMovel(resultado, i, estilo) {
     y: (el.y || 0) + (mv.altura_do_chao_mm || 0),
     ...(PAPEL[cor] && !(cor === 'contraste' && estilo.contraste) ? { papel: PAPEL[cor] } : {}),
     ...(TINTAS.has(cor) || (cor === 'contraste' && estilo.contraste) ? { tinta: cor } : {}),
-  }))
+  })).map(semChapaGrossa)
 }
 
 /**
@@ -78,6 +106,7 @@ export function projetoDoMotor(resultado, planta) {
   })
   const ov = pintar(els, estilo)
   pintarTintas(els, ov, estilo)
+  pintarVolumes(els, ov, estilo)
   return {
     moveis,
     elementos: els.map(({ papel, tinta, ...el }) => paraOContrato(el)),

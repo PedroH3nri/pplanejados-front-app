@@ -43,6 +43,9 @@ export const MEDIDAS_PADRAO = {
   monitor: { L: 620, A: 450, P: 200 },
   luminaria: { L: 400, A: 1600, P: 400 },
   abajur: { L: 300, A: 520, P: 300 },
+  cesto: { L: 350, A: 280, P: 300 },
+  volume: { L: 600, A: 400, P: 600 },
+  estofado: { L: 800, A: 420, P: 800 },
   ar: { L: 900, A: 300, P: 220 },
   cortina: { L: 2000, A: 2500, P: 100 },
 }
@@ -116,6 +119,9 @@ export const NOMES_APARELHOS = {
   monitor: 'Monitor',
   luminaria: 'Luminária de piso',
   abajur: 'Abajur',
+  cesto: 'Cesto de tecido',
+  volume: 'Volume solto (bloco)',
+  estofado: 'Estofado solto',
   ar: 'Ar-condicionado',
   cortina: 'Cortina',
 }
@@ -442,6 +448,28 @@ function cama({ L, A, P }, b) {
   b('ap-papel', 0, L, base, A, 0, P)
   for (let i = 0; i < n; i++) b('ap-papel', 30 + i * (w + 40), 30 + i * (w + 40) + w, A, A + 110, 40, 440)
   b('ap-tapete2', 0, L, A - 200, A + 15, P * 0.45, P)
+}
+
+/** Cesto de tecido de encaixar no nicho: corpo e a borda dobrada em cima. */
+function cesto({ L, A, P }, b) {
+  b('ap-cesto', 0, L, 0, A - 30, 0, P)
+  b('ap-cesto2', 0, L, A - 30, A, 0, P)
+}
+
+/** Volume solto (bloco de madeira ou estofado): caixa cheia, de cantos redondos vista de cima. */
+function volume({ L, A, P, raio = 0 }, b, g = 'ap-volume') {
+  const r = Math.min(raio, L / 2 - 1, P / 2 - 1)
+  if (r <= 0) return b(g, 0, L, 0, A, 0, P)
+  solidoAp(b, g, [prismaY(retArredondado(L, P, r), 0, A)])
+}
+
+/** Estofado solto (sofá curvo, pufe): o volume no tecido do estilo. */
+const estofado = (el, b) => volume(el, b, 'ap-tecido')
+
+/** Retângulo L × P de cantos com raio r, no plano (x, z). */
+function retArredondado(L, P, r, seg = 6) {
+  const arco = (cx, cz, a0) => Array.from({ length: seg + 1 }, (_, k) => { const a = a0 + (k * Math.PI) / (2 * seg); return [cx + r * Math.cos(a), cz + r * Math.sin(a)] })
+  return [...arco(L - r, P - r, 0), ...arco(r, P - r, Math.PI / 2), ...arco(r, r, Math.PI), ...arco(L - r, r, (3 * Math.PI) / 2)]
 }
 
 /** Tapete com a faixa interna em outro tom. */
@@ -1089,4 +1117,4 @@ function apoioMesa({ L, A, P }, b) {
   solidoAp(b, 'ap-louca', [prismaY(circuloXZ(L - 50, P / 2, 42, 12), 0, 100)])
 }
 
-const DESENHOS = { cadeirahome: cadeiraHome, monitorhome: monitorHome, teclado, luminariamesa: luminariaMesa, impressora, apoiomesa: apoioMesa, lavadoratopo: lavadoraTopo, aquecedor, tanquefrente: tanqueFrente, ledbarra: ledBarra, cubabanho: cubaBanho, cubamodelo: cubaModelo, espelhobanho: espelhoBanho, boxbanho: boxBanho, vasobanho: vasoBanho, ripadoparede: ripadoParede, cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, lavadora, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente, cama, churrasqueira, frigobar, adega, cafeteira, mesa: mesaJantar, cadeira, secadora, tanque, varal, tabua, vaso, box, toalheiro, espelho: espelhoRedondo, poltrona, mesacentro: mesaCentro, mesalateral: mesaCentro, cadeiraescritorio: cadeiraEscritorio, monitor, luminaria, abajur, ar: arCondicionado, cortina }
+const DESENHOS = { cesto, volume, estofado, cadeirahome: cadeiraHome, monitorhome: monitorHome, teclado, luminariamesa: luminariaMesa, impressora, apoiomesa: apoioMesa, lavadoratopo: lavadoraTopo, aquecedor, tanquefrente: tanqueFrente, ledbarra: ledBarra, cubabanho: cubaBanho, cubamodelo: cubaModelo, espelhobanho: espelhoBanho, boxbanho: boxBanho, vasobanho: vasoBanho, ripadoparede: ripadoParede, cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, lavadora, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente, cama, churrasqueira, frigobar, adega, cafeteira, mesa: mesaJantar, cadeira, secadora, tanque, varal, tabua, vaso, box, toalheiro, espelho: espelhoRedondo, poltrona, mesacentro: mesaCentro, mesalateral: mesaCentro, cadeiraescritorio: cadeiraEscritorio, monitor, luminaria, abajur, ar: arCondicionado, cortina }
