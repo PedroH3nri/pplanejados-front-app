@@ -4,8 +4,9 @@
 import { computed, ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
-import { BASES, PERSONALIDADES } from '../nucleo/gerador/index.js'
+import { BASES, ESTILOS_PADRAO, PERSONALIDADES } from '../nucleo/gerador/index.js'
 import { emLinha, PEDRAS, PUXADORES_PADRAO, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { familiaDoEstilo } from '../nucleo/motor/comum/estilos.js'
 import { salvarEstilo } from '../services/ambientes.js'
 
 const props = defineProps({
@@ -15,9 +16,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['fechar', 'salvo'])
 
-const PADRAO = { nome: '', descricao: '', frente: 'carvalho-claro', interno: 'carvalho-claro', tampo: 'branco-dallas', puxador: 'perfil-al', base: 'pes', personalidade: 'vidro', metalon: false, contexto: '', ativo: true }
+const PADRAO = { nome: '', descricao: '', familia: 'claro', frente: 'carvalho-claro', interno: 'carvalho-claro', tampo: 'branco-dallas', puxador: 'perfil-al', base: 'pes', personalidade: 'vidro', metalon: false, contexto: '', ativo: true }
 const editando = !!props.estilo && !props.copia
 const form = ref({ ...PADRAO, ...(props.estilo || {}), ...(props.copia ? { nome: `${props.estilo.nome} (cópia)`.slice(0, 80), ativo: true } : {}) })
+if (!form.value.familia) form.value.familia = familiaDoEstilo(props.estilo)
 const erro = ref('')
 const salvando = ref(false)
 
@@ -26,6 +28,7 @@ const pedras = computed(() => emLinha(PEDRAS).map((p) => ({ valor: p.id, rotulo:
 const puxadores = computed(() => emLinha(PUXADORES_PADRAO).map((p) => ({ valor: p.id, rotulo: p.nome })))
 const MAX_CONTEXTO = 1500
 const contagem = computed(() => (form.value.contexto || '').length.toLocaleString('pt-BR'))
+const familias = ESTILOS_PADRAO.map((e) => ({ valor: e.id, rotulo: e.nome }))
 const GRUPOS = [['frente', 'Frentes'], ['interno', 'Interno (caixas e prateleiras)']]
 
 /** Id a partir do nome: minúsculas sem acento, hífens, único entre os existentes. */
@@ -74,6 +77,11 @@ async function salvar() {
     <div class="campo">
       <label for="es-desc">Descrição curta</label>
       <input id="es-desc" v-model="form.descricao" class="in" maxlength="120" placeholder="Ex.: Freijó, palhinha nas frentes e alça meia-lua" />
+    </div>
+    <div class="campo">
+      <label for="es-familia">Família do motor</label>
+      <span class="dica">O gerador monta o ambiente com o arranjo aprovado desta família e usa as cores e o puxador escolhidos aqui.</span>
+      <SelectBusca id="es-familia" v-model="form.familia" :opcoes="familias" vazio="Escolha a família" />
     </div>
     <fieldset v-for="[chave, rotulo] in GRUPOS" :key="chave" class="campo es-grupo">
       <legend>{{ rotulo }}: <b>{{ chapas.find((t) => t.id === form[chave])?.nome || form[chave] }}</b></legend>

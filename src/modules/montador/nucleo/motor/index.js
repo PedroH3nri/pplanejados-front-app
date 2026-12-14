@@ -16,16 +16,19 @@ import { SOLICITACAO as SOL_LAVANDERIA } from './lavanderia/solicitacao.js'
 import { SOLICITACAO as SOL_INFANTIL } from './infantil/solicitacao.js'
 import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
-import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
+import { SOLICITACAO as SOL_SALA, SOLICITACAO_ESTAR as SOL_ESTAR } from './sala/solicitacao.js'
+import { plantaDoPedido, respostasValidas, solicitacaoDoPedido } from './pedido.js'
 import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
 
 /** Motor de cada tipo de cômodo e a solicitação padrão (a das rodadas); banheiro e lavanderia pedem a hidráulica. */
 const MOTORES = {
   banheiro: { motor: banheiro, solicitacao: SOL_BANHEIRO, hidraulica: ['vaso', 'cuba'] },
+  lavabo: { motor: banheiro, solicitacao: SOL_BANHEIRO, hidraulica: ['vaso', 'cuba'] },
   lavanderia: { motor: lavanderia, solicitacao: SOL_LAVANDERIA, hidraulica: ['maquina', 'tanque'] },
   quarto_casal: { motor: quarto, solicitacao: SOL_QUARTO },
   cozinha: { motor: cozinha, solicitacao: SOL_COZINHA },
   sala: { motor: sala, solicitacao: SOL_SALA },
+  sala_estar: { motor: sala, solicitacao: SOL_ESTAR },
   home_office: { motor: homeOffice, solicitacao: SOL_HOME },
   quarto_infantil: { motor: infantil, solicitacao: SOL_INFANTIL },
   quarto_solteiro: { motor: infantil, solicitacao: SOL_INFANTIL },
@@ -80,13 +83,20 @@ function avisosDo(motor, c, r, m, familia) {
  * Gera o cômodo com o motor sem IA. Mesmo formato de gerarAmbiente; devolve null quando o
  * motor não atende (tipo sem motor ou planta fora do retângulo), para cair no gerador antigo.
  */
-export function gerarComMotor({ planta, amb, tipo, estilo }) {
+export function gerarComMotor({ planta, amb, tipo, estilo, pedido }) {
   const pl = planta || retangular(amb.L, amb.P, amb.A)
   if (!atendeComMotor(tipo, pl)) return null
   const { motor, solicitacao } = MOTORES[tipo], familia = familiaDoEstilo(estilo)
-  const plm = plantaDoMotor(pl), r = motor.gerar(plm, { ...solicitacao, estilo: familia }, familia)
+  const rodar = (ped) => {
+    const plm = plantaDoPedido(tipo, plantaDoMotor(pl), ped)
+    return { plm, r: motor.gerar(plm, { ...solicitacaoDoPedido(tipo, solicitacao, ped), estilo: familia }, familia) }
+  }
+  let { plm, r } = rodar(pedido), voltou = false
+  // o pedido não coube nem cedendo: gera com o padrão das rodadas e avisa
+  if (!r.melhores.length && Object.keys(respostasValidas(tipo, pedido)).length) ({ plm, r } = rodar(null), (voltou = true))
   if (!r.melhores.length) return { projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo.'], opcoes: 0 }
   const c = r.melhores[0], m = motor.montar(c, r.L, familia)
   const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
-  return { projeto, motivos: motivosDo(r, familia, estilo), avisos: avisosDo(motor, c, r, m, familia), opcoes: 1, motor: { familia } }
+  const motivos = [...(voltou ? ['O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'] : []), ...motivosDo(r, familia, estilo)]
+  return { projeto, motivos, avisos: avisosDo(motor, c, r, m, familia), opcoes: 1, motor: { familia } }
 }
