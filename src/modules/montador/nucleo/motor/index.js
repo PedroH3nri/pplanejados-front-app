@@ -3,12 +3,15 @@
 import { normalizar, retangular } from '../planta.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { projetoDoMotor } from './comum/projeto.js'
+import * as cozinha from './cozinha/motor.js'
+import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
 import * as quarto from './quarto/motor.js'
 import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
 
 /** Motor de cada tipo de cômodo e a solicitação padrão (a das rodadas). */
 const MOTORES = {
   quarto_casal: { motor: quarto, solicitacao: SOL_QUARTO },
+  cozinha: { motor: cozinha, solicitacao: SOL_COZINHA },
 }
 
 /** A planta é um retângulo com os cantos em esquadro? Os motores só leem esse caso. */
@@ -52,7 +55,7 @@ export function gerarComMotor({ planta, amb, tipo, estilo }) {
   const pl = planta || retangular(amb.L, amb.P, amb.A)
   if (!atendeComMotor(tipo, pl)) return null
   const { motor, solicitacao } = MOTORES[tipo], familia = familiaDoEstilo(estilo)
-  const plm = plantaDoMotor(pl), r = motor.gerar(plm, { ...solicitacao, estilo: familia })
+  const plm = plantaDoMotor(pl), r = motor.gerar(plm, { ...solicitacao, estilo: familia }, familia)
   if (!r.melhores.length) return { projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo.'], opcoes: 0 }
   const c = r.melhores[0], m = motor.montar(c, r.L, familia)
   const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
