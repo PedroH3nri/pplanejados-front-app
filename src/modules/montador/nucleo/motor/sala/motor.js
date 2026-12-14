@@ -1,6 +1,7 @@
 // Motor da sala de estar e TV (sem IA, das rodadas aprovadas): lê a planta, marca as zonas, escolhe a parede
 // da TV, põe o sofá no eixo dela na distância certa, monta o arranjo de sentar do estilo, encaixa as peças de
 // parede (estantes, bar, bancada baixa, canto de leitura) e testa a circulação de porta a porta.
+import { areaDoComodo, celulaDaPorta, centroDoComodo, mascaraDoComodo, noComodo } from '../comum/comodo.js'
 import { lerPlanta } from '../quarto/motor.js'
 import { REGRAS } from './regras.js'
 import { acabamentoSala } from './estilos.js'
@@ -21,7 +22,7 @@ const ret = (p, s0, s1, d0, d1, nome) => {
 }
 const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
 const algum = (as, bs) => as.some((a) => bs.some((b) => cruza(a, b)))
-const dentro = (c, r) => r.x0 >= c.x0 - 1 && r.x1 <= c.x1 + 1 && r.z0 >= c.z0 - 1 && r.z1 <= c.z1 + 1
+const dentro = noComodo
 const normal = (p) => { const [a, b] = [p.mundo(0, 0), p.mundo(0, 1)]; return [b[0] - a[0], b[1] - a[1]] }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1]
 const arred = (v, q = 50) => Math.round(v / q) * q
@@ -534,7 +535,7 @@ function cantoDeLeitura(L, c, atras = false) {
 const LARG_PESSOA = 600
 /** r10: sala grande = 24 m² ou mais, com o sofá solto no meio (sobra dos dois lados para uma pessoa passar). */
 function salaGrande(c, L) {
-  const area = (L.caixa.x1 - L.caixa.x0) * (L.caixa.z1 - L.caixa.z0)
+  const area = areaDoComodo(L.caixa) * 1e6
   return area >= 24e6 && c.sofa.s0 >= LARG_PESSOA && c.T.comprimento - c.sofa.s1 >= LARG_PESSOA
 }
 /** r10: faixas livres de 600 ao lado do sofá (uma por lado, a mais perto do sofá), de trás do sofá até 300 à frente dele. */
@@ -559,10 +560,11 @@ export function circulacao(c, L, detalhe = false) {
   const G = 50, b = L.caixa, nx = Math.ceil((b.x1 - b.x0) / G), nz = Math.ceil((b.z1 - b.z0) / G)
   const obst = [...c.corpo, ...c.tv.pe, ...c.extras.flatMap((x) => x.pe)]
   const grade = (folga) => {
-    const livre = new Uint8Array(nx * nz)
+    const livre = new Uint8Array(nx * nz), piso = b.pol && mascaraDoComodo(b, G, folga)
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = b.x0 + (i + 0.5) * G, z = b.z0 + (j + 0.5) * G
       if (x - b.x0 < folga || b.x1 - x < folga || z - b.z0 < folga || b.z1 - z < folga) continue
+      if (piso && !piso[i * nz + j]) continue
       if (obst.some((r) => x > r.x0 - folga && x < r.x1 + folga && z > r.z0 - folga && z < r.z1 + folga)) continue
       livre[i * nz + j] = 1
     }
@@ -576,6 +578,11 @@ export function circulacao(c, L, detalhe = false) {
       const [xx, zz] = d.p.mundo((d.s0 + d.s1) / 2, G * (k + 0.5))
       const i = Math.floor((xx - b.x0) / G), j = Math.floor((zz - b.z0) / G)
       if (i >= 0 && j >= 0 && i < nx && j < nz && livre[i * nz + j]) { visto[i * nz + j] = 1; fila.push([i, j]); break }
+    }
+    // fora do retângulo a porta pode abrir num canto agudo (parede em diagonal): parte da célula livre mais perto
+    if (!fila.length && b.pol) {
+      const [xx, zz] = d.p.mundo((d.s0 + d.s1) / 2, G / 2), ini = celulaDaPorta(b, livre, nx, nz, Math.floor((xx - b.x0) / G), Math.floor((zz - b.z0) / G), 30)
+      if (ini) { visto[ini[0] * nz + ini[1]] = 1; fila.push(ini) }
     }
     void x; void z
     while (fila.length) {
@@ -1219,7 +1226,7 @@ export function montar(c, L, estilo, rodada = Infinity) {
   if (A_.mol) for (const p of partes) for (const e of p.els) if (e.tipo === 'caixa' || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   c.eletrica = pontosDaSala(c, L)
   // câmera atrás do sofá, em diagonal, olhando para a TV
-  const [tx, tz] = c.T.mundo(c.s, 0), cx = (L.caixa.x0 + L.caixa.x1) / 2, cz = (L.caixa.z0 + L.caixa.z1) / 2
+  const [tx, tz] = c.T.mundo(c.s, 0), [cx, cz] = centroDoComodo(L.caixa)
   const bruto = ((Math.atan2(cx - tx, cz - tz) * 180) / Math.PI + 360) % 360
   // r5: móvel alto na parede de trás do sofá tapa a sala: a câmera sobe
   const altoAtras = c.extras.some((x) => x.p === c.T.oposta && x.topo > 1500)
@@ -1283,7 +1290,7 @@ export function falhas(c, L, m, estilo, forcado = false) {
   // r8: com a planta pequena demais para o pedido (o motor precisou ceder), o que foi cedido é limite da planta, não falha
   const todas = falhasTodas(c, L, m, estilo)
   // r13 estar: sala de menos de 14 m² sem a poltrona solta do canto comporta 5 lugares com conforto; o 6º é limite da planta
-  if (c.semTv && (L.caixa.x1 - L.caixa.x0) * (L.caixa.z1 - L.caixa.z0) < 14e6) forcado = true
+  if (c.semTv && areaDoComodo(L.caixa) < 14) forcado = true
   if (!forcado) return { falhas: todas, limites: [] }
   const ehLimite = (t) => t.startsWith('cedeu:') || t.startsWith('sem lugares frente a frente') || / lugares \(pedido/.test(t) || t.startsWith('TV a ')
   return { falhas: todas.filter((t) => !ehLimite(t)), limites: todas.filter(ehLimite) }

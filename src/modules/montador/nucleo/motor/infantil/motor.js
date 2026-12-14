@@ -4,6 +4,7 @@
 // contorna os altos com testeira, procura a área de brincar, testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
+import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, noComodo, pessoaNoComodo, vizinhaDe } from '../comum/comodo.js'
 import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 import { acabamentoInf } from './estilos.js'
@@ -25,11 +26,11 @@ const ret = (p, s0, s1, d0, d1, nome) => {
   return { nome, x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), z0: Math.min(...pts.map((q) => q[1])), z1: Math.max(...pts.map((q) => q[1])) }
 }
 const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
-const dentro = (c, r) => r.x0 >= c.x0 - 1 && r.x1 <= c.x1 + 1 && r.z0 >= c.z0 - 1 && r.z1 <= c.z1 + 1
+const dentro = noComodo
 const mv = (nome, parede, inicio, largura, altura, prof, intencao, papel = 'apoio') => ({ nome, parede, inicio_mm: Math.round(inicio), largura_mm: Math.round(largura), altura_mm: Math.round(altura), profundidade_mm: Math.round(prof), altura_do_chao_mm: 0, intencao, porque: 'Motor sem IA (quarto infantil).', atende: [], papel })
 const dirDe = (p) => { const a = p.mundo(0, 0), b = p.mundo(1, 0); return [b[0] - a[0], b[1] - a[1]] }
 const perp = (p, q) => Math.abs(dirDe(p)[0] * dirDe(q)[0] + dirDe(p)[1] * dirDe(q)[1]) < 0.1
-const vizinha = (L, p, k) => L.ps[(L.ps.indexOf(p) + k + 4) % 4]
+const vizinha = (L, p, k) => vizinhaDe(L.ps, p, k)
 
 let A_ = acabamentoInf('claro'), RODADA = Infinity
 
@@ -43,9 +44,7 @@ function noGiro(r, q) {
 /** 1. Leitura da planta: paredes, porta (giro e batente), janela, cortina e o degrau da janela. */
 export function lerQuarto(planta) {
   const R = REGRAS, pl = normalizar(planta), ps = paredesDoComodo(pl)
-  const xs = pl.cantos.map((c) => c[0]), zs = pl.cantos.map((c) => c[1])
-  const caixa = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
-  const area = ((caixa.x1 - caixa.x0) * (caixa.z1 - caixa.z0)) / 1e6
+  const caixa = caixaDoComodo(pl.cantos), area = areaDoComodo(caixa)
   const zonas = [], portas = []
   for (const o of pl.aberturas.filter((a) => a.tipo === 'porta')) {
     const p = ps[o.parede]
@@ -117,7 +116,8 @@ export function camas(L, bicama, occ = []) {
   const R = REGRAS.cama, W = R.L + R.painel, C = R.C + R.painel, out = []
   for (const q of L.ps) for (const lado of ['ini', 'fim']) {
     const p = vizinha(L, q, lado === 'ini' ? -1 : 1)
-    if (L.janelas.some((j) => j.p === p)) continue
+    // o lado longo encosta na parede do canto: só em canto de esquadro
+    if (!perp(p, q) || L.janelas.some((j) => j.p === p)) continue
     const s0 = lado === 'ini' ? 0 : q.comprimento - W, s1 = s0 + W
     if (L.janelas.some((j) => j.p === q && s0 < j.s1 + REGRAS.cortina.sobra && s1 > j.s0 - REGRAS.cortina.sobra)) continue
     const F = ret(q, s0, s1, 0, C, 'cama')
@@ -276,10 +276,11 @@ function aereoDaCama(L, cama, occ, cols) {
 // ---------- 6. área de brincar ----------
 /** Um quadrado de 1.200 livre no piso: fora dos pés e das zonas da porta (pode cobrir a bicama fechada e a cadeira). */
 function areaDeBrincar(L, occ) {
-  const s = REGRAS.brincar.L, c = L.caixa, st = 50, cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2
+  const s = REGRAS.brincar.L, c = L.caixa, st = 50, [cx, cz] = centroDoComodo(c)
   let melhor = null
   for (let x = c.x0; x + s <= c.x1; x += st) for (let z = c.z0; z + s <= c.z1; z += st) {
     const r = { x0: x, x1: x + s, z0: z, z1: z + s, nome: 'área de brincar' }
+    if (!dentro(c, r)) continue
     if (L.zonas.some((q) => (q.tipo === 'giro' ? noGiro(r, q) : q.tipo !== 'degrau' && cruza(r, q.r)))) continue
     if (occ.some((o) => o.tipo === 'pe' && cruza(r, o.r))) continue
     const d = Math.hypot(x + s / 2 - cx, z + s / 2 - cz)
@@ -340,7 +341,23 @@ function combinar(L, bicama, cedeGuarda, cedeMesa) {
       }
     }
   }
-  return best.sort((a, b) => b.nota - a.nota)[0] || null
+  best.sort((a, b) => b.nota - a.nota)
+  // fora do retângulo (parede em diagonal, canto recortado) uma peça pode fechar o caminho da porta: vale a melhor que deixa passar
+  return (L.caixa.pol ? best.find((x) => passagemLivre(L, x)) : best[0]) || null
+}
+
+/** Obstáculos e destinos da circulação de uma combinação (os mesmos que o montar confere). */
+function obstaculosEAlvos(L, c) {
+  const m = c.mesa
+  const obst = [...c.camas.map((x) => x.F), m.F, c.guarda.F, ...(c.estante ? [c.estante.F] : []), ...(c.cols || []).map((x) => ret(x.p, x.s0, x.s1, 0, x.P, 'coluna')), ...L.zonas.filter((q) => q.tipo === 'cortina').map((q) => q.r)]
+  const alvos = [...c.camas.map((x, k) => ({ ...x.Z, nome: c.camas.length > 1 ? `lado da cama ${k + 1}` : 'lado da cama' })), { ...m.Z, nome: 'cadeira' }, { ...c.guarda.U, nome: 'frente do guarda-roupa' }, ...(c.estante ? [{ ...c.estante.U, nome: 'frente da estante' }] : []), ...(c.brincar ? [{ ...c.brincar, nome: 'área de brincar' }] : []),
+    ...L.janelas.map((j) => ({ ...ret(j.p, j.s0, j.s1, REGRAS.cortina.P, REGRAS.cortina.P + 600, 'x'), nome: 'janela' }))]
+  return { obst, alvos }
+}
+/** Da porta se chega à frente de cada peça com 600 livres? */
+function passagemLivre(L, c) {
+  const { obst, alvos } = obstaculosEAlvos(L, c)
+  return circulacao(L, obst, alvos).ok
 }
 
 export function gerar(planta, sol, estilo, rodada = Infinity) {
@@ -698,12 +715,13 @@ export function circulacao(L, obst, alvos) {
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
     const x = c.x0 + (i + 0.5) * g, z = c.z0 + (k + 0.5) * g
     const q = { x0: x - meia, x1: x + meia, z0: z - meia, z1: z + meia }
-    livre[i * nz + k] = dentro(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
+    livre[i * nz + k] = pessoaNoComodo(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
   }
   const porta = L.portas[0], [px, pz] = porta.p.mundo(porta.s, pessoa / 2)
   const i0 = Math.floor((px - c.x0) / g), k0 = Math.floor((pz - c.z0) / g)
   const visto = new Uint8Array(nx * nz), fila = []
-  if (livre[i0 * nz + k0]) { visto[i0 * nz + k0] = 1; fila.push([i0, k0]) }
+  const ini = celulaDaPorta(c, livre, nx, nz, i0, k0)
+  if (ini) { visto[ini[0] * nz + ini[1]] = 1; fila.push(ini) }
   while (fila.length) {
     const [i, k] = fila.pop()
     for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -728,13 +746,10 @@ export function montar(c, L, estilo, rodada = Infinity) {
   // moldura do estilo em todas as frentes de caixa e gaveteiro
   if (A_.mol) for (const p of partes) for (const e of p.els) if ((e.tipo === 'caixa' && e.n > 0) || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   c.eletrica = pontos(L, c)
-  const m = c.mesa
-  const obst = [...c.camas.map((x) => x.F), m.F, c.guarda.F, ...(c.estante ? [c.estante.F] : []), ...c.cols.map((x) => ret(x.p, x.s0, x.s1, 0, x.P, 'coluna')), ...L.zonas.filter((q) => q.tipo === 'cortina').map((q) => q.r)]
-  const alvos = [...c.camas.map((x, k) => ({ ...x.Z, nome: c.camas.length > 1 ? `lado da cama ${k + 1}` : 'lado da cama' })), { ...m.Z, nome: 'cadeira' }, { ...c.guarda.U, nome: 'frente do guarda-roupa' }, ...(c.estante ? [{ ...c.estante.U, nome: 'frente da estante' }] : []), ...(c.brincar ? [{ ...c.brincar, nome: 'área de brincar' }] : []),
-    ...L.janelas.map((j) => ({ ...ret(j.p, j.s0, j.s1, REGRAS.cortina.P, REGRAS.cortina.P + 600, 'x'), nome: 'janela' }))]
+  const { obst, alvos } = obstaculosEAlvos(L, c)
   const circ = circulacao(L, obst, alvos)
   // câmera: da porta, olhando o canto oposto
-  const porta = L.portas[0], [px, pz] = porta.p.mundo(porta.s, 0), cx = (L.caixa.x0 + L.caixa.x1) / 2, cz = (L.caixa.z0 + L.caixa.z1) / 2
+  const porta = L.portas[0], [px, pz] = porta.p.mundo(porta.s, 0), [cx, cz] = centroDoComodo(L.caixa)
   const bruto = ((Math.atan2(px - cx, pz - cz) * 180) / Math.PI + 360) % 360
   return {
     camera: { yaw: Math.round((bruto + 355) % 360), pitch: 28 },
