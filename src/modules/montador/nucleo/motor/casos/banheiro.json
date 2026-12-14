@@ -1,0 +1,703 @@
+{
+ "origem": "rodadas aprovadas (rodadas-banheiro, última rodada de cada estilo)",
+ "plantas": {
+  "principal": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     2000,
+     0
+    ],
+    [
+     2000,
+     2800
+    ],
+    [
+     0,
+     2800
+    ]
+   ],
+   "pe_direito": 2500,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 1200,
+     "largura": 700,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 1200,
+     "largura": 600,
+     "altura": 500,
+     "peitoril": 1600
+    }
+   ],
+   "hidraulica": {
+    "cuba": {
+     "parede": 3,
+     "x": 2250
+    },
+    "vaso": {
+     "parede": 3,
+     "x": 1300
+    },
+    "box": {
+     "parede": 2,
+     "x": 800,
+     "largura": 1200,
+     "prof": 900
+    }
+   },
+   "pontos": []
+  },
+  "p1": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     1600,
+     0
+    ],
+    [
+     1600,
+     2600
+    ],
+    [
+     0,
+     2600
+    ]
+   ],
+   "pe_direito": 2500,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 1000,
+     "largura": 600,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 500,
+     "largura": 600,
+     "altura": 500,
+     "peitoril": 1600
+    }
+   ],
+   "hidraulica": {
+    "cuba": {
+     "parede": 3,
+     "x": 2200
+    },
+    "vaso": {
+     "parede": 3,
+     "x": 1400
+    },
+    "box": {
+     "parede": 2,
+     "x": 0,
+     "largura": 1600,
+     "prof": 800
+    }
+   },
+   "pontos": []
+  },
+  "p2": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     2600,
+     0
+    ],
+    [
+     2600,
+     3200
+    ],
+    [
+     0,
+     3200
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 1700,
+     "largura": 800,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 1,
+     "x": 2300,
+     "largura": 700,
+     "altura": 500,
+     "peitoril": 1600
+    }
+   ],
+   "hidraulica": {
+    "cuba": {
+     "parede": 3,
+     "x": 2300,
+     "dupla": true
+    },
+    "vaso": {
+     "parede": 2,
+     "x": 1950
+    },
+    "box": {
+     "parede": 1,
+     "x": 2000,
+     "largura": 1200,
+     "prof": 1200
+    }
+   },
+   "pontos": []
+  },
+  "p3": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     1300,
+     0
+    ],
+    [
+     1300,
+     3200
+    ],
+    [
+     0,
+     3200
+    ]
+   ],
+   "pe_direito": 2500,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 550,
+     "largura": 700,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "fora"
+    },
+    {
+     "id": "janela",
+     "tipo": "janela",
+     "parede": 2,
+     "x": 350,
+     "largura": 600,
+     "altura": 500,
+     "peitoril": 1600
+    }
+   ],
+   "hidraulica": {
+    "cuba": {
+     "parede": 3,
+     "x": 2300
+    },
+    "vaso": {
+     "parede": 3,
+     "x": 1500
+    },
+    "box": {
+     "parede": 2,
+     "x": 0,
+     "largura": 1300,
+     "prof": 900
+    }
+   },
+   "pontos": []
+  },
+  "p4": {
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     1400,
+     0
+    ],
+    [
+     1400,
+     2200
+    ],
+    [
+     0,
+     2200
+    ]
+   ],
+   "pe_direito": 2500,
+   "aberturas": [
+    {
+     "id": "porta",
+     "tipo": "porta",
+     "parede": 0,
+     "x": 500,
+     "largura": 700,
+     "altura": 2100,
+     "peitoril": 0,
+     "lado": "dir",
+     "abre": "dentro"
+    }
+   ],
+   "hidraulica": {
+    "cuba": {
+     "parede": 3,
+     "x": 1100
+    },
+    "vaso": {
+     "parede": 2,
+     "x": 550
+    }
+   },
+   "pontos": []
+  }
+ },
+ "esperado": {
+  "principal/claro": {
+   "hash": "50442fdef91cc34125fc152f1d6c728d82446911",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 14
+  },
+  "principal/industrial": {
+   "hash": "e5a1d9772233bd02e0d9228f0234c4a469630e56",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 25
+  },
+  "principal/americano": {
+   "hash": "784de00bc987c2f7a747cccbdbb1f9b25639f02c",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 13
+  },
+  "principal/japandi": {
+   "hash": "94f9918f2abee64be5d44e77839c495979157c19",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 14
+  },
+  "principal/organico": {
+   "hash": "ab89b9ca62df1238284d34b2c9fd365e67b55ea7",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 12
+  },
+  "principal/midcentury": {
+   "hash": "925626885f03813c2e5b5fbbe4e215f877946533",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Armário sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 16
+  },
+  "principal/rustico": {
+   "hash": "3baa122cbd05576ca1cf5f99ed4208dda46d5954",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 17
+  },
+  "p1/claro": {
+   "hash": "bc694306ec1d6418e09bb2715b4242af79927770",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 12
+  },
+  "p1/industrial": {
+   "hash": "8bfc620cf57e9955c0ef6201f18c2f45b813482f",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 24
+  },
+  "p1/americano": {
+   "hash": "770b9dd395cfccfd172d95357b8c406b35d24518",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 11
+  },
+  "p1/japandi": {
+   "hash": "b74a62bf2a2a811c738b7842ce1d0e150cf93112",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 10
+  },
+  "p1/organico": {
+   "hash": "b72b3094e05897cedb6a68a4516d90fdeba8fc92",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 10
+  },
+  "p1/midcentury": {
+   "hash": "fda92ed4583e733c21ab2b9f15e4268fe20b12e2",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 8
+  },
+  "p1/rustico": {
+   "hash": "e2d97545d70bc8e1ff40751d84ec726abc88a1a7",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 16
+  },
+  "p2/claro": {
+   "hash": "8eca871166e8e3d8452a80b7ef832ae3fa50523d",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Armário sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 24
+  },
+  "p2/industrial": {
+   "hash": "bea6f6db52e1f0e1ed956551ca7d1ad1d4ee5024",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 28
+  },
+  "p2/americano": {
+   "hash": "536d422e1473fab16d4047d123e7fdc8a69b2867",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Armário sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 23
+  },
+  "p2/japandi": {
+   "hash": "4729bbe23841fe762be059980731124e1926fa41",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 20
+  },
+  "p2/organico": {
+   "hash": "71298cf3e4837b7d7e8705d2869a2e3825bf9f84",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 16
+  },
+  "p2/midcentury": {
+   "hash": "ff99b85ae8bf1cda372d665cebe08382f93b56c4",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Espelho",
+    "Armário sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 23
+  },
+  "p2/rustico": {
+   "hash": "07223fccad0e7aa9ee7132acd400324a786551ce",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 20
+  },
+  "p3/claro": {
+   "hash": "e2fb7893ef976d372f646ef3cc32eefb34411792",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 13
+  },
+  "p3/industrial": {
+   "hash": "32d423e1acae76047f605521f9c7b5e8a4561066",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 25
+  },
+  "p3/americano": {
+   "hash": "3ff69f80dea9c465ccfca988fc846a8edc43b0fb",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 12
+  },
+  "p3/japandi": {
+   "hash": "bcc6d5c49d9f78da87bc851a0d7ebd54b34d376c",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 10
+  },
+  "p3/organico": {
+   "hash": "f4d1d7c134923de922b4f19782f2a5f980d141b6",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Nicho aberto com LED",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 10
+  },
+  "p3/midcentury": {
+   "hash": "a67737cd3bc8d8bce7e8311f41da2429246be0be",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 8
+  },
+  "p3/rustico": {
+   "hash": "45698af1c8b221db15830e81ad224d3c60bd36b6",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Prateleiras sobre o vaso",
+    "Vaso sanitário",
+    "Box",
+    "Toalheiro"
+   ],
+   "elementos": 17
+  },
+  "p4/claro": {
+   "hash": "80212d417cf23b5b7be2c1aba176ec078c403fc2",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Armário ao lado da porta",
+    "Vaso sanitário",
+    "Toalheiro"
+   ],
+   "elementos": 16
+  },
+  "p4/industrial": {
+   "hash": "4902cf5b9e49febf7035367f187dc9e85e39fbe7",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Armário ao lado da porta",
+    "Vaso sanitário",
+    "Toalheiro"
+   ],
+   "elementos": 18
+  },
+  "p4/americano": {
+   "hash": "3e85c3c38c12186a18845d5230f6f04428effb7f",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelheira",
+    "Armário ao lado da porta",
+    "Vaso sanitário",
+    "Toalheiro"
+   ],
+   "elementos": 15
+  },
+  "p4/japandi": {
+   "hash": "1bbc258f136022fefc1b35e5dff8e10f5ff125a3",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Armário ao lado da porta",
+    "Vaso sanitário",
+    "Toalheiro"
+   ],
+   "elementos": 11
+  },
+  "p4/organico": {
+   "hash": "b6e10dd94a0b4bb2f2fa95a1da603e7bf5b2efc2",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Armário ao lado da porta",
+    "Vaso sanitário",
+    "Toalheiro"
+   ],
+   "elementos": 11
+  },
+  "p4/midcentury": {
+   "hash": "2820b57349c166e8343ac6f8ef9c789e20f82b38",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Armário ao lado da porta",
+    "Vaso sanitário",
+    "Toalheiro"
+   ],
+   "elementos": 11
+  },
+  "p4/rustico": {
+   "hash": "91399b4e615a24fd35917a730204fc8152c6e0c3",
+   "moveis": [
+    "Bancada com gabinete",
+    "Espelho",
+    "Armário ao lado da porta",
+    "Vaso sanitário",
+    "Toalheiro"
+   ],
+   "elementos": 14
+  }
+ }
+}
