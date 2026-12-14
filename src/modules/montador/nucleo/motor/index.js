@@ -1,0 +1,63 @@
+// Gerador sem IA: os motores das rodadas aprovadas, um por cômodo. Recebe o mesmo pedido do
+// gerador antigo e devolve o mesmo formato ({ projeto, motivos, avisos, opcoes }), para a tela não mudar.
+import { normalizar, retangular } from '../planta.js'
+import { familiaDoEstilo } from './comum/estilos.js'
+import { projetoDoMotor } from './comum/projeto.js'
+import * as cozinha from './cozinha/motor.js'
+import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
+import * as quarto from './quarto/motor.js'
+import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
+
+/** Motor de cada tipo de cômodo e a solicitação padrão (a das rodadas). */
+const MOTORES = {
+  quarto_casal: { motor: quarto, solicitacao: SOL_QUARTO },
+  cozinha: { motor: cozinha, solicitacao: SOL_COZINHA },
+}
+
+/** A planta é um retângulo com os cantos em esquadro? Os motores só leem esse caso. */
+export function plantaRetangular(planta) {
+  const cs = planta.cantos || []
+  if (cs.length !== 4) return false
+  const xs = new Set(cs.map((c) => Math.round(c[0]))), zs = new Set(cs.map((c) => Math.round(c[1])))
+  return xs.size === 2 && zs.size === 2
+}
+
+/** O motor sem IA atende este tipo de cômodo nesta planta? */
+export const atendeComMotor = (tipo, planta) => Boolean(MOTORES[tipo]) && plantaRetangular(planta)
+
+/** Planta no formato dos motores: pontos pela altura do centro (a planta do app guarda em y). */
+function plantaDoMotor(planta) {
+  const pl = normalizar(planta)
+  return { ...pl, pontos: pl.pontos.map((q) => ({ ...q, altura: q.y })) }
+}
+
+/** Cores do motor; um estilo do cadastro que não é família do motor manda nas cores principais. */
+function coresDoCadastro(cores, estilo) {
+  if (!estilo || familiaDoEstilo(estilo) === estilo.id) return cores
+  const proprias = Object.fromEntries(['frente', 'interno', 'tampo', 'puxador'].filter((k) => estilo[k]).map((k) => [k, estilo[k]]))
+  return { ...cores, ...proprias, id: estilo.id }
+}
+
+/** Frases de motivo: o que o motor cedeu e o estilo aplicado. */
+function motivosDo(resultado, familia, estilo) {
+  const cessoes = resultado.cessoes || []
+  return [
+    ...(cessoes.length ? [`Para caber, o motor cedeu: ${cessoes.join('; ')}.`] : []),
+    `Arranjo das rodadas aprovadas do ${familia === 'claro' ? 'estilo claro' : `estilo ${familia}`}${estilo?.nome ? ` (${estilo.nome})` : ''}.`,
+  ]
+}
+
+/**
+ * Gera o cômodo com o motor sem IA. Mesmo formato de gerarAmbiente; devolve null quando o
+ * motor não atende (tipo sem motor ou planta fora do retângulo), para cair no gerador antigo.
+ */
+export function gerarComMotor({ planta, amb, tipo, estilo }) {
+  const pl = planta || retangular(amb.L, amb.P, amb.A)
+  if (!atendeComMotor(tipo, pl)) return null
+  const { motor, solicitacao } = MOTORES[tipo], familia = familiaDoEstilo(estilo)
+  const plm = plantaDoMotor(pl), r = motor.gerar(plm, { ...solicitacao, estilo: familia }, familia)
+  if (!r.melhores.length) return { projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo.'], opcoes: 0 }
+  const c = r.melhores[0], m = motor.montar(c, r.L, familia)
+  const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
+  return { projeto, motivos: motivosDo(r, familia, estilo), avisos: [], opcoes: 1, motor: { familia } }
+}

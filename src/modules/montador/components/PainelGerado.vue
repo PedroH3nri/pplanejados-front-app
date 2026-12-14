@@ -28,6 +28,13 @@ function outra() {
       <BotaoMontador @click="ambientes.cancelarIa()">Cancelar</BotaoMontador>
     </div>
   </section>
+  <section v-else-if="ambientes.motor.gerando" class="gerado" aria-live="polite" aria-label="Gerando o ambiente">
+    <h3><span class="gerado__gira" aria-hidden="true" />Gerando o ambiente</h3>
+    <p class="m-nota">O motor confere as zonas da planta e as regras de cada móvel; leva alguns segundos.</p>
+    <div class="gerado__acoes">
+      <BotaoMontador @click="ambientes.cancelarMotor()">Cancelar</BotaoMontador>
+    </div>
+  </section>
   <section v-else-if="g" class="gerado" :class="{ 'gerado--ia': daIa }" aria-label="Ambiente gerado">
     <p v-if="daIa" class="gerado__selo gerado__selo--ia">Gerado com IA</p>
     <p v-else-if="g.falhaIa" class="gerado__selo">Gerado por regras: {{ g.falhaIa }}</p>

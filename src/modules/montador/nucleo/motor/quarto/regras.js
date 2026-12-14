@@ -1,0 +1,22 @@
+// Regras do motor do quarto de casal (medidas em mm), no estado das rodadas aprovadas.
+export const REGRAS = {
+  passo: 50,
+  baixoAte: 1100,
+  painelAte: 350, // painel de parede (até 350 de fundo) não é volume alto
+  porta: { batente: 200, fundoBatente: 700, entrada: 1500, passagem: 600, ladoDaPorta: 600, fundoLado: 700 },
+  janela: { fundo: 700 },
+  frente: { armario: 700, mesa: 900 },
+  cama: { cabeceira: 30, altura: 1100, criados: [500, 450, 400, 350, 300], criadoBom: 400, folgaPeitoril: 50, eixoJanela: 100, profCriado: 450, alturaCriado: 550, criadoDoChao: 250, tapete: { L: 2600, P: 2000 }, lado: 600, pe: 600 },
+  guarda: { prof: 600, folgaTeto: 50, maxLargura: 3600, colunaAlvo: 900, casalCom5: 3000, casalCom3: 2400, larguraExpositor: 600, minCedido: 1800 },
+  mesa: { gavetaSuspensa: { L: 450, A: 220 }, topo: 750, maxLargura: 1800, boa: 1600 },
+  tv: { prof: 350, tela: 80, painel: 30, sobraRack: 100, desvios: [0, -100, 100, -200, 200, -300, 300], topo: 2650, painelDe: 400, rackDe: 450, rackAltura: 300, rackMetalon: 550, tvDe: 950, sobraPainel: 200, distMin: 1800, distMax: 3000 },
+  cortina: { sobra: 150, prof: 100 },
+  vaoMorto: 450,
+  pendente: { L: 300, baixa: 1250 },
+  estilo: { pes: 200, rodape: 80, criadoChao: 600, rackChao: 620, rackPes: 450, portaRack: 500, perna: 60, lateral: 40, tabua: 200, sobraCab: 150 },
+  luminaria: { L: 400, A: 1600, P: 350 },
+  tomadaPerto: 300,
+  complemento: { portaMax: 600, min: 450, max: 800, prof: 350, alturaMesa: 2000, alturaBaixa: 1100, pertoCama: 800 },
+  circulacao: 600,
+  pesos: { guarda: 2, mesa: 1, criados: 1, tvBoa: 2, tvRuim: 4, tvPerto: 2, eixoJanela: 3, morto: 8, cobreTomada: 6, recorte: 1, tomadaUtil: 2, centro: 1, cabeceiraBaixa: 1, desvio: 1, cede: 3, semMesa: 30 },
+}
