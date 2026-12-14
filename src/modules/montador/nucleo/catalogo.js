@@ -57,6 +57,7 @@ const T = (grupo, metal) => ([id, nome, g, tipo, base, veio]) => (metal ? { id, 
 export const TEXTURAS_PADRAO = [
   ['padrao', 'Cinza padrão', 'Sem textura', 'liso', '#cfcfcc', ''], ['branco-tx', 'Branco TX', 'Unicolor', 'liso', '#efeee9', ''], ['off-white', 'Off-white', 'Unicolor', 'liso', '#e9e3d6', ''],
   ['cinza-cristal', 'Cinza cristal', 'Unicolor', 'liso', '#b9bcbf', ''], ['cinza-fosco', 'Cinza fosco', 'Unicolor', 'liso', '#8e9196', ''], ['grafite', 'Grafite', 'Unicolor', 'liso', '#55585e', ''], ['preto-tx', 'Preto TX', 'Unicolor', 'liso', '#2b2b2d', ''],
+  ['areia', 'Areia', 'Unicolor', 'liso', '#d6c6a8', ''], ['verde-salvia', 'Verde sálvia', 'Unicolor', 'liso', '#9fa98e', ''], ['azul-marinho', 'Azul-marinho', 'Unicolor', 'liso', '#2f3b50', ''], ['terracota', 'Terracota', 'Unicolor', 'liso', '#b26b4d', ''], ['mostarda', 'Mostarda', 'Unicolor', 'liso', '#c79a3b', ''],
   ['carvalho-claro', 'Carvalho claro', 'Madeirado', 'madeira', '#d8bf98', '#bf9f72'], ['carvalho-natural', 'Carvalho natural', 'Madeirado', 'madeira', '#c19a6b', '#a27a4c'],
   ['freijo', 'Freijó', 'Madeirado', 'madeira', '#b98a5a', '#976a3e'], ['teca', 'Teca', 'Madeirado', 'madeira', '#a8743f', '#87592c'], ['cumaru', 'Cumaru', 'Madeirado', 'madeira', '#8e5b36', '#6c4125'],
   ['nogueira', 'Nogueira', 'Madeirado', 'madeira', '#7a5538', '#5b3d27'], ['pinus', 'Pinus', 'Madeirado', 'madeira', '#e2c995', '#c9ab72'],
@@ -112,7 +113,7 @@ export const emLinha = (lista) => lista.filter((x) => x.ativo !== false)
 export const CORES_APARELHO = {
   cooktop: '#1c1d20', queimador: '#4a4c52', cuba: '#c9ced3', 'ap-corpo': '#c5c9ce', 'ap-porta': '#d6dadf', 'ap-escuro': '#26282c', 'ap-vidro': '#121316',
   'ap-inox': '#aeb3b9', 'ap-pe': '#1b1b1d', 'ap-madeira': '#9c7149', 'ap-luz': '#ffe2a6', 'ap-borracha': '#3b3d42', 'ap-visor': '#5ec8f2', 'ap-tecido': '#6d6a66',
-  'ap-garrafa': '#2e4535', 'ap-lacre': '#7d2230', 'ap-papel': '#f3f1ec', 'ap-couro': '#9a6238', 'ap-tapete': '#4a4744', 'ap-tapete2': '#5b5753', 'ap-louca': '#f4f4f1', 'ap-cristal': '#dfe9ee', 'ap-espelho': '#cfd9df', 'ap-cortina': '#d8d0c2', 'rev-tijolo': '#9a5a40', 'rev-cimento': '#8e8c88',
+  'ap-garrafa': '#2e4535', 'ap-lacre': '#7d2230', 'ap-papel': '#f3f1ec', 'ap-couro': '#9a6238', 'ap-tapete': '#4a4744', 'ap-tapete2': '#5b5753', 'ap-louca': '#f4f4f1', 'ap-concreto': '#a29d94', 'ap-cristal': '#dfe9ee', 'ap-espelho': '#cfd9df', 'ap-cortina': '#d8d0c2', 'rev-tijolo': '#9a5a40', 'rev-junta': '#cfc6b8', 'rev-cimento': '#8e8c88',
 }
 
 /** Aparelho em acabamento escuro (inox preto): corpo, porta e inox escurecidos. */
