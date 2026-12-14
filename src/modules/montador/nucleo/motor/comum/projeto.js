@@ -1,0 +1,87 @@
+// Do resultado de um motor ao projeto do montador: cada móvel vai para a parede dele, é pintado no
+// estilo e perde os campos que só o motor usa (o back recusa campo desconhecido).
+import { TEXTURAS_PADRAO } from '../../catalogo.js'
+import { ESTILOS_PADRAO, pintar } from '../../gerador/index.js'
+import { levarAoMundo, paredesDoComodo } from '../../gerador/espaco.js'
+import { listaEmModulos } from '../../modulos.js'
+import { normalizar } from '../../planta.js'
+
+const PAPEL = { frente: 'frente', contraste: 'preto' }
+const TINTAS = new Set(['madeira', 'destaque', 'tecido', 'destaque-frente'])
+
+// campos que o motor herda dos moldes de caixa e que o elemento daquele tipo não tem
+const SO_DO_MOTOR = {
+  gaveteiro: ['n', 'matPortas'],
+  nicho: ['frente', 'matPortas', 'molLarg', 'molProf', 'molPerfil', 'molMiolo', 'molModelo', 'puxModelo'],
+}
+
+/** Elemento no formato do contrato: sem campos de outro tipo e sem configuração de porta a mais. */
+export function paraOContrato(el) {
+  const limpo = { ...el }
+  for (const k of SO_DO_MOTOR[el.tipo] || []) delete limpo[k]
+  if (el.tipo === 'caixa' && el.cfgPortas?.length > (el.n || 0)) limpo.cfgPortas = el.cfgPortas.slice(0, el.n || 0)
+  return limpo
+}
+
+/** Paleta do estilo para pintar: as cores que o motor devolveu sobre o estilo padrão. */
+export const paletaDoMotor = (cores) => ({ ...ESTILOS_PADRAO[0], ...cores })
+
+/** Cor da palhinha do estilo como aparece de longe: a trama clara sobre o fundo. */
+function corDoMiolo(id) {
+  const t = TEXTURAS_PADRAO.find((x) => x.id === id)
+  if (!t?.veio) return t?.base
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const [a, b] = [rgb(t.base), rgb(t.veio)]
+  return '#' + a.map((v, i) => Math.round(v * 0.28 + b[i] * 0.72).toString(16).padStart(2, '0')).join('')
+}
+
+/** Cores fixas do estilo por grupo de peça (tapete, tecido, puxador...) e a da palhinha. */
+function coresDoEstilo(estilo) {
+  const miolo = estilo.miolo && corDoMiolo(estilo.miolo)
+  const cores = { ...(estilo.tecidos || {}), ...(miolo ? { 'miolo-palhinha': miolo } : {}) }
+  return Object.keys(cores).length ? { cores } : {}
+}
+
+/** Pinta de novo os elementos de papel extra: contraste, madeira, destaque e destaque só nas frentes. */
+function pintarTintas(els, ov, estilo) {
+  for (const el of els) {
+    const soFrente = el.tinta === 'destaque-frente', tex = el.tinta && estilo[soFrente ? 'destaque' : el.tinta]
+    if (!tex) continue
+    // pinta de novo só este elemento com marcadores para saber quais peças são frente (frente e interno podem ter o mesmo tom)
+    const marca = soFrente ? pintar([el], { ...estilo, frente: '#frente', interno: '#interno' }) : null
+    for (const k of Object.keys(ov)) if (k.startsWith(`${el.id}/`) && (!soFrente || marca[k]?.tex === '#frente')) ov[k] = { tex }
+  }
+}
+
+/** Elementos locais do móvel i, prontos para a parede: na altura do chão e com o papel de cor. */
+function locaisDoMovel(resultado, i, estilo) {
+  const mv = resultado.arranjo.moveis[i]
+  return listaEmModulos(structuredClone(resultado.moveis[i])).map(({ cor, id, movel, ...el }) => ({
+    ...el,
+    y: (el.y || 0) + (mv.altura_do_chao_mm || 0),
+    ...(PAPEL[cor] && !(cor === 'contraste' && estilo.contraste) ? { papel: PAPEL[cor] } : {}),
+    ...(TINTAS.has(cor) || (cor === 'contraste' && estilo.contraste) ? { tinta: cor } : {}),
+  }))
+}
+
+/**
+ * Projeto do montador ({ moveis, elementos, ov, cores }) a partir do resultado de um motor
+ * ({ arranjo, moveis, cores }) na planta do cômodo.
+ */
+export function projetoDoMotor(resultado, planta) {
+  const ps = paredesDoComodo(normalizar(planta)), estilo = paletaDoMotor(resultado.cores)
+  const els = [], moveis = []
+  resultado.arranjo.moveis.forEach((mv, i) => {
+    const p = ps.find((x) => x.letra === mv.parede)
+    for (const el of levarAoMundo(p, mv.inicio_mm, locaisDoMovel(resultado, i, estilo)).elementos) els.push({ ...el, id: `e${els.length + 1}`, movel: `m${i + 1}` })
+    moveis.push({ id: `m${i + 1}`, nome: mv.nome.slice(0, 80) })
+  })
+  const ov = pintar(els, estilo)
+  pintarTintas(els, ov, estilo)
+  return {
+    moveis,
+    elementos: els.map(({ papel, tinta, ...el }) => paraOContrato(el)),
+    ov,
+    ...coresDoEstilo(estilo),
+  }
+}

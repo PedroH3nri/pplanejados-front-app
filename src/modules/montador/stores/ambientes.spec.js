@@ -11,6 +11,8 @@ vi.mock('../services/ambientes.js', async (original) => ({
   montarMovelIa: vi.fn(),
   situacaoIa: vi.fn(),
 }))
+vi.mock('../nucleo/motor/segundoPlano.js', () => ({ gerarEmSegundoPlano: vi.fn(), pararMotor: vi.fn() }))
+import { gerarEmSegundoPlano, pararMotor } from '../nucleo/motor/segundoPlano.js'
 import { abrirAmbiente, arranjoIa, atualizarAmbiente, montarMovelIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
 import { useAmbientesStore } from './ambientes.js'
 import { useProjetoStore } from './projeto.js'
@@ -31,31 +33,32 @@ describe('ambientes do montador', () => {
     setActivePinia(createPinia())
     localStorage.clear()
     vi.clearAllMocks()
+    gerarEmSegundoPlano.mockResolvedValue(null)
   })
 
-  it('gera pelo tipo e estilo, mostra o porquê e desfaz para o projeto de antes', () => {
+  it('gera pelo tipo e estilo, mostra o porquê e desfaz para o projeto de antes', async () => {
     const { p, a } = preparar()
-    a.gerar()
+    await a.gerar()
     expect(p.moveis.map((m) => m.nome)).toEqual(['Guarda-roupa', 'Cama e criados'])
     expect(p.projeto.amb.planta.cantos).toHaveLength(4)
     expect(a.gerado.motivos[0]).toContain('Guarda-roupa')
-    a.outraOpcao()
+    await a.outraOpcao()
     expect(a.gerado.variante).toBe(1)
     a.desfazerGerado()
     expect(p.projeto.elementos).toHaveLength(0)
     expect(a.gerado).toBeNull()
   })
 
-  it('sem tipo não gera', () => {
+  it('sem tipo não gera', async () => {
     const { p, a } = preparar({ tipo: undefined })
-    a.gerar()
+    await a.gerar()
     expect(p.aviso).toContain('tipo do cômodo')
     expect(a.gerado).toBeNull()
   })
 
   it('salva a versão 1 e depois salva por cima; copiar guarda para colar', async () => {
     const { p, a } = preparar({ estilo: 'industrial' })
-    a.gerar()
+    await a.gerar()
     salvarAmbiente.mockResolvedValue({ id: 5, nome: 'Quarto do casal', versao: 1 })
     expect(await a.salvar()).toBe(true)
     const corpo = salvarAmbiente.mock.calls[0][0]
@@ -69,6 +72,39 @@ describe('ambientes do montador', () => {
     a.copiar()
     expect(JSON.parse(localStorage.getItem('montador.ambienteCopiado'))).toEqual({ id: 5, nome: 'Quarto do casal' })
     expect(p.aviso).toContain('copiado')
+  })
+
+  it('quarto de casal em planta retangular gera pelo motor das rodadas, em segundo plano', async () => {
+    const { p, a } = preparar({ estilo: 'japandi' })
+    const projeto = { moveis: [{ id: 'm1', nome: 'Cama do casal com criados' }], elementos: [{ id: 'e1', movel: 'm1', tipo: 'aparelho', ap: 'cama', x: 0, y: 0, z: 0, L: 1580, A: 550, P: 1980 }], ov: {}, cores: { 'ap-tapete': '#b3a791' } }
+    gerarEmSegundoPlano.mockResolvedValue({ projeto, motivos: ['Arranjo das rodadas aprovadas do estilo japandi.'], avisos: [], opcoes: 1 })
+    const geracao = a.gerar()
+    expect(a.motor.gerando).toBe(true)
+    await geracao
+    expect(a.motor.gerando).toBe(false)
+    const pedido = gerarEmSegundoPlano.mock.calls[0][0]
+    expect(pedido).toMatchObject({ tipo: 'quarto_casal', estilo: { id: 'japandi' } })
+    expect(pedido.planta.cantos).toHaveLength(4)
+    expect(a.gerado.origem).toBe('motor')
+    expect(p.moveis.map((m) => m.nome)).toEqual(['Cama do casal com criados'])
+    expect(p.projeto.cores['ap-tapete']).toBe('#b3a791')
+  })
+
+  it('cômodo sem motor nem chama o motor; cancelar descarta o resultado que chegar', async () => {
+    const { p, a } = preparar({ tipo: 'closet' })
+    await a.gerar()
+    expect(gerarEmSegundoPlano).not.toHaveBeenCalled()
+    expect(a.gerado.origem).toBe('regras')
+    p.atualizarAmbiente({ tipo: 'quarto_casal' })
+    let chegar
+    gerarEmSegundoPlano.mockReturnValue(new Promise((r) => { chegar = r }))
+    const geracao = a.gerar()
+    a.cancelarMotor()
+    expect(pararMotor).toHaveBeenCalled()
+    chegar({ projeto: { moveis: [], elementos: [], ov: {} }, motivos: [], avisos: [], opcoes: 1 })
+    await geracao
+    expect(a.gerado.origem).toBe('regras')
+    expect(a.motor.gerando).toBe(false)
   })
 
   it('sem nome não salva', async () => {

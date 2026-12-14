@@ -20,7 +20,7 @@ const estiloId = computed(() => amb.value.estilo || ambientes.estilos[0]?.id)
 const podeColar = computed(() => ambientes.copiado && ambientes.copiado.id !== ambientes.salvo?.id)
 const nomeTipo = computed(() => opcoesTipo.find((o) => o.valor === amb.value.tipo)?.rotulo || '')
 const nomeEstilo = computed(() => ambientes.estilos.find((e) => e.id === estiloId.value)?.nome || '')
-const gerandoIa = computed(() => !!ambientes.ia.etapa)
+const gerandoIa = computed(() => !!ambientes.ia.etapa || ambientes.motor.gerando)
 const semIa = computed(() => !ambientes.ia.configurada || ambientes.ia.restantes === 0)
 const dicaIa = computed(() => {
   if (!ambientes.ia.configurada) return 'A geração com IA está desligada no servidor; use “Gerar ambiente”.'

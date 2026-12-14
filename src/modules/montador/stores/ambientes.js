@@ -3,6 +3,9 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { useProjetoStore } from './projeto.js'
 import { ESTILOS_PADRAO, gerarAmbiente, montarMoveisIa, NOME_TIPO, resumoParaIa } from '../nucleo/gerador/index.js'
+import { atendeComMotor } from '../nucleo/motor/index.js'
+import { gerarEmSegundoPlano, pararMotor } from '../nucleo/motor/segundoPlano.js'
+import { retangular } from '../nucleo/planta.js'
 import { abrirAmbiente, ambienteCopiado, arranjoIa, atualizarAmbiente, copiarAmbiente, listarEstilos, montarMovelIa, salvarAmbiente, situacaoIa } from '../services/ambientes.js'
 
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
@@ -35,7 +38,7 @@ function motivoDaFalha(e) {
 }
 
 export const useAmbientesStore = defineStore('montador-ambientes', {
-  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0, moveis: [] }, chat: { aberto: false, mensagens: [] } }),
+  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, ia: { configurada: false, restantes: null, etapa: '', rodada: 0, moveis: [] }, motor: { gerando: false, rodada: 0 }, chat: { aberto: false, mensagens: [] } }),
   getters: {
     /** Estilo escolhido no ambiente (ou o primeiro). */
     estilo() {
@@ -146,15 +149,19 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.ia.moveis = []
     },
     /** Gera pelo gerador de regras (com o que o vendedor marcou) e marca que a IA não conseguiu. */
-    cairNasRegras(motivo, precisa = []) {
-      this.gerar(0, precisa)
+    async cairNasRegras(motivo, precisa = []) {
+      await this.gerar(0, precisa)
       if (this.gerado) this.gerado = { ...this.gerado, falhaIa: motivo }
     },
-    /** Gera o ambiente pelo tipo e estilo; o projeto anterior fica guardado para desfazer. */
-    gerar(variante = 0, precisa = []) {
+    /**
+     * Gera o ambiente pelo tipo e estilo; o projeto anterior fica guardado para desfazer. Cômodo
+     * com motor sem IA (planta retangular) gera pelo motor das rodadas; o resto, pelas regras antigas.
+     */
+    async gerar(variante = 0, precisa = []) {
       const p = useProjetoStore(), amb = p.ambiente
       if (!amb.tipo) return p.avisar('Escolha o tipo do cômodo antes de gerar.')
       const planta = p.plantaDoAmbiente()
+      if (atendeComMotor(amb.tipo, planta || retangular(amb.L, amb.P, amb.A)) && (await this.gerarComMotor(planta, amb))) return
       const r = gerarAmbiente({ planta, amb, tipo: amb.tipo, estilo: this.estilo, variante, precisa })
       if (!r.projeto) {
         this.gerado = { ...r, variante }
@@ -163,9 +170,34 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.aplicar(r, { variante, origem: 'regras', precisa })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado no estilo ${this.estilo.nome}. Use “Usar este” ou “Desfazer”.`)
     },
+    /** Gera pelo motor das rodadas em segundo plano; falso quando não deu (cai nas regras antigas). */
+    async gerarComMotor(planta, amb) {
+      const p = useProjetoStore(), rodada = ++this.motor.rodada
+      this.motor.gerando = true
+      let r
+      try {
+        r = await gerarEmSegundoPlano({ planta: planta && copia(planta), amb: { L: amb.L, P: amb.P, A: amb.A }, tipo: amb.tipo, estilo: copia(this.estilo) })
+      } catch (e) {
+        console.error('Motor do cômodo falhou; gerando pelas regras', e)
+        r = null
+      } finally {
+        if (rodada === this.motor.rodada) this.motor.gerando = false
+      }
+      if (rodada !== this.motor.rodada) return true
+      if (!r?.projeto) return false
+      this.aplicar(r, { variante: 0, origem: 'motor' })
+      p.avisar(`${NOME_TIPO[amb.tipo]} gerado no estilo ${this.estilo.nome}. Use “Usar este” ou “Desfazer”.`)
+      return true
+    },
+    /** Para de esperar o motor (o resultado em andamento é descartado). */
+    cancelarMotor() {
+      pararMotor()
+      this.motor.rodada++
+      this.motor.gerando = false
+    },
     /** Próxima opção de parede para a peça principal. */
     outraOpcao() {
-      if (this.gerado) this.gerar((this.gerado.variante + 1) % Math.max(1, this.gerado.opcoes), this.gerado.precisa || [])
+      if (this.gerado) return this.gerar((this.gerado.variante + 1) % Math.max(1, this.gerado.opcoes), this.gerado.precisa || [])
     },
     /** Fica com o ambiente gerado. */
     usarGerado() {

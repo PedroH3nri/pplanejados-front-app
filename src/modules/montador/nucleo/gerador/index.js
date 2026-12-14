@@ -20,6 +20,11 @@ export const NOME_TIPO = Object.fromEntries(TIPOS_COMODO)
 export const ESTILOS_PADRAO = [
   { id: 'claro', nome: 'Claro monocromático', descricao: 'Carvalho claro, perfil de alumínio, granito claro e LED', frente: 'carvalho-claro', interno: 'carvalho-claro', tampo: 'branco-dallas', puxador: 'perfil-al', base: 'pes', personalidade: 'vidro', metalon: false, ativo: true },
   { id: 'industrial', nome: 'Industrial', descricao: 'Freijó com grafite, metalon preto e alça barra', frente: 'grafite', interno: 'freijo', tampo: 'quartzo-cinza', puxador: 'alca-160', base: 'rodape', personalidade: 'metalon', metalon: true, ativo: true },
+  { id: 'americano', nome: 'Americano moderno', descricao: 'Branco com carvalho natural, azul-marinho, botão e moldura shaker', frente: 'branco-tx', interno: 'branco-tx', tampo: 'carrara', puxador: 'botao-30', base: 'rodape', personalidade: 'nicho', metalon: false, ativo: true },
+  { id: 'japandi', nome: 'Japandi', descricao: 'Carvalho claro com off-white, ripado fino, palhinha e abertura por toque', frente: 'carvalho-claro', interno: 'off-white', tampo: 'quartzo', puxador: 'toque', base: 'suspenso', personalidade: 'ripado', metalon: false, ativo: true },
+  { id: 'organico', nome: 'Orgânico moderno', descricao: 'Areia com carvalho natural, cantos redondos, terracota e puxador meia-lua', frente: 'areia', interno: 'off-white', tampo: 'carrara', puxador: 'meia-lua', base: 'rodape', personalidade: 'nicho', metalon: false, ativo: true },
+  { id: 'midcentury', nome: 'Mid-century moderno', descricao: 'Nogueira com off-white, mostarda, pés palito e ripado largo', frente: 'off-white', interno: 'nogueira', tampo: 'branco-dallas', puxador: 'meia-lua', base: 'pes', personalidade: 'ripado', metalon: false, ativo: true },
+  { id: 'rustico', nome: 'Rústico contemporâneo', descricao: 'Cumaru com off-white, verde-sálvia, tábuas, palhinha e alça preta', frente: 'cumaru', interno: 'off-white', tampo: 'sao-gabriel', puxador: 'alca-128', base: 'rodape', personalidade: 'palhinha', metalon: false, ativo: true },
 ]
 export const PERSONALIDADES = [['vidro', 'Vidro em sequência'], ['nicho', 'Nichos abertos'], ['metalon', 'Estante de metalon'], ['palhinha', 'Palhinha nas frentes'], ['ripado', 'Painel ripado']]
 export const BASES = [['pes', 'Pés palito'], ['rodape', 'Rodapé recuado'], ['suspenso', 'Suspenso']]
