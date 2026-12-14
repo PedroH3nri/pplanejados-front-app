@@ -13,8 +13,8 @@ import { listaEmModulos } from '../modulos.js'
 
 export const TIPOS_COMODO = [
   ['quarto_casal', 'Quarto de casal'], ['quarto_solteiro', 'Quarto de solteiro'], ['quarto_infantil', 'Quarto infantil'],
-  ['cozinha', 'Cozinha'], ['sala', 'Sala'], ['home_office', 'Home office'], ['closet', 'Closet'],
-  ['banheiro', 'Banheiro'], ['lavanderia', 'Lavanderia'], ['area_gourmet', 'Área gourmet'],
+  ['cozinha', 'Cozinha'], ['sala', 'Sala de TV'], ['sala_estar', 'Sala de estar'], ['home_office', 'Home office'], ['closet', 'Closet'],
+  ['banheiro', 'Banheiro'], ['lavabo', 'Lavabo'], ['lavanderia', 'Lavanderia'], ['area_gourmet', 'Área gourmet'],
 ]
 export const NOME_TIPO = Object.fromEntries(TIPOS_COMODO)
 
@@ -317,6 +317,7 @@ const RECEITAS = {
   cozinha: receitaCozinha,
   area_gourmet: receitaCozinha,
   sala: receitaSala,
+  sala_estar: receitaSala,
   home_office: (m) => { receitaEscrivaninha(m, 1600, true); receitaEstante(m, m.estilo.personalidade === 'vidro') },
   closet: receitaCloset,
   banheiro: (m) => receitaSimples(m, 'Gabinete', { prof: 500, passagem: PASSAGEM, alto: true, minimo: 600, agua: true }, 1200, (l) => P.gabinete(m.estilo, l), (p, l) => `Gabinete suspenso de ${metros(l)} na parede ${p}, com cuba na pedra e espelheira com portas de espelho.`),

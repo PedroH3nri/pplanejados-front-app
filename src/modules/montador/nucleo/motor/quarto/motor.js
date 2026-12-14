@@ -93,6 +93,7 @@ export function guardaRoupas(L, sol, opc = {}) {
 
 export function mesas(L, sol) {
   const f = sol.funcoes.find((x) => x.id === 'trabalhar'), R = REGRAS.mesa, out = []
+  if (!f) return out
   for (const p of L.ps) {
     // mesa nunca de frente nem de costas para a janela: só em parede perpendicular à da janela
     if (L.zonas.janelas.some((j) => Math.abs(dot(j.n, normal(p))) > 0.9)) continue
@@ -223,7 +224,7 @@ function nota(c, sol, L) {
   const P = REGRAS.pesos, g = sol.funcoes.find((x) => x.id === 'guardar_roupa')
   const parc = {
     guarda_roupa: P.guarda * (Math.min(c.guarda.L, g.largura_desejada) - g.largura_min) / 100 * (c.guarda.L < g.largura_min ? 3 : 1),
-    mesa: c.mesa.ausente ? -P.semMesa : P.mesa * (Math.min(c.mesa.L, REGRAS.mesa.boa) - 1200) / 100,
+    mesa: c.mesa.naoPedida ? 0 : c.mesa.ausente ? -P.semMesa : P.mesa * (Math.min(c.mesa.L, REGRAS.mesa.boa) - 1200) / 100,
     criados: P.criados * (c.cama.c - 400) / 50,
     tv_distancia: c.tv.distancia < REGRAS.tv.distMin ? -P.tvPerto * (REGRAS.tv.distMin - c.tv.distancia) / 100 : c.tv.distancia > REGRAS.tv.distMax ? -P.tvRuim : P.tvBoa,
     cama_centrada: c.cama.noEixoDaJanela ? P.eixoJanela : -P.centro * Math.abs(c.cama.s - c.cama.p.comprimento / 2) / 100,
@@ -239,6 +240,8 @@ function nota(c, sol, L) {
 /** Gera as combinações válidas e devolve as melhores (uma por arranjo de paredes). */
 /** Mesa que não coube: some do quarto e a falta fica registrada (cede). */
 const SEM_MESA = { tipo: 'mesa', ausente: true, parede: '-', s0: 0, s1: 0, L: 0, prof: 0, topo: 0, pe: [], usos: [], cede: ['sem mesa: não coube'] }
+/** Mesa que o cliente não pediu: fica fora sem contar como cessão. */
+const SEM_MESA_PEDIDA = { ...SEM_MESA, naoPedida: true, cede: [] }
 
 /**
  * Gera o quarto. Quando nada cabe, cede na ordem combinada (uma cessão por vez, acumulando) e
@@ -248,14 +251,17 @@ export function gerar(planta, sol) {
   const base = gerarUma(planta, sol, {})
   if (base.melhores.length) return { ...base, cessoes: [] }
   const s = structuredClone(sol), opc = {}, feitas = []
-  for (const [nome, aplicar] of CESSOES) {
+  for (const [rotulo, aplicar, quando] of CESSOES) {
+    if (quando && !quando(s)) continue
+    const nome = typeof rotulo === 'function' ? rotulo(s) : rotulo
     aplicar(s, opc); feitas.push(nome)
     const r = gerarUma(planta, s, opc)
     if (!r.melhores.length) continue
     // só conta a cessão que a solução usou de fato (o resto foi só para abrir a busca)
     const c = r.melhores[0], f = (id) => sol.funcoes.find((x) => x.id === id)
     const usadas = feitas.filter((n) => (n.startsWith('mesa') ? !c.mesa.ausente && c.mesa.L < f('trabalhar').mesa.largura_min
-      : n.startsWith('cama') ? c.cama.bw < f('dormir').cama.largura
+      : n === 'sem mesa' && c.mesa.naoPedida ? false
+      : n.startsWith('cama') ? c.cama.bw < f('dormir').cama.largura && n.includes(c.cama.bw === 1580 ? '1,58' : '1,38')
       : n.startsWith('guarda') ? c.guarda.L < REGRAS.guarda.minCedido : c.mesa.ausente))
     return { ...r, cessoes: usadas, cessoesTentadas: feitas, recusasSemCeder: base.recusas }
   }
@@ -264,8 +270,9 @@ export function gerar(planta, sol) {
 
 const funcao = (s, id) => s.funcoes.find((x) => x.id === id)
 const CESSOES = [
-  ['mesa de 1,00 m (pedido: 1,20 m)', (s) => { funcao(s, 'trabalhar').mesa.largura_min = 1000 }],
-  ['cama de casal padrão, 1,38 m (pedido: queen)', (s) => { funcao(s, 'dormir').cama = { tipo: 'casal', largura: 1380, comprimento: 1880 } }],
+  ['mesa de 1,00 m (pedido: 1,20 m)', (s) => { if (funcao(s, 'trabalhar')) funcao(s, 'trabalhar').mesa.largura_min = 1000 }],
+  ['cama queen, 1,58 m (pedido: king)', (s) => { funcao(s, 'dormir').cama = { tipo: 'queen', largura: 1580, comprimento: 1980 } }, (s) => funcao(s, 'dormir').cama.tipo === 'king'],
+  [(s) => `cama de casal padrão, 1,38 m (pedido: ${funcao(s, 'dormir').cama.tipo})`, (s) => { funcao(s, 'dormir').cama = { tipo: 'casal', largura: 1380, comprimento: 1880 } }, (s) => funcao(s, 'dormir').cama.tipo !== 'casal'],
   ['guarda-roupa a partir de 1,50 m', (s, o) => { o.guardaMin = 1500 }],
   ['sem mesa', (s, o) => { o.semMesa = true }],
 ]
@@ -274,7 +281,7 @@ function gerarUma(planta, sol, opc) {
   const L = lerPlanta(planta)
   const recusas = {}
   const filtra = (lista) => lista.filter((it) => { const m = falhaNaPlanta(L, it); if (m) recusas[`${it.tipo}: ${m}`] = (recusas[`${it.tipo}: ${m}`] || 0) + 1; return !m })
-  const cs = filtra(camas(L, sol)), gs = filtra(guardaRoupas(L, sol, opc)), ms = [...filtra(mesas(L, sol)), ...(opc.semMesa ? [SEM_MESA] : [])]
+  const cs = filtra(camas(L, sol)), gs = filtra(guardaRoupas(L, sol, opc)), ms = funcao(sol, 'trabalhar') ? [...filtra(mesas(L, sol)), ...(opc.semMesa ? [SEM_MESA] : [])] : [SEM_MESA_PEDIDA]
   const combos = []
   for (const cama of cs) {
     for (const tv of tvDaCama(L, cama, sol)) {

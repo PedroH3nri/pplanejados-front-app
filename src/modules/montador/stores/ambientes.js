@@ -176,7 +176,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       this.motor.gerando = true
       let r
       try {
-        r = await gerarEmSegundoPlano({ planta: planta && copia(planta), amb: { L: amb.L, P: amb.P, A: amb.A }, tipo: amb.tipo, estilo: copia(this.estilo) })
+        r = await gerarEmSegundoPlano({ planta: planta && copia(planta), amb: { L: amb.L, P: amb.P, A: amb.A }, tipo: amb.tipo, estilo: copia(this.estilo), ...(amb.pedido ? { pedido: copia(amb.pedido) } : {}) })
       } catch (e) {
         console.error('Motor do cômodo falhou; gerando pelas regras', e)
         r = null
