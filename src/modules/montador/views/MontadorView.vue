@@ -1,6 +1,6 @@
 <script setup>
 // Montador em tela cheia: 3D, menu flutuante do elemento, adicionar, arrastar, teclado e menu do botão direito.
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
@@ -45,7 +45,7 @@ const cam = ref(cameraInicial())
 const menu = ref(null)
 const rotuloGuia = ref(null)
 const tema = useTemaStore()
-const atalhos = ref(false)
+const atalhos = computed(() => store.menuAberto === 'atalhos')
 let observador = null
 let cena = null
 let gesto = null
@@ -444,7 +444,7 @@ function aoTeclar(ev) {
     return
   }
   if (atalhos.value && ev.key === 'Escape') {
-    atalhos.value = false
+    store.alternarMenu('atalhos', false)
     return
   }
   if (store.bibliotecaAberta && ev.key === 'Escape') {
@@ -719,7 +719,7 @@ onBeforeUnmount(() => {
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 10a.75.75 0 0 1 .75.75v2.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 1 13.25v-2.5a.75.75 0 0 1 .75-.75Zm12.5 0a.75.75 0 0 1 .75.75v2.5A1.75 1.75 0 0 1 13.25 15h-2.5a.75.75 0 0 1 0-1.5h2.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 .75-.75ZM2.75 2.5a.25.25 0 0 0-.25.25v2.5a.75.75 0 0 1-1.5 0v-2.5C1 1.784 1.784 1 2.75 1h2.5a.75.75 0 0 1 0 1.5ZM10 1.75a.75.75 0 0 1 .75-.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a.75.75 0 0 1-1.5 0v-2.5a.25.25 0 0 0-.25-.25h-2.5a.75.75 0 0 1-.75-.75Z" /></svg>
           </BotaoMontador>
           <div class="montador__ajuda">
-            <BotaoMontador icone invisivel aria-label="Atalhos do mouse e do teclado" title="Atalhos do mouse e do teclado" :aria-expanded="atalhos" @click="atalhos = !atalhos">
+            <BotaoMontador icone invisivel aria-label="Atalhos do mouse e do teclado" title="Atalhos do mouse e do teclado" :aria-expanded="atalhos" @click="store.alternarMenu('atalhos')">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.92 6.085a.749.749 0 1 1-1.342-.67c.169-.339.436-.701.849-.977C6.845 4.16 7.369 4 8 4a2.756 2.756 0 0 1 1.637.525c.503.377.863.965.863 1.725 0 .448-.115.83-.329 1.15-.205.307-.47.513-.692.662-.109.072-.22.138-.313.195l-.006.004a6.24 6.24 0 0 0-.26.16.952.952 0 0 0-.276.245.75.75 0 0 1-1.248-.832c.184-.264.42-.489.692-.661.103-.067.207-.132.313-.195l.007-.004c.1-.061.182-.11.258-.161a.969.969 0 0 0 .277-.245C8.96 6.514 9 6.427 9 6.25a.612.612 0 0 0-.262-.525A1.27 1.27 0 0 0 8 5.5c-.369 0-.595.09-.74.187a1.01 1.01 0 0 0-.34.398ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
             </BotaoMontador>
             <div v-if="atalhos" class="m-menu montador__atalhos" role="dialog" aria-label="Atalhos">

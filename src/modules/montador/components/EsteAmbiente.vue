@@ -1,6 +1,6 @@
 <script setup>
 // Topo do menu Ambiente: nome, tipo de cômodo e estilo; gerar pelo tipo e estilo, salvar, copiar e colar.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
@@ -18,6 +18,11 @@ const opcoesTipo = TIPOS_COMODO.map(([valor, rotulo]) => ({ valor, rotulo }))
 const tipo = computed({ get: () => amb.value.tipo || null, set: (v) => store.atualizarAmbiente({ tipo: v || undefined }) })
 const estiloId = computed(() => amb.value.estilo || ambientes.estilos[0]?.id)
 const podeColar = computed(() => ambientes.copiado && ambientes.copiado.id !== ambientes.salvo?.id)
+const buscaEstilo = ref('')
+const estilosFiltrados = computed(() => {
+  const t = buscaEstilo.value.trim().toLowerCase()
+  return t ? ambientes.estilos.filter((e) => `${e.nome} ${e.descricao || ''}`.toLowerCase().includes(t)) : ambientes.estilos
+})
 const novoEstilo = computed(() => router.resolve({ name: 'estilos-montador', query: { novo: 1 } }).href)
 
 /** Troca o nome do ambiente (sem espaços sobrando, até 80 letras). */
@@ -51,19 +56,23 @@ async function colar() {
       <label class="m-rotulo" for="amb-tipo">Tipo de cômodo</label>
       <SelectBusca id="amb-tipo" v-model="tipo" :opcoes="opcoesTipo" vazio="Escolha o tipo" />
     </div>
-    <div class="este__campo" role="radiogroup" aria-label="Estilo">
-      <span class="m-rotulo">Estilo</span>
-      <button
-        v-for="e in ambientes.estilos"
-        :key="e.id"
-        type="button"
-        role="radio"
-        class="este__estilo"
-        :aria-checked="estiloId === e.id"
-        @click="store.atualizarAmbiente({ estilo: e.id })"
-      >
-        <b>{{ e.nome }}</b><span>{{ e.descricao }}</span>
-      </button>
+    <div class="este__campo">
+      <label class="m-rotulo" for="amb-busca-estilo">Estilo</label>
+      <input id="amb-busca-estilo" v-model="buscaEstilo" class="m-entrada" type="search" maxlength="60" :placeholder="`Buscar entre ${ambientes.estilos.length} estilos…`" />
+      <div class="este__estilos" role="radiogroup" aria-label="Estilo">
+        <button
+          v-for="e in estilosFiltrados"
+          :key="e.id"
+          type="button"
+          role="radio"
+          class="este__estilo"
+          :aria-checked="estiloId === e.id"
+          @click="store.atualizarAmbiente({ estilo: e.id })"
+        >
+          <b>{{ e.nome }}</b><span>{{ e.descricao }}</span>
+        </button>
+        <p v-if="!estilosFiltrados.length" class="m-nota este__vazio">Nenhum estilo com “{{ buscaEstilo.trim() }}”.</p>
+      </div>
       <a class="este__novo" :href="novoEstilo" target="_blank" rel="noopener">+ Novo estilo</a>
     </div>
     <PedidoMotor />
@@ -91,6 +100,20 @@ async function colar() {
 .este__campo small {
   font-weight: 400;
   color: var(--texto-suave);
+}
+.este__estilos {
+  display: grid;
+  gap: 4px;
+  max-height: 296px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 4px 4px 0;
+  margin-top: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--linha) transparent;
+}
+.este__vazio {
+  padding: 8px 0;
 }
 .este__estilo {
   display: grid;
@@ -123,6 +146,7 @@ async function colar() {
 }
 .este__novo {
   justify-self: start;
+  margin-top: 4px;
   font-size: 13px;
   color: var(--destaque);
   text-decoration: none;

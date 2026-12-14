@@ -67,7 +67,9 @@ onMounted(carregar)
         <h1>Móveis salvos</h1>
         <p>Todo móvel salvo no montador fica aqui. Usar um deles copia medidas, construção e texturas para um móvel novo; o original não muda.</p>
       </div>
-      <button class="btn bp" type="button" @click="router.push({ name: 'montador' })">Novo móvel no montador</button>
+      <div class="cab-acoes">
+        <button class="btn bp" type="button" @click="router.push({ name: 'montador' })">Novo móvel no montador</button>
+      </div>
     </div>
     <div class="ms-filtros">
       <div class="seg" role="group" aria-label="Ambiente">
