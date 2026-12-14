@@ -18,7 +18,7 @@ const props = defineProps({
 
 const moveis = computed(() => props.planta.moveis || [])
 const areaM2 = computed(() => (area(props.planta.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
-const legenda = computed(() => [...new Set((props.planta.pontos || []).map((q) => q.tipo))].map((t) => ({ t, ...PONTOS[t], cor: `var(${COR_PONTO[t]})` })))
+const legenda = computed(() => [...new Set((props.planta.pontos || []).map((q) => q.tipo).filter((t) => PONTOS[t]))].map((t) => ({ t, ...PONTOS[t], cor: `var(${COR_PONTO[t]})` })))
 const fotoSegura = computed(() => (props.foto?.startsWith('data:image/') ? props.foto : null))
 </script>
 

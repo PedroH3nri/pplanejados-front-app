@@ -16,8 +16,44 @@ export const PONTOS = {
   quadro: { rotulo: 'Quadro de luz', sigla: 'Q', y: 1500 },
 }
 
+/**
+ * Peças da hidráulica que a obra já tem (vaso, cuba, box; máquina, tanque, secadora, aquecedor). Ficam na
+ * lista de pontos, com x no centro, e guiam o motor do banheiro e da lavanderia. L × P × A: o volume de
+ * referência desenhado na parede e na planta; base: altura do chão até a peça.
+ */
+export const PECAS = {
+  vaso: { rotulo: 'Vaso', sigla: 'VS', comodo: 'Banheiro', L: 380, P: 650, A: 400 },
+  cuba: { rotulo: 'Cuba', sigla: 'CB', comodo: 'Banheiro', L: 500, P: 450, A: 850 },
+  box: { rotulo: 'Box', sigla: 'BX', comodo: 'Banheiro', L: 1200, P: 900, A: 1900 },
+  maquina: { rotulo: 'Máquina de lavar', sigla: 'MQ', comodo: 'Lavanderia', L: 650, P: 700, A: 1050 },
+  tanque: { rotulo: 'Tanque', sigla: 'TQ', comodo: 'Lavanderia', L: 550, P: 500, A: 900 },
+  secadora: { rotulo: 'Secadora', sigla: 'SC', comodo: 'Lavanderia', L: 600, P: 650, A: 850 },
+  aquecedor: { rotulo: 'Aquecedor a gás', sigla: 'AQ', comodo: 'Lavanderia', L: 350, P: 250, A: 600, base: 1200 },
+}
+
+/** Rótulo e sigla de um ponto ou de uma peça da hidráulica. */
+export const infoPonto = (tipo) => PONTOS[tipo] || PECAS[tipo]
+
+/** Largura da peça na parede: a do box e do tanque é a marcada; a cuba dupla ocupa 1.000. */
+export const larguraDaPeca = (q) => (q.tipo === 'box' || (q.tipo === 'tanque' && q.largura) ? q.largura : q.tipo === 'cuba' && q.dupla ? 1000 : PECAS[q.tipo].L)
+
+/** Quanto o item da parede vai além do x: a largura (do canto) ou meia largura da peça (do centro). */
+export const alcance = (o) => (PECAS[o.tipo] ? larguraDaPeca(o) / 2 : o.largura || 0)
+
+/** Frases das peças da hidráulica que se sobrepõem na mesma parede (ex.: "Box bate no vaso"). */
+export function pecasQueBatem(planta) {
+  const ps = (planta.pontos || []).filter((q) => PECAS[q.tipo]), out = []
+  ps.forEach((a, i) => ps.slice(i + 1).forEach((b) => {
+    if (a.parede === b.parede && Math.abs(a.x - b.x) < (larguraDaPeca(a) + larguraDaPeca(b)) / 2) out.push(`${PECAS[a.tipo].rotulo} bate n${['cuba', 'maquina', 'secadora'].includes(b.tipo) ? 'a' : 'o'} ${PECAS[b.tipo].rotulo.toLowerCase()}`)
+  }))
+  return out
+}
+
+/** Altura da peça vista de frente (a torre lava e seca é mais alta). */
+export const alturaDaPeca = (q) => (q.tipo === 'maquina' && q.modelo === 'torre' ? 1700 : PECAS[q.tipo].A)
+
 /** Cor (token do tema) de cada tipo de ponto, na planta e no 3D. */
-export const COR_PONTO = { tomada: '--destaque', interruptor: '--texto-suave', luz: '--alerta', agua: '--pessoa-3', quente: '--erro', esgoto: '--etapa-projeto', gas: '--pessoa-1', ar: '--pessoa-2', quadro: '--etapa-proposta' }
+export const COR_PONTO = { tomada: '--destaque', interruptor: '--texto-suave', luz: '--alerta', agua: '--pessoa-3', quente: '--erro', esgoto: '--etapa-projeto', gas: '--pessoa-1', ar: '--pessoa-2', quadro: '--etapa-proposta', ...Object.fromEntries(Object.keys(PECAS).map((k) => [k, '--texto-suave'])) }
 
 /** Contorno de fora das paredes (cada parede empurrada 'e' mm para fora e cruzada com a anterior). */
 export function externo(cantos, e) {
@@ -169,10 +205,20 @@ export function novoDetalhe(planta, parede, tipo, peDireito) {
 /** Ponto novo onde foi clicado na vista da parede (centro do ponto, arredondado a 10 mm). */
 export const novoPonto = (planta, parede, tipo, x, y) => ({ id: novoId(planta, 'q'), parede, tipo, x: Math.max(0, Math.round(x / 10) * 10), y: Math.max(0, Math.round(y / 10) * 10), obs: '' })
 
+/** Peça da hidráulica nova, centrada no clique e dentro da parede (o box começa com 1.200 × 900). */
+export function novaPeca(planta, parede, tipo, x) {
+  const L = paredes(planta.cantos)[parede].comprimento, q = { id: novoId(planta, 'q'), parede, tipo, x: 0, y: PECAS[tipo].base || 0, obs: '' }
+  if (tipo === 'box') Object.assign(q, { largura: Math.min(1200, Math.floor(L / 10) * 10), prof: 900 })
+  if (tipo === 'maquina') q.modelo = 'topo'
+  const meia = larguraDaPeca(q) / 2
+  q.x = Math.round(Math.max(meia, Math.min(L - meia, x)) / 10) * 10
+  return q
+}
+
 /** Tira itens que ficaram em paredes que não existem mais ou passam do fim delas (ao trocar a forma). */
 export function semItensSoltos(planta) {
   const ps = paredes(planta.cantos)
-  const cabe = (o) => ps[o.parede] && o.x + (o.largura || 0) <= ps[o.parede].comprimento + 1
+  const cabe = (o) => ps[o.parede] && o.x + alcance(o) <= ps[o.parede].comprimento + 1
   const alturas = Object.fromEntries(Object.entries(planta.alturas || {}).filter(([k]) => Number(k) < ps.length))
   return { ...planta, alturas, aberturas: planta.aberturas.filter(cabe), pilares: planta.pilares.filter(cabe), pontos: planta.pontos.filter(cabe), detalhes: planta.detalhes.filter(cabe), colunas: (planta.colunas || []).filter((c) => dentro(planta, c.x, c.z)) }
 }
