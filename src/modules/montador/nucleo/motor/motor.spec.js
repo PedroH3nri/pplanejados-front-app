@@ -4,6 +4,7 @@ import CASOS_BANHEIRO from './casos/banheiro.json'
 import CASOS_COZINHA from './casos/cozinha.json'
 import CASOS_HOME from './casos/home_office.json'
 import CASOS_INFANTIL from './casos/infantil.json'
+import CASOS_IRREGULARES from './casos/irregulares.json'
 import CASOS_LAVANDERIA from './casos/lavanderia.json'
 import CASOS_QUARTO from './casos/quarto.json'
 import CASOS_SALA from './casos/sala.json'
@@ -101,14 +102,43 @@ describe('gerarComMotor', () => {
     expect(r.motivos.join(' ')).toContain('japandi')
   }, 60_000)
 
-  it('cai no gerador antigo para cômodo sem motor e planta fora do retângulo', () => {
+  it('cai no gerador antigo só para cômodo sem motor ou desenho que não fecha', () => {
     const L = { cantos: [[0, 0], [4000, 0], [4000, 3000], [2000, 4000], [0, 3000]] }
     expect(gerarComMotor({ planta: CASOS_QUARTO.plantas.principal, tipo: 'closet', estilo: {} })).toBeNull()
     expect(atendeComMotor('cozinha', CASOS_COZINHA.plantas.principal)).toBe(true)
     expect(plantaRetangular(L)).toBe(false)
-    expect(atendeComMotor('quarto_casal', L)).toBe(false)
+    expect(atendeComMotor('quarto_casal', L)).toBe(true)
+    expect(atendeComMotor('quarto_casal', { cantos: [[0, 0], [4000, 0], [4000, 0]] })).toBe(false)
     expect(atendeComMotor('quarto_casal', CASOS_QUARTO.plantas.principal)).toBe(true)
   })
+})
+
+describe('planta fora do retângulo (parede em diagonal, canto recortado)', () => {
+  // a planta real do quarto do Pedro (14/12) caía no gerador antigo; agora gera pelo motor das rodadas
+  it('quarto de solteiro na planta real do Pedro: motor das rodadas, peças no piso e passagem livre', () => {
+    const r = gerarComMotor({ planta: CASOS_IRREGULARES.plantas.pedro, tipo: 'quarto_solteiro', estilo: { id: 'industrial', nome: 'Industrial' } })
+    const nomes = r.projeto.moveis.map((m) => m.nome)
+    for (const n of ['Cama com bicama', 'Guarda-roupa de correr', 'Mesa de estudo', 'Estante de brinquedos', 'Área de brincar']) expect(nomes).toContain(n)
+    expect(r.motivos.join(' ')).toContain('rodadas aprovadas')
+    expect(r.avisos.filter((a) => a.startsWith('Conferir'))).toEqual([])
+  }, 60_000)
+
+  it('no motor do infantil nenhuma peça sai do polígono e a porta chega a todas as frentes', () => {
+    const pl = comAltura(CASOS_IRREGULARES.plantas.pedro)
+    for (const estilo of ['industrial', 'claro']) {
+      const r = infantil.gerar(pl, { ...SOL_INFANTIL, estilo }, estilo), c = r.melhores[0], m = infantil.montar(c, r.L, estilo)
+      expect(infantil.falhas(c, r.L, m).falhas, estilo).toEqual([])
+      expect(m.circulacao.ok, estilo).toBe(true)
+    }
+  }, 60_000)
+
+  it('casal, home office e infantil geram nas plantas irregulares sem falha do verificador', () => {
+    for (const [id, planta] of Object.entries(CASOS_IRREGULARES.plantas)) for (const tipo of ['quarto_casal', 'home_office', 'quarto_solteiro']) {
+      const r = gerarComMotor({ planta, tipo, estilo: { id: 'claro', nome: 'Claro' } })
+      expect(r.projeto, `${id}/${tipo}`).toBeTruthy()
+      expect(r.avisos.filter((a) => a.startsWith('Conferir')), `${id}/${tipo}`).toEqual([])
+    }
+  }, 120_000)
 })
 
 describe('peças do motor no contrato', () => {

@@ -1,0 +1,94 @@
+{
+ "plantas": {
+  "pedro": {
+   "nome": "Quarto real do Pedro (14/12): 5 paredes, C em diagonal, porta na D junto do canto agudo, janela na A",
+   "cantos": [
+    [
+     3250,
+     0
+    ],
+    [
+     3250,
+     3750
+    ],
+    [
+     2100,
+     3750
+    ],
+    [
+     0,
+     5500
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "pe_direito": 2700,
+   "aberturas": [
+    {
+     "tipo": "janela",
+     "parede": 0,
+     "x": 1700,
+     "largura": 1200,
+     "altura": 1200,
+     "peitoril": 1000
+    },
+    {
+     "tipo": "porta",
+     "parede": 3,
+     "x": 180,
+     "largura": 800,
+     "altura": 2100,
+     "lado": "esq",
+     "abre": "dentro"
+    }
+   ]
+  },
+  "chanfro": {
+   "nome": "3,6 × 4,0 com o canto de 1 m cortado em diagonal, porta no chanfro",
+   "cantos": [
+    [
+     0,
+     0
+    ],
+    [
+     3600,
+     0
+    ],
+    [
+     3600,
+     3000
+    ],
+    [
+     2600,
+     4000
+    ],
+    [
+     0,
+     4000
+    ]
+   ],
+   "pe_direito": 2600,
+   "aberturas": [
+    {
+     "tipo": "janela",
+     "parede": 1,
+     "x": 800,
+     "largura": 1400,
+     "altura": 1200,
+     "peitoril": 1000
+    },
+    {
+     "tipo": "porta",
+     "parede": 4,
+     "x": 2900,
+     "largura": 800,
+     "altura": 2100,
+     "lado": "dir",
+     "abre": "dentro"
+    }
+   ]
+  }
+ }
+}

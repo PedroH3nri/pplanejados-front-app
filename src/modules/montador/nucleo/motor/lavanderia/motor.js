@@ -4,6 +4,7 @@
 // ponto de personalidade do estilo, a haste de cabides e o varal de teto, testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
+import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, larguraDe, noComodo, pessoaNoComodo, opostaDe } from '../comum/comodo.js'
 import { REGRAS } from './regras.js'
 import { acabamentoLava } from './estilos.js'
 
@@ -20,7 +21,7 @@ const ret = (p, s0, s1, d0, d1, nome) => {
   return { nome, x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), z0: Math.min(...pts.map((q) => q[1])), z1: Math.max(...pts.map((q) => q[1])) }
 }
 const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
-const dentro = (c, r) => r.x0 >= c.x0 - 1 && r.x1 <= c.x1 + 1 && r.z0 >= c.z0 - 1 && r.z1 <= c.z1 + 1
+const dentro = noComodo
 const mv = (nome, parede, inicio, largura, altura, prof, intencao) => ({ nome, parede, inicio_mm: Math.round(inicio), largura_mm: Math.round(largura), altura_mm: Math.round(altura), profundidade_mm: Math.round(prof), altura_do_chao_mm: 0, intencao, porque: 'Motor sem IA (área de serviço).', atende: [], papel: 'apoio' })
 
 let A_ = acabamentoLava('claro'), RODADA = Infinity, CESTO = REGRAS.modulo.cesto
@@ -28,9 +29,7 @@ let A_ = acabamentoLava('claro'), RODADA = Infinity, CESTO = REGRAS.modulo.cesto
 /** 1. Leitura da planta: paredes, pontos fixos e o mapa de zonas. */
 export function lerLavanderia(planta) {
   const R = REGRAS, pl = normalizar(planta), ps = paredesDoComodo(pl)
-  const xs = pl.cantos.map((c) => c[0]), zs = pl.cantos.map((c) => c[1])
-  const caixa = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
-  const area = ((caixa.x1 - caixa.x0) * (caixa.z1 - caixa.z0)) / 1e6
+  const caixa = caixaDoComodo(pl.cantos), area = areaDoComodo(caixa)
   const zonas = [], portas = []
   for (const o of pl.aberturas.filter((a) => a.tipo === 'porta')) {
     const p = ps[o.parede]
@@ -301,12 +300,13 @@ export function circulacao(L, obst, alvos) {
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
     const x = c.x0 + (i + 0.5) * g, z = c.z0 + (k + 0.5) * g
     const q = { x0: x - meia, x1: x + meia, z0: z - meia, z1: z + meia }
-    livre[i * nz + k] = dentro(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
+    livre[i * nz + k] = pessoaNoComodo(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
   }
   const porta = L.portas[0], [px, pz] = porta.p.mundo(porta.s, pessoa / 2)
   const i0 = Math.floor((px - c.x0) / g), k0 = Math.floor((pz - c.z0) / g)
   const visto = new Uint8Array(nx * nz), fila = []
-  if (livre[i0 * nz + k0]) { visto[i0 * nz + k0] = 1; fila.push([i0, k0]) }
+  const ini = celulaDaPorta(c, livre, nx, nz, i0, k0)
+  if (ini) { visto[ini[0] * nz + ini[1]] = 1; fila.push(ini) }
   while (fila.length) {
     const [i, k] = fila.pop()
     for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -337,9 +337,9 @@ function frentes(L, lin) {
 
 /** r5: bancada de dobrar com aéreos na parede oposta à linha, se entre as frentes ainda passa uma pessoa. */
 function bancadaOposta(L, lin, hs) {
-  const R = REGRAS, O = R.oposta, i = L.ps.indexOf(lin.p), p = L.ps[(i + 2) % 4]
-  if (RODADA < 5 || L.escondida) return null
-  const largura = L.ps[(i + 1) % 4].comprimento
+  const R = REGRAS, O = R.oposta, p = opostaDe(L.ps, lin.p)
+  if (RODADA < 5 || L.escondida || !p) return null
+  const largura = larguraDe(L.ps, lin.p, L.caixa)
   if (largura - lin.P - O.P < Math.max(O.entre, L.compacta ? R.pessoaCompacta : R.pessoa)) return null
   const livre = (s0, s1) => {
     const r = ret(p, s0, s1, 0, O.P, 'x')
@@ -648,7 +648,7 @@ export function montar(c, L, estilo, rodada = Infinity) {
   let [ax, az] = cantos.sort((u, v) => Math.hypot(v[0] - px, v[1] - pz) - Math.hypot(u[0] - px, u[1] - pz))[0]
   // r4: cômodo raso (lavanderia escondida) é visto de frente: a direção sai do meio da linha, um pouco para o lado
   if (RODADA >= 4 && L.escondida) [ax, az] = lin.p.mundo(lin.p.comprimento * 0.62, 0)
-  const cx = (L.caixa.x0 + L.caixa.x1) / 2, cz = (L.caixa.z0 + L.caixa.z1) / 2
+  const [cx, cz] = centroDoComodo(L.caixa)
   const bruto = ((Math.atan2(cx - ax, cz - az) * 180) / Math.PI + 360) % 360
   return {
     camera: { yaw: Math.round((bruto + 15) % 360), pitch: 24 },

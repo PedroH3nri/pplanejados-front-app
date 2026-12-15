@@ -3,6 +3,7 @@
 // o espelho e as peças de guardar do estilo, encosta tudo (nada de vão), testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
+import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, noComodo, pessoaNoComodo, vizinhaDe } from '../comum/comodo.js'
 import { REGRAS } from './regras.js'
 import { acabamentoBanho } from './estilos.js'
 
@@ -20,7 +21,7 @@ const ret = (p, s0, s1, d0, d1, nome) => {
 }
 const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
 const algum = (as, bs) => as.some((a) => bs.some((b) => cruza(a, b)))
-const dentro = (c, r) => r.x0 >= c.x0 - 1 && r.x1 <= c.x1 + 1 && r.z0 >= c.z0 - 1 && r.z1 <= c.z1 + 1
+const dentro = noComodo
 const corta = (r, c) => ({ ...r, x0: Math.max(r.x0, c.x0), x1: Math.min(r.x1, c.x1), z0: Math.max(r.z0, c.z0), z1: Math.min(r.z1, c.z1) })
 const mv = (nome, parede, inicio, largura, altura, prof, intencao) => ({ nome, parede, inicio_mm: Math.round(inicio), largura_mm: Math.round(largura), altura_mm: Math.round(altura), profundidade_mm: Math.round(prof), altura_do_chao_mm: 0, intencao, porque: 'Motor sem IA (banheiro).', atende: [], papel: 'apoio' })
 
@@ -29,8 +30,7 @@ let A_ = acabamentoBanho('claro'), RODADA = Infinity
 /** 1. Leitura da planta: paredes, hidráulica e o mapa de zonas. */
 export function lerBanheiro(planta) {
   const R = REGRAS, pl = normalizar(planta), ps = paredesDoComodo(pl)
-  const xs = pl.cantos.map((c) => c[0]), zs = pl.cantos.map((c) => c[1])
-  const caixa = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
+  const caixa = caixaDoComodo(pl.cantos)
   const z = [] // { tipo, r }: o que cada zona proíbe vem de NAO_PODE
   const portas = []
   for (const o of pl.aberturas) {
@@ -271,12 +271,13 @@ export function circulacao(L, obst, alvos) {
     const x = c.x0 + (i + 0.5) * g, z = c.z0 + (k + 0.5) * g
     // pessoa de 600 (ombro): o centro precisa de 250 livres para cada lado, sem encostar na parede
     const q = { x0: x - meia, x1: x + meia, z0: z - meia, z1: z + meia }
-    livre[i * nz + k] = dentro(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
+    livre[i * nz + k] = pessoaNoComodo(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
   }
   const porta = L.portas[0], [px, pz] = porta.p.mundo(porta.s, 350)
   const i0 = Math.floor((px - c.x0) / g), k0 = Math.floor((pz - c.z0) / g)
   const visto = new Uint8Array(nx * nz), fila = []
-  if (livre[i0 * nz + k0]) { visto[i0 * nz + k0] = 1; fila.push([i0, k0]) }
+  const ini = celulaDaPorta(c, livre, nx, nz, i0, k0)
+  if (ini) { visto[ini[0] * nz + ini[1]] = 1; fila.push(ini) }
   while (fila.length) {
     const [i, k] = fila.pop()
     for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -330,7 +331,7 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
     primeira = false
     if (t === 'torre') {
       // r6 (Pedro): banheiro pequeno (< 4,5 m²) não leva torre; falta de volume vira limite da planta
-      const area = ((L.caixa.x1 - L.caixa.x0) * (L.caixa.z1 - L.caixa.z0)) / 1e6
+      const area = areaDoComodo(L.caixa)
       if (RODADA >= 6 && area < 4.5) { recusas.torre = `banheiro de ${area.toFixed(1)} m² é pequeno para torre`; continue }
       const ts = torres(L, ocup.filter((o) => o.tipo !== 'usoCuba').concat(ocup.filter((o) => o.tipo === 'usoCuba')), abertOcup)
       if (!ts.length) { recusas.torre = 'não coube sem invadir zona'; continue }
@@ -402,7 +403,7 @@ function acessorios(L, c) {
   }
   // r2: sem lugar ao lado do espelho, a tomada vai na parede do canto, acima da bancada, fora da espelheira
   if (!c.tomada && RODADA >= 2 && c.b.canto) {
-    const ini = c.b.s0 < 1, pc = L.ps[(c.b.p.i + (ini ? 3 : 1)) % 4], s = ini ? pc.comprimento - 300 : 300
+    const ini = c.b.s0 < 1, pc = vizinhaDe(L.ps, c.b.p, ini ? -1 : 1), s = ini ? pc.comprimento - 300 : 300
     const [x, z] = pc.mundo(s, 0), dBox = Math.hypot(Math.max(bx.r.x0 - x, 0, x - bx.r.x1), Math.max(bx.r.z0 - z, 0, z - bx.r.z1))
     if (dBox >= R.tomada.aoBox) c.tomada = { p: pc, s, y: R.tomada.y, xz: [x, z] }
   }
@@ -648,20 +649,21 @@ export function montar(c, L, estilo, rodada = Infinity) {
   const alvos = [...c.b.usos, L.vaso.uso, ...(L.lavabo ? [] : [L.box.entrada]), ...c.guardar.filter((g) => g.abert).map((g) => g.abert)]
   const circ = circulacao(L, obst, alvos)
   // câmera: do canto oposto à bancada, olhando para ela
-  const [tx, tz] = c.b.p.mundo((c.b.s0 + c.b.s1) / 2, 0), cx = (L.caixa.x0 + L.caixa.x1) / 2, cz = (L.caixa.z0 + L.caixa.z1) / 2
+  const [tx, tz] = c.b.p.mundo((c.b.s0 + c.b.s1) / 2, 0), [cx, cz] = centroDoComodo(L.caixa)
   let [ax, az] = [tx, tz]
   // r3: a câmera fica no canto que deixa no fundo as paredes de bancada (3), vaso (2), box e torre (1); peça alta na parede da frente tampa a cena (-2)
   if (RODADA >= 3) {
     const peso = (i) => (c.b.p.i === i ? 3 : 0) + (L.vaso.p.i === i ? 2 : 0) + (L.box.p.i === i ? 1 : 0) + c.guardar.filter((g) => g.p.i === i && (g.tipo === 'torre' || g.tipo === 'armarioPorta')).length
     const tampa = (i) => c.guardar.filter((g) => g.p.i === i && (g.tipo === 'torre' || g.tipo === 'armarioPorta')).length * 2 + (L.box.p.i === i && L.box.ladoVidro !== 'nenhum' ? 0 : L.box.p.i === i ? 1 : 0)
     let melhor = null
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4, n = peso(i) + peso(j) - tampa((i + 2) % 4) - tampa((i + 3) % 4)
+    const np = L.ps.length
+    for (let i = 0; i < np; i++) {
+      const j = (i + 1) % np, n = peso(i) + peso(j) - tampa((i + 2) % np) - tampa((i + 3) % np)
       if (!melhor || n > melhor.n) melhor = { n, canto: L.ps[j].mundo(0, 0) }
     }
     // r11: no lavabo o armário ao lado da porta tampa a bancada se a câmera vem do canto dele; o fundo é a parede da bancada e a da porta
     const ap = RODADA >= 11 && c.guardar.find((g) => g.tipo === 'armarioPorta')
-    if (ap) { const i = ap.s1 > ap.p.comprimento - 1 ? ap.p.i : (ap.p.i + 3) % 4; melhor.canto = L.ps[(i + 1) % 4].mundo(0, 0) }
+    if (ap) { const i = ap.s1 > ap.p.comprimento - 1 ? ap.p.i : (ap.p.i + np - 1) % np; melhor.canto = L.ps[(i + 1) % np].mundo(0, 0) }
     ;[ax, az] = melhor.canto
   }
   const bruto = ((Math.atan2(cx - ax, cz - az) * 180) / Math.PI + 360) % 360

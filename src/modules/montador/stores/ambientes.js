@@ -40,7 +40,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
     },
     /**
      * Gera o ambiente pelo tipo e estilo; o projeto anterior fica guardado para desfazer. Cômodo
-     * com motor (planta retangular) gera pelo motor das rodadas; o resto, pelas regras antigas.
+     * com motor gera pelo motor das rodadas (qualquer planta fechada, também com parede em diagonal); o resto, pelas regras antigas.
      */
     async gerar(variante = 0, precisa = []) {
       const p = useProjetoStore(), amb = p.ambiente

@@ -2,6 +2,7 @@
 // combina, dá nota e monta os móveis com as peças do montador. Veio das rodadas aprovadas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
+import { caixaDoComodo, celulaDaPorta, mascaraDoComodo, noComodo } from '../comum/comodo.js'
 import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 import { acabamento } from '../comum/estilos.js'
@@ -24,8 +25,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1]
 /** 1. Leitura da planta: paredes, caixa do cômodo e o mapa de zonas. */
 export function lerPlanta(planta, R = REGRAS) {
   const pl = normalizar(planta), ps = paredesDoComodo(pl)
-  const xs = pl.cantos.map((c) => c[0]), zs = pl.cantos.map((c) => c[1])
-  const caixa = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
+  const caixa = caixaDoComodo(pl.cantos)
   const zonas = { proibido: [], soBaixo: [], janelas: [] }
   for (const o of pl.aberturas) {
     const p = ps[o.parede]
@@ -45,7 +45,7 @@ export function lerPlanta(planta, R = REGRAS) {
   return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito }
 }
 
-const dentro = (c, r) => r.x0 >= c.x0 - 1 && r.x1 <= c.x1 + 1 && r.z0 >= c.z0 - 1 && r.z1 <= c.z1 + 1
+const dentro = noComodo
 
 /** O item respeita o cômodo e as zonas da planta? Devolve o motivo quando não. */
 export function falhaNaPlanta(L, it) {
@@ -137,19 +137,20 @@ export const compativeis = (a, b) => !algum(corpo(a), corpo(b)) && !algum(a.usos
 export function acessivel(c, L) {
   const G = 50, folga = REGRAS.circulacao / 2, b = L.caixa
   const nx = Math.ceil((b.x1 - b.x0) / G), nz = Math.ceil((b.z1 - b.z0) / G)
-  const livre = new Uint8Array(nx * nz)
+  const livre = new Uint8Array(nx * nz), piso = b.pol && mascaraDoComodo(b, G, folga)
   const pes = ['cama', 'tv', 'guarda', 'mesa'].flatMap((k) => corpo(c[k]))
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x = b.x0 + (i + 0.5) * G, z = b.z0 + (j + 0.5) * G
     if (x - b.x0 < folga || b.x1 - x < folga || z - b.z0 < folga || b.z1 - z < folga) continue
+    if (piso && !piso[i * nz + j]) continue
     if (pes.some((r) => x > r.x0 - folga && x < r.x1 + folga && z > r.z0 - folga && z < r.z1 + folga)) continue
     livre[i * nz + j] = 1
   }
   const visto = new Uint8Array(nx * nz), fila = []
   for (const d of L.zonas.portas || []) {
     const [x, z] = d.p.mundo((d.s0 + d.s1) / 2, folga + G)
-    const i = Math.floor((x - b.x0) / G), j = Math.floor((z - b.z0) / G)
-    if (livre[i * nz + j]) { visto[i * nz + j] = 1; fila.push([i, j]) }
+    const ini = celulaDaPorta(b, livre, nx, nz, Math.floor((x - b.x0) / G), Math.floor((z - b.z0) / G))
+    if (ini) { visto[ini[0] * nz + ini[1]] = 1; fila.push(ini) }
   }
   if (!fila.length) return { ok: false, falta: ['a entrada'] }
   while (fila.length) {

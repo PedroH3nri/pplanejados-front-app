@@ -1,6 +1,7 @@
 // Gerador sem IA: os motores das rodadas aprovadas, um por cômodo. Recebe o mesmo pedido do
 // gerador antigo e devolve o mesmo formato ({ projeto, motivos, avisos, opcoes }), para a tela não mudar.
-import { normalizar, retangular } from '../planta.js'
+import { area, normalizar, retangular } from '../planta.js'
+import { cantosRetangulares } from './comum/comodo.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { hidraulicaDaPlanta } from './comum/hidraulica.js'
 import { projetoDoMotor } from './comum/projeto.js'
@@ -34,18 +35,22 @@ const MOTORES = {
   quarto_solteiro: { motor: infantil, solicitacao: SOL_INFANTIL },
 }
 
-/** A planta é um retângulo com os cantos em esquadro? Os motores só leem esse caso. */
-export function plantaRetangular(planta) {
+/** A planta é um retângulo com os cantos em esquadro? */
+export const plantaRetangular = (planta) => cantosRetangulares(planta.cantos || [])
+
+/**
+ * Os motores leem qualquer polígono fechado (paredes em diagonal, canto recortado, L): o piso é o polígono
+ * e peça nenhuma sai dele. Só fica de fora o desenho que não fecha um cômodo.
+ */
+export function plantaDoMotorValida(planta) {
   const cs = planta.cantos || []
-  if (cs.length !== 4) return false
-  const xs = new Set(cs.map((c) => Math.round(c[0]))), zs = new Set(cs.map((c) => Math.round(c[1])))
-  return xs.size === 2 && zs.size === 2
+  return cs.length >= 3 && area(cs) > 1e6
 }
 
-/** O motor sem IA atende este tipo de cômodo nesta planta (retângulo e, onde pede, as peças da hidráulica marcadas)? */
+/** O motor sem IA atende este tipo de cômodo nesta planta (polígono fechado e, onde pede, as peças da hidráulica marcadas)? */
 export function atendeComMotor(tipo, planta) {
   const m = MOTORES[tipo]
-  if (!m || !plantaRetangular(planta)) return false
+  if (!m || !plantaDoMotorValida(planta)) return false
   const h = m.hidraulica && hidraulicaDaPlanta(normalizar(planta))
   return !m.hidraulica || m.hidraulica.every((k) => h?.[k])
 }
@@ -81,7 +86,7 @@ function avisosDo(motor, c, r, m, familia) {
 
 /**
  * Gera o cômodo com o motor sem IA. Mesmo formato de gerarAmbiente; devolve null quando o
- * motor não atende (tipo sem motor ou planta fora do retângulo), para cair no gerador antigo.
+ * motor não atende (tipo sem motor ou planta que não fecha), para cair no gerador antigo.
  */
 export function gerarComMotor({ planta, amb, tipo, estilo, pedido }) {
   const pl = planta || retangular(amb.L, amb.P, amb.A)
