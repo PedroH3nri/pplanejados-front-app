@@ -111,8 +111,10 @@ function texturaPadrao(projeto, ids) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, bibliotecaAberta: false, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
+    /** A lista de móveis salvos está aberta. */
+    bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
     pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
       const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
@@ -785,7 +787,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     abrirSalvar(foto) {
       if (this.montagem.aberta) this.sairMontagem()
       this.producao.aberta = false
-      this.bibliotecaAberta = false
+      this.alternarMenu('biblioteca', false)
       this.selecao = []
       this.salvar = { aberta: true, retrato: null, foto, erro: '' }
     },
@@ -819,7 +821,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     abrirAR(foto, fotoDe = null) {
       if (this.montagem.aberta) this.sairMontagem()
       this.producao.aberta = false
-      this.bibliotecaAberta = false
+      this.alternarMenu('biblioteca', false)
       this.selecao = []
       this.ar = { aberta: true, foto, fotoDe }
     },
@@ -834,9 +836,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.avisar(`Foto da obra guardada no ${f.orcamento}, item ${f.item}`)
       return f
     },
+    /** Abre ou fecha um menu da faixa do montador; abrir um fecha o que estava aberto. */
+    alternarMenu(nome, aberto = this.menuAberto !== nome) {
+      if (aberto) this.menuAberto = nome
+      else if (this.menuAberto === nome) this.menuAberto = ''
+    },
     /** Abre ou fecha a lista de móveis salvos. */
     alternarBiblioteca(aberta = !this.bibliotecaAberta) {
-      this.bibliotecaAberta = aberta
+      this.alternarMenu('biblioteca', aberta)
     },
     /** Usa um móvel salvo: os elementos entram ao lado do que existe; o salvo não muda. */
     async usarMovel(id, nome = 'Móvel') {
@@ -850,7 +857,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const r = ed.juntarMovel(this.projeto, salvo)
       this.mudar((p) => Object.assign(p, r.projeto))
       this.selecao = []
-      this.bibliotecaAberta = false
+      this.alternarMenu('biblioteca', false)
       this.avisar(`${nome} entrou${tinha ? ' ao lado' : ''}. O original não muda.`)
     },
     /** Guarda o móvel atual na biblioteca. */

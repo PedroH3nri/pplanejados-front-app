@@ -4,6 +4,7 @@
 // quem senta quando ainda passa uma pessoa, contorna os altos com testeira, testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
+import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, larguraDe, noComodo, pessoaNoComodo, opostaDe } from '../comum/comodo.js'
 import { REGRAS } from './regras.js'
 import { acabamentoHome } from './estilos.js'
 
@@ -21,12 +22,12 @@ const ret = (p, s0, s1, d0, d1, nome) => {
   return { nome, x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), z0: Math.min(...pts.map((q) => q[1])), z1: Math.max(...pts.map((q) => q[1])) }
 }
 const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
-const dentro = (c, r) => r.x0 >= c.x0 - 1 && r.x1 <= c.x1 + 1 && r.z0 >= c.z0 - 1 && r.z1 <= c.z1 + 1
+const dentro = noComodo
 const mv = (nome, parede, inicio, largura, altura, prof, intencao) => ({ nome, parede, inicio_mm: Math.round(inicio), largura_mm: Math.round(largura), altura_mm: Math.round(altura), profundidade_mm: Math.round(prof), altura_do_chao_mm: 0, intencao, porque: 'Motor sem IA (home office).', atende: [], papel: 'apoio' })
 const dirDe = (p) => { const a = p.mundo(0, 0), b = p.mundo(1, 0); return [b[0] - a[0], b[1] - a[1]] }
 const perp = (p, q) => Math.abs(dirDe(p)[0] * dirDe(q)[0] + dirDe(p)[1] * dirDe(q)[1]) < 0.1
-const oposta = (L, p) => L.ps[(L.ps.indexOf(p) + 2) % 4]
-const largura = (L, p) => L.ps[(L.ps.indexOf(p) + 1) % 4].comprimento
+const oposta = (L, p) => opostaDe(L.ps, p)
+const largura = (L, p) => larguraDe(L.ps, p, L.caixa)
 
 let A_ = acabamentoHome('claro'), RODADA = Infinity
 
@@ -40,9 +41,7 @@ function noGiro(r, q) {
 /** 1. Leitura da planta: paredes, porta (giro e batente), janela e cortina. */
 export function lerHome(planta) {
   const R = REGRAS, pl = normalizar(planta), ps = paredesDoComodo(pl)
-  const xs = pl.cantos.map((c) => c[0]), zs = pl.cantos.map((c) => c[1])
-  const caixa = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
-  const area = ((caixa.x1 - caixa.x0) * (caixa.z1 - caixa.z0)) / 1e6
+  const caixa = caixaDoComodo(pl.cantos), area = areaDoComodo(caixa)
   const zonas = [], portas = []
   for (const o of pl.aberturas.filter((a) => a.tipo === 'porta')) {
     const p = ps[o.parede]
@@ -174,6 +173,7 @@ function paredeDaMesa(L, m) {
 /** Estante atrás de quem senta (o cenário da câmera), se depois da cadeira ainda passa uma pessoa. */
 function estanteFundo(L, m, recusas) {
   const R = REGRAS, q = oposta(L, m.p), folga = largura(L, m.p) - m.P - R.cadeira - R.pessoa
+  if (!q) { recusas.estante = 'nenhuma parede de frente para a mesa'; return null }
   const P = folga >= R.estante.P ? R.estante.P : folga >= R.estante.Pmin ? R.estante.Pmin : 0
   if (!P) { recusas.estante = `atrás da cadeira sobram ${Math.max(0, Math.round(folga + R.pessoa))} mm (a passagem precisa de 600 + a estante)`; return null }
   let melhor = null
@@ -548,12 +548,13 @@ export function circulacao(L, obst, alvos) {
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
     const x = c.x0 + (i + 0.5) * g, z = c.z0 + (k + 0.5) * g
     const q = { x0: x - meia, x1: x + meia, z0: z - meia, z1: z + meia }
-    livre[i * nz + k] = dentro(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
+    livre[i * nz + k] = pessoaNoComodo(c, q) && !obst.some((o) => cruza(o, q)) ? 1 : 0
   }
   const porta = L.portas[0], [px, pz] = porta.p.mundo(porta.s, pessoa / 2)
   const i0 = Math.floor((px - c.x0) / g), k0 = Math.floor((pz - c.z0) / g)
   const visto = new Uint8Array(nx * nz), fila = []
-  if (livre[i0 * nz + k0]) { visto[i0 * nz + k0] = 1; fila.push([i0, k0]) }
+  const ini = celulaDaPorta(c, livre, nx, nz, i0, k0)
+  if (ini) { visto[ini[0] * nz + ini[1]] = 1; fila.push(ini) }
   while (fila.length) {
     const [i, k] = fila.pop()
     for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -580,7 +581,7 @@ export function montar(c, L, estilo, rodada = Infinity) {
     ...L.janelas.map((j) => { const d0 = m.retorno?.j === j ? m.retorno.P : REGRAS.cortina.P; return { ...ret(j.p, j.s0, j.s1, d0, d0 + 600, 'x'), nome: 'janela' } })]
   const circ = circulacao(L, obst, alvos)
   // câmera: das costas da cadeira, no canto da parede oposta, olhando a mesa e a parede dela
-  const [mx, mz] = m.p.mundo((m.s0 + m.s1) / 2, 0), cx = (L.caixa.x0 + L.caixa.x1) / 2, cz = (L.caixa.z0 + L.caixa.z1) / 2
+  const [mx, mz] = m.p.mundo((m.s0 + m.s1) / 2, 0), [cx, cz] = centroDoComodo(L.caixa)
   const bruto = ((Math.atan2(mx - cx, mz - cz) * 180) / Math.PI + 360) % 360
   return {
     camera: { yaw: Math.round((bruto + 180 + 35) % 360), pitch: 22 },

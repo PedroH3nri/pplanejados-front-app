@@ -126,6 +126,15 @@ export const NOMES_APARELHOS = {
   cortina: 'Cortina',
 }
 
+/** Categorias do menu Adicionar: cada item da casa aparece em uma só, na ordem da lista. */
+export const CATEGORIAS_APARELHOS = [
+  { id: 'eletro', nome: 'Eletrodomésticos e eletrônicos', itens: ['geladeira', 'fogao', 'forno', 'micro', 'coifa', 'coifailha', 'lavalouca', 'lavadora', 'secadora', 'frigobar', 'adega', 'cafeteira', 'churrasqueira', 'ar', 'tv', 'monitor'] },
+  { id: 'loucas', nome: 'Cubas, louças e banho', itens: ['cuba', 'cubadupla', 'tanque', 'vaso', 'box', 'toalheiro', 'espelho'] },
+  { id: 'soltos', nome: 'Móveis soltos e assentos', itens: ['banqueta', 'cadeira', 'cadeiraescritorio', 'mesa', 'mesacentro', 'mesalateral', 'sofa', 'poltrona', 'estofado', 'cama'] },
+  { id: 'luz', nome: 'Iluminação', itens: ['pendente', 'luminaria', 'abajur'] },
+  { id: 'acessorios', nome: 'Acessórios e decoração', itens: ['vinhos', 'barra', 'cesto', 'tabua', 'varal', 'tapete', 'cortina', 'parede', 'volume'] },
+]
+
 /** Espaço atrás da cuba para a torneira de bancada (a cuba começa depois dele). */
 export const ATRAS_DA_CUBA = 70
 

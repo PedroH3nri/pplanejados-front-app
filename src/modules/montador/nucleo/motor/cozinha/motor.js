@@ -2,6 +2,7 @@
 // seca e quente), escolhe a tipologia do estilo (linha, L, U, paralela, com ilha, península ou mesa),
 // põe geladeira, cuba, cooktop e colunas pelas regras de calor, fluxo e ergonomia, dá nota com cada
 // parcela à mostra e monta os móveis com as peças do montador.
+import { emEsquadro, noComodo, opostaDe } from '../comum/comodo.js'
 import { lerPlanta } from '../quarto/motor.js'
 import { REGRAS } from './regras.js'
 import { acabamentoCozinha } from './estilos.js'
@@ -20,9 +21,15 @@ const ret = (p, s0, s1, d0, d1, nome) => {
 }
 const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
 const algum = (as, bs) => as.some((a) => bs.some((b) => cruza(a, b)))
-const dentroDe = (c, r) => r.x0 >= c.x0 - 1 && r.x1 <= c.x1 + 1 && r.z0 >= c.z0 - 1 && r.z1 <= c.z1 + 1
+const dentroDe = noComodo
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
-const ad = (i, n) => (i + n) % 4
+// paredes da planta lida por último: k = 1 a seguinte, 3 a anterior, 2 a de frente (qualquer número de paredes)
+let PS = []
+const ad = (i, k) => {
+  if (PS.length === 4 && !PS.pol) return (i + k) % 4
+  if (k === 2) return opostaDe(PS, PS[i])?.i ?? null
+  return (i + (k === 3 ? PS.length - 1 : k)) % PS.length
+}
 
 /** Intervalos de s da parede p que o retângulo r (mundo) ocupa na faixa de fundo 0..prof. */
 function sombraNaParede(p, r, prof) {
@@ -36,6 +43,7 @@ const subtrai = (ivs, [a, b]) => ivs.flatMap(([x, y]) => (b <= x || a >= y ? [[x
 export function lerCozinha(planta) {
   const L = lerPlanta(planta)
   const R = REGRAS
+  PS = Object.assign([...L.ps], { pol: !!L.caixa.pol })
   L.paredes = L.ps.map((p) => {
     // faixa da bancada (600) e faixa alta (620): o que sobra de cada parede
     let baixa = [[0, p.comprimento]], alta = [[0, p.comprimento]]
@@ -63,7 +71,9 @@ function bracos(tip, i) {
   if (tip === 'L' || tip.startsWith('L+')) for (const s of [1, 3]) out.push([B(i, 'bancada'), B(ad(i, s), 'bancada')])
   if (tip === 'U+mesa') out.push([B(ad(i, 3), 'bancada'), B(i, 'bancada'), B(ad(i, 1), 'bancada')])
   if (tip === 'paralela') out.push([B(i, 'bancada'), B(ad(i, 2), 'colunas')])
-  return out
+  // fora do retângulo: braço só em parede de esquadro com a principal (ou de frente, na paralela)
+  if (!PS.pol) return out
+  return out.filter((bs) => bs.every((b) => b.i !== null && (b.i === i || b.i === ad(i, 2) || emEsquadro(PS[i], PS[b.i]))))
 }
 const meioDe = (tip) => (tip === 'L' || tip === 'linha' ? null : tip.endsWith('+ilha') ? 'ilha' : tip.endsWith('+peninsula') ? 'peninsula' : tip.endsWith('+mesa') || tip === 'paralela' ? 'mesa' : null)
 
