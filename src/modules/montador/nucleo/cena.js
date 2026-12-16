@@ -3,6 +3,9 @@
 import * as THREE from 'three'
 import { direcao } from './camera.js'
 import { paredesDaPlanta } from './paredes3d.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { definirReflexo, mapaDeReflexo } from './biblioteca/materiais.js'
+import { modeloNoAmbiente } from './biblioteca/visual.js'
 
 /** Peças desenhadas como metal (dobradiça e cabideiro). */
 const METAL_CENA = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide'])
@@ -32,6 +35,11 @@ export function criarCena(canvas) {
   cena.add(chao)
   const pecasGrupo = new THREE.Group()
   cena.add(pecasGrupo)
+  // modelos detalhados dos itens da casa: a geometria é do molde (biblioteca/visual.js), nunca liberada aqui
+  const modelosGrupo = new THREE.Group()
+  cena.add(modelosGrupo)
+  const reflexo = mapaDeReflexo(renderer, RoomEnvironment)
+  definirReflexo(reflexo)
   const guiaGrupo = new THREE.Group()
   cena.add(guiaGrupo)
   const paredesGrupo = new THREE.Group()
@@ -58,8 +66,11 @@ export function criarCena(canvas) {
   const semMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   /** Troca as peças desenhadas pelas informadas (em mm, no ambiente); abertas diz se a porta/gaveta está aberta e destaque pinta a peça com a cor de seleção. */
-  function desenhar(pecas, abertas = () => false, destaque = () => false, acesa = () => true) {
+  function desenhar(pecas, abertas = () => false, destaque = () => false, acesa = () => true, aparelhos = new Map()) {
     limparGrupo(pecasGrupo)
+    limparModelos()
+    const comModelo = new Set()
+    const matOculto = new THREE.MeshBasicMaterial({ visible: false })
     limparGrupo(luzesGrupo, false)
     refsLuz = []
     const matMetal = new THREE.MeshStandardMaterial({ color: token('--montador-metal'), roughness: 0.45, metalness: 0.15, side: THREE.DoubleSide })
@@ -78,10 +89,13 @@ export function criarCena(canvas) {
       const sel = selecionados.has(p.el) || destaque(p)
       const ehLed = p.g === 'led' && !sel
       const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : espelho ? matCor('#cfd9df') : METAL_CENA.has(p.g) ? matMetal : p.cor ? matCor(p.cor) : mat
-      const material = raioX ? transparente(base) : base
+      // item da casa com modelo detalhado: a caixa oficial fica invisível, só para clique e encaixe
+      const oculto = !raioX && p.aparelho && aparelhos.has(p.el)
+      if (oculto) comModelo.add(p.el)
+      const material = oculto ? matOculto : raioX ? transparente(base) : base
       const malha = new THREE.Mesh(geo, material)
       malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
-      if (p.g !== 'dobradica' && !ehLed) malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
+      if (p.g !== 'dobradica' && !ehLed && !oculto) malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
       if (p.metal?.length) malha.add(new THREE.Mesh(geometriaSolida(p.metal, centro), matMetal))
       if (ehLed) acenderFita(p, material, acesa(p))
       if (p.abre) {
@@ -92,9 +106,36 @@ export function criarCena(canvas) {
       posicionar(malha)
       pecasGrupo.add(malha)
     }
+    desenharModelos(pecas, comModelo, aparelhos, destaque)
     for (const [k, a] of luz) if (!refsLuz.some((r) => r.chave === k)) luz.delete(k)
     aplicarLuzes()
     if (!animando && [...abertura.values(), ...luz.values()].some((a) => a.t !== a.alvo)) animar(performance.now())
+  }
+
+  /** Põe o modelo detalhado de cada item da casa e, no selecionado, o contorno azul da caixa dele. */
+  function desenharModelos(pecas, ids, aparelhos, destaque) {
+    const corSel = token('--montador-selecao')
+    for (const id of ids) {
+      const el = aparelhos.get(id)
+      const m = modeloNoAmbiente(el)
+      m.userData.movel = el.movel
+      modelosGrupo.add(m)
+      const doEl = pecas.filter((p) => p.el === id)
+      if (!selecionados.has(id) && !doEl.some(destaque)) continue
+      const caixa = new THREE.Box3()
+      for (const p of doEl) caixa.union(new THREE.Box3(new THREE.Vector3(p.x0, p.y0, p.z0), new THREE.Vector3(p.x1, p.y1, p.z1)))
+      const contorno = new THREE.Box3Helper(caixa.expandByScalar(4), corSel)
+      contorno.userData.contorno = true
+      modelosGrupo.add(contorno)
+    }
+  }
+
+  /** Tira os modelos da cena sem liberar a geometria (é do molde, reaproveitada). */
+  function limparModelos() {
+    for (const m of [...modelosGrupo.children]) {
+      if (m.userData.contorno) { m.geometry.dispose(); m.material.dispose() }
+      modelosGrupo.remove(m)
+    }
   }
 
   /** Cópia translúcida do material para o raio-X (as arestas continuam inteiras). */
@@ -390,7 +431,7 @@ export function criarCena(canvas) {
 
   /** Foto da vista atual em JPEG (fundo do tema, no máximo 1200 px de largura) para o orçamento. */
   function foto({ semParedes = false, movel = null } = {}) {
-    const antes = paredesGrupo.visible, escondidas = movel ? [...pecasGrupo.children.filter((m) => m.visible && m.userData.movel !== movel), ...luzesGrupo.children.filter((m) => m.visible)] : []
+    const antes = paredesGrupo.visible, escondidas = movel ? [...pecasGrupo.children, ...modelosGrupo.children].filter((m) => m.visible && m.userData.movel !== movel).concat(luzesGrupo.children.filter((m) => m.visible)) : []
     if (semParedes) paredesGrupo.visible = false
     for (const m of escondidas) m.visible = false
     renderer.render(cena, camera)
@@ -411,6 +452,8 @@ export function criarCena(canvas) {
   /** Libera geometrias, materiais e o contexto WebGL. */
   function destruir() {
     limparGrupo(pecasGrupo)
+    limparModelos()
+    reflexo.dispose()
     limparGrupo(paredesGrupo)
     limparGrupo(luzesGrupo, false)
     limparGrupo(gizmo)

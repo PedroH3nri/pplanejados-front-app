@@ -9,6 +9,7 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
+import { temModelo } from '../nucleo/biblioteca/visual.js'
 import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
@@ -127,7 +128,8 @@ function redesenhar() {
   cena?.selecionar(vm || store.previaTextura ? [] : store.selecao)
   cena?.definirRaioX(f.raioX)
   const visiveis = store.pecas.filter((p) => f.visivel(p.el))
-  cena?.desenhar(vm ? visiveis.filter(vm.visivel) : visiveis, (p) => store.estaAberta(p), vm?.destaque, acesa)
+  const aparelhos = new Map(store.projeto.elementos.filter((el) => temModelo(el) && f.visivel(el.id)).map((el) => [el.id, el]))
+  cena?.desenhar(vm ? visiveis.filter(vm.visivel) : visiveis, (p) => store.estaAberta(p), vm?.destaque, acesa, aparelhos)
   cena?.guiaMovimento(vm ? null : caixaSelecao())
   render()
 }
