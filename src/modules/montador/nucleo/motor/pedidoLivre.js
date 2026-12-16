@@ -30,8 +30,12 @@ const PALAVRAS = /cama|king|queen|casal|\btv\b|televis|guarda|armario|mesa|escri
 /** Polegada da lista mais perto do número dito. */
 const polegadaPerto = (n) => POLEGADAS.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a))
 
-/** O texto pede para não ter o item (sem mesa, não quer mesa, não precisa de mesa)? */
-const nega = (t, palavra) => new RegExp(`(sem|nao (quer|quero|precisa|vai)( de| ter)?)\\s+(\\w+\\s){0,2}${palavra}`).test(t)
+/** O texto pede para não ter o item (sem mesa, não quer mesa, não precisa de mesa)? Regex fixa por item. */
+const NEGA = {
+  tv: /(sem|nao (quer|quero|precisa|vai)( de| ter)?)\s+(\w+\s){0,2}(tv|televis)/,
+  mesa: /(sem|nao (quer|quero|precisa|vai)( de| ter)?)\s+(\w+\s){0,2}(mesa|escrivaninha)/,
+}
+const nega = (t, item) => NEGA[item].test(t)
 
 /**
  * Lê o texto do pedido. Devolve as respostas para o motor (cama, guarda_roupa, tv, mesa,
@@ -45,7 +49,7 @@ export function lerPedidoLivre(texto) {
   if (respostas.cama || /\bcama\b/.test(t)) detalhes.cama = CAMAS[respostas.cama || 'queen']
   const tv = t.match(/\b(tv|televis\w*)\b[^.,;]*?(\d{2})|(\d{2})\s*(pol|polegadas|")[^.,;]*?\b(tv|televis)/)
   if (tv || /\btv\b|televis/.test(t)) {
-    if (nega(t, '(tv|televis)')) respostas.tv = null
+    if (nega(t, 'tv')) respostas.tv = null
     else {
       const n = tv && Number(tv[2] || tv[3])
       if (n) respostas.tv = polegadaPerto(n)
@@ -57,12 +61,12 @@ export function lerPedidoLivre(texto) {
     const extra = [/correr/.test(t) && 'portas de correr', /sapateira/.test(t) && 'sapateira', /gaveta/.test(t) && 'gaveteiro'].filter(Boolean)
     detalhes.guarda_roupa = GUARDAS[respostas.guarda_roupa || 'medio'] + (extra.length ? ` · ${extra.join(', ')}` : '')
   }
-  if (/mesa (de trabalho|para trabalhar|de estudo|do computador)|escrivaninha|home office|trabalh/.test(t) && !nega(t, '(mesa|escrivaninha)')) {
+  if (/mesa (de trabalho|para trabalhar|de estudo|do computador)|escrivaninha|home office|trabalh/.test(t) && !nega(t, 'mesa')) {
     const m = t.match(/(?:mesa|escrivaninha|office)[^.;]*?(\d)[,.](\d{1,2})\s*m?\b/)
     if (m) respostas.mesa_largura = Math.min(1800, Math.max(1000, Math.round((Number(m[1]) + Number(`0.${m[2]}`)) * 10) * 100))
     detalhes.mesa = `${respostas.mesa_largura ? (respostas.mesa_largura / 1000).toFixed(2).replace('.', ',') : '1,20'} m com monitor e cadeira`
   }
-  if (nega(t, '(mesa|escrivaninha)')) respostas.mesa = false
+  if (nega(t, 'mesa')) respostas.mesa = false
   if (/criado|mesa de cabeceira/.test(t)) detalhes.criados = 'um de cada lado da cama'
   if (/banco|recamier|calcadeira/.test(t)) detalhes.banco = 'nos pés da cama'
   if (/penteadeira|maquiagem/.test(t)) detalhes.penteadeira = 'tampo de 1,0 m, espelho e banqueta'
