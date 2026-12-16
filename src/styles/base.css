@@ -1039,6 +1039,8 @@ details.secao summary { cursor: pointer; font-size: 14px; font-weight: 600; }
 .so-leitura .btn { display: none; }
 .resumo-orc { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .resumo-orc h2 { margin: 0; font-size: 14px; }
+.status-salvo { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; font-size: 13px; color: var(--texto-suave); }
+.status-salvo svg { width: 16px; height: 16px; color: var(--ok); }
 .linhas-resumo { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .linhas-resumo > div { display: flex; justify-content: space-between; gap: 12px; }
 .linhas-resumo dt { color: var(--texto-suave); }
