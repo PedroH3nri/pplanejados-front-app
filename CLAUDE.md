@@ -96,8 +96,38 @@ Toda mudança, de front, back ou infra, é verificada contra vazamento de dados,
 | superpowers | Metodologia: brainstorming, plano, TDD, revisão | Toda feature nova. |
 | impeccable | Vocabulário e revisão de design, detector de "cara de IA" | Toda tela no `pplanejados-front-app`, depois do protótipo aprovado. |
 | graphify | Grafo de conhecimento do código | Antes de mexer em módulo que você não conhece. |
+| unslop | Revisão e polimento visual de uma tela que já existe | Sempre que for revisar ou polir uma tela. Já está em `.claude/skills/unslop`. |
 
 Instalação e cuidados: `docs/skills.md` em `pplanejados-infra`.
+
+## Polimento com unslop
+
+A skill `unslop` (heydamir, CC BY 4.0, copiada e auditada em `.claude/skills/unslop`, ver `ORIGEM.md`) é a skill padrão para revisar e polir o front. Como usar aqui:
+
+1. **Uma tela por vez.** Cada rodada pega uma tela (ou um componente global) e termina num PR só dela. Nunca redesenhar o sistema todo de uma vez.
+2. **Sempre em modo polimento.** Mesmo que a auditoria ache muita coisa, vale o modo "Light slop" da skill: corrigir o que a auditoria achou, manter a marca, a paleta, a tipografia, o layout e a ordem das seções. Ideias maiores (outra fonte, outro layout, imagem gerada, outro acento) vão para o relatório como sugestão, para o Pedro decidir.
+3. **Auditoria e direção antes de editar.** Mostrar ao Pedro a lista do que foi achado e as correções propostas e esperar o ok, como manda o passo 4 da skill. Mudança visível grande segue a regra 5 (protótipo aprovado).
+4. **As regras de UI do Pedro vencem a skill.** Onde a skill disser outra coisa, vale a lista abaixo.
+5. Depois do polimento, `/impeccable critique` e `/impeccable audit` continuam antes do PR. Sem vídeo de antes e depois, a não ser que o Pedro peça.
+
+### Regras de UI do Pedro que vêm antes da skill
+
+- Cores, espaçamentos e raios só pelos tokens de `src/styles/tokens.css`; a skill sugere valores, mas eles entram como token.
+- Tema claro e escuro via `data-theme`; o escuro é cinza neutro (como no Decor), nunca azul.
+- O acento é o azul da empresa. **Todos os botões de ação são azuis**, inclusive os do montador (ex.: "Abrir o mapa dos vãos"). Não trocar o botão principal por branco no tema escuro, como a skill sugere.
+- Campo selecionado tem borda azul. Campos com fundo no hover e anel suave no foco (`--anel-foco`).
+- Botões sobem 1px com sombra no hover (`--sombra-botao`) e afundam no clique. Transições de 150 a 200 ms, respeitando `prefers-reduced-motion`.
+- Linha azul na base que cresce no hover só nos cards de métrica (`.kpi`, `.pn-kpi`), e em nenhum outro card. Ela fica, mesmo a skill pedindo card de número sem enfeite.
+- Navbar herdada do Decor: não redesenhar. Trilho do desktop com o logo na altura da barra do topo (`--altura-topo` 56px) e ícones um pouco acima do meio; no celular, a `BarraCelular` com 3 atalhos por perfil e "Mais". Todo item de menu tem ícone no `IconeMenu.vue` (é o conjunto de ícones do projeto; não trocar por lucide).
+- Todo select usa o select2 do app (`components/global/forms/SelectBusca.vue`). Lista longa tem busca e rolagem. Abrir um dropdown fecha o outro (no montador, `store.menuAberto`/`alternarMenu`).
+- Ações importantes (deletar, aprovar orçamento etc.) confirmam no estilo SweetAlert2 (`components/global/feedback/JanelaConfirmar.vue` e `confirmar.js`).
+- Campo de R$ é digitado da direita para a esquerda em todo o sistema (`CampoDinheiro.vue`). CPF sem máscara. Unidade cm/mm vem dos Ajustes.
+- Tabela vazia mantém cabeçalho, filtros e paginação e mostra o aviso dentro dela (`EstadoVazio.vue`, `LinhaVazia.vue`), com o ícone central em cinza e altura mínima de 460px. Paginação vazia diz "0 registros".
+- Troca de tela com transição suave (classe `tela` no `RouterView`); toda view tem um único elemento raiz.
+- Botão de ação da página fica em `.cab-acoes`, à direita do título. "Novo móvel" só existe dentro do orçamento.
+- Desconto e indicação são campo % livre (indicação até 10%); pagamentos têm o botão "Restante".
+- Não mudar textos de negócio, nomes de módulo ou funcionalidades. A skill mexe em espaçamento, alinhamento, cor dentro dos tokens, ícones, tipo, detalhes e movimento.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
