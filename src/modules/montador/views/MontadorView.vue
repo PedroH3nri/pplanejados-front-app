@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRe
 import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
+import { conflitosDeCamada, pecasQueAparecem, polimentoDeFaces } from '../nucleo/render/camadas.js'
 import { abrirMovelSalvo } from '../services/moveisSalvos.js'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
@@ -433,8 +434,10 @@ async function abrirOEstudio() {
   const { abrirEstudio } = await import('../nucleo/render/estudio.js')
   if (!store.render.aberto || estudio.value || !cena) return
   estadoRender.value = { fase: 'previa', amostras: 0, alvo: 0, ms: 0, mexeu: 0 }
+  const pecas = pecasQueAparecem(store.pecas.filter((p) => f.visivel(p.el)), store.projeto.elementos)
   estudio.value = abrirEstudio(cena.renderer, canvas.value, cena.copiaParaRender(), {
     peDireito: store.ambiente.A,
+    faces: polimentoDeFaces(conflitosDeCamada(pecas)),
     aoMudar: (e) => { estadoRender.value = { ...estadoRender.value, ...e } },
     aoMexer: () => { estadoRender.value = { ...estadoRender.value, mexeu: estadoRender.value.mexeu + 1 } },
   })

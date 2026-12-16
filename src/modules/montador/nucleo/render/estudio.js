@@ -26,13 +26,60 @@ function ceu([alto, kAlto, baixo, kBaixo]) {
 }
 
 /**
+ * Polimento do render: vidro e peças transparentes não fazem nem recebem sombra, não escrevem profundidade
+ * (não "cortam" o que está atrás) e refletem menos o estúdio; o resto faz e recebe sombra.
+ */
+function polirMateriais(grupo) {
+  const polidos = new Map()
+  grupo.traverse((o) => {
+    if (!o.isMesh) return
+    const m = o.material
+    if (!m?.transparent) {
+      o.castShadow = true
+      o.receiveShadow = true
+      return
+    }
+    o.castShadow = false
+    o.receiveShadow = false
+    o.renderOrder = 1
+    if (!polidos.has(m)) {
+      const c = m.clone()
+      c.depthWrite = false
+      c.envMapIntensity = 0.35
+      polidos.set(m, c)
+    }
+    o.material = polidos.get(m)
+  })
+}
+
+const EIXO = { x: 0, y: 1, z: 2 }
+
+/** Faces no mesmo plano (camadas.js polimentoDeFaces): encolhe a peça pelo lado da face, só na cópia do render. */
+function afastarFaces(grupo, faces) {
+  if (!faces.size) return
+  grupo.traverse((o) => {
+    const ajustes = o.isMesh && o.userData?.el && faces.get(`${o.userData.el}/${o.userData.id}`)
+    const par = o.geometry?.parameters
+    if (!ajustes || !par?.width || Math.abs(o.quaternion.w) < 0.9999) return // porta aberta (girada) fica como está
+    const tam = [par.width, par.height, par.depth]
+    for (const { lado, mm } of ajustes) {
+      const i = EIXO[lado[0]], eixo = lado[0], len = tam[i] * o.scale[eixo]
+      if (len <= mm * 2) continue
+      o.scale[eixo] *= (len - mm) / len
+      o.position[eixo] += lado[1] === '0' ? mm / 2 : -mm / 2
+    }
+  })
+  grupo.updateMatrixWorld(true)
+}
+
+/**
  * Abre o estúdio no canvas do montador. copia = cena.copiaParaRender(); aoMudar recebe o estado
  * ({ fase: 'previa' | 'renderizando' | 'pronto', amostras, alvo, ms }) a cada quadro de render.
  */
-export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMudar = () => {}, aoMexer = () => {} } = {}) {
+export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces = new Map(), aoMudar = () => {}, aoMexer = () => {} } = {}) {
   const cena = new THREE.Scene()
   cena.add(copia.grupo)
-  const camera = new THREE.PerspectiveCamera(48, 1, 10, 80000)
+  const camera = new THREE.PerspectiveCamera(48, 1, 30, 80000)
   const orbita = new OrbitControls(camera, canvas)
   orbita.enableDamping = true
   orbita.maxPolarAngle = Math.PI * 0.6
@@ -43,7 +90,9 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMuda
   const sol = new THREE.DirectionalLight()
   sol.castShadow = true
   sol.shadow.mapSize.set(2048, 2048)
-  sol.shadow.radius = 6
+  sol.shadow.radius = 4
+  sol.shadow.bias = -0.0004 // sem "acne" de sombra (listras) nas faces que recebem a própria sombra
+  sol.shadow.normalBias = 6
   const centro = copia.caixa.getCenter(new THREE.Vector3())
   const tam = Math.max(4000, copia.caixa.getSize(new THREE.Vector3()).length())
   Object.assign(sol.shadow.camera, { left: -tam, right: tam, top: tam, bottom: -tam, near: 100, far: tam * 5 })
@@ -53,12 +102,13 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMuda
   teto.position.set(centro.x, peDireito - 5, centro.z)
   teto.lookAt(centro.x, 0, centro.z)
   cena.add(sol, sol.target, hemi, teto)
-  for (const m of copia.grupo.children) m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+  polirMateriais(copia.grupo)
+  afastarFaces(copia.grupo, faces)
 
   const antes = { tone: renderer.toneMapping, exp: renderer.toneMappingExposure, sombra: renderer.shadowMap.enabled, tipo: renderer.shadowMap.type, ratio: renderer.getPixelRatio(), luz: material('luz').emissiveIntensity }
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.VSMShadowMap
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.setPixelRatio(1)
   const pm = new THREE.PMREMGenerator(renderer)
   const sala = pm.fromScene(new RoomEnvironment(), 0.04).texture
