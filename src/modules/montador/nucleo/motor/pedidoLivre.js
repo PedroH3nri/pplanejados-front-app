@@ -97,3 +97,19 @@ export function extrasDoPedido(pedido) {
   const extras = ['banco', 'poltrona', 'penteadeira', 'comoda', 'estante', 'espelho']
   return Object.entries(pedido?.itens || {}).filter(([id]) => extras.includes(id)).map(([id, peso]) => ({ id, peso }))
 }
+
+/**
+ * Pedido que o motor usa nos cômodos com pedido livre: a lista manda. Sem a mesa na lista, o
+ * cômodo fica sem mesa, mesmo sem texto (a tela não mostra mesa nesse caso).
+ */
+export function pedidoEfetivo(tipo, pedido) {
+  const ids = new Set((ITENS_LIVRES[tipo] || []).map((i) => i.id))
+  if (!ids.has('mesa') || pedido?.itens?.mesa) return pedido
+  const { mesa_largura: _, ...resto } = pedido || {}
+  return { ...resto, mesa: false }
+}
+
+/** Só o que o cliente tirou do cômodo (sem mesa): vale mesmo quando o resto do pedido não cabe. */
+export function soAsExclusoes(pedido) {
+  return pedido?.mesa === false ? { mesa: false } : null
+}

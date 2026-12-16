@@ -70,12 +70,9 @@ export function camas(L, sol) {
       const j = L.zonas.janelas.find((x) => x.parede === p.letra)
       if (!j) { out.push({ ...base, topo: R.altura }); continue }
       // na parede da janela: só no eixo dela (até 100 mm); fora do eixo, nunca embaixo dela.
-      // A cama sai da parede o fundo do trilho da cortina, para a cortina correr atrás da cabeceira.
+      // A cabeceira encosta na parede e a cortina desce só até o topo dela (nunca corre atrás).
       if (Math.abs(s - j.centro) > R.eixoJanela) continue
-      const rc = REGRAS.cortina.prof, bl2 = bl + rc
-      const pe2 = [ret(p, b0, b1, 0, bl2, 'cama'), ret(p, b0 - c, b0, 0, R.profCriado + rc, 'criado'), ret(p, b1, b1 + c, 0, R.profCriado + rc, 'criado')]
-      const usos2 = [ret(p, b0 - R.lado, b0, R.profCriado + rc, bl2, 'lado da cama'), ret(p, b1, b1 + R.lado, R.profCriado + rc, bl2, 'lado da cama'), ret(p, b0, b1, bl2, bl2 + R.pe, 'pé da cama')]
-      out.push({ ...base, prof: bl2, pe: pe2, usos: usos2, recuo: rc, topo: j.peitoril - R.folgaPeitoril, cabeceiraBaixa: true, noEixoDaJanela: true })
+      out.push({ ...base, topo: j.peitoril - R.folgaPeitoril, cabeceiraBaixa: true, noEixoDaJanela: true })
     }
   }
   return out
@@ -452,13 +449,18 @@ function camaMovel(c, PE = 2700) {
   return { mv: { nome: 'Cama do casal com criados', parede: c.parede, inicio_mm: c.s0, largura_mm: W, altura_mm: c.topo, profundidade_mm: c.prof, altura_do_chao_mm: 0, intencao: 'Cama queen com cabeceira e criados', porque: 'Motor: dormir.', atende: [], papel: 'focal' }, els }
 }
 
-/** Cortina na parede da janela, do teto ao chão, um pouco mais larga que a janela. */
-function cortina(L) {
+/**
+ * Cortina na parede da janela, um pouco mais larga que a janela. Do teto ao chão, ou, com a cama
+ * sob a janela, do teto até o topo da cabeceira: a cabeceira fica encostada na parede.
+ */
+export function cortina(L, cama) {
   const j = L.pl.aberturas.find((o) => o.tipo === 'janela')
   if (!j) return null
   const p = L.ps[j.parede], R = REGRAS.cortina
   const s0 = Math.max(0, j.x - R.sobra), s1 = Math.min(p.comprimento, j.x + j.largura + R.sobra)
-  return { mv: { nome: 'Cortina', parede: p.letra, inicio_mm: s0, largura_mm: s1 - s0, altura_mm: L.pe - 20, profundidade_mm: R.prof, altura_do_chao_mm: 0, intencao: 'Cortina da janela', porque: 'Motor: janela.', atende: [], papel: 'apoio' }, els: [{ ...APARELHO, id: 'cor', ap: 'cortina', x: 0, y: 0, z: 0, L: s1 - s0, A: L.pe - 20, P: R.prof }] }
+  const naCabeceira = cama && cama.parede === p.letra && s0 < cama.s1 && s1 > cama.s0
+  const y = naCabeceira ? cama.topo : 0, A = L.pe - 20 - y
+  return { mv: { nome: 'Cortina', parede: p.letra, inicio_mm: s0, largura_mm: s1 - s0, altura_mm: A, profundidade_mm: R.prof, altura_do_chao_mm: y, intencao: naCabeceira ? 'Cortina da janela, até a cabeceira' : 'Cortina da janela', porque: 'Motor: janela.', atende: [], papel: 'apoio' }, els: [{ ...APARELHO, id: 'cor', ap: 'cortina', x: 0, y: 0, z: 0, L: s1 - s0, A, P: R.prof }] }
 }
 
 /** Rack industrial: estrutura de metalon no chão, tampo e base de freijó e duas gavetas de grafite no meio. */
@@ -677,7 +679,7 @@ export function montar(c, L, estilo = 'claro') {
   const m = montarFicha(fg)
   const comp = L ? complementos(c, L) : []
   c.complementos = comp.map((x) => ({ nome: x.mv.nome, parede: x.mv.parede, largura: x.mv.largura_mm, pe: x.pe }))
-  const ct = L ? cortina(L) : null
+  const ct = L ? cortina(L, c.cama) : null
   // mesa embutida (americano): só quando há estante ao lado da mesa, na mesma parede
   const est = comp.find((x) => x.mv.nome.startsWith('Estante') && x.mv.parede === c.mesa.parede)
   const emb = A_.mesaEmbutida && est ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: est.mv.altura_mm } : null
