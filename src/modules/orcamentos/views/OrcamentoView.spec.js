@@ -139,13 +139,13 @@ describe('OrcamentoView', () => {
     adicionarComodo.mockResolvedValue(comodo('c2', { ordem: 2 }))
     atualizarComodo.mockImplementation(async (_o, id, dados) => comodo(id, { ...dados, medidas: dados.medidas.map((m, i) => ({ id: `m${i}`, ...m })) }))
     const { w } = await montar('/orcamentos/o1')
-    await w.findAll('button').find((b) => b.text() === '+ Adicionar cômodo').trigger('click')
+    await w.findAll('button').find((b) => b.text() === 'Adicionar cômodo').trigger('click')
     await flushPromises()
     expect(w.findAll('.comodo')).toHaveLength(2)
 
     const primeiro = w.findAll('.comodo')[0]
     await primeiro.find('textarea').setValue('Armários até o teto')
-    await primeiro.findAll('button').find((b) => b.text() === '+ Medida').trigger('click')
+    await primeiro.findAll('button').find((b) => b.text() === 'Medida').trigger('click')
     const campos = primeiro.findAll('.medida input')
     await campos[0].setValue('Parede da pia')
     await campos[1].setValue('3200')
@@ -236,7 +236,7 @@ describe('Proposta', () => {
     expect(janela.location.href).toMatch(/^https:\/\/wa\.me\/5545998123315\?text=Ol%C3%A1%2C%20Marina!/)
     expect(janela.opener).toBeNull()
     expect(w2.text()).toContain('v1 atual')
-    expect(botao(w2, '+ Nova versão')).toBeTruthy()
+    expect(botao(w2, 'Nova versão')).toBeTruthy()
   })
 
   it('gerente vê custo e margem e aprova o desconto alto', async () => {
@@ -261,7 +261,7 @@ describe('Proposta', () => {
     novaVersao.mockResolvedValue(proposta({ versao: 2 }))
     const { w } = await montar('/orcamentos/o1')
     expect(w.find('#proposta-desconto').element.closest('fieldset').disabled).toBe(true)
-    await botao(w, '+ Nova versão').trigger('click')
+    await botao(w, 'Nova versão').trigger('click')
     await flushPromises()
     expect(novaVersao).toHaveBeenCalledWith('o1')
   })

@@ -48,8 +48,8 @@ describe('AvaliacoesView', () => {
 
   it('abas com contagem e cartão com nota, texto e autorização', async () => {
     const tela = await montar(['ver_site', 'gerir_site'])
-    expect(tela.text()).toContain('Para aprovar (1)')
-    expect(tela.text()).toContain('Aguardando cliente (2)')
+    expect(tela.text()).toContain('Para aprovar 1')
+    expect(tela.text()).toContain('Aguardando cliente 2')
     const cartao = tela.find('.av-card').text()
     expect(cartao).toContain('“Ficou exatamente como no projeto 3D.”')
     expect(cartao).toContain('Patrícia M. · Jardim Central')
@@ -75,7 +75,7 @@ describe('AvaliacoesView', () => {
     const abrir = vi.spyOn(window, 'open').mockReturnValue(null)
     const tela = await montar(['ver_site', 'pedir_avaliacao'])
     listarAvaliacoes.mockResolvedValue({ itens: [avaliacao({ situacao: 'aguardando', nota: null, texto: null })], total: 1 })
-    await botao(tela, 'Aguardando cliente (2)').trigger('click')
+    await botao(tela, 'Aguardando cliente 2').trigger('click')
     await flushPromises()
     expect(listarAvaliacoes).toHaveBeenLastCalledWith({ situacao: 'aguardando', limite: 10, deslocamento: 0 })
     expect(tela.find('.av-espera').text()).toContain('Link vale até 31/12')

@@ -54,7 +54,7 @@ onMounted(carregar)
         <p v-if="painel">{{ subtitulo(painel.hoje) }}</p>
       </div>
       <div v-if="temRelatorios" class="cab-acoes">
-        <button type="button" class="btn" @click="ir('/relatorios')">Ver relatórios</button>
+        <button type="button" class="btn bg" @click="ir('/relatorios')">Ver relatórios</button>
       </div>
     </div>
 
