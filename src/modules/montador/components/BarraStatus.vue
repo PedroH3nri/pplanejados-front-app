@@ -31,7 +31,7 @@ const esperando = computed(() => !!f.op && ['mover', 'empurrar', 'trena'].includ
     </span>
     <label class="status__medidas" :class="{ 'status__medidas--ativa': esperando || f.digitado }">
       <span>{{ f.info.medida || 'Medidas' }}</span>
-      <output class="status__caixa" :class="{ 'status__caixa--digitando': f.digitado }">{{ f.medida }}</output>
+      <output class="status__caixa" :class="{ 'status__caixa--digitando': f.digitado, 'status__caixa--parada': !esperando && !f.digitado }">{{ f.medida || (esperando || f.digitado ? '' : 'ex.: 600') }}</output>
     </label>
   </footer>
 </template>
@@ -118,6 +118,10 @@ const esperando = computed(() => !!f.op && ['mover', 'empurrar', 'trena'].includ
   border: 1px solid var(--linha);
   border-radius: var(--raio);
   transition: border-color var(--tempo) ease, box-shadow var(--tempo) ease;
+}
+.status__caixa--parada {
+  color: var(--texto-suave);
+  background: var(--superficie);
 }
 .status__medidas--ativa .status__caixa {
   border-color: var(--destaque);

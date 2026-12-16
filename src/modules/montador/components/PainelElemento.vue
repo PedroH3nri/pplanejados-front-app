@@ -93,7 +93,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
   <aside v-else class="m-lateral painel" aria-label="Elemento selecionado">
     <header class="m-lateral__cab">
       <div class="painel__titulos">
-        <h2>{{ el ? titulo : store.grupoSel ? store.grupoSel.nome : store.selecao.length > 1 ? `${store.selecao.length} elementos` : 'Nenhum elemento' }}</h2>
+        <h2>{{ el ? titulo : store.grupoSel ? store.grupoSel.nome : store.selecao.length > 1 ? `${store.selecao.length} elementos` : 'Elemento' }}</h2>
         <p v-if="el" class="m-nota">{{ TIPOS[el.tipo]?.desc }}</p>
       </div>
       <BotaoMontador v-if="store.selecao.length" icone invisivel pequeno aria-label="Tirar a seleção" title="Tirar a seleção (Esc)" @click="store.selecionar(null)">
@@ -299,7 +299,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
   font-size: 12px;
   color: var(--sobre-botao);
   background: var(--botao);
-  border: 1px solid rgb(31 35 40 / 15%);
+  border: 1px solid var(--borda-botao);
   border-radius: var(--raio);
   padding: 0 8px;
   cursor: pointer;

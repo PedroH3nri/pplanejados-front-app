@@ -26,7 +26,7 @@ defineProps({
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -66,12 +66,12 @@ defineProps({
 }
 .botao[aria-pressed='true'] {
   background: var(--montador-sutil);
-  box-shadow: inset 0 1px 0 rgb(31 35 40 / 8%);
+  box-shadow: var(--sombra-pressionado);
 }
 .botao--primario {
   color: var(--sobre-botao);
   background: var(--botao);
-  border-color: rgb(31 35 40 / 15%);
+  border-color: var(--borda-botao);
 }
 .botao--primario :deep(svg) {
   color: currentColor;
@@ -79,8 +79,8 @@ defineProps({
 .botao--primario :deep(.m-tecla),
 .botao--primario :deep(kbd) {
   color: currentColor;
-  background: rgb(255 255 255 / 15%);
-  border-color: rgb(255 255 255 / 35%);
+  background: var(--tecla-sobre-botao);
+  border-color: var(--tecla-sobre-botao-borda);
   box-shadow: none;
 }
 .botao--primario:hover:not(:disabled) {
@@ -121,7 +121,7 @@ defineProps({
   padding: 0;
 }
 .botao:disabled {
-  opacity: 0.5;
+  opacity: var(--opacidade-desabilitado);
   cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {
