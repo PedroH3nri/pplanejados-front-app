@@ -1,8 +1,8 @@
 <script setup>
 // Parte do painel do elemento para eletrodomésticos, objetos da casa e tampo de pedra (recortes).
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
-import { FAIXAS_APARELHOS, MEDIDAS_PADRAO, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
+import { FAIXAS_APARELHOS, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { PEDRAS } from '../nucleo/catalogo.js'
 import { recortesTampo } from '../nucleo/geometria.js'
 import { ehCuba, FURO_DA_CUBA, tampoDaCuba } from '../nucleo/cubas.js'
@@ -10,13 +10,23 @@ import { nomeElemento } from '../stores/projeto.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import CampoMedida from './CampoMedida.vue'
+import BotaoMontador from './BotaoMontador.vue'
+import { itemDoElemento, METAIS } from '../nucleo/biblioteca/catalogo.js'
+import { ACABAMENTOS, corDoMaterial } from '../nucleo/biblioteca/materiais.js'
+import { miniatura } from '../nucleo/biblioteca/miniaturas.js'
 
 const store = useProjetoStore()
 const el = computed(() => store.ativo)
 const tampo = computed(() => el.value?.tipo === 'painel' && el.value.orient === 'horizontal')
 const pedra = computed(() => tampo.value && el.value.mat === 'pedra')
 const recortes = computed(() => (tampo.value ? recortesTampo(el.value) : []))
-const APARELHOS = Object.entries(NOMES_APARELHOS)
+const doCatalogo = computed(() => itemDoElemento(el.value))
+const acabamentos = computed(() => {
+  const it = doCatalogo.value?.item
+  return !it?.acabamentos ? [] : Object.entries(it.acabamentos === 'metal' ? METAIS : ACABAMENTOS)
+})
+const acabAtual = computed(() => el.value?.acab || (el.value?.escuro ? 'inox-preto' : doCatalogo.value?.item.acabPadrao || (doCatalogo.value?.item.acabamentos === 'metal' ? 'preto-fosco' : 'inox')))
+const fotos = ref({})
 const tampoLigado = computed(() => (el.value && ehCuba(el.value) ? tampoDaCuba(store.projeto.elementos, el.value) : null))
 const faixa = computed(() => {
   const f = FAIXAS_APARELHOS[el.value?.ap]
@@ -27,8 +37,23 @@ const RECORTE_CUBA = { simples: '470 × 370', dupla: '780 × 400' }
 /** Muda campos do elemento ativo. */
 const mudar = (patch) => store.atualizar(el.value.id, patch)
 
-/** Troca o aparelho já com as medidas típicas dele. */
-const trocarAparelho = (ap) => mudar({ ap, ...MEDIDAS_PADRAO[ap] })
+watch(doCatalogo, (c) => {
+  // miniaturas das variantes no acabamento atual, uma por quadro
+  const faltam = c && c.item.variantes.length > 1 ? [...c.item.variantes] : []
+  const passo = () => {
+    const v = faltam.shift()
+    if (!v || doCatalogo.value?.item !== c.item) return
+    fotos.value = { ...fotos.value, [`${c.item.id}|${v.id}|${acabAtual.value}`]: miniatura({ ...v.el, acab: acabAtual.value }, c.item.apoio !== 'teto') }
+    requestAnimationFrame(passo)
+  }
+  requestAnimationFrame(passo)
+}, { immediate: true })
+
+/** Troca o modelo (variante) mantendo o lugar e o acabamento. */
+const usarVariante = (v) => store.trocarItem(el.value.id, doCatalogo.value.item.id, v.id)
+
+/** Troca o acabamento (o escuro antigo acompanha o inox preto). */
+const usarAcabamento = (acab) => mudar({ acab, escuro: acab === 'inox-preto' })
 
 /** Passa o tampo para pedra (20 mm) ou de volta para MDF (18 mm). */
 const usarPedra = (sim) => mudar(sim ? { mat: 'pedra', pedra: el.value.pedra || 'carrara', e: 20 } : { mat: 'mdf', e: 18, rodabanca: 0, borda: 'reta' })
@@ -39,13 +64,32 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
 
 <template>
   <section v-if="el?.tipo === 'aparelho'" class="aparelho">
-    <OpcoesBotoes rotulo="Qual aparelho" :opcoes="APARELHOS" :model-value="el.ap" @update:model-value="trocarAparelho" />
+    <div class="aparelho__cab">
+      <h3>{{ doCatalogo?.item.nome || NOMES_APARELHOS[el.ap] }}</h3>
+      <BotaoMontador secundario pequeno title="Abre a biblioteca para escolher o item que entra no lugar deste" @click="store.alternarItens(true, el.id)">Trocar por outro item</BotaoMontador>
+    </div>
+    <div v-if="doCatalogo?.item.variantes.length > 1" class="aparelho__campo">
+      <span class="aparelho__rotulo">Modelo</span>
+      <div class="aparelho__vars" role="radiogroup" aria-label="Modelo">
+        <button v-for="v in doCatalogo.item.variantes" :key="v.id" type="button" role="radio" class="aparelho__var" :aria-checked="v === doCatalogo.variante" @click="usarVariante(v)">
+          <img v-if="fotos[`${doCatalogo.item.id}|${v.id}|${acabAtual}`]" :src="fotos[`${doCatalogo.item.id}|${v.id}|${acabAtual}`]" alt="" />
+          <span v-else class="aparelho__foto" />
+          <span>{{ v.nome }}</span>
+        </button>
+      </div>
+    </div>
+    <div v-if="acabamentos.length" class="aparelho__campo">
+      <span class="aparelho__rotulo">Acabamento</span>
+      <div class="aparelho__acabs" role="radiogroup" aria-label="Acabamento">
+        <button v-for="[id, nome] in acabamentos" :key="id" type="button" role="radio" class="aparelho__acab" :aria-checked="acabAtual === id" @click="usarAcabamento(id)">
+          <i :style="{ background: corDoMaterial(id) }" aria-hidden="true" />{{ nome }}
+        </button>
+      </div>
+    </div>
     <p v-if="ehCuba(el)" class="aparelho__info">{{ tampoLigado ? `Apoiada em ${nomeElemento(store.projeto, tampoLigado)}: o tampo ganhou o recorte de ${RECORTE_CUBA[FURO_DA_CUBA[el.ap]]} mm (vai para a marmoraria e para o custo).` : 'Ainda fora de um tampo: arraste até ficar em cima de um tampo deitado para ele ganhar o recorte.' }}</p>
     <p v-else class="aparelho__info">Volume de referência com as medidas típicas; confira o manual do aparelho. Fora do plano de corte e do preço.</p>
     <p v-if="faixa" class="aparelho__info">Tamanho típico (mm): {{ faixa }}.</p>
-    <OpcoesBotoes v-if="['geladeira', 'forno', 'micro', 'coifa', 'lavalouca'].includes(el.ap)" rotulo="Acabamento" :opcoes="[[false, 'Inox'], [true, 'Inox preto']]" :model-value="!!el.escuro" @update:model-value="mudar({ escuro: $event })" />
     <OpcoesBotoes v-if="el.ap === 'coifa'" rotulo="Chaminé" :opcoes="[[false, 'Sem chaminé'], [true, 'Com chaminé até o teto']]" :model-value="!!el.chamine" @update:model-value="mudar({ chamine: $event })" />
-    <OpcoesBotoes v-if="el.ap === 'pendente'" rotulo="Cúpula" :opcoes="[[false, 'Simples'], [true, 'Domo industrial']]" :model-value="!!el.domo" @update:model-value="mudar({ domo: $event })" />
     <template v-if="el.ap === 'sofa'">
       <OpcoesBotoes rotulo="Forma" :opcoes="[['nenhuma', 'Reto'], ['esquerda', 'L, chaise à esquerda'], ['direita', 'L, chaise à direita']]" :model-value="el.chaise || 'nenhuma'" @update:model-value="mudar($event === 'nenhuma' ? { chaise: $event, P: Math.min(el.P, 950) } : { chaise: $event, P: Math.max(el.P, 1600) })" />
       <OpcoesBotoes rotulo="Revestimento" :opcoes="[[false, 'Tecido'], [true, 'Couro']]" :model-value="!!el.couro" @update:model-value="mudar({ couro: $event })" />
@@ -68,7 +112,8 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
       <OpcoesBotoes rotulo="Borda" :opcoes="[['reta', 'Reta'], ['boleada', 'Boleada'], ['saia', 'Meia-esquadria com saia']]" :model-value="el.borda || 'reta'" @update:model-value="mudar({ borda: $event })" />
       <OpcoesBotoes rotulo="Rodabanca" :opcoes="[[0, 'Sem'], [70, '70 mm'], [100, '100 mm']]" :model-value="el.rodabanca || 0" @update:model-value="mudar({ rodabanca: $event })" />
     </template>
-    <OpcoesBotoes rotulo="Cooktop" :opcoes="[[0, 'Sem cooktop'], [4, '4 bocas'], [5, '5 bocas']]" :model-value="el.cooktop || 0" @update:model-value="mudar({ cooktop: $event })" />
+    <OpcoesBotoes rotulo="Cooktop" :opcoes="[[0, 'Sem cooktop'], [4, '4 bocas'], [5, '5 bocas']]" :model-value="el.cooktop || 0" @update:model-value="mudar($event ? { cooktop: $event } : { cooktop: 0, inducao: false })" />
+    <OpcoesBotoes v-if="el.cooktop" rotulo="Tipo do cooktop" :opcoes="[[false, 'A gás'], [true, 'Indução']]" :model-value="!!el.inducao" @update:model-value="mudar({ inducao: $event })" />
     <p class="aparelho__info">{{ el.cuba && el.cuba !== 'nenhum' ? 'A cuba apoiada aqui abre o recorte sozinha; mova a cuba para mudar o centro.' : 'Cuba: adicione em Adicionar elemento › Eletrodomésticos › Cuba e apoie em cima deste tampo.' }}</p>
     <div v-for="r in recortes.filter((x) => x.tipo === 'cooktop')" :key="r.tipo" class="aparelho__campos">
       <CampoMedida :rotulo="`Centro do ${r.tipo === 'cooktop' ? 'cooktop' : 'da cuba'} (largura)`" :model-value="Math.round(r.cx)" :minimo="0" @update:model-value="centro(r.tipo, 'X', $event)" @passo="(d, p) => centro(r.tipo, 'X', Math.round(r.cx) + d * p)" />
@@ -79,6 +124,93 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
 </template>
 
 <style scoped>
+.aparelho__cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.aparelho__vars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.aparelho__var {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--tempo) var(--curva), background var(--tempo) var(--curva), box-shadow var(--tempo) var(--curva);
+}
+.aparelho__var img,
+.aparelho__foto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--superficie);
+}
+.aparelho__var:hover,
+.aparelho__acab:hover {
+  border-color: var(--destaque);
+}
+.aparelho__var:focus-visible,
+.aparelho__acab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--anel-foco);
+}
+.aparelho__var[aria-checked='true'] {
+  border-color: var(--destaque);
+  background: var(--destaque-suave);
+  box-shadow: 0 0 0 1px var(--destaque);
+  font-weight: 600;
+}
+.aparelho__acabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aparelho__acab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--tempo) var(--curva), box-shadow var(--tempo) var(--curva);
+}
+.aparelho__acab[aria-checked='true'] {
+  border-color: var(--destaque);
+  box-shadow: 0 0 0 1px var(--destaque);
+}
+.aparelho__acab i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--linha);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aparelho__var,
+  .aparelho__acab {
+    transition: none;
+  }
+}
 .aparelho {
   display: grid;
   gap: 8px;

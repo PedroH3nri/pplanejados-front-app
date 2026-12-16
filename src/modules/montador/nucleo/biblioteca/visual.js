@@ -7,9 +7,21 @@ import { MODELOS } from './modelos.js'
 const FORA_DA_FORMA = new Set(['id', 'x', 'y', 'z', 'rot', 'nome', 'movel', 'comp', 'grupo', 'tipo'])
 const moldes = new Map()
 
-/** O item tem modelo detalhado? */
+/** O item tem modelo detalhado? (item da casa, ou tampo com cooktop) */
 export function temModelo(el) {
-  return el?.tipo === 'aparelho' && !!MODELOS[el.ap]
+  return (el?.tipo === 'aparelho' && !!MODELOS[el.ap]) || (el?.tipo === 'painel' && !!el.cooktop)
+}
+
+/** A peça da caixa oficial dá lugar ao modelo? No tampo, só a placa e os queimadores do cooktop. */
+export function trocaPeloModelo(el, p) {
+  return el.tipo === 'painel' ? p.g === 'cooktop' || p.g === 'queimador' : !!p.aparelho
+}
+
+/** Cooktop do tampo como item da casa, ocupando a placa que a geometria desenha sobre a pedra. */
+export function cooktopDoTampo(el, placa) {
+  const rot = ((el.rot || 0) % 360 + 360) % 360, deitado = rot === 90 || rot === 270
+  const [dx, dz] = [placa.x1 - placa.x0, placa.z1 - placa.z0]
+  return { id: el.id, tipo: 'aparelho', ap: 'cooktop', L: deitado ? dz : dx, A: 8, P: deitado ? dx : dz, bocas: el.cooktop, inducao: !!el.inducao, x: placa.x0, y: placa.y0, z: placa.z0, rot }
 }
 
 /** Chave da forma do item: tudo o que muda o desenho, sem posição nem giro. */

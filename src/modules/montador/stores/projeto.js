@@ -24,6 +24,7 @@ import { emModulos, viraModulos } from '../nucleo/modulos.js'
 import { criarModelo, inserirModelo } from '../nucleo/modelos.js'
 import * as apiModelos from '../services/modelos.js'
 import { agrupar, desagrupar, grupoDe, idsDoGrupo, travadoEntre } from '../nucleo/grupos.js'
+import { elDaVariante, itemDoElemento, ITENS, posicaoNoApoio, varianteDe } from '../nucleo/biblioteca/catalogo.js'
 
 const CHAVE_CONTRASTE = 'montador.contraste'
 /** Última combinação de contraste usada neste navegador (ou a padrão). */
@@ -34,6 +35,20 @@ function lerContraste() {
     return { ...CONTRASTE_PADRAO }
   }
 }
+
+const CHAVE_RECENTES = 'montador.itensRecentes'
+/** Itens da biblioteca usados por último neste navegador ([item, variante], até 6). */
+function lerRecentes() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CHAVE_RECENTES) || '[]')
+    return Array.isArray(lista) ? lista.filter((r) => Array.isArray(r) && ITENS.some((it) => it.id === r[0])).slice(0, 6) : []
+  } catch {
+    return []
+  }
+}
+
+/** Tampo deitado que recebe item de bancada ou cooktop. */
+const ehTampoDeitado = (el) => el?.tipo === 'painel' && el.orient === 'horizontal'
 
 const corDaTextura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)?.base
 
@@ -111,7 +126,7 @@ function texturaPadrao(projeto, ids) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** A lista de móveis salvos está aberta. */
     bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
@@ -840,6 +855,63 @@ export const useProjetoStore = defineStore('montador-projeto', {
     alternarMenu(nome, aberto = this.menuAberto !== nome) {
       if (aberto) this.menuAberto = nome
       else if (this.menuAberto === nome) this.menuAberto = ''
+    },
+    /** Abre ou fecha a biblioteca de itens da casa; trocar = id do item que será substituído pelo escolhido. */
+    alternarItens(aberta = !this.itens.aberta, trocar = null) {
+      this.itens.aberta = aberta
+      this.itens.trocar = aberta ? trocar : null
+    },
+    /** Guarda o item nos usados agora. */
+    lembrarItem(itemId, varId) {
+      const r = [[itemId, varId], ...this.itens.recentes.filter(([i, v]) => i !== itemId || v !== varId)].slice(0, 6)
+      this.itens.recentes = r
+      try {
+        localStorage.setItem(CHAVE_RECENTES, JSON.stringify(r))
+      } catch {
+        // navegador sem armazenamento: a lista fica só nesta sessão
+      }
+    },
+    /**
+     * Põe o item da biblioteca no ambiente pelo apoio dele (piso, bancada, parede, teto); ponto é onde foi solto
+     * e tampoId o tampo embaixo do ponteiro. O cooktop não é item solto: vira o recorte do tampo.
+     */
+    colocarItem(itemId, varId, { ponto = null, tampoId = null } = {}) {
+      const it = ITENS.find((i) => i.id === itemId)
+      if (!it) return
+      if (this.itens.trocar) return this.trocarItem(this.itens.trocar, itemId, varId)
+      const els = this.projeto.elementos
+      const tampo = els.find((e) => e.id === tampoId && ehTampoDeitado(e)) || (ehTampoDeitado(this.ativo) ? this.ativo : null) || (it.apoio === 'tampo' || !ponto ? els.find(ehTampoDeitado) : null)
+      this.lembrarItem(it.id, varianteDe(it, varId).id)
+      if (it.apoio === 'tampo') {
+        if (!tampo) return this.avisar('O cooktop entra no tampo: solte em cima de um tampo deitado ou selecione o tampo antes.')
+        const v = varianteDe(it, varId)
+        const centro = ponto ? { cooktopX: Math.round(Math.max(0, Math.min(tampo.L, ponto[0] - tampo.x))) } : {}
+        this.atualizar(tampo.id, { ...v.tampo, ...centro })
+        this.selecao = [tampo.id]
+        return this.avisar(`${it.nome} ${v.nome.toLowerCase()} no tampo: o recorte entrou na pedra.`)
+      }
+      const el = elDaVariante(it, varId)
+      const xLivre = ed.novoElemento(this.projeto, 'aparelho', el).x
+      this.adicionar('aparelho', { ...el, ...posicaoNoApoio(it, el, { ponto, tampo: it.apoio === 'bancada' ? tampo : null, peDireito: this.ambiente.A, xLivre }) })
+    },
+    /** Troca o item da casa por outro da biblioteca no mesmo lugar (centro, giro e móvel mantidos). */
+    trocarItem(id, itemId, varId) {
+      const velho = this.projeto.elementos.find((e) => e.id === id)
+      const it = ITENS.find((i) => i.id === itemId)
+      this.itens.trocar = null
+      if (!velho || !it || it.apoio === 'tampo' || this.bloqueado([id])) return
+      const antes = itemDoElemento(velho)?.item
+      const el = elDaVariante(it, varId, it.acabamentos && velho.acab ? velho.acab : undefined)
+      const pos = { x: Math.round(velho.x + (velho.L - el.L) / 2), y: velho.y, z: Math.round(velho.z + (velho.P - el.P) / 2) }
+      if (antes?.apoio !== it.apoio) pos.y = posicaoNoApoio(it, el, { peDireito: this.ambiente.A }).y
+      const fica = Object.fromEntries(['id', 'tipo', 'rot', 'movel', 'grupo', 'comp', 'nome'].filter((k) => velho[k] !== undefined).map((k) => [k, velho[k]]))
+      this.lembrarItem(it.id, varianteDe(it, varId).id)
+      this.mudar((p) => {
+        const i = p.elementos.findIndex((e) => e.id === id)
+        p.elementos[i] = { ...fica, ...el, x: Math.max(0, pos.x), y: pos.y, z: Math.max(0, pos.z) }
+      })
+      this.selecao = [id]
+      this.avisar(`Trocado por ${it.nome}.`)
     },
     /** Abre ou fecha a lista de móveis salvos. */
     alternarBiblioteca(aberta = !this.bibliotecaAberta) {

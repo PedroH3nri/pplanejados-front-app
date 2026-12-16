@@ -54,7 +54,7 @@ export function geladeira({ L, A, P, modelo = 'duplex', acab = 'inox' }) {
 }
 
 /** Cooktop de vidro preto: a gás (trempes de ferro fundido) ou de indução (só as marcas no vidro). */
-export function cooktop({ L, A, P, bocas = 4, inducao = false }) {
+export function cooktop({ L, A, P, bocas = 4, inducao = false, botoes = true }) {
   const g = grupo(), e = Math.min(A, 8)
   g.add(caixa('vidro-preto', 0, L, A - e, A, 0, P, 3))
   if (!inducao) g.add(caixa('preto-fosco', 0, L, 0, A - e, 20, P - 20, 2))
@@ -77,7 +77,11 @@ export function cooktop({ L, A, P, bocas = 4, inducao = false }) {
     }
   })
   if (inducao) g.add(caixa('luz-fria', L * 0.35, L * 0.65, A + 0.2, A + 0.6, P - 50, P - 30, 2))
-  else for (let k = 0; k < bocas; k++) g.add(botaoGiro(L * (0.18 + (0.64 * k) / Math.max(1, bocas - 1)), A - 2, P - 52, 14, 'inox').rotateX(0))
+  // botões de girar em pé sobre o vidro, na faixa da frente
+  else if (botoes) for (let k = 0; k < bocas; k++) {
+    const x = L * (0.18 + (0.64 * k) / Math.max(1, bocas - 1))
+    g.add(cilindro('preto-fosco', 'y', x, A + 1, P - 40, 18, 2, 32), cilindro('inox', 'y', x, A + 11, P - 40, 13, 18, 32, 12), caixa('preto-fosco', x - 1.5, x + 1.5, A + 20, A + 21, P - 51, P - 40))
+  }
   return g
 }
 
@@ -92,7 +96,7 @@ export function fogao({ L, A, P, acab = 'inox', bocas = 4 }) {
   g.add(puxadorTubo(acab, false, 80, L - 80, mesa - 180, P - 4, 9, 26))
   g.add(caixa('vidro-preto', 6, L - 6, mesa - 140, mesa - 20, zf, P - 2, 6))
   for (let k = 0; k < bocas + 1; k++) g.add(botaoGiro(70 + (k * (L - 140)) / bocas, mesa - 80, P - 2, 17, 'inox'))
-  const topo = cooktop({ L, A: 8, P: zf, bocas })
+  const topo = cooktop({ L, A: 8, P: zf, bocas, botoes: false })
   topo.position.y = mesa
   g.add(topo)
   g.add(caixa(acab, 0, L, mesa, A + 50, 0, 16, 4))

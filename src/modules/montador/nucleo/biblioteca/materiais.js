@@ -55,6 +55,9 @@ const BASE = {
 /** Acabamento escolhido na variante troca o "corpo" do aparelho (inox, inox preto ou branco). */
 export const ACABAMENTOS = { inox: 'Inox', 'inox-preto': 'Inox preto', branco: 'Branco' }
 
+/** Cor base do material (para a amostra do acabamento no painel). */
+export const corDoMaterial = (nome) => (BASE[nome] || BASE.plastico).color
+
 const cache = new Map()
 let reflexo = null
 

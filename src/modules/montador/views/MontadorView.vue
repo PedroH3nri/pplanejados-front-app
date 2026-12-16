@@ -1,6 +1,6 @@
 <script setup>
 // Montador em tela cheia: 3D, menu flutuante do elemento, adicionar, arrastar, teclado e menu do botão direito.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
@@ -20,6 +20,7 @@ import { arrastarComIma, caixaDe, facesDeEncosto, imaNaParede, PASSO, PASSO_FINO
 import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
+import BibliotecaItens from '../components/BibliotecaItens.vue'
 import JanelaModelo from '../components/JanelaModelo.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
@@ -42,6 +43,8 @@ const janela = ref(null)
 let animacaoVista = 0
 const planta = usePlantaStore()
 const canvas = ref(null)
+const bib = ref(null)
+const soltarAqui = ref(false)
 const cam = ref(cameraInicial())
 const menu = ref(null)
 const rotuloGuia = ref(null)
@@ -404,6 +407,34 @@ function abrirAR() {
   store.abrirAR(fotoDe(store.moveis.length > 1 ? store.movelSel || store.moveis[0].id : null), fotoDe)
 }
 
+/** Abre a biblioteca de itens com o foco na busca (tecla /). */
+function abrirBuscaDeItens() {
+  store.alternarItens(true, store.itens.trocar)
+  nextTick(() => bib.value?.focarBusca())
+}
+
+/** Item da biblioteca arrastado sobre o 3D: mostra onde vai entrar. */
+function aoArrastarItem(ev) {
+  if (!ev.dataTransfer?.types.includes('application/x-item-da-casa')) return
+  ev.preventDefault()
+  ev.dataTransfer.dropEffect = 'copy'
+  soltarAqui.value = true
+}
+
+/** Item da biblioteca solto no 3D: entra no ponto do chão (ou em cima do tampo sob o ponteiro). */
+function aoSoltarItem(ev) {
+  soltarAqui.value = false
+  const dado = ev.dataTransfer?.getData('application/x-item-da-casa')
+  if (!dado || !cena) return
+  ev.preventDefault()
+  const [itemId, varId] = dado.split('|')
+  const hit = cena.pegarPonto(ev.clientX, ev.clientY)
+  const sobre = hit && store.projeto.elementos.find((e) => e.id === hit.el)
+  const tampoId = sobre?.tipo === 'painel' && sobre.orient === 'horizontal' ? sobre.id : null
+  const ponto = (tampoId && hit.ponto) || cena.noPlano(ev.clientX, ev.clientY, 'y', 0)
+  store.colocarItem(itemId, varId, { ponto, tampoId })
+}
+
 /** Atalhos do SketchUp: caixa de medidas, letras das ferramentas, vistas 1 a 6, ocultar, cotas e raio-X. */
 function teclaSketchup(ev) {
   const ctrl = ev.ctrlKey || ev.metaKey
@@ -430,6 +461,8 @@ function teclaSketchup(ev) {
   if (k === 'x') return !!(f.raioX = !f.raioX) || true
   if (k === 'g') return store.criarComponente() || true
   if (k === 'a' && !store.modoAmbiente) return store.abrirMontarMovel() || true
+  if (k === 'b') return store.alternarItens() || true
+  if (ev.key === '/') return abrirBuscaDeItens() || true
   if (k === 'c') return store.pedirContraste() || true
   return false
 }
@@ -447,6 +480,10 @@ function aoTeclar(ev) {
   }
   if (atalhos.value && ev.key === 'Escape') {
     store.alternarMenu('atalhos', false)
+    return
+  }
+  if (store.itens.aberta && ev.key === 'Escape' && !ev.target.closest?.('input, select, textarea')) {
+    store.alternarItens(false)
     return
   }
   if (store.bibliotecaAberta && ev.key === 'Escape') {
@@ -688,11 +725,16 @@ onBeforeUnmount(() => {
       <PainelMontagem v-if="store.montagem.aberta" />
       <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
       <PainelElemento v-else />
+      <BibliotecaItens v-if="store.itens.aberta && !store.montagem.aberta" ref="bib" />
       <div id="montador-submenu" class="montador__submenu" />
 
       <section class="montador__centro">
         <div class="montador__faixa">
           <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.abrirModelos()" />
+          <BotaoMontador :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" title="Biblioteca de itens da casa: eletrodomésticos, cubas, luminárias e decoração (B)" @click="store.alternarItens()">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 8h-3.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 8h-3.5A1.75 1.75 0 0 1 9 6.25v-3.5C9 1.784 9.784 1 10.75 1Zm-9 8h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 16h-3.5A1.75 1.75 0 0 1 0 14.25v-3.5C0 9.784.784 9 1.75 9Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-3.5C9 9.784 9.784 9 10.75 9ZM1.5 2.75v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm-9 8v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z" /></svg>
+            Biblioteca
+          </BotaoMontador>
           <MenuMoveisSalvos />
           <div class="montador__grupo" role="group" aria-label="Histórico">
             <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">
@@ -783,7 +825,11 @@ onBeforeUnmount(() => {
             @wheel="aoRolar"
             @contextmenu="aoMenu"
             @dblclick="aoDuploClique"
+            @dragover="aoArrastarItem"
+            @dragleave="soltarAqui = false"
+            @drop="aoSoltarItem"
           />
+          <p v-if="soltarAqui" class="montador__soltar" aria-hidden="true">Solte para pôr aqui</p>
           <CamadaVista :projetar="projetarNaTela" :janela="janela" />
           <div v-if="rotuloGuia && f.ferramenta === 'selecionar'" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
           <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
@@ -872,6 +918,19 @@ onBeforeUnmount(() => {
 }
 .montador__espaco {
   flex: 1;
+}
+.montador__soltar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--texto);
+  color: var(--cartao);
+  font-size: 12px;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .montador__corpo {
   flex: 1;
