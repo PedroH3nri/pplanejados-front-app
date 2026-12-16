@@ -235,7 +235,7 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "821c486baeae8076b6e6b6f84b706492ddce0eae",
+   "hash": "a259dbbfb7e5ffa7c511a74bd37655b36d7f7ef6",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -247,7 +247,7 @@
    "elementos": 25
   },
   "principal/industrial": {
-   "hash": "1a2f84e91638d5f19a782280fd7f658b1d12501e",
+   "hash": "786c25eaf3124f7fb7640b1815eebf71b5dea57c",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -260,7 +260,7 @@
    "elementos": 43
   },
   "principal/americano": {
-   "hash": "764f38e5a0355c92e1853a2cc2a9c559ab0c83f9",
+   "hash": "788248c099d7eb77161a82c26c6bf0d2315efabf",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -272,7 +272,7 @@
    "elementos": 26
   },
   "principal/japandi": {
-   "hash": "f2870000b4db0cc784a8509423bf7a6d1cd73d50",
+   "hash": "49b3bef3681d3e0799d381ed6cf4eae7dbf5aa73",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -284,7 +284,7 @@
    "elementos": 30
   },
   "principal/organico": {
-   "hash": "3f3557abcc09f121fc2c8003697a6b3ca7f44ca2",
+   "hash": "48bfaf48409bf6d48fa72b6e1ca865e1d70408e1",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -296,7 +296,7 @@
    "elementos": 26
   },
   "principal/midcentury": {
-   "hash": "86bfd9a5ae9ef98fa45aa5ae0e631806e05c689d",
+   "hash": "29194c70ab96aac83694d8d0d30426451fc8ccbd",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -308,7 +308,7 @@
    "elementos": 27
   },
   "principal/rustico": {
-   "hash": "88fe475bf3ce78627fc95935da04ae3b27e1a967",
+   "hash": "62f74e9cbe6e09e74b4f826df54bb2108a1fa36b",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -320,7 +320,7 @@
    "elementos": 37
   },
   "p1/claro": {
-   "hash": "4eb1c91c09246ced8d5e8b073fd723aecc5e43cf",
+   "hash": "b97af783de8e6e06fffa833710143bd7265bb975",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -329,7 +329,7 @@
    "elementos": 15
   },
   "p1/industrial": {
-   "hash": "32fa9520227918ffd33f6fca3722574953c078b8",
+   "hash": "8fbf7ccdff6fcdeebba60707c086b4083640a596",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -338,7 +338,7 @@
    "elementos": 27
   },
   "p1/americano": {
-   "hash": "53d20bac37a37e084ae72cbb673fbf2266fb5352",
+   "hash": "4622f746bf6b57e17fae8657fb1525a39d7694f3",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -347,7 +347,7 @@
    "elementos": 16
   },
   "p1/japandi": {
-   "hash": "867596e9441701312c2ab81caae27aa182f96931",
+   "hash": "98cdfeb7f877ce9c05335dcec33f18c1bd1336a7",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -356,7 +356,7 @@
    "elementos": 18
   },
   "p1/organico": {
-   "hash": "69bbf7e1b57cc68d78f73bfc31087c4969cdf3b5",
+   "hash": "902dd2978e9cc075ebb2fd7aefe039e5bff6a45e",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -365,7 +365,7 @@
    "elementos": 15
   },
   "p1/midcentury": {
-   "hash": "5c53df53981e15ebac6fa985c911e67a3c6c686c",
+   "hash": "22e9f795849619a1f8e151ab3d11823b1a05cd6c",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -374,7 +374,7 @@
    "elementos": 15
   },
   "p1/rustico": {
-   "hash": "be7f1dd4892c12e7c6ca4896d426ec079da2a9a7",
+   "hash": "8dd4bafcb74b17f1339e77a44455d4c56d1f2bdd",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -383,7 +383,7 @@
    "elementos": 26
   },
   "p2/claro": {
-   "hash": "5b89a055108896b60c7f89532c8121a0c3ffa2a2",
+   "hash": "8202faa1f72a72fb7e28af14e954c4df9f15a3b0",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -396,7 +396,7 @@
    "elementos": 34
   },
   "p2/industrial": {
-   "hash": "3880b6e7beecb39b262ec2e89a3584635740780e",
+   "hash": "7c6267a5ca29993061dbee535494d0b0a0ac33ff",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -409,7 +409,7 @@
    "elementos": 46
   },
   "p2/americano": {
-   "hash": "f9288b9bf0b19ad620fcb77424e1a2f18a567919",
+   "hash": "77b6b3125d204e45e93927f38c01be4e3178e4a7",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -422,7 +422,7 @@
    "elementos": 34
   },
   "p2/japandi": {
-   "hash": "65223850ffc1f7edab27eee535f0d78d0246a4bd",
+   "hash": "cb5377284407036da646fdd054b631d1de90ff18",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -435,7 +435,7 @@
    "elementos": 39
   },
   "p2/organico": {
-   "hash": "a2c83805453fb46fd3173d3db7edb0aad2de44ae",
+   "hash": "3a3c10ec5fa81e69e91e5b0f21162b4944a9afe0",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -448,7 +448,7 @@
    "elementos": 34
   },
   "p2/midcentury": {
-   "hash": "23999e42cdd789c32599ec7b570d2121248cec2d",
+   "hash": "dfe768e85818b4347b11f60cc757791174f6ec43",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -461,7 +461,7 @@
    "elementos": 35
   },
   "p2/rustico": {
-   "hash": "558f281dc12f16e65b15ec76f47074674de5257c",
+   "hash": "344f37beb6415e886dc2ea2c8083c4502139cc77",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -474,7 +474,7 @@
    "elementos": 45
   },
   "p3/claro": {
-   "hash": "47bb66d0c7853d7738ba0a2dffa1ad5f5661f5ff",
+   "hash": "a9aa80298c17207af9a253607d36d447901c4302",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -485,7 +485,7 @@
    "elementos": 26
   },
   "p3/industrial": {
-   "hash": "206aaab2795d2e0a06cd98b5ee6ff5836fe9ba88",
+   "hash": "918d660a8a95ca078385c86089636df26ce6d47c",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -496,7 +496,7 @@
    "elementos": 36
   },
   "p3/americano": {
-   "hash": "5efed5f20f596eef86c5d9f70da8f306deaa89dc",
+   "hash": "8f8296ed1766892b5a054af26fa466a1f7aef952",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -507,7 +507,7 @@
    "elementos": 26
   },
   "p3/japandi": {
-   "hash": "46bc7de1aeb2bb1ee6311a2c48bbe47633483db6",
+   "hash": "14969fe4f161e7bb67d77e41cad3161dc0492260",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -518,7 +518,7 @@
    "elementos": 27
   },
   "p3/organico": {
-   "hash": "38651276139acba8742062dd7efd23254db1aa04",
+   "hash": "09879df31e03d1dfdaff5369f4416a03387f1502",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -529,7 +529,7 @@
    "elementos": 26
   },
   "p3/midcentury": {
-   "hash": "0af810b5272786851994d5da11b19faafc977145",
+   "hash": "db0fa5669f37f69489098b774ea18192d0a842a3",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",
@@ -540,7 +540,7 @@
    "elementos": 26
   },
   "p3/rustico": {
-   "hash": "debeffa05f501761f781fbd08bab4b111315e0cf",
+   "hash": "5e61ef6550c054557815a71211e2347d3875c850",
    "moveis": [
     "Linha da lavanderia",
     "Aéreos até o teto",

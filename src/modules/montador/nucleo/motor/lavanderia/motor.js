@@ -409,8 +409,8 @@ export const resumo = (c) => ({
 // ---------- 7. montagem no formato do montador ----------
 function testeira(id, x0, L, y, A, P, pontas) {
   const R = REGRAS.testeira, els = [{ ...PAINEL, id, orient: 'vertical', x: x0, y, z: P - R.recuo - E, L, A, P: E, e: E, cor: 'contraste' }]
-  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: x0, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
-  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: x0 + L - E, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
+  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: x0, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
+  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: x0 + L - E, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
   return els
 }
 /** r3: painel exposto (laterais da torre, fechamentos) na cor das frentes, não do interno. */
@@ -499,7 +499,8 @@ function montarAltos(L, c) {
     } else if (pers === 'metalon' || pers === 'tabua') {
       // prateleiras suspensas: metalon com tábua (industrial) ou tábua com mão francesa (rústico); sem armário em cima
       for (const [k, y] of [q.y0, q.y0 + 330, q.y0 + 660].entries()) {
-        els.push({ ...PAINEL, id: `pp${i}${k}`, orient: 'horizontal', x: x(q.s0) + 20, y, z: 0, L: w - 40, A: 30, P, e: 30, cor: 'madeira' })
+        // no metalon a tábua apoia nas travessas e para atrás dos montantes da frente (não atravessa o tubo)
+        els.push({ ...PAINEL, id: `pp${i}${k}`, orient: 'horizontal', x: x(q.s0) + 20, y, z: 0, L: w - 40, A: 30, P: pers === 'metalon' ? P - 30 : P, e: 30, cor: 'madeira' })
         if (pers === 'tabua') for (const xx of [60, w - 100]) els.push({ ...PAINEL, id: `pm${i}${k}${xx}`, orient: 'lateral', x: x(q.s0) + xx, y: y - 160, z: 0, L: 40, A: 160, P: P - 60, e: 40, cor: 'madeira' })
       }
       if (pers === 'metalon') for (const xx of [20, w - 50]) {
@@ -548,7 +549,7 @@ function montarSoltos(L, c) {
   }
   if (c.haste) {
     const h = c.haste, H = R.haste, mat = A_.haste
-    const els = [barra('hs', 'horizontal', 0, H.y, 220, H.L, mat === 'metalon' ? 25 : 22), barra('h1', 'profundidade', 0, H.y, 0, 240, 25), barra('h2', 'profundidade', H.L - 25, H.y, 0, 240, 25)]
+    const els = [barra('hs', 'horizontal', 25, H.y, 220, H.L - 50, mat === 'metalon' ? 25 : 22), barra('h1', 'profundidade', 0, H.y, 0, 240, 25), barra('h2', 'profundidade', H.L - 25, H.y, 0, 240, 25)]
     if (mat === 'madeira') els.push({ ...PAINEL, id: 'hp', orient: 'horizontal', x: 0, y: H.y + 60, z: 0, L: H.L, A: 30, P: 260, e: 30, cor: 'madeira' })
     // r5: o alto da haste não fica vazio: prateleira aberta para cestos organizadores, 300 acima do cabide
     const yp = H.y + R.oposta.sobreHaste

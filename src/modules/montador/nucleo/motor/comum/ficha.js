@@ -1,6 +1,8 @@
 // Ficha do móvel: lê a árvore de vãos do móvel e devolve o arranjo e os elementos do
 // montador, sem IA. Estrutura e vãos viram chapas; folhas de correr e de abrir usam a caixa.
 
+import { pecasNoAmbiente } from '../../geometria.js'
+
 const E = 18
 const PAINEL = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
 const CAIXA = { frente: 'lisa', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', matCaixa: 'mdf', e: E, D: 0, N: 0, fundo: true, raio: 0, ledCor: 'quente', ledAcion: 'interruptor', rot: 0 }
@@ -65,19 +67,27 @@ function conteudo(item, c, P, els) {
   }
 }
 
+/** Quanto as portas, os trilhos e os puxadores saem na frente do corpo da caixa. */
+function frenteDaCaixa(el) {
+  const P = 1000
+  return Math.max(E, ...pecasNoAmbiente({ ...el, P }).map((q) => q.z1)) - P
+}
+
 /** Corpo com portas (caixa do montador) e a árvore de vãos por dentro. */
 function corpo(ficha, parte, env) {
   const R = ficha.estrutura?.base?.altura ?? 100
   const correr = parte.frente?.tipo === 'correr'
   const folhas = parte.frente?.folhas || []
-  const Pcorpo = correr ? env.profundidade - 50 : env.profundidade - E
-  const caixa = {
-    ...CAIXA, id: id(), tipo: 'caixa', x: 0, y: 0, z: 0, L: env.largura, A: env.altura, P: Pcorpo, R,
+  const semP = {
+    ...CAIXA, id: id(), tipo: 'caixa', x: 0, y: 0, z: 0, L: env.largura, A: env.altura, R,
     abertura: correr ? 'correr' : 'giro', n: folhas.length,
     puxModelo: folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al',
     folhasCorrer: folhas.map((f) => (f.vidro ? 'vidro' : 'mdf')),
     ...(correr ? {} : { cfgPortas: folhas.map((f) => ({ lado: f.lado === 'esquerdo' ? 'esquerda' : 'direita', dob: f.dobradica?.quantidade || 4, tipoDob: 'reta', angulo: 110, amort: true })) }),
   }
+  // o corpo é a profundidade da ficha menos o que fica na frente dele (trilho, folhas e puxador): o móvel inteiro
+  // ocupa exatamente o que o motor reservou na planta
+  const Pcorpo = env.profundidade - frenteDaCaixa(semP), caixa = { ...semP, P: Pcorpo }
   const els = [caixa]
   if (parte.vao) vao(parte.vao, { x0: E, x1: env.largura - E, y0: R + E, y1: env.altura - E }, Pcorpo, els)
   const t = ficha.estrutura?.topo?.testeira

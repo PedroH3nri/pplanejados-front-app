@@ -229,7 +229,7 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "b107dedb16d283c98802045dda0d67850fe5b26b",
+   "hash": "ab8b5eb997f53569ad9f379383c7af565866726f",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -241,10 +241,10 @@
     "Testeira",
     "Cortina"
    ],
-   "elementos": 34
+   "elementos": 33
   },
   "principal/industrial": {
-   "hash": "91a16f6084dbfa48f4f73ec2d75fb16ec1346424",
+   "hash": "ddcdb51b95f2fe448570a4c81c35e6e60f65b99e",
    "moveis": [
     "Cimento queimado atrás da mesa",
     "Mesa de trabalho",
@@ -258,7 +258,7 @@
    "elementos": 31
   },
   "principal/americano": {
-   "hash": "b2a6f53adbc71263f42a2de4a67d2784b6995849",
+   "hash": "0132f96f8299f271ce8c21e144d4b1b5c5c04f59",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -275,7 +275,7 @@
    "elementos": 40
   },
   "principal/japandi": {
-   "hash": "8a359018d5d111201e2a3dd847d0ed970a3ce57b",
+   "hash": "66662e640c3a72802151918f3f85870978dc7a6e",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -289,7 +289,7 @@
    "elementos": 32
   },
   "principal/organico": {
-   "hash": "3065f2d2aa2d433e779acc0493d8a0273a876354",
+   "hash": "bc9e34d2ce206681a26db753b6a02d9b59543324",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -304,7 +304,7 @@
    "elementos": 39
   },
   "principal/midcentury": {
-   "hash": "9031b20ccf5ab23748e41fcc373f0769e3868f6c",
+   "hash": "1d5b809f64c84297e675c8d0eff37b831e8ea8a5",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -319,7 +319,7 @@
    "elementos": 33
   },
   "principal/rustico": {
-   "hash": "f5e852b349f23562f1bee85cdf47c2ba315f6256",
+   "hash": "a95405c4f3ac3ab6d5a89400a45f616268419e0e",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -336,7 +336,7 @@
    "elementos": 34
   },
   "p1/claro": {
-   "hash": "51b237ac34daf1c96d0be1ce24cb94444a4e591e",
+   "hash": "b5066d607cdf749dc053ff9cf371024d7ce67251",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -346,10 +346,10 @@
     "Testeira",
     "Cortina"
    ],
-   "elementos": 23
+   "elementos": 22
   },
   "p1/industrial": {
-   "hash": "6ce5586742efcb644930ff436b07c9069c9af5a9",
+   "hash": "6710384a6eee15c28a04a8779032468bd80d9226",
    "moveis": [
     "Cimento queimado atrás da mesa",
     "Mesa de trabalho",
@@ -363,7 +363,7 @@
    "elementos": 27
   },
   "p1/americano": {
-   "hash": "d6d5fb3973deeba5c250b2307bd3cc4634d9fa2c",
+   "hash": "208516602f64508725f7cfd745f6086c291fdd89",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -376,7 +376,7 @@
    "elementos": 20
   },
   "p1/japandi": {
-   "hash": "c90b6f45257d413f87d81017bbb52a3fec9421d8",
+   "hash": "e24d383850d7c5a6c85a978f031981872d4e4def",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -389,7 +389,7 @@
    "elementos": 20
   },
   "p1/organico": {
-   "hash": "95311a543de0eaacd9e37743633b761cb066d293",
+   "hash": "63ec4b6a77b852efde0c096b870d34e25220989f",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -402,7 +402,7 @@
    "elementos": 23
   },
   "p1/midcentury": {
-   "hash": "08e807f5f23662af5fd694c5c7153b34cb234d82",
+   "hash": "c1a2fb0064bdbde461b5f18aa7bf53dcb18bd8fe",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -415,7 +415,7 @@
    "elementos": 22
   },
   "p1/rustico": {
-   "hash": "b01340627ba93624fe678b335e787bc5ecd4ca03",
+   "hash": "b1e13d933ed33800167efd19145470f37cefd082",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -428,7 +428,7 @@
    "elementos": 20
   },
   "p2/claro": {
-   "hash": "8f70a8fe6195dd90abf4bec24739e9bf16ab2151",
+   "hash": "95b8855884f3b1fc8cb4dfadb96671fc8f500cf5",
    "moveis": [
     "Bancada de trabalho para dois",
     "Sobre a mesa",
@@ -439,10 +439,10 @@
     "Testeira",
     "Cortina"
    ],
-   "elementos": 40
+   "elementos": 39
   },
   "p2/industrial": {
-   "hash": "90c3edf56a9b55db771e2f0eb8a1e9318e98aeb4",
+   "hash": "ec1a94fe1e0b8bce5288107935bd6559001f3508",
    "moveis": [
     "Cimento queimado atrás da mesa",
     "Bancada de trabalho para dois",
@@ -455,7 +455,7 @@
    "elementos": 32
   },
   "p2/americano": {
-   "hash": "b4c158c1cbee2b4e44eb25690a39754dbfd8b0bb",
+   "hash": "d18e51aac6953bd55f0ab5a931e97281444b8508",
    "moveis": [
     "Bancada de trabalho para dois",
     "Sobre a mesa",
@@ -471,7 +471,7 @@
    "elementos": 36
   },
   "p2/japandi": {
-   "hash": "b6a1368c7434450e8f1716e927c937c1f0f87060",
+   "hash": "0cc460d568e4b4fd2c07bc9c8b69c5d16b98fa49",
    "moveis": [
     "Bancada de trabalho para dois",
     "Sobre a mesa",
@@ -484,7 +484,7 @@
    "elementos": 29
   },
   "p2/organico": {
-   "hash": "d30d27ad19075e53465c932da295db9a76f6f2df",
+   "hash": "ede3622cf8abc82608694d9e0aaa29f6d4a11c64",
    "moveis": [
     "Bancada de trabalho para dois",
     "Sobre a mesa",
@@ -498,7 +498,7 @@
    "elementos": 37
   },
   "p2/midcentury": {
-   "hash": "f4550d36d027b872c7d7584803965f6e48ce374a",
+   "hash": "2ed6b3e92403de8692bf811b4e370afb7d31220a",
    "moveis": [
     "Bancada de trabalho para dois",
     "Sobre a mesa",
@@ -512,7 +512,7 @@
    "elementos": 35
   },
   "p2/rustico": {
-   "hash": "16b794ec43279365fdb0ff9c1cc38df4166cd264",
+   "hash": "6378f88881c662f7d67625e67e967bdc44a3742a",
    "moveis": [
     "Bancada de trabalho para dois",
     "Sobre a mesa",
@@ -528,7 +528,7 @@
    "elementos": 33
   },
   "p3/claro": {
-   "hash": "f9d88a59feb166e32b1a909b7347b9a5848684d4",
+   "hash": "26340cd229c75286199c705ab49e3bdad8c0cc5d",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -543,10 +543,10 @@
     "Testeira",
     "Cortina"
    ],
-   "elementos": 31
+   "elementos": 30
   },
   "p3/industrial": {
-   "hash": "395d7aa07e4289bb725e003c8ea89bd76f0e5d12",
+   "hash": "fc5bfe08987454640375081cc018df0412528b70",
    "moveis": [
     "Cimento queimado atrás da mesa",
     "Mesa de trabalho",
@@ -564,7 +564,7 @@
    "elementos": 33
   },
   "p3/americano": {
-   "hash": "16fce23a5c3d46190666f1879c2d8739ff67a026",
+   "hash": "55f46fdeb3ef224e69decc2e8a273abd4f29e91a",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -582,7 +582,7 @@
    "elementos": 34
   },
   "p3/japandi": {
-   "hash": "d4935bb23cc38f9498151d2cd57be9ca97b6284b",
+   "hash": "3c0dd9702f630398112a30bfb74dd8940fe8d4f1",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -599,7 +599,7 @@
    "elementos": 32
   },
   "p3/organico": {
-   "hash": "b8c9ea6c12e45c711e9b217307184b86ca239a01",
+   "hash": "deba116c4b7afd770993ce3129a3fc18a3f6dcc8",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -617,7 +617,7 @@
    "elementos": 37
   },
   "p3/midcentury": {
-   "hash": "2482e5df9ea1d0e100b1ec19ba4c357b303a51ff",
+   "hash": "f03848f76da86dfd23d9ded7c58e354b85cb5705",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -635,7 +635,7 @@
    "elementos": 30
   },
   "p3/rustico": {
-   "hash": "44477dc27b3ea1ed61e3371d401d9c6a92f91825",
+   "hash": "9eae1fc88a1d15e73abae47cbf65cfa6ab1dba3a",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -653,7 +653,7 @@
    "elementos": 28
   },
   "p4/claro": {
-   "hash": "473939e4c38a56f587f9bd75aecd488250e3f252",
+   "hash": "934673e23c7277925d84df812ead7576f3cff76d",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -670,7 +670,7 @@
    "elementos": 45
   },
   "p4/industrial": {
-   "hash": "27a702ded72938378d12d0ba12732baf43118814",
+   "hash": "15ab4881627e7390ae42f9c16b0872f961e17546",
    "moveis": [
     "Cimento queimado atrás da mesa",
     "Mesa de trabalho",
@@ -686,7 +686,7 @@
    "elementos": 44
   },
   "p4/americano": {
-   "hash": "7e32d9d37d6f14bcd6f1719d363417f118b5a427",
+   "hash": "b2d9c9624ad7a1c4c7e81794e4bc179e23fac7d6",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -703,7 +703,7 @@
    "elementos": 48
   },
   "p4/japandi": {
-   "hash": "1d6fcbdcfd422c31edaf29b8e4c3485a8114557a",
+   "hash": "c9d229730caa07f81209e507e28129090db63174",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -719,7 +719,7 @@
    "elementos": 46
   },
   "p4/organico": {
-   "hash": "53dd75828d87d095f3a1a38f3ec95802a75e50e3",
+   "hash": "2fef2e1d25811c699b1799c8735e1fd5aee04f5a",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -736,7 +736,7 @@
    "elementos": 55
   },
   "p4/midcentury": {
-   "hash": "610368b04b3c29aa629cf8e3089dd8dbe6adab7e",
+   "hash": "89310fcaf51826e978ec6d219e63b3b9373293e7",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",
@@ -753,7 +753,7 @@
    "elementos": 45
   },
   "p4/rustico": {
-   "hash": "3d4642a32d19b8c30f16ac89b2915a6622a19736",
+   "hash": "5ef46245d88a863f3c2b9c0c7337b0e2e4efc0c1",
    "moveis": [
     "Mesa de trabalho",
     "Sobre a mesa",

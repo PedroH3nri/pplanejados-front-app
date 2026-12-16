@@ -282,7 +282,7 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "c3b59241424ec84749c1ee2eb502ceea241fbb43",
+   "hash": "05b8801ab95f30be4c0fbb4f46d881e13ef05b95",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede B",
@@ -291,7 +291,7 @@
    "elementos": 59
   },
   "principal/industrial": {
-   "hash": "eb67b48635cb6d21c7714b9ecf367a13fb0aa680",
+   "hash": "a566be38f7c08f1b8000b8d72bff21dcdc930946",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede A",
@@ -300,7 +300,7 @@
    "elementos": 41
   },
   "principal/americano": {
-   "hash": "7ed844c8cc7050d9cf77bf1f8e9bba37ec0c47a2",
+   "hash": "9389658ba7fef1c197872e8ee48aa65238cc7025",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -311,7 +311,7 @@
    "elementos": 85
   },
   "principal/japandi": {
-   "hash": "2066be72a971f48a13f27da7d4ae5f67b242c8ca",
+   "hash": "d49e195a6080178e6d565f0608c89caaaf237c57",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -320,7 +320,7 @@
    "elementos": 50
   },
   "principal/organico": {
-   "hash": "8938e519ea812ee938071c812108e83317934237",
+   "hash": "10d582eb5974ecaf33b8b15074d247c9a9048c55",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -330,7 +330,7 @@
    "elementos": 77
   },
   "principal/midcentury": {
-   "hash": "7e21e259ce08e0f9a90341b26879458f1f5ee7e7",
+   "hash": "e7fa7a3aa0a5efe0efba113ce684a992b5e85afe",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -340,7 +340,7 @@
    "elementos": 84
   },
   "principal/rustico": {
-   "hash": "45b2fc689a6856fa847a9f41975d340b9bf38590",
+   "hash": "3d0eb0f9224063c759238958db08713216da3e5c",
    "moveis": [
     "Bancada da parede D",
     "Bancada da parede A",
@@ -351,7 +351,7 @@
    "elementos": 73
   },
   "p1/claro": {
-   "hash": "d71557cc7c451cea2df492db9488c16dfcc040c2",
+   "hash": "b990016a7796d69827add316059390fcba9eb035",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
@@ -359,7 +359,7 @@
    "elementos": 43
   },
   "p1/industrial": {
-   "hash": "25dc42f81b172ede138df69d1afa060277e3a2c4",
+   "hash": "1cd720b644b6e72b30b6304cb23ef6045340b528",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
@@ -367,7 +367,7 @@
    "elementos": 28
   },
   "p1/americano": {
-   "hash": "6c99681a7839bf0335477b052b0edd9a9b669e73",
+   "hash": "b578142d2c087a7d3cf8f6098d3ea20056c262c1",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
@@ -375,7 +375,7 @@
    "elementos": 42
   },
   "p1/japandi": {
-   "hash": "668a9909745e6f2f03426c3f7923fc3335a74bf5",
+   "hash": "d1d03d1f5b8939b2d0f354f928ca3311497d4c36",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
@@ -383,7 +383,7 @@
    "elementos": 28
   },
   "p1/organico": {
-   "hash": "9b9be62f26ef144967afbf484e7ca1068db4ea7b",
+   "hash": "b6ce7e05aec8809104e8110dd00f229792710f26",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
@@ -391,7 +391,7 @@
    "elementos": 36
   },
   "p1/midcentury": {
-   "hash": "d09a967cc516f11c79c67c0d1cbec2b88f8f0a2f",
+   "hash": "2bd73487f24407ac08a81ccedf7b702bdca3419b",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
@@ -399,7 +399,7 @@
    "elementos": 43
   },
   "p1/rustico": {
-   "hash": "36847bb64322f1a45e29021ba520a622687dd56a",
+   "hash": "49ef1f2c68dc3ecb58621da0d4affa054b72d135",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
@@ -407,7 +407,7 @@
    "elementos": 31
   },
   "p2/claro": {
-   "hash": "d4e3828192cfbfe6a0681cc6ef8e3ac68d1328cc",
+   "hash": "d6f6cc10c61e42ae48451c73a3f3a9a572125e73",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -416,7 +416,7 @@
    "elementos": 52
   },
   "p2/industrial": {
-   "hash": "b768f18907bd51516b6046fc6a195a19c38620f0",
+   "hash": "8cf9f5a10f062deb6eb4f3c735540096122f0e12",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -425,7 +425,7 @@
    "elementos": 35
   },
   "p2/americano": {
-   "hash": "5da63b13dcad6db7399c17898da983986f252891",
+   "hash": "25c4155a4b6ba9932cb38e06c2a2292220c89e3f",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -434,7 +434,7 @@
    "elementos": 48
   },
   "p2/japandi": {
-   "hash": "7828db8eb47a915fb0fcab916b94f98d297006fc",
+   "hash": "5812bc9e9ca2e189398c07c9a4234c66e35a4640",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -443,7 +443,7 @@
    "elementos": 48
   },
   "p2/organico": {
-   "hash": "b74b6efa2db4be410e97d341d17ac03a47fa82f2",
+   "hash": "893e570bdc3d116190e1d43c63096d84602a80bf",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -452,7 +452,7 @@
    "elementos": 44
   },
   "p2/midcentury": {
-   "hash": "2f7020f91cb9defa0febcf8afd777d6a3d1d05df",
+   "hash": "b78783281dd419da03585654e3bd60726322e302",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -461,7 +461,7 @@
    "elementos": 53
   },
   "p2/rustico": {
-   "hash": "67e478993d30fe106d695055bdab022ab8e25f13",
+   "hash": "b718e816d8fe72f71e0362bac26c89c623e68cf1",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -470,7 +470,7 @@
    "elementos": 42
   },
   "p3/claro": {
-   "hash": "4db7933e7ee4743a3909a43bfd766353d48b9a36",
+   "hash": "1d714751177785e26cf63ab9a4fe868a14e75773",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede B",
@@ -479,7 +479,7 @@
    "elementos": 61
   },
   "p3/industrial": {
-   "hash": "05af78be711ce35df8c488901816d918ec85d2f1",
+   "hash": "86b359f5c892ed4cbd14e082d50082a311641c42",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede A",
@@ -488,7 +488,7 @@
    "elementos": 42
   },
   "p3/americano": {
-   "hash": "81f1c1ac3585696cb03b42353e3444850195266f",
+   "hash": "6e0390cf6e14ecd6445294d6e89daeb0f47c7722",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -499,7 +499,7 @@
    "elementos": 89
   },
   "p3/japandi": {
-   "hash": "396d43af1e5260905cb18ed0836792d695ac4e97",
+   "hash": "883a4a784dc2fee96a712fb40c4f95fb202ec93a",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
@@ -508,7 +508,7 @@
    "elementos": 46
   },
   "p3/organico": {
-   "hash": "85078b6e4dbb9b9dd5fb81a7b658ffbae4d0a3ff",
+   "hash": "70262997e051b5593daf8329d8eaa57dda28c9f0",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -519,7 +519,7 @@
    "elementos": 82
   },
   "p3/midcentury": {
-   "hash": "55cbc2a7e0b398a758a79e53206df7bd0061210b",
+   "hash": "09cf6e33ef8e55c8da81491cbae9c8dd2217318c",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -529,7 +529,7 @@
    "elementos": 85
   },
   "p3/rustico": {
-   "hash": "4a8f7aa5082d121448f1be18e881c4ffbd99d543",
+   "hash": "71c69435fd4a9e6f658c8d89d45c72e3abcf683b",
    "moveis": [
     "Bancada da parede D",
     "Bancada da parede A",

@@ -4,7 +4,7 @@
 // contorna os altos com testeira, procura a área de brincar, testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
-import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, noComodo, pessoaNoComodo, vizinhaDe } from '../comum/comodo.js'
+import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, noComodo, pessoaNoComodo, trechosLivres, vizinhaDe } from '../comum/comodo.js'
 import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 import { acabamentoInf } from './estilos.js'
@@ -458,10 +458,13 @@ const raioQuina = { raio: REGRAS.seguranca.raio, cantos: 'frente' }
 /** Testeira: frente recuada 80 e laterais nas pontas expostas, na cor de contraste do estilo. */
 function testeiraEls(id, L, y, A, P, pontas) {
   const R = REGRAS.testeira, els = [{ ...PAINEL, id, orient: 'vertical', x: 0, y, z: P - R.recuo - E, L, A, P: E, e: E, cor: 'contraste' }]
-  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: 0, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
-  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: L - E, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
+  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: 0, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
+  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: L - E, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
   return els
 }
+
+/** Quanto o painel de parede de cada tipo sai da parede (o ripado leva as ripas sobre a base de 15). */
+const espessuraPainel = (tipo) => ({ liso: 30, arco: 30, batten: 30, tabuas: 25 })[tipo] ?? 15 + PAINEL.ripaP
 
 /** Painel de parede no desenho do estilo (cabeceira e painel ao longo da cama). */
 function painelParede(pre, tipo, L, A, cor) {
@@ -482,13 +485,14 @@ function painelParede(pre, tipo, L, A, cor) {
 
 /** Cama de solteiro com bicama (ou sem), cabeceira, criado suspenso com luminária e o tapete ao lado. */
 function montarCama(L, c, k) {
-  const R = REGRAS.cama, RC = REGRAS.criado, P0 = R.painel, cor = A_.corCab || 'frente'
+  const R = REGRAS.cama, RC = REGRAS.criado, P0 = Math.max(R.painel, espessuraPainel(A_.cab)), cor = A_.corCab || 'frente'
   const x0 = Math.min(c.s0, c.criado ? c.criado.s0 : c.s0), x1 = Math.max(c.s1, c.criado ? c.criado.s1 : c.s1), x = (s) => s - x0
   // a cama começa depois do painel da parede do lado
   const bx = c.lado === 'ini' ? x(c.s0) + P0 : x(c.s0), bw = R.L
   const els = []
-  // cabeceira na parede do canto, da cama até o fim do criado
-  els.push(...painelParede(`cb${k}`, A_.cab, x1 - x0, R.cabeceira, cor))
+  // cabeceira na parede do canto, da cama até o fim do criado; no canto ela para no painel da parede do lado
+  const t = espessuraPainel(A_.cab === 'arco' ? 'liso' : A_.cab), dx = c.lado === 'ini' ? t : 0
+  els.push(...painelParede(`cb${k}`, A_.cab, x1 - x0 - t, R.cabeceira, cor).map((e) => ({ ...e, x: e.x + dx })))
   // cama: estrado e colchão (aparelho), frente da bicama no lado livre com cava
   els.push({ ...APARELHO, id: `cm${k}`, ap: 'cama', x: bx + 10, y: 0, z: P0 + 10, L: bw - 20, A: R.topo, P: R.C - 20 })
   if (c.bicama) {
@@ -636,10 +640,14 @@ function mesaEls(L, c) {
   }
   // sarrafo de 40 × 40 na parede sob o fundo do tampo e reforço de aço 30 × 30 sob a borda da frente (lição do home office:
   // tampo apoiado nas pontas, nada até o chão no meio das pernas)
-  els.push({ ...PAINEL, id: 'sf', orient: 'horizontal', x: 0, y: H - 40, z: 0, L: m.w, A: 40, P: 40, e: 40, cor: 'frente' })
-  if (m.w > R.apoio || A_.mesa === 'flutuante' || A_.mesa === 'tabua') els.push(barra('rf', 'horizontal', 0, H - 30, P - 60, m.w))
+  // o gaveteiro fica parafusado sob o tampo: sarrafo e reforço param nele (o reforço na frente travaria a gaveta)
+  const gavX = (l) => x(l.gav.s0) + (c.apoios.ini === 'livre' && x(l.gav.s0) < 1 ? 30 : 0)
+  const pontas = A_.mesa === 'pes' ? [] : livre.map((k) => [pX(k, 30), pX(k, 30) + 30])
+  const gavs = [...pontas, ...c.lugares.filter((l) => l.gav).map((l) => [gavX(l), gavX(l) + R.gaveta.L - 30])]
+  trechosLivres(0, m.w, gavs).forEach(([a, b], i) => els.push({ ...PAINEL, id: i ? `sf${i}` : 'sf', orient: 'horizontal', x: a, y: H - 40, z: 0, L: b - a, A: 40, P: 40, e: 40, cor: 'frente' }))
+  if (m.w > R.apoio || A_.mesa === 'flutuante' || A_.mesa === 'tabua') trechosLivres(0, m.w, gavs).forEach(([a, b], i) => els.push(barra(i ? `rf${i}` : 'rf', 'horizontal', a, H - 30, P - 60, b - a)))
   for (const [k, l] of c.lugares.entries()) {
-    if (l.gav) els.push({ ...CAIXA, ...GAV, ...frente(), id: `gv${k}`, tipo: 'gaveteiro', x: x(l.gav.s0) + (c.apoios.ini === 'livre' && x(l.gav.s0) < 1 ? 30 : 0), y: H - R.gaveta.A, z: 0, L: R.gaveta.L - 30, A: R.gaveta.A, P: P - 60, R: 0, G: 1, puxModelo: A_.pux, cor: corPorta() })
+    if (l.gav) els.push({ ...CAIXA, ...GAV, ...frente(), id: `gv${k}`, tipo: 'gaveteiro', x: gavX(l), y: H - R.gaveta.A, z: 0, L: R.gaveta.L - 30, A: R.gaveta.A, P: P - 60, R: 0, G: 1, puxModelo: A_.pux, cor: corPorta() })
     const cx = x(l.centro)
     els.push({ ...APARELHO, id: `ap${k}`, ap: 'apoiomesa', x: cx - 150, y: R.topo, z: 60, L: 300, A: 100, P: 290 })
     els.push({ ...APARELHO, id: `cd${k}`, ap: 'cadeirahome', x: cx - 280, y: 0, z: P - 100, L: 560, A: 950, P: 560, rot: 180 })

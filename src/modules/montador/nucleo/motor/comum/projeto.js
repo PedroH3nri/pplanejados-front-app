@@ -92,6 +92,9 @@ function locaisDoMovel(resultado, i, estilo) {
   })).map(semChapaGrossa)
 }
 
+// móveis do motor que não encostam numa parede: a conferência mede a ilha pelo corredor e não cobra parede dos soltos
+const SOLTOS = { Ilha: 'ilha', 'Mesa de refeição': 'chao', Conversa: 'chao', 'Conversa e TV': 'chao', 'Área de brincar': 'chao', 'Varal de teto': 'teto' }
+
 /**
  * Projeto do montador ({ moveis, elementos, ov, cores }) a partir do resultado de um motor
  * ({ arranjo, moveis, cores }) na planta do cômodo.
@@ -102,7 +105,7 @@ export function projetoDoMotor(resultado, planta) {
   resultado.arranjo.moveis.forEach((mv, i) => {
     const p = ps.find((x) => x.letra === mv.parede)
     for (const el of levarAoMundo(p, mv.inicio_mm, locaisDoMovel(resultado, i, estilo)).elementos) els.push({ ...el, id: `e${els.length + 1}`, movel: `m${i + 1}` })
-    moveis.push({ id: `m${i + 1}`, nome: mv.nome.slice(0, 80) })
+    moveis.push({ id: `m${i + 1}`, nome: mv.nome.slice(0, 80), ...(SOLTOS[mv.nome] ? { solto: SOLTOS[mv.nome] } : {}) })
   })
   const ov = pintar(els, estilo)
   pintarTintas(els, ov, estilo)

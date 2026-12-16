@@ -634,7 +634,7 @@ function baixo(id, t, x, L, z = 0, rot = 0, cor = undefined) {
     const yf = REGRAS.base.corpo - 40 - 580
     return [...els, { ...CAIXA, ...GAV, ...comum, id: `${id}g`, tipo: 'gaveteiro', A: yf - b.y, G: 1, puxModelo: A_.pux },
       { ...CAIXA, ...comum, id: `${id}n`, tipo: 'nicho', y: yf, A: REGRAS.base.corpo - yf, R: 0, n: 0, N: 0, nichoEscuro: true },
-      { ...APARELHO, id: `${id}f`, ap: 'forno', x: x + (L - 560) / 2, y: yf + 10, z: z + 20, L: 560, A: 580, P: 540, rot, escuro: A_.escuro }]
+      { ...APARELHO, id: `${id}f`, ap: 'forno', x: x + (L - 560) / 2, y: yf + E, z: z + 20, L: 560, A: 580, P: 540, rot, escuro: A_.escuro }]
   }
   // gavetas no lugar de portas: gavetões embaixo do cooktop, 3 gavetas no resto
   return [...els, { ...CAIXA, ...GAV, ...comum, tipo: 'gaveteiro', G: t === 'cooktop' ? 2 : 3, puxModelo: A_.pux }]

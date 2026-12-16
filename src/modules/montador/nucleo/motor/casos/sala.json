@@ -259,7 +259,7 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "5ec4dbd568d4d7c406b072ec0f6196cbcc45b291",
+   "hash": "21829b1c00d26a90458c4b4c230046ac7e28fee8",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -269,7 +269,7 @@
    "elementos": 26
   },
   "principal/industrial": {
-   "hash": "f0e6ef843bb36914a011e8c0dd7d1e1a5ee59b5c",
+   "hash": "978f986e7ee363187402dc847dbfbcfae5277256",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -279,7 +279,7 @@
    "elementos": 19
   },
   "principal/americano": {
-   "hash": "215ee41ccb47871a40d07c76e79afef89f76cc52",
+   "hash": "a929c7d9ab3a5535512b48c9e5bfe09405972208",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -289,7 +289,7 @@
    "elementos": 33
   },
   "principal/japandi": {
-   "hash": "27460bfa45d15f8a6a5c0de3cd7be1ba246e947c",
+   "hash": "1c12771f67b76b57f7e7df5b293ebefcedb8ee90",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -299,7 +299,7 @@
    "elementos": 26
   },
   "principal/organico": {
-   "hash": "9365c0fd12d5cf8f71cace0d662750f34064ab83",
+   "hash": "5948d63a3b181755a1ddc7f6ae88d0227dca0496",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -310,7 +310,7 @@
    "elementos": 28
   },
   "principal/midcentury": {
-   "hash": "f83edc4aa1cef1aefd2a3bda18cb4281117f3c02",
+   "hash": "5eba57fb36c00e686af19e73b3d5ae8ffd1899ca",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -321,7 +321,7 @@
    "elementos": 25
   },
   "principal/rustico": {
-   "hash": "1eba599a2ee8c4c31421db8b855484641ac36243",
+   "hash": "5b11ba5cbf8a03216021dda8f2bd2de27511bac5",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -331,7 +331,7 @@
    "elementos": 48
   },
   "p1/claro": {
-   "hash": "9b3112c7a85f1b0f0b81003a8ab425d71d3bd698",
+   "hash": "b0f46145b460e20dc5ecacca3da72ed701a8ed3b",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -341,7 +341,7 @@
    "elementos": 20
   },
   "p1/industrial": {
-   "hash": "124b5a02152e5e3f30e5c5397ea8018d3bf20740",
+   "hash": "cb3f3405cf2d562dea65e4abaafa766b30c1a9b3",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -351,7 +351,7 @@
    "elementos": 14
   },
   "p1/americano": {
-   "hash": "a1fce27592fc5f82a334c64eb21cac57cc3f30cd",
+   "hash": "98958f0e3fd7e73942310e8b671691cb40248419",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -361,7 +361,7 @@
    "elementos": 45
   },
   "p1/japandi": {
-   "hash": "a4835028a06adbd2b63a1f1c87deebafa13354bf",
+   "hash": "23ab7ede04d2394b8b0806cfd2c741bf9804566b",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -371,7 +371,7 @@
    "elementos": 16
   },
   "p1/organico": {
-   "hash": "da311b52467b6cf5551c9d0e227139845957eed5",
+   "hash": "e16e3e9363e36df40304ab2d20f9c1c34d490328",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -381,7 +381,7 @@
    "elementos": 16
   },
   "p1/midcentury": {
-   "hash": "3be3d616fd60b9f7948c015f35cea57685b2d2bb",
+   "hash": "c8dacf32338317154f4a9666530192cfd4ad197f",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -391,7 +391,7 @@
    "elementos": 19
   },
   "p1/rustico": {
-   "hash": "d09e9ae28e7e6d916da8f1375fedcfbe53ed8622",
+   "hash": "8e47d6c1006c86e5f4cb0bb34a367b7d1cbaf209",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -401,7 +401,7 @@
    "elementos": 44
   },
   "p2/claro": {
-   "hash": "e809d966cabc0350d8ac33d76ad99970f4210246",
+   "hash": "6015a358fe6ea2464a465d2b6dd1dbd99b61917d",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -412,7 +412,7 @@
    "elementos": 51
   },
   "p2/industrial": {
-   "hash": "c77f03c274a32e6a1d142b0093f9c5a854c8da0c",
+   "hash": "a0dee8703b3dc5a0b83ea94b5541f7822c7ef193",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -423,7 +423,7 @@
    "elementos": 28
   },
   "p2/americano": {
-   "hash": "510240a3601f8234d370a2113926a53f38a50193",
+   "hash": "d86ea85ea141e62bc7f64f3b816d2e3d7bb55a49",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -434,7 +434,7 @@
    "elementos": 57
   },
   "p2/japandi": {
-   "hash": "d550da032e7e9d3e1bfdb7301629a9d787262cc7",
+   "hash": "68f86db7375f27bbc975115be9fb5059fa50482f",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -445,7 +445,7 @@
    "elementos": 29
   },
   "p2/organico": {
-   "hash": "eec1c62b735fe567e6900148c8aae7ee499b689d",
+   "hash": "b9a3698b0cc88f5867180e86c7bcbb1955aa96a1",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -457,7 +457,7 @@
    "elementos": 27
   },
   "p2/midcentury": {
-   "hash": "ec991e94e7237a7869b20f3330a67482d69c85c6",
+   "hash": "7d5db1e6844133f29d38d70d7b61d4a6c5cf4480",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -468,7 +468,7 @@
    "elementos": 24
   },
   "p2/rustico": {
-   "hash": "1feaa0394f47070953f611ae05dd206a41ce646f",
+   "hash": "d49d5c0bbad9cf5eb47c2ad5e63874252c42d561",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -479,7 +479,7 @@
    "elementos": 63
   },
   "p3/claro": {
-   "hash": "c5e06e758509c3b504dba6a79c89e0f6bf1cd7cb",
+   "hash": "095a8d2c1b79d2090fed1e741a5d11edd732ce8d",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -489,7 +489,7 @@
    "elementos": 37
   },
   "p3/industrial": {
-   "hash": "876440a4083530f56c0a2a6097413c594edaa8c8",
+   "hash": "d8566ee72152dd29e8fa301a0144c092a7758245",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -499,7 +499,7 @@
    "elementos": 25
   },
   "p3/americano": {
-   "hash": "7050e7f1516af562cb13ef81879d214655588091",
+   "hash": "6cc5c1116131596b2aed1d3d9dfc69e80ce18f7a",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -509,7 +509,7 @@
    "elementos": 47
   },
   "p3/japandi": {
-   "hash": "fa6d759396aaf82ecc8831332ffa54d90516d8d2",
+   "hash": "458c315dd73ab97d8f1e7f238687fe69be7703df",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -519,7 +519,7 @@
    "elementos": 26
   },
   "p3/organico": {
-   "hash": "3ad859b5620ef599cfe88f3dbc878135485618ef",
+   "hash": "a0c4fdaeff40d65d892396ff60e24cbef83168f1",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -530,7 +530,7 @@
    "elementos": 35
   },
   "p3/midcentury": {
-   "hash": "9279c704c3633374f74d17e67934b72814b7efa1",
+   "hash": "9e91fa438e3f47ec4cf785d43847dd7f42d9117b",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -541,7 +541,7 @@
    "elementos": 27
   },
   "p3/rustico": {
-   "hash": "bb5e2e16e0e5fb0e3f2f513303ab90720803a100",
+   "hash": "5745cb73dd875c4222c31d7427067bad6d8838e3",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",

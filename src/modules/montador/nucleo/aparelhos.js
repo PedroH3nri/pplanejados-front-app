@@ -910,6 +910,8 @@ function espelhoBanho(el, b) {
   if (el.led) b('ap-luz', 20, L - 20, 20, A - 20, 0, 2, contornoEspelho(f, L, A, 20))
   if (mol !== 'nenhuma') b(mol === 'madeira' ? 'ap-madeira' : 'ap-pe', 0, L, 0, A, 6, P - 4, contornoEspelho(f, L, A, 0))
   const k = mol !== 'nenhuma' ? bm : 0
+  // sem LED atrás: o espelho (e a moldura) fica colado em 2 tiras de fita dupla face de 6 mm, encostadas na parede
+  if (!el.led) for (const [x, y] of [[L / 2 - 60, A * 0.2], [L / 2 - 60, A * 0.7]]) b('ap-pe', x, x + 120, y, y + 20, 0, 6)
   b('ap-espelho', k, L - k, k, A - k, mol !== 'nenhuma' ? P - 4 : 6, P, contornoEspelho(f, L, A, k))
 }
 
@@ -959,7 +961,8 @@ function vasoBanho(el, b) {
   const s = el.acessorios === 'esq' ? -1 : 1, xd = s > 0 ? L + 120 : -160
   b(m, xd, xd + 40, 560, 600, 0, 40)
   b(m, xd + 10, xd + 30, 470, 560, 30, 60)
-  const xp = s > 0 ? L + 100 : -260
+  // junto (pouco lugar ao lado): papeleira encostada na louça, acima da ducha, até 200 além dela
+  const xp = el.acessoriosJunto ? (s > 0 ? L + 40 : -200) : s > 0 ? L + 100 : -260
   b(m, xp, xp + 160, 680, 700, 0, 80)
   b('ap-papel', xp + 20, xp + 140, 600, 690, 20, 120)
 }
