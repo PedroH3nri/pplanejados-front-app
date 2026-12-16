@@ -463,8 +463,8 @@ const pegar = (fn) => (ev) => {
 .pl__coluna--on rect, .pl__coluna--on ellipse { fill: var(--destaque); }
 .pl__cota-coluna path { stroke: var(--destaque); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .pl__cota-coluna text { fill: var(--destaque); font-weight: 600; pointer-events: none; }
-.pl__ponto text { fill: var(--sobre-destaque); font-weight: 700; }
-.pl__letra { fill: var(--texto); font-weight: 700; }
+.pl__ponto text { fill: var(--sobre-destaque); font-weight: 600; }
+.pl__letra { fill: var(--texto); font-weight: 600; }
 .pl__cota path { fill: none; stroke: var(--texto-suave); stroke-width: 8; }
 .pl__cota text, .pl__angulo { fill: var(--texto); }
 .pl__angulo { fill: var(--alerta); font-weight: 600; }
@@ -479,12 +479,12 @@ const pegar = (fn) => (ev) => {
 .pl__alca:hover .pl__alca-area, .pl__alca--ativa .pl__alca-area { fill-opacity: 0.2; }
 .pl__alca:hover .pl__alca-ponto, .pl__alca--ativa .pl__alca-ponto { fill: var(--destaque); }
 .pl__alca--ativa { cursor: grabbing; }
-.pl__angulo-ativo { fill: var(--destaque); font-weight: 700; paint-order: stroke; stroke: var(--cartao); stroke-width: 30; }
+.pl__angulo-ativo { fill: var(--destaque); font-weight: 600; paint-order: stroke; stroke: var(--cartao); stroke-width: 30; }
 .pl__rascunho { fill: none; stroke: var(--destaque); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .pl__canto { fill: var(--destaque); }
 .pl__mira { fill: none; stroke: var(--destaque); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .pl__medida { fill: var(--texto); font-weight: 600; paint-order: stroke; stroke: var(--cartao); stroke-width: 24; pointer-events: none; }
-.pl__medida--atual { fill: var(--destaque); font-weight: 700; }
+.pl__medida--atual { fill: var(--destaque); font-weight: 600; }
 .pl__canto--inicio { fill: var(--ok); }
 .pl__rascunho--fixo { stroke: var(--texto-suave); stroke-width: 6; }
 .pl__interna path { fill: none; stroke: var(--texto-suave); stroke-linecap: square; stroke-linejoin: miter; transition: stroke var(--tempo) ease; }
