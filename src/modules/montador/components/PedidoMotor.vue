@@ -1,15 +1,61 @@
 <script setup>
-// Pedido do cliente no menu Ambiente: as perguntas do cômodo que o gerador usa (cama, TV, lugares...).
-// Sem resposta, vale o padrão das rodadas aprovadas, marcado na opção.
-import { computed } from 'vue'
+// Pedido do cliente no menu Ambiente. Onde o cômodo aceita pedido livre (quarto de casal), o texto
+// do jeito que o cliente falou vira itens (sem IA), cada um "Precisa ter" ou "Se couber"; as
+// perguntas do cômodo (cama, TV...) seguem abaixo. Sem resposta, vale o padrão das rodadas.
+import { computed, ref, watch } from 'vue'
+import SelectBusca from '@/components/global/forms/SelectBusca.vue'
+import BotaoMontador from './BotaoMontador.vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { PADRAO_DO_MOTOR, PERGUNTAS_DO_MOTOR } from '../nucleo/motor/pedido.js'
+import { ITENS_LIVRES, lerPedidoLivre, pedidoDoTexto } from '../nucleo/motor/pedidoLivre.js'
 
 const store = useProjetoStore()
 const tipo = computed(() => store.ambiente.tipo)
-const perguntas = computed(() => PERGUNTAS_DO_MOTOR[tipo.value] || [])
-const padrao = computed(() => PADRAO_DO_MOTOR[tipo.value] || '')
 const pedido = computed(() => store.ambiente.pedido || {})
+const catalogo = computed(() => ITENS_LIVRES[tipo.value] || [])
+const livre = computed(() => catalogo.value.length > 0)
+// no pedido livre a mesa é um item da lista, não uma pergunta
+const perguntas = computed(() => (PERGUNTAS_DO_MOTOR[tipo.value] || []).filter((q) => !(livre.value && q.id === 'mesa')))
+const padrao = computed(() => PADRAO_DO_MOTOR[tipo.value] || '')
+
+const texto = ref(pedido.value.texto || '')
+watch(() => store.ambiente.pedido?.texto, (t) => { texto.value = t || '' })
+
+const lido = computed(() => lerPedidoLivre(pedido.value.texto || ''))
+const itens = computed(() => catalogo.value
+  .filter((i) => i.sempre || pedido.value.itens?.[i.id])
+  .map((i) => ({ ...i, detalhe: lido.value.detalhes[i.id] || i.detalhe, peso: pedido.value.itens?.[i.id] || 'obrigatoria' })))
+const faltam = computed(() => catalogo.value.filter((i) => !i.sempre && !pedido.value.itens?.[i.id]).map((i) => ({ valor: i.id, rotulo: i.rotulo })))
+const adicionar = ref(null)
+
+/** Grava o pedido no ambiente (vazio sai do ambiente). */
+const gravar = (novo) => store.atualizarAmbiente({ pedido: Object.keys(novo).length ? novo : undefined })
+
+/** Lê o texto e troca os itens pelo que foi entendido (mantém a prioridade dos que já estavam). */
+function entender() {
+  gravar(pedidoDoTexto(tipo.value, texto.value, pedido.value))
+}
+
+/** Muda um item entre "Precisa ter" e "Se couber". */
+function pesar(id, peso) {
+  gravar({ ...pedido.value, itens: { ...pedido.value.itens, [id]: peso } })
+}
+
+/** Tira um item do pedido (sem mesa na lista, o quarto fica sem mesa). */
+function tirar(id) {
+  const novo = { ...pedido.value, itens: { ...pedido.value.itens } }
+  delete novo.itens[id]
+  if (id === 'mesa') { novo.mesa = false; delete novo.mesa_largura }
+  gravar(novo)
+}
+
+watch(adicionar, (id) => {
+  if (!id) return
+  const novo = { ...pedido.value, itens: { ...pedido.value.itens, [id]: 'obrigatoria' } }
+  if (id === 'mesa') delete novo.mesa
+  gravar(novo)
+  adicionar.value = null
+})
 
 /** Valor escolhido (ou o padrão, quando não respondida). */
 const valor = (q) => (q.id in pedido.value ? pedido.value[q.id] : q.padrao)
@@ -19,13 +65,54 @@ function responder(q, v) {
   const novo = { ...pedido.value }
   if (v === q.padrao) delete novo[q.id]
   else novo[q.id] = v
-  store.atualizarAmbiente({ pedido: Object.keys(novo).length ? novo : undefined })
+  gravar(novo)
 }
 </script>
 
 <template>
-  <section v-if="perguntas.length || padrao" class="ped" aria-labelledby="ped-titulo">
+  <section v-if="livre || perguntas.length || padrao" class="ped" aria-labelledby="ped-titulo">
     <span id="ped-titulo" class="m-rotulo">Pedido do cliente</span>
+
+    <template v-if="livre">
+      <label class="m-nota" for="ped-texto">Escreva do jeito que o cliente falou. O que ficar de fora, o motor decide pelo padrão do estilo.</label>
+      <textarea
+        id="ped-texto"
+        v-model="texto"
+        class="m-entrada ped__texto"
+        rows="4"
+        maxlength="600"
+        placeholder="Ex.: cama king, TV de 65 na frente da cama, penteadeira com espelho e uma poltrona de leitura perto da janela."
+      />
+      <BotaoMontador :disabled="!texto.trim()" @click="entender">Entender o pedido</BotaoMontador>
+
+      <span class="ped__rotulo">O que entendi</span>
+      <ul class="ped__itens">
+        <li v-for="it in itens" :key="it.id" class="ped__item">
+          <div class="ped__item-topo">
+            <strong>{{ it.rotulo }}</strong>
+            <span class="ped__selo" :class="{ 'ped__selo--novo': it.novo }">{{ it.novo ? 'Novo no motor' : 'Já monta' }}</span>
+            <button v-if="!it.sempre" type="button" class="ped__tirar" :aria-label="`Tirar ${it.rotulo} do pedido`" @click="tirar(it.id)">✕</button>
+          </div>
+          <span class="m-nota">{{ it.detalhe }}</span>
+          <div v-if="!it.sempre" class="ped__ops" role="radiogroup" :aria-label="`Prioridade de ${it.rotulo}`">
+            <button type="button" role="radio" class="ped__op" :aria-checked="it.peso === 'obrigatoria'" @click="pesar(it.id, 'obrigatoria')">Precisa ter</button>
+            <button type="button" role="radio" class="ped__op" :aria-checked="it.peso === 'se_couber'" @click="pesar(it.id, 'se_couber')">Se couber</button>
+          </div>
+        </li>
+      </ul>
+
+      <div v-if="lido.duvida.length" class="ped__duvida" role="note">
+        <span class="ped__rotulo">Não entendi</span>
+        <p v-for="d in lido.duvida" :key="d" class="m-nota">“{{ d }}”. Escolha em “Adicionar item” ou reescreva com outras palavras.</p>
+      </div>
+
+      <div v-if="faltam.length" class="ped__perg">
+        <label class="ped__rotulo" for="ped-adicionar">Adicionar item</label>
+        <SelectBusca id="ped-adicionar" v-model="adicionar" :opcoes="faltam" vazio="Escolha um item" />
+      </div>
+      <p class="m-nota">Se não couber tudo, cede primeiro o “Se couber” e avisa no resultado o que ficou de fora.</p>
+    </template>
+
     <div v-for="q in perguntas" :key="q.id" class="ped__perg">
       <span :id="`ped-${q.id}`" class="ped__rotulo">{{ q.rotulo }}</span>
       <div class="ped__ops" role="radiogroup" :aria-labelledby="`ped-${q.id}`">
@@ -43,7 +130,7 @@ function responder(q, v) {
       </div>
       <span v-if="q.dica" class="m-nota">{{ q.dica }}</span>
     </div>
-    <p v-if="padrao" class="m-nota">{{ perguntas.length ? 'E sempre: ' : 'O gerador já faz: ' }}{{ padrao }}</p>
+    <p v-if="padrao" class="m-nota">{{ perguntas.length || livre ? 'E sempre: ' : 'O gerador já faz: ' }}{{ padrao }}</p>
   </section>
 </template>
 
@@ -59,6 +146,69 @@ function responder(q, v) {
 .ped__rotulo {
   font-size: 12px;
   color: var(--texto-suave);
+}
+.ped__texto {
+  min-height: 96px;
+}
+.ped__itens {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ped__item {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--cartao);
+}
+.ped__item-topo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.ped__selo {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: var(--raio-pequeno);
+  color: var(--ok);
+  background: var(--ok-suave);
+}
+.ped__selo--novo {
+  color: var(--destaque);
+  background: var(--destaque-suave);
+}
+.ped__tirar {
+  margin-left: auto;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--texto-suave);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--raio);
+  padding: 4px 6px;
+  cursor: pointer;
+  transition: color var(--tempo) ease, background-color var(--tempo) ease;
+}
+.ped__tirar:hover {
+  color: var(--erro);
+  background: var(--erro-suave);
+}
+.ped__tirar:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+.ped__duvida {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--raio);
+  background: var(--alerta-suave);
 }
 .ped__ops {
   display: flex;
@@ -88,7 +238,8 @@ function responder(q, v) {
   background: var(--destaque-suave);
 }
 @media (prefers-reduced-motion: reduce) {
-  .ped__op {
+  .ped__op,
+  .ped__tirar {
     transition: none;
   }
 }

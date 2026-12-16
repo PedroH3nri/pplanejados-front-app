@@ -8,12 +8,12 @@ import { REGRAS } from './regras.js'
 import { acabamento } from '../comum/estilos.js'
 
 const E = 18
-const PAINEL = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
-const CAIXA = { frente: 'lisa', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', matCaixa: 'mdf', e: E, D: 0, N: 0, fundo: true, raio: 0, ledCor: 'quente', ledAcion: 'interruptor', rot: 0 }
-const APARELHO = { tipo: 'aparelho', escuro: false, chamine: false, domo: false, cols: 5, rows: 3, vazias: [], chaise: 'nenhuma', couro: false, rev: 'tijolo', rot: 0 }
+export const PAINEL = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
+export const CAIXA = { frente: 'lisa', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', matCaixa: 'mdf', e: E, D: 0, N: 0, fundo: true, raio: 0, ledCor: 'quente', ledAcion: 'interruptor', rot: 0 }
+export const APARELHO = { tipo: 'aparelho', escuro: false, chamine: false, domo: false, cols: 5, rows: 3, vazias: [], chaise: 'nenhuma', couro: false, rev: 'tijolo', rot: 0 }
 
 // ---------- geometria vista de cima ----------
-const ret = (p, s0, s1, d0, d1, nome) => {
+export const ret = (p, s0, s1, d0, d1, nome) => {
   const pts = [p.mundo(s0, d0), p.mundo(s1, d0), p.mundo(s0, d1), p.mundo(s1, d1)]
   return { nome, x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), z0: Math.min(...pts.map((q) => q[1])), z1: Math.max(...pts.map((q) => q[1])) }
 }
@@ -83,7 +83,7 @@ export function camas(L, sol) {
 
 export function guardaRoupas(L, sol, opc = {}) {
   const f = sol.funcoes.find((x) => x.id === 'guardar_roupa'), R = REGRAS.guarda, out = []
-  for (const p of L.ps) for (let w = Math.min(p.comprimento, R.maxLargura); w >= (opc.guardaMin ?? R.minCedido); w -= 100) {
+  for (const p of L.ps) for (let w = Math.min(p.comprimento, f.largura_max || R.maxLargura); w >= Math.min(opc.guardaMin ?? R.minCedido, f.largura_max || Infinity); w -= 100) {
     for (let s0 = 0; s0 + w <= p.comprimento; s0 += REGRAS.passo) {
       out.push({ tipo: 'guarda', cede: w < f.largura_min ? [`guarda-roupa de ${w} mm (pedido: ${f.largura_min})`] : [], p, parede: p.letra, s0, s1: s0 + w, L: w, prof: R.prof, topo: L.pe - R.folgaTeto, pe: [ret(p, s0, s0 + w, 0, R.prof, 'guarda-roupa')], usos: [ret(p, s0, s0 + w, R.prof, R.prof + REGRAS.frente.armario, 'frente do guarda-roupa')] })
     }
@@ -97,7 +97,7 @@ export function mesas(L, sol) {
   for (const p of L.ps) {
     // mesa nunca de frente nem de costas para a janela: só em parede perpendicular à da janela
     if (L.zonas.janelas.some((j) => Math.abs(dot(j.n, normal(p))) > 0.9)) continue
-    for (let w = R.maxLargura; w >= f.mesa.largura_min; w -= 100) {
+    for (let w = f.mesa.largura_max || R.maxLargura; w >= f.mesa.largura_min; w -= 100) {
       for (let s0 = 0; s0 + w <= p.comprimento; s0 += REGRAS.passo) {
         out.push({ tipo: 'mesa', cede: [], p, parede: p.letra, s0, s1: s0 + w, L: w, prof: f.mesa.profundidade, topo: R.topo, pe: [ret(p, s0, s0 + w, 0, f.mesa.profundidade, 'mesa')], usos: [ret(p, s0, s0 + w, f.mesa.profundidade, f.mesa.profundidade + REGRAS.frente.mesa, 'cadeira')] })
       }
@@ -127,7 +127,7 @@ export function tvDaCama(L, cama, sol) {
   return out
 }
 
-const corpo = (it) => [...it.pe, ...(it.fino || [])]
+export const corpo = (it) => [...it.pe, ...(it.fino || [])]
 export const compativeis = (a, b) => !algum(corpo(a), corpo(b)) && !algum(a.usos, b.pe) && !algum(b.usos, a.pe)
 
 /**
@@ -138,7 +138,7 @@ export function acessivel(c, L) {
   const G = 50, folga = REGRAS.circulacao / 2, b = L.caixa
   const nx = Math.ceil((b.x1 - b.x0) / G), nz = Math.ceil((b.z1 - b.z0) / G)
   const livre = new Uint8Array(nx * nz), piso = b.pol && mascaraDoComodo(b, G, folga)
-  const pes = ['cama', 'tv', 'guarda', 'mesa'].flatMap((k) => corpo(c[k]))
+  const pes = [...['cama', 'tv', 'guarda', 'mesa'].flatMap((k) => corpo(c[k])), ...(c.extras || []).flatMap(corpo)]
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x = b.x0 + (i + 0.5) * G, z = b.z0 + (j + 0.5) * G
     if (x - b.x0 < folga || b.x1 - x < folga || z - b.z0 < folga || b.z1 - z < folga) continue
@@ -162,7 +162,7 @@ export function acessivel(c, L) {
     }
   }
   const chega = (r) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (!visto[i * nz + j]) continue; const x = b.x0 + (i + 0.5) * G, z = b.z0 + (j + 0.5) * G; if (x >= r.x0 - folga && x <= r.x1 + folga && z >= r.z0 - folga && z <= r.z1 + folga) return true } return false }
-  const falta = ['cama', 'guarda', 'mesa'].flatMap((k) => c[k].usos.filter((u) => !chega(u)).map((u) => u.nome))
+  const falta = [...['cama', 'guarda', 'mesa'].map((k) => c[k]), ...(c.extras || [])].flatMap((it) => it.usos.filter((u) => !chega(u)).map((u) => u.nome))
   return { ok: !falta.length, falta }
 }
 
@@ -300,14 +300,15 @@ function gerarUma(planta, sol, opc) {
   combos.sort((a, b) => b.nota.total - a.nota.total)
   const vistos = new Set(), melhores = []
   let semCaminho = 0
+  // com extras no pedido livre, guarda mais opções (também com a cama e o guarda-roupa em outro ponto da parede)
+  const quantas = sol.opcoesParaExtras || 3
+  const chave = (c) => `${c.cama.parede}${c.guarda.parede}${c.mesa.parede}` + (sol.opcoesParaExtras ? `|${c.cama.s0}|${c.guarda.s0}|${c.guarda.L}` : '')
   for (const c of combos) {
-    const k0 = `${c.cama.parede}${c.guarda.parede}${c.mesa.parede}`
-    if (vistos.has(k0)) continue
-    if (!acessivel(c, L).ok) { semCaminho++; continue }
-    const k = `${c.cama.parede}${c.guarda.parede}${c.mesa.parede}`
+    const k = chave(c)
     if (vistos.has(k)) continue
+    if (!acessivel(c, L).ok) { semCaminho++; continue }
     vistos.add(k); melhores.push(c)
-    if (melhores.length === 3) break
+    if (melhores.length === quantas) break
   }
   recusas['combinação: sem caminho da porta até a frente de algum móvel (só as melhores são testadas)'] = semCaminho
   return { L, melhores, total: combos.length, candidatos: { cama: cs.length, guarda: gs.length, mesa: ms.length }, recusas }
@@ -317,7 +318,7 @@ function gerarUma(planta, sol, opc) {
 // Acabamento por estilo: que peça leva a cor da frente (cor: 'frente') e quais puxadores.
 // No industrial a madeira (freijó) fica nos painéis, tampos e nichos; o grafite só nas portas e gavetas.
 let A_ = acabamento('claro')
-const METALON = { tipo: 'metalon', e: 18, tubo: 30, matPrat: 'mdf', fundoMet: false, portasMet: 0, rot: 0 }
+export const METALON = { tipo: 'metalon', e: 18, tubo: 30, matPrat: 'mdf', fundoMet: false, portasMet: 0, rot: 0 }
 const barra = (id, orient, x, y, z, L, tubo = 30) => ({ id, tipo: 'barra', orient, x, y, z, L, tubo, rot: 0 })
 const pesPalito = (id, x, z, L, P, A) => ({ id, tipo: 'pes', x, y: 0, z, L, A, P, diam: 30, rot: 0 })
 const GAV = { trilho: 'telescopico', n: 0 }
@@ -392,9 +393,9 @@ function guardaRoupaFicha(g) {
  * laterais grossas (rústico) ou bloco de cantos redondos (orgânico). 400 de fundo, 450 de altura.
  */
 function bancoPe(c, zc) {
-  if (!A_.bancoPe) return []
+  if (!A_.bancoPe && !c.banco) return []
   const L = c.bw - 200, x = c.c + 100, z = zc + c.bc + 60, P = 400, H = 450
-  if (A_.bancoPe === 'madeira') return [
+  if ((A_.bancoPe || 'madeira') === 'madeira') return [
     { ...PAINEL, id: 'bt', orient: 'horizontal', x, y: H - 60, z, L, A: 60, P, e: 60, cor: 'madeira' },
     ...[x + 80, x + L - 140].map((xi, i) => ({ ...PAINEL, id: `bl${i}`, orient: 'lateral', x: xi, y: 0, z: z + 40, L: 60, A: H - 60, P: P - 80, e: 60, cor: 'madeira' })),
   ]
@@ -621,7 +622,7 @@ function estanteAberta(L, A, P, n, fecha = 0) {
  */
 function complementos(c, L) {
   const R = REGRAS.complemento, out = []
-  const outros = (k) => ['cama', 'tv', 'guarda', 'mesa'].filter((x) => x !== k).map((x) => c[x])
+  const outros = (k) => [...['cama', 'tv', 'guarda', 'mesa'].filter((x) => x !== k).map((x) => c[x]), ...(c.extras || [])]
   for (const [k, A, nome] of [...(c.mesa.ausente ? [] : [['mesa', R.alturaMesa, 'Estante de nichos ao lado da mesa']]), ['guarda', c.guarda.topo, 'Prateleiras abertas no fim do guarda-roupa']]) {
     const it = c[k], p = it.p
     for (const [s0, s1] of [[0, it.s0], [it.s1, p.comprimento]]) {
