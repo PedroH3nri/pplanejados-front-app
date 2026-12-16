@@ -11,7 +11,7 @@ import { aplicarCadastros, corFixa, ehPintura, PECAS_DE_METAL, PINTURA_PADRAO, S
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
-import { guardarFotoDaObra, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
+import { guardarFotoDaObra, guardarRender, removerRender, rendersDoMovel, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
 import { caixa as caixaDaPlanta, dentro, distanciaParede, normalizar as normalizarPlanta, paredes as paredesDaPlanta } from '../nucleo/planta.js'
 import { moveisNaPlanta } from '../nucleo/desenhoPlanta.js'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
@@ -126,7 +126,7 @@ function texturaPadrao(projeto, ids) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, render: { aberto: false, luz: 'dia', qualidade: 'boa', vistas: [] }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, render: { aberto: false, luz: 'dia', qualidade: 'boa', naProposta: [] }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** A lista de móveis salvos está aberta. */
     bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
@@ -850,6 +850,30 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const f = await guardarFotoDaObra(this.destino.orcamentoId, this.vinculo.item, { foto, legenda })
       this.avisar(`Foto da obra guardada no ${f.orcamento}, item ${f.item}`)
       return f
+    },
+    /** Vistas guardadas do modo render; ficam no projeto e vão junto quando o móvel é salvo. */
+    vistasDoRender() {
+      if (!Array.isArray(this.projeto.vistas)) this.projeto.vistas = []
+      return this.projeto.vistas
+    },
+    /** Imagens do render que já estão na proposta do móvel ligado (sem orçamento, lista vazia). */
+    async carregarRendersDaProposta() {
+      const d = this.destino, v = this.vinculo
+      const lista = d && v ? await rendersDoMovel(d.orcamentoId, v.item).catch(() => []) : []
+      this.render.naProposta = Array.isArray(lista) ? lista : []
+    },
+    /** Põe a imagem do render na proposta do item do orçamento ligado ao móvel. */
+    async porNaProposta(imagem, legenda = '') {
+      if (!this.vinculo || !this.destino) throw new Error('Salve o móvel num orçamento para pôr a imagem na proposta.')
+      const r = await guardarRender(this.destino.orcamentoId, this.vinculo.item, { imagem, luz: this.render.luz, legenda })
+      this.render.naProposta = [...this.render.naProposta, r]
+      this.avisar(`Imagem na proposta do ${r.orcamento}, item ${r.item}`)
+      return r
+    },
+    /** Tira a imagem do render da proposta do item. */
+    async tirarDaProposta(renderId) {
+      await removerRender(this.destino.orcamentoId, this.vinculo.item, renderId)
+      this.render.naProposta = this.render.naProposta.filter((r) => r.id !== renderId)
     },
     /** Abre ou fecha um menu da faixa do montador; abrir um fecha o que estava aberto. */
     alternarMenu(nome, aberto = this.menuAberto !== nome) {

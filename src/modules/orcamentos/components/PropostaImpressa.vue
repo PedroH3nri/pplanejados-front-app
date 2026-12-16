@@ -12,6 +12,7 @@ const props = defineProps({
   comodos: { type: Array, required: true },
   moveis: { type: Array, required: true },
   formas: { type: Array, required: true },
+  renders: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['fim'])
 
@@ -20,6 +21,7 @@ const grupos = computed(() =>
     .map((c) => ({ nome: c.nome, itens: props.moveis.filter((m) => m.comodo_id === c.id) }))
     .filter((g) => g.itens.length),
 )
+const rendersDo = (item) => props.renders.filter((r) => r.item === item)
 const plantas = computed(() => props.comodos.filter((c) => c.planta))
 const linhas = computed(() => props.proposta.pagamentos.map((p) => ({ forma_id: p.forma_id, valor: p.valor, parcelas: p.parcelas })))
 const formasDaProposta = computed(() => [
@@ -34,10 +36,16 @@ function terminar() {
   if (temaAntes) html.dataset.theme = temaAntes
   emit('fim')
 }
+/** Espera as imagens do render carregarem, para não imprimir a folha com o espaço em branco. */
+function imagensCarregadas() {
+  const imgs = [...document.querySelectorAll('.impressao-proposta img')].filter((i) => !i.complete)
+  return Promise.all(imgs.map((i) => new Promise((ok) => { i.onload = i.onerror = ok })))
+}
 onMounted(async () => {
   html.dataset.theme = 'light'
   window.addEventListener('afterprint', terminar, { once: true })
   await nextTick()
+  await imagensCarregadas()
   window.print()
 })
 onBeforeUnmount(() => {
@@ -65,13 +73,23 @@ onBeforeUnmount(() => {
         <h2>{{ g.nome }}</h2>
         <table>
           <tbody>
-            <tr v-for="m in g.itens" :key="m.item">
+            <template v-for="m in g.itens" :key="m.item">
+            <tr>
               <td>
                 <b>{{ m.nome }}</b>
                 <div class="ip-sub">{{ m.medidas }}{{ m.quantidade > 1 ? ` · ${m.quantidade} unidades` : '' }}</div>
               </td>
               <td class="ip-valor">{{ reais(m.preco_total) }}</td>
             </tr>
+            <tr v-if="rendersDo(m.item).length" class="ip-renders">
+              <td colspan="2">
+                <figure v-for="r in rendersDo(m.item)" :key="r.id">
+                  <img :src="r.imagem" :alt="r.legenda || `Imagem de ${m.nome}`" />
+                  <figcaption v-if="r.legenda" class="ip-sub">{{ r.legenda }}</figcaption>
+                </figure>
+              </td>
+            </tr>
+            </template>
           </tbody>
         </table>
       </section>
@@ -155,6 +173,21 @@ onBeforeUnmount(() => {
   .ip-totais > div {
     display: flex;
     justify-content: space-between;
+  }
+  .ip-renders td {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    border-bottom: none;
+  }
+  .ip-renders figure {
+    margin: 0;
+    break-inside: avoid;
+  }
+  .ip-renders img {
+    display: block;
+    width: 100%;
+    border-radius: var(--raio);
   }
   .ip-planta {
     break-before: page;
