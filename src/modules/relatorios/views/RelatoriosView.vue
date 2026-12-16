@@ -92,7 +92,6 @@ onBeforeUnmount(() => {
     <template v-else-if="chave">
       <div class="cab">
         <div>
-          <span class="rel-grupo">Relatórios · {{ rel?.grupo ?? lista.find((r) => r.chave === chave)?.grupo }}</span>
           <h1>{{ rel?.titulo ?? lista.find((r) => r.chave === chave)?.titulo }}</h1>
           <p aria-live="polite">{{ estado === 'pronto' ? descricao : 'Carregando…' }}</p>
         </div>

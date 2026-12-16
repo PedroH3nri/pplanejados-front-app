@@ -41,7 +41,7 @@ describe('RelatoriosView', () => {
     const { tela } = await montar(GERENTE)
     expect(carregarRelatorio).toHaveBeenCalledWith('vendas', '30', null)
     expect(tela.find('h1').text()).toBe('Vendas')
-    expect(tela.text()).toContain('Relatórios · Comercial')
+    expect(tela.text()).not.toContain('Relatórios · Comercial')
     expect(tela.findAll('.kpi')).toHaveLength(2)
     expect(tela.find('.kpi-d.texto-alerta').text()).toBe('1 venda acima de 8%')
     expect(tela.findAll('.rel-col')).toHaveLength(2)
