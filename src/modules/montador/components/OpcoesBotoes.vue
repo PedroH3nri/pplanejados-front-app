@@ -46,7 +46,7 @@ const emit = defineEmits(['update:modelValue'])
   font-weight: 600;
   color: var(--destaque);
   background: var(--cartao);
-  box-shadow: 0 0 0 1px var(--destaque), 0 1px 2px rgb(31 35 40 / 8%);
+  box-shadow: 0 0 0 1px var(--destaque), var(--sombra-escolhido);
 }
 @media (prefers-reduced-motion: reduce) {
   .opcoes__item {

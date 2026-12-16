@@ -137,7 +137,7 @@ function responder(q, v) {
 <style scoped>
 .ped {
   display: grid;
-  gap: 10px;
+  gap: 16px;
 }
 .ped__perg {
   display: grid;

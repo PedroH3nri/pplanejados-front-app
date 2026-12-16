@@ -50,7 +50,7 @@ function aparelho(ap) {
       <hr class="m-menu__sep" />
       <div v-for="c in CATEGORIAS" :key="c.id" class="adicionar__categoria">
         <label :for="`adicionar-${c.id}`" class="m-menu__titulo">{{ c.nome }}</label>
-        <SelectBusca :id="`adicionar-${c.id}`" :model-value="null" :opcoes="c.opcoes" :vazio="`Buscar ${c.opcoes.length} itens…`" @update:model-value="aparelho" />
+        <SelectBusca :id="`adicionar-${c.id}`" :model-value="null" :opcoes="c.opcoes" :vazio="`Buscar ${c.opcoes.length} itens`" @update:model-value="aparelho" />
       </div>
     </div>
   </div>

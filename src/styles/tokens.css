@@ -34,6 +34,10 @@
   --trilho: #ffffff;
   /* Auditoria unslop (16/12): cores que estavam soltas no base.css e no montador */
   --borda-botao: rgb(31 35 40 / 15%);
+  --sombra-pressionado: inset 0 1px 0 rgb(31 35 40 / 8%);
+  --sombra-escolhido: 0 1px 2px rgb(31 35 40 / 8%);
+  --tecla-sobre-botao: rgb(255 255 255 / 15%);
+  --tecla-sobre-botao-borda: rgb(255 255 255 / 35%);
   --sobre-erro: #ffffff;
   --opacidade-desabilitado: 0.4;
   --sombra-painel-lado: 12px 0 32px -18px rgb(0 0 0 / 28%);
@@ -130,6 +134,8 @@
   --veu: rgb(0 0 0 / 66%);
   --trilho: #18181b;
   --borda-botao: rgb(240 246 252 / 10%);
+  --sombra-pressionado: inset 0 1px 0 rgb(1 4 9 / 30%);
+  --sombra-escolhido: 0 1px 2px rgb(1 4 9 / 30%);
   --etapa-possivel: #a371f7;
   --etapa-medicao: #4493f8;
   --etapa-projeto: #d29922;
