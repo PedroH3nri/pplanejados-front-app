@@ -11,6 +11,7 @@ import { aplicarCadastros, corFixa, ehPintura, PECAS_DE_METAL, PINTURA_PADRAO, S
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
+import { pecasQueAparecem, sobreposicoes } from '../nucleo/render/camadas.js'
 import { guardarFotoDaObra, guardarRender, removerRender, rendersDoMovel, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
 import { caixa as caixaDaPlanta, dentro, distanciaParede, normalizar as normalizarPlanta, paredes as paredesDaPlanta } from '../nucleo/planta.js'
 import { moveisNaPlanta } from '../nucleo/desenhoPlanta.js'
@@ -882,6 +883,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Entra ou sai do modo render (imagem com cara de foto); entrar fecha a produção e os menus. */
     alternarRender(aberto = !this.render.aberto) {
+      if (aberto && this.verificarCamadas().length) return false
       if (aberto) {
         if (this.montagem.aberta) this.sairMontagem()
         this.producao.aberta = false
@@ -890,6 +892,18 @@ export const useProjetoStore = defineStore('montador-projeto', {
         this.selecao = []
       }
       this.render.aberto = aberto
+      return true
+    },
+    /** Verificação de camadas antes do render: com peças de elementos diferentes no mesmo espaço, seleciona e avisa (o render não abre). */
+    verificarCamadas() {
+      const achadas = sobreposicoes(pecasQueAparecem(this.pecas, this.projeto.elementos))
+      if (!achadas.length) return achadas
+      const nome = (id) => { const el = this.projeto.elementos.find((e) => e.id === id); return el ? nomeElemento(this.projeto, el) : id }
+      const pares = achadas.map((c) => `${nome(c.a.el)} com ${nome(c.b.el)}`)
+      this.selecao = [...new Set(achadas.flatMap((c) => [c.a.el, c.b.el]))]
+      const lista = pares.slice(0, 3).join('; ') + (pares.length > 3 ? ` e mais ${pares.length - 3}` : '')
+      this.avisar(`O render não abre: há peças ocupando o mesmo espaço (${lista}). Elas estão selecionadas: afaste ou ajuste e tente de novo.`)
+      return achadas
     },
     /** Abre ou fecha a biblioteca de itens da casa; trocar = id do item que será substituído pelo escolhido. */
     alternarItens(aberta = !this.itens.aberta, trocar = null) {

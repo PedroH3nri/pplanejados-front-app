@@ -173,6 +173,22 @@ describe('ações de edição', () => {
     expect(s.ar).toEqual({ aberta: false, foto: null })
   })
 
+  it('render: elementos ocupando o mesmo espaço bloqueiam o modo render e ficam selecionados', () => {
+    const s = useProjetoStore()
+    const a = s.adicionar('caixa')
+    const b = s.adicionar('caixa')
+    const ea = s.projeto.elementos.find((e) => e.id === a) || s.projeto.elementos[0]
+    const eb = s.projeto.elementos.find((e) => e.id === b) || s.projeto.elementos[1]
+    Object.assign(eb, { x: ea.x, y: ea.y, z: ea.z })
+    expect(s.alternarRender(true)).toBe(false)
+    expect(s.render.aberto).toBe(false)
+    expect(s.aviso).toContain('O render não abre')
+    expect(s.selecao.length).toBeGreaterThan(0)
+    eb.x = ea.x + ea.L + 500
+    expect(s.alternarRender(true)).toBe(true)
+    expect(s.render.aberto).toBe(true)
+  })
+
   it('render: vistas ficam no projeto e a imagem só vai para a proposta do item salvo', async () => {
     const s = useProjetoStore()
     s.vistasDoRender().push({ nome: 'Vista 1', pos: [1, 2, 3], alvo: [0, 0, 0] })
