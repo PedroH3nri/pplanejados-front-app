@@ -50,6 +50,7 @@ const comodos = ref([])
 const originais = ref({})
 const erro = ref('')
 const salvando = ref(false)
+const salvoEm = ref(null)
 const enviandoEm = ref(null)
 const moveis = ref([])
 const proposta = ref(null)
@@ -221,6 +222,7 @@ async function salvar() {
       const i = comodos.value.findIndex((x) => x.id === c.id)
       comodos.value[i] = { ...aceitar(salvo), fotos: c.fotos }
     }
+    salvoEm.value = new Date()
     avisos.mostrar('Rascunho salvo.')
   } catch (e) {
     avisos.erro(e.status === 422 ? 'Confira as medidas: só números maiores que zero.' : e.message)
@@ -481,9 +483,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
           </dl>
           <span v-if="aviso" class="tag wn quebra">{{ aviso }}</span>
           <p v-if="!moveis.length" class="nota">Cada cômodo recebe os móveis feitos no montador, com preço e lista de materiais congelados. Com o primeiro móvel, a proposta aparece aqui.</p>
-          <button v-if="editavel" class="btn bp" type="button" :disabled="salvando" @click="salvar">
-            {{ salvando ? 'Salvando…' : mudados.length ? 'Salvar rascunho' : 'Rascunho salvo' }}
-          </button>
+          <template v-if="editavel">
+            <button v-if="salvando || mudados.length" class="btn bp" type="button" :disabled="salvando" @click="salvar">
+              {{ salvando ? 'Salvando…' : 'Salvar rascunho' }}
+            </button>
+            <p v-else class="status-salvo" role="status">
+              <IconeMenu nome="confere" />Rascunho salvo<template v-if="salvoEm"> às {{ salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}</template>
+            </p>
+          </template>
         </aside>
         </div>
       </div>

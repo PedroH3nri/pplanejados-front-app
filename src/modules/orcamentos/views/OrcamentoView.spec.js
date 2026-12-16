@@ -158,7 +158,8 @@ describe('OrcamentoView', () => {
       pedido: 'Armários até o teto',
       medidas: [{ onde: 'Parede da pia', largura: 3200, altura: 2700, profundidade: null }],
     }))
-    expect(w.findAll('button').some((b) => b.text() === 'Rascunho salvo')).toBe(true)
+    expect(w.findAll('button').some((b) => b.text() === 'Salvar rascunho')).toBe(false)
+    expect(w.find('.status-salvo').text()).toMatch(/^Rascunho salvo às \d{2}:\d{2}$/)
   })
 
   it('mostra os móveis do cômodo com total; vendas não vê custo', async () => {
