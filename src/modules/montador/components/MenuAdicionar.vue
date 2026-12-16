@@ -1,20 +1,17 @@
 <script setup>
 // Menu "Adicionar elemento" em grupos: peça por peça (chapa, barra de metalon e pés), "Montar móvel"
-// (tecla A, monta o móvel inteiro em chapas a partir do pedido) e os itens da casa separados por categoria,
-// cada uma com um select de busca. A posição da chapa ou da barra muda depois, no grupo "Posição e movimento" do painel.
+// (tecla A, monta o móvel inteiro em chapas a partir do pedido) e a biblioteca de itens da casa (tecla B),
+// com miniaturas, busca e categorias. A posição da chapa ou da barra muda depois, no grupo "Posição e movimento" do painel.
 // Abrir este menu fecha qualquer outro menu da faixa (regra da store: um menu aberto por vez).
 import { computed } from 'vue'
 import { TIPOS } from '../nucleo/edicao.js'
-import { CATEGORIAS_APARELHOS, MEDIDAS_PADRAO, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { useProjetoStore } from '../stores/projeto.js'
 import BotaoMontador from './BotaoMontador.vue'
-import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 
 const emit = defineEmits(['adicionar', 'montar', 'modelo'])
 const store = useProjetoStore()
 const aberto = computed(() => store.menuAberto === 'adicionar')
 const PECAS = ['painel', 'barra', 'pes']
-const CATEGORIAS = CATEGORIAS_APARELHOS.map((c) => ({ ...c, opcoes: c.itens.map((ap) => ({ valor: ap, rotulo: NOMES_APARELHOS[ap] })) }))
 
 /** Fecha o menu. */
 const fechar = () => store.alternarMenu('adicionar', false)
@@ -25,9 +22,10 @@ function escolher(tipo, extra) {
   fechar()
 }
 
-/** Adiciona o item da casa já com as medidas típicas dele. */
-function aparelho(ap) {
-  if (ap) escolher('aparelho', { ap, ...MEDIDAS_PADRAO[ap] })
+/** Abre a biblioteca lateral dos itens da casa. */
+function biblioteca() {
+  fechar()
+  store.alternarItens(true)
 }
 </script>
 
@@ -48,10 +46,11 @@ function aparelho(ap) {
       </button>
       <button type="button" role="menuitem" class="m-acao" title="Modelo salvo que se reescala para a largura e a altura que você digitar" @click="fechar(); emit('modelo')">Inserir modelo…</button>
       <hr class="m-menu__sep" />
-      <div v-for="c in CATEGORIAS" :key="c.id" class="adicionar__categoria">
-        <label :for="`adicionar-${c.id}`" class="m-menu__titulo">{{ c.nome }}</label>
-        <SelectBusca :id="`adicionar-${c.id}`" :model-value="null" :opcoes="c.opcoes" :vazio="`Buscar ${c.opcoes.length} itens`" @update:model-value="aparelho" />
-      </div>
+      <p class="m-menu__titulo">Itens da casa</p>
+      <button type="button" role="menuitem" class="m-acao" title="Eletrodomésticos, cubas, luminárias, móveis soltos e decoração, com miniatura e busca" @click="biblioteca">
+        <span class="m-acao__tx">Biblioteca de itens…</span>
+        <kbd class="m-tecla">B</kbd>
+      </button>
     </div>
   </div>
 </template>
@@ -66,14 +65,5 @@ function aparelho(ap) {
   width: 280px;
   max-height: 70vh;
   overflow-y: auto;
-}
-.adicionar__categoria {
-  display: flex;
-  flex-direction: column;
-  padding: 0 8px 8px;
-}
-.adicionar__categoria .m-menu__titulo {
-  padding-left: 8px;
-  padding-right: 8px;
 }
 </style>
