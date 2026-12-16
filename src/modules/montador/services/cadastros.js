@@ -65,7 +65,7 @@ const rotulo = (lista, valor) => lista.find((o) => o.valor === valor)?.rotulo ??
 const mm = (n) => Number(n).toLocaleString('pt-BR')
 
 /** Espessuras como texto ("15, 18 mm"). */
-export const textoEspessuras = (lista) => (lista?.length ? `${lista.join(', ')} mm` : '—')
+export const textoEspessuras = (lista) => (lista?.length ? `${lista.join(', ')} mm` : '–')
 
 /** Espessuras digitadas ("15, 18") como lista de números. */
 export function lerEspessuras(texto) {
@@ -92,7 +92,7 @@ export function medidasMoldura(m) {
 
 /** Medidas do puxador do jeito que o marceneiro fala (C, H, Pj, furos e prof, como no contrato). */
 export function medidasPuxador(p) {
-  if (p.forma === 'toque') return '—'
+  if (p.forma === 'toque') return '–'
   if (p.forma === 'perfil') return `${mm(p.H)} × ${mm(p.Pj)} mm`
   if (p.forma === 'embutido') return `rebaixo ${mm(p.H)} mm`
   if (p.forma === 'recorte') return `${mm(p.H)} mm, ${mm(p.prof)} de fundo, a ${mm(p.recuo)} da borda`

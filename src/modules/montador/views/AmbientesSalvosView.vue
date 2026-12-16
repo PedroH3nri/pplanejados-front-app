@@ -139,7 +139,7 @@ onMounted(async () => {
             <td><strong>{{ a.nome }}</strong><span v-if="copiado?.id === a.id" class="tag ok as-tag">Copiado</span></td>
             <td class="sub-linha">{{ NOME_TIPO[a.tipo] || a.tipo }}</td>
             <td class="sub-linha">{{ estilos[a.estilo] || a.estilo }}</td>
-            <td class="sub-linha">{{ a.orcamento ? `${a.orcamento}${a.comodo ? ` · ${a.comodo}` : ''}` : '—' }}</td>
+            <td class="sub-linha">{{ a.orcamento ? `${a.orcamento}${a.comodo ? ` · ${a.comodo}` : ''}` : '–' }}</td>
             <td class="direita num">{{ a.moveis }}</td>
             <td class="direita num">{{ a.versao }}</td>
             <td class="sub-linha sem-quebra">{{ data(a.atualizado_em) }}</td>
