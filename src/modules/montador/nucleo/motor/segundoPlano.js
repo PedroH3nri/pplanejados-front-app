@@ -1,4 +1,5 @@
-// Gera com o motor num Web Worker para a tela não travar; sem Worker (testes), roda direto.
+// Gera com o motor num Web Worker para a tela não travar; sem Worker (testes) ou com o Worker
+// que não sobe, roda direto: o cômodo com motor nunca cai no gerador antigo por causa do Worker.
 import { gerarComMotor } from './index.js'
 
 let atual = null
@@ -13,7 +14,12 @@ export function pararMotor() {
 export function gerarEmSegundoPlano(pedido) {
   pararMotor()
   if (typeof Worker === 'undefined') return Promise.resolve(gerarComMotor(pedido))
-  const w = new Worker(new URL('./trabalhador.js', import.meta.url), { type: 'module' })
+  let w
+  try {
+    w = new Worker(new URL('./trabalhador.js', import.meta.url), { type: 'module' })
+  } catch {
+    return Promise.resolve(gerarComMotor(pedido))
+  }
   atual = w
   return new Promise((resolve, reject) => {
     w.onmessage = (ev) => {
@@ -22,10 +28,19 @@ export function gerarEmSegundoPlano(pedido) {
       if (ev.data.ok) resolve(ev.data.resultado)
       else reject(new Error(ev.data.erro))
     }
+    // o Worker não carregou (navegador, rede): o motor roda na própria tela
     w.onerror = (ev) => {
-      if (atual === w) atual = null
+      ev.preventDefault?.()
+      const minha = atual === w
+      if (minha) atual = null
       w.terminate()
-      reject(new Error(ev.message || 'o motor parou'))
+      if (!minha) return reject(new Error('geração cancelada'))
+      try {
+        resolve(gerarComMotor(pedido))
+      } catch (e) {
+        reject(e)
+      }
     }
+    w.postMessage(pedido)
   })
 }
