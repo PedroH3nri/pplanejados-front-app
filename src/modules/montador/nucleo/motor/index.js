@@ -19,6 +19,8 @@ import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA, SOLICITACAO_ESTAR as SOL_ESTAR } from './sala/solicitacao.js'
 import { plantaDoPedido, respostasValidas, solicitacaoDoPedido } from './pedido.js'
+import { extrasDoPedido } from './pedidoLivre.js'
+import * as extrasQuarto from './quarto/extras.js'
 import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
 
 /** Motor de cada tipo de cômodo e a solicitação padrão (a das rodadas); banheiro e lavanderia pedem a hidráulica. */
@@ -26,7 +28,7 @@ const MOTORES = {
   banheiro: { motor: banheiro, solicitacao: SOL_BANHEIRO, hidraulica: ['vaso', 'cuba'] },
   lavabo: { motor: banheiro, solicitacao: SOL_BANHEIRO, hidraulica: ['vaso', 'cuba'] },
   lavanderia: { motor: lavanderia, solicitacao: SOL_LAVANDERIA, hidraulica: ['maquina', 'tanque'] },
-  quarto_casal: { motor: quarto, solicitacao: SOL_QUARTO },
+  quarto_casal: { motor: quarto, solicitacao: SOL_QUARTO, extras: extrasQuarto },
   cozinha: { motor: cozinha, solicitacao: SOL_COZINHA },
   sala: { motor: sala, solicitacao: SOL_SALA },
   sala_estar: { motor: sala, solicitacao: SOL_ESTAR },
@@ -84,6 +86,39 @@ function avisosDo(motor, c, r, m, familia) {
   return [...v.falhas.map((t) => `Conferir: ${t}.`), ...v.limites.map((t) => `Limite da planta: ${t}.`)].slice(0, 8)
 }
 
+const NOME_EXTRA = { banco: 'banco nos pés da cama', poltrona: 'poltrona de leitura', penteadeira: 'penteadeira', comoda: 'cômoda', estante: 'estante de livros', espelho: 'espelho de corpo' }
+
+// guarda-roupa menor, um passo de cada vez, para abrir lugar a um extra obrigatório que não coube
+const GUARDA_PARA_EXTRAS = [2400, 1800]
+// quantas combinações do motor o pedido livre experimenta para achar lugar aos extras
+const OPCOES_PARA_EXTRAS = 30
+const obrigatoriosFora = (t) => t.faltou.filter((f) => f.peso === 'obrigatoria').length
+
+/**
+ * Combinação do motor com os itens extras do pedido livre (poltrona, penteadeira...) e o que não
+ * coube. Se um obrigatório não coube, tenta de novo com o guarda-roupa menor e fica com o que
+ * acomodar mais obrigatórios.
+ */
+function escolherComExtras(m, r, pedido, rodar) {
+  const pedidos = m.extras ? extrasDoPedido(pedido) : []
+  if (!pedidos.length) return { c: r.melhores[0], faltou: [], r }
+  let melhor = { ...m.extras.comExtras(r.melhores, r.L, pedidos), r }
+  for (const gm of GUARDA_PARA_EXTRAS) {
+    if (!obrigatoriosFora(melhor)) break
+    const o = rodar(gm)
+    if (!o.r.melhores.length || o.r.melhores[0].guarda.L > gm) continue
+    const t = { ...m.extras.comExtras(o.r.melhores, o.r.L, pedidos), r: o.r, plm: o.plm, guardaMenor: gm }
+    if (obrigatoriosFora(t) < obrigatoriosFora(melhor)) melhor = t
+  }
+  return melhor
+}
+
+/** Onde cada extra do pedido ficou. */
+const motivosDosExtras = (c) => (c.extras || []).map((x) => `${NOME_EXTRA[x.id][0].toUpperCase()}${NOME_EXTRA[x.id].slice(1)} na parede ${x.parede}, como o cliente pediu.`)
+
+/** Aviso de cada extra pedido que não coube (o obrigatório primeiro). */
+const avisosDosExtras = (faltou) => faltou.map((f) => `Não coube ${f.peso === 'obrigatoria' ? 'o que o cliente pediu' : 'o que ficou como "se couber"'}: ${NOME_EXTRA[f.id]}.`)
+
 /**
  * Gera o cômodo com o motor sem IA. Mesmo formato de gerarAmbiente; devolve null quando o
  * motor não atende (tipo sem motor ou planta que não fecha), para cair no gerador antigo.
@@ -92,16 +127,21 @@ export function gerarComMotor({ planta, amb, tipo, estilo, pedido }) {
   const pl = planta || retangular(amb.L, amb.P, amb.A)
   if (!atendeComMotor(tipo, pl)) return null
   const { motor, solicitacao } = MOTORES[tipo], familia = familiaDoEstilo(estilo)
-  const rodar = (ped) => {
-    const plm = plantaDoPedido(tipo, plantaDoMotor(pl), ped)
-    return { plm, r: motor.gerar(plm, { ...solicitacaoDoPedido(tipo, solicitacao, ped), estilo: familia }, familia) }
+  const rodar = (ped, guardaMax = 0) => {
+    const plm = plantaDoPedido(tipo, plantaDoMotor(pl), ped), sol = structuredClone(solicitacaoDoPedido(tipo, solicitacao, ped))
+    const g = guardaMax && sol.funcoes?.find((f) => f.id === 'guardar_roupa')
+    if (g) Object.assign(g, { largura_max: guardaMax, largura_min: Math.min(g.largura_min, guardaMax) })
+    if (MOTORES[tipo].extras && extrasDoPedido(ped).length) sol.opcoesParaExtras = OPCOES_PARA_EXTRAS
+    return { plm, r: motor.gerar(plm, { ...sol, estilo: familia }, familia) }
   }
   let { plm, r } = rodar(pedido), voltou = false
   // o pedido não coube nem cedendo: gera com o padrão das rodadas e avisa
   if (!r.melhores.length && Object.keys(respostasValidas(tipo, pedido)).length) ({ plm, r } = rodar(null), (voltou = true))
   if (!r.melhores.length) return { projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo.'], opcoes: 0 }
-  const c = r.melhores[0], m = motor.montar(c, r.L, familia)
+  const esc = escolherComExtras(MOTORES[tipo], r, pedido, (gm) => rodar(voltou ? null : pedido, gm)), { c, faltou } = esc
+  if (esc.plm) ({ r, plm } = esc)
+  const m0 = motor.montar(c, r.L, familia), m = MOTORES[tipo].extras ? MOTORES[tipo].extras.juntarExtras(m0, c, familia) : m0
   const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
-  const motivos = [...(voltou ? ['O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'] : []), ...motivosDo(r, familia, estilo)]
-  return { projeto, motivos, avisos: avisosDo(motor, c, r, m, familia), opcoes: 1, motor: { familia } }
+  const motivos = [...(voltou ? ['O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'] : []), ...motivosDo(r, familia, estilo), ...(esc.guardaMenor ? [`Guarda-roupa de até ${(esc.guardaMenor / 1000).toFixed(1).replace('.', ',')} m para caber o que o cliente pediu.`] : []), ...motivosDosExtras(c)]
+  return { projeto, motivos, avisos: [...avisosDosExtras(faltou), ...avisosDo(motor, c, r, m0, familia)].slice(0, 8), opcoes: 1, motor: { familia } }
 }
