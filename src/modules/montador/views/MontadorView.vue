@@ -1,6 +1,6 @@
 <script setup>
 // Montador em tela cheia: 3D, menu flutuante do elemento, adicionar, arrastar, teclado e menu do botão direito.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
@@ -21,6 +21,8 @@ import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
 import BibliotecaItens from '../components/BibliotecaItens.vue'
+import SwitchDeslizante from '../components/SwitchDeslizante.vue'
+import PainelRender from '../components/PainelRender.vue'
 import JanelaModelo from '../components/JanelaModelo.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
@@ -45,6 +47,11 @@ const planta = usePlantaStore()
 const canvas = ref(null)
 const bib = ref(null)
 const soltarAqui = ref(false)
+// modo render: o estúdio usa o renderer da cena com câmera própria; enquanto ele existe, a cena do montador não desenha
+const estudio = shallowRef(null)
+const estadoRender = ref({ fase: 'previa', amostras: 0, alvo: 0, ms: 0, mexeu: 0 })
+provide('estudio', estudio)
+provide('estadoRender', estadoRender)
 const cam = ref(cameraInicial())
 const menu = ref(null)
 const rotuloGuia = ref(null)
@@ -90,6 +97,7 @@ function atualizarRotulo() {
 
 /** Redesenha com a câmera atual. */
 function render() {
+  if (estudio.value) return
   cena?.aplicarCamera(cam.value)
   atualizarRotulo()
   f.tick++
@@ -127,6 +135,7 @@ const acesa = (p) => !p.sensor || (store.abertas[p.el] || []).length > 0
 
 /** Redesenha as peças com a seleção atual. */
 function redesenhar() {
+  if (estudio.value) return
   const vm = store.vistaMontagem
   cena?.selecionar(vm || store.previaTextura ? [] : store.selecao)
   cena?.definirRaioX(f.raioX)
@@ -148,6 +157,7 @@ function apertarGuia(ev, nome) {
 /** Duplo clique na porta ou gaveta: abre ou fecha. */
 /** Duplo clique: num grupo selecionado entra nele; senão abre ou fecha a porta ou gaveta. */
 function aoDuploClique(ev) {
+  if (estudio.value) return
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (!hit) return
   if (!store.modoAmbiente && store.grupoSel && store.selecao.includes(hit.el) && store.entrarNoGrupo(hit.el)) return
@@ -159,6 +169,7 @@ function aoDuploClique(ev) {
  * clique sem arrastar seleciona); só arrastar uma peça já selecionada a move.
  */
 function aoApertar(ev) {
+  if (estudio.value) return
   if (ev.button === 1) {
     ev.preventDefault()
     ev.currentTarget.setPointerCapture(ev.pointerId)
@@ -238,6 +249,7 @@ function eixoDoMovimento(dx, dy, comZ) {
 
 /** Gira a vista ou move a peça no eixo mais próximo, com ímã nas bordas. */
 function aoMover(ev) {
+  if (estudio.value) return
   if (!gesto && f.ferramenta !== 'selecionar' && !store.montagem.aberta) {
     f.mover(cena, ev)
     f.tick++
@@ -291,6 +303,7 @@ function aoMover(ev) {
 
 /** Termina o gesto; um clique na seta da guia (sem arrastar) faz as setas do teclado andarem naquele eixo. */
 function aoSoltar() {
+  if (estudio.value) return
   f.soltar()
   if (gesto?.modo === 'janela') {
     const j = janela.value
@@ -315,6 +328,7 @@ function pivoDoGiro() {
 
 /** Zoom pela roda no ponto do cursor (o que está sob o mouse fica parado); proporcional no trackpad. */
 function aoRolar(ev) {
+  if (estudio.value) return
   ev.preventDefault()
   cancelarAnimacao()
   const p = noCanvas(ev)
@@ -335,6 +349,7 @@ function zoomPasso(cliques) {
 
 /** Recria a cena 3D com as cores do tema novo (a cena lê os tokens ao nascer). */
 function recriarCena() {
+  fecharEstudio()
   cena?.destruir()
   cena = criarCena(canvas.value)
   cena.paredes(store.comParedes ? store.ambiente : null, idsBatidas())
@@ -349,6 +364,7 @@ function enquadrarAgora() {
 
 /** Botão direito: seleciona a peça (se preciso) e abre o menu compacto de ações. */
 function aoMenu(ev) {
+  if (estudio.value) return
   ev.preventDefault()
   // No Mac, Ctrl + clique dispara o menu do sistema; aqui ele é só seleção (menu só no botão direito).
   if (store.montagem.aberta || (ev.ctrlKey && ev.button === 0)) return
@@ -405,6 +421,48 @@ function abrirAR() {
   render()
   const fotoDe = (movel) => cena?.foto({ semParedes: true, movel }) || null
   store.abrirAR(fotoDe(store.moveis.length > 1 ? store.movelSel || store.moveis[0].id : null), fotoDe)
+}
+
+const EDITAR = [['planta', 'Planta', 'Desenhar o cômodo: só a planta, sem os móveis'], ['movel', 'Móvel'], ['ambiente', 'Ambiente']]
+
+/** Abre o estúdio do modo render sobre o que está desenhado agora (sem seleção). */
+async function abrirOEstudio() {
+  if (!cena || estudio.value) return
+  redesenhar()
+  // o path tracer só é baixado quando alguém entra no modo render
+  const { abrirEstudio } = await import('../nucleo/render/estudio.js')
+  if (!store.render.aberto || estudio.value || !cena) return
+  estadoRender.value = { fase: 'previa', amostras: 0, alvo: 0, ms: 0, mexeu: 0 }
+  estudio.value = abrirEstudio(cena.renderer, canvas.value, cena.copiaParaRender(), {
+    peDireito: store.ambiente.A,
+    aoMudar: (e) => { estadoRender.value = { ...estadoRender.value, ...e } },
+    aoMexer: () => { estadoRender.value = { ...estadoRender.value, mexeu: estadoRender.value.mexeu + 1 } },
+  })
+}
+
+/** Fecha o estúdio e volta a desenhar a montagem. */
+function fecharEstudio() {
+  if (!estudio.value) return
+  estudio.value.fechar()
+  estudio.value = null
+  redesenhar()
+}
+
+watch(() => store.render.aberto, (sim) => nextTick(() => (sim ? abrirOEstudio() : fecharEstudio())))
+
+/** Começa ou para o render na câmera atual. */
+function alternarRenderizacao() {
+  if (estadoRender.value.fase === 'renderizando') estudio.value?.parar()
+  else estudio.value?.renderizar(store.render.qualidade)
+}
+
+/** Tempo em m:ss. */
+const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`
+
+/** Switch Planta / Móvel / Ambiente. */
+function escolherEdicao(v) {
+  if (v === 'planta') abrirPlanta('baixa')
+  else if ((v === 'ambiente') !== store.modoAmbiente) alternarAmbiente()
 }
 
 /** Abre a biblioteca de itens com o foco na busca (tecla /). */
@@ -469,6 +527,10 @@ function teclaSketchup(ev) {
 
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
+  if (store.render.aberto) {
+    if (ev.key === 'Escape') estadoRender.value.fase === 'previa' ? store.alternarRender(false) : estudio.value?.parar()
+    return
+  }
   if (planta.aberta || store.montarMovel.aberto || store.janelaModelo) return
   if (store.ar.aberta) {
     if (ev.key === 'Escape') store.fecharAR()
@@ -713,7 +775,8 @@ onBeforeUnmount(() => {
       </nav>
       <span class="montador__espaco" />
       <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" title="Plano de corte, marcenaria e plano de montagem" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
-      <BotaoMontador :disabled="!store.projeto.elementos.length" title="Ver o móvel no local, pelo celular" @click="abrirAR">AR na obra</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length || store.render.aberto" title="Ver o móvel no local, pelo celular" @click="abrirAR">AR na obra</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.render.aberto" title="Imagem com cara de foto para mostrar ao cliente (no seu navegador)" @click="store.alternarRender()">Render</BotaoMontador>
       <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
       <BotaoMontador icone invisivel :aria-label="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :title="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :aria-pressed="tema.tema === 'dark'" @click="tema.alternar()">
         <svg v-if="tema.tema === 'dark'" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z" /></svg>
@@ -722,14 +785,20 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="montador__corpo">
-      <PainelMontagem v-if="store.montagem.aberta" />
+      <PainelRender v-if="store.render.aberto" />
+      <PainelMontagem v-else-if="store.montagem.aberta" />
       <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
       <PainelElemento v-else />
-      <BibliotecaItens v-if="store.itens.aberta && !store.montagem.aberta" ref="bib" />
+      <BibliotecaItens v-if="store.itens.aberta && !store.montagem.aberta && !store.render.aberto" ref="bib" />
       <div id="montador-submenu" class="montador__submenu" />
 
       <section class="montador__centro">
         <div class="montador__faixa">
+          <template v-if="store.render.aberto">
+            <BotaoMontador :disabled="!estudio" @click="alternarRenderizacao">{{ estadoRender.fase === 'renderizando' ? 'Parar' : estadoRender.fase === 'pronto' ? 'Renderizar de novo' : 'Renderizar' }}</BotaoMontador>
+            <span class="montador__dica">{{ estadoRender.fase === 'renderizando' ? 'Renderizando na câmera atual. Mexer no 3D para o render.' : estadoRender.fase === 'pronto' ? 'Render pronto. Salve a imagem no painel da esquerda.' : 'Arraste para escolher o ângulo, roda do mouse para zoom. Depois clique em Renderizar.' }}</span>
+          </template>
+          <template v-else>
           <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.abrirModelos()" />
           <BotaoMontador :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" title="Biblioteca de itens da casa: eletrodomésticos, cubas, luminárias e decoração (B)" @click="store.alternarItens()">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 8h-3.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 8h-3.5A1.75 1.75 0 0 1 9 6.25v-3.5C9 1.784 9.784 1 10.75 1Zm-9 8h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 16h-3.5A1.75 1.75 0 0 1 0 14.25v-3.5C0 9.784.784 9 1.75 9Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-3.5C9 9.784 9.784 9 10.75 9ZM1.5 2.75v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm-9 8v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z" /></svg>
@@ -744,11 +813,7 @@ onBeforeUnmount(() => {
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z" /></svg>
             </BotaoMontador>
           </div>
-          <div class="montador__seg" role="group" aria-label="O que editar">
-            <button type="button" :aria-pressed="planta.aberta" title="Desenhar o cômodo: só a planta, sem os móveis" @click="abrirPlanta('baixa')">Planta</button>
-            <button type="button" :aria-pressed="!store.modoAmbiente" @click="store.modoAmbiente && alternarAmbiente()">Móvel</button>
-            <button type="button" :aria-pressed="store.modoAmbiente" @click="!store.modoAmbiente && alternarAmbiente()">Ambiente</button>
-          </div>
+          <SwitchDeslizante rotulo="O que editar" :opcoes="EDITAR" :model-value="planta.aberta ? 'planta' : store.modoAmbiente ? 'ambiente' : 'movel'" @update:model-value="escolherEdicao" />
           <span class="montador__espaco" />
           <div class="montador__grupo" role="group" aria-label="Zoom">
             <BotaoMontador icone aria-label="Afastar" title="Afastar" @click="zoomPasso(-1)">
@@ -800,6 +865,7 @@ onBeforeUnmount(() => {
               <p class="m-menu__titulo">Elemento</p>
               <dl>
                 <dt><kbd class="m-tecla">A</kbd></dt><dd>montar móvel (a partir da chapa selecionada)</dd>
+                <dt><kbd class="m-tecla">B</kbd> <kbd class="m-tecla">/</kbd></dt><dd>biblioteca de itens da casa, busca na biblioteca</dd>
                 <dt><kbd class="m-tecla">C</kbd></dt><dd>textura com contraste (principal + pontos de contraste)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
@@ -809,9 +875,10 @@ onBeforeUnmount(() => {
               </dl>
             </div>
           </div>
+          </template>
         </div>
         <div class="montador__palco">
-        <BarraFerramentas v-if="!store.montagem.aberta" />
+        <BarraFerramentas v-if="!store.montagem.aberta && !store.render.aberto" />
         <div class="montador__vista">
           <canvas
             ref="canvas"
@@ -830,15 +897,19 @@ onBeforeUnmount(() => {
             @drop="aoSoltarItem"
           />
           <p v-if="soltarAqui" class="montador__soltar" aria-hidden="true">Solte para pôr aqui</p>
-          <CamadaVista :projetar="projetarNaTela" :janela="janela" />
+          <CamadaVista v-if="!store.render.aberto" :projetar="projetarNaTela" :janela="janela" />
+          <div v-if="store.render.aberto && estadoRender.fase !== 'previa'" class="montador__progresso" role="status">
+            <span class="montador__barra"><span :style="{ width: `${Math.min(100, (estadoRender.amostras / Math.max(1, estadoRender.alvo)) * 100)}%` }" /></span>
+            <span>{{ estadoRender.fase === 'pronto' ? `Pronto em ${mmss(estadoRender.ms)}` : `${estadoRender.amostras} de ${estadoRender.alvo} amostras · ${mmss(estadoRender.ms)}` }}</span>
+          </div>
           <div v-if="rotuloGuia && f.ferramenta === 'selecionar'" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
           <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
-          <ul v-if="store.comParedes && store.batidas.length && !store.montagem.aberta" class="montador__batidas" aria-label="Batidas nas portas e janelas">
+          <ul v-if="store.comParedes && store.batidas.length && !store.montagem.aberta && !store.render.aberto" class="montador__batidas" aria-label="Batidas nas portas e janelas">
             <li v-for="(b, i) in store.batidas" :key="i">{{ b.texto }}</li>
           </ul>
         </div>
         </div>
-        <BarraStatus v-if="!store.montagem.aberta" />
+        <BarraStatus v-if="!store.montagem.aberta && !store.render.aberto" />
       </section>
 
       <PainelTexturas />
@@ -919,6 +990,40 @@ onBeforeUnmount(() => {
 .montador__espaco {
   flex: 1;
 }
+.montador__dica {
+  overflow: hidden;
+  color: var(--texto-suave);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.montador__progresso {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--cartao);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+.montador__barra {
+  width: 160px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--superficie);
+}
+.montador__barra span {
+  display: block;
+  height: 100%;
+  background: var(--destaque);
+}
 .montador__soltar {
   position: absolute;
   top: 12px;
@@ -983,37 +1088,6 @@ onBeforeUnmount(() => {
   padding: 0;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-.montador__seg {
-  display: inline-flex;
-  height: 32px;
-  background: var(--montador-sutil);
-  border: 1px solid var(--linha);
-  border-radius: var(--raio);
-}
-.montador__seg button {
-  margin: -1px 0;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 14px;
-  color: var(--texto);
-  background: transparent;
-  border: 0;
-  border-radius: var(--raio);
-  cursor: pointer;
-  transition: background-color var(--tempo) var(--curva), box-shadow var(--tempo) var(--curva);
-}
-.montador__seg button:hover:not([aria-pressed='true']) {
-  background: var(--montador-hover);
-}
-.montador__seg button:focus-visible {
-  outline: 2px solid var(--destaque);
-  outline-offset: -2px;
-}
-.montador__seg button[aria-pressed='true'] {
-  font-weight: 600;
-  background: var(--cartao);
-  box-shadow: 0 0 0 1px var(--linha);
 }
 .montador__ajuda {
   position: relative;
@@ -1126,8 +1200,7 @@ onBeforeUnmount(() => {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .montador__elo,
-  .montador__seg button {
+  .montador__elo {
     transition: none;
   }
   .montador__aviso {
