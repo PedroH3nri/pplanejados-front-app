@@ -204,7 +204,6 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "56447af07695bd7f6128777da997af9204a7689b",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -214,10 +213,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 56
+   "elementos": 57,
+   "hash": "aab7dd587166e5b88431398212cedd72d9eab780"
   },
   "principal/industrial": {
-   "hash": "723b167be835e36e9a848bcc166da59e0542625e",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -226,10 +225,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 56
+   "elementos": 57,
+   "hash": "f21fcd1074447c6226a8a4398418fd1a3779e7e2"
   },
   "principal/americano": {
-   "hash": "686ba0528c131271d1d6e5947024f72bccf940e3",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -238,10 +237,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 70
+   "elementos": 71,
+   "hash": "551d4d05bec9fcbf3dbecc500dddbf997491d279"
   },
   "principal/japandi": {
-   "hash": "e69a8db1df2109d6e3dfbd0209deb21cdc5a6211",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -250,10 +249,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 50
+   "elementos": 51,
+   "hash": "c54fc456645163b1fea8ef840fd7fd7c88a762e5"
   },
   "principal/organico": {
-   "hash": "9fbf81077d9ccd53175d942511b820edbefca9bf",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -262,10 +261,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 51
+   "elementos": 52,
+   "hash": "49db7589382e95d34b32751a64b647ad9ff357dd"
   },
   "principal/midcentury": {
-   "hash": "e9d9b3d9891cab5ab917ca24d817fedba0b9f0d6",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -274,10 +273,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 49
+   "elementos": 50,
+   "hash": "eb7a67c9a6d385e218bdfaaa3bdeb659da21d8f5"
   },
   "principal/rustico": {
-   "hash": "e5d20c620d0eca1ef532fc00d6b005e10bcb087a",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -286,10 +285,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 57
+   "elementos": 58,
+   "hash": "fe234576e922bfed4071f03c187da2c2e85dfe29"
   },
   "p1/claro": {
-   "hash": "b7c688459316b70671685fc141fa9e4fe491ce3d",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -297,10 +296,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 34
+   "elementos": 35,
+   "hash": "b556707ba35ebc5a8f6f611ada3f56d603b092ce"
   },
   "p1/industrial": {
-   "hash": "ef74a506d1fd9f1a1b5443ae9847d341e6a0ab3b",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -308,10 +307,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 46
+   "elementos": 46,
+   "hash": "8eff159b7125ee0f218fcb18648f1a2fa7fc969e"
   },
   "p1/americano": {
-   "hash": "8705eb0cfe5bdf2f1ba07541aae9c5b9aa880e34",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -319,10 +318,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 54
+   "elementos": 55,
+   "hash": "f0365ecfc5051e0ea36f80306945cadae5b48b29"
   },
   "p1/japandi": {
-   "hash": "8ca834a5213d514bccbd58af8c953da0a58dd300",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -330,10 +329,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 38
+   "elementos": 38,
+   "hash": "c582e91339099b37638ffbf58d3d73e05d915cfd"
   },
   "p1/organico": {
-   "hash": "843e1323b7f8c703e7d356bf369907510cf7b34d",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -341,10 +340,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 39
+   "elementos": 39,
+   "hash": "37f7d916a20e818229a9050196cde4389d36f40e"
   },
   "p1/midcentury": {
-   "hash": "d131019df720eea259c24336066c0f54257fab49",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -352,10 +351,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 38
+   "elementos": 38,
+   "hash": "be6c5c883364adf332375980386b1eeea0676b99"
   },
   "p1/rustico": {
-   "hash": "0251907c7fde298ac7650c03072fca545e35c364",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -363,10 +362,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 44
+   "elementos": 44,
+   "hash": "fdd00ffed78b2ac977088e3e24854d606e7e261f"
   },
   "p2/claro": {
-   "hash": "5d9be0b01fe26d58c4efd15d49449b605516f47e",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -376,10 +375,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 50
+   "elementos": 52,
+   "hash": "4c313eaaa6226ddff8349bc122f59927508deac5"
   },
   "p2/industrial": {
-   "hash": "ef5197483a29862048fe87b6a1fb9e511b500b89",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -388,10 +387,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 56
+   "elementos": 57,
+   "hash": "ca92623aa095d5373da9e47650572cb091b3fd6a"
   },
   "p2/americano": {
-   "hash": "e7136e8319d6a219504cedd8f2f350613812d01e",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -400,10 +399,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 67
+   "elementos": 69,
+   "hash": "1f989444c8d247846ef6a8823005e1938cc99107"
   },
   "p2/japandi": {
-   "hash": "3f528eecdfaaf1df5265905ee280712e50af9db8",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -412,10 +411,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 48
+   "elementos": 49,
+   "hash": "25b5a7d8d37febc2d2fdb9cd39060a431f00145c"
   },
   "p2/organico": {
-   "hash": "ef470b95eba9f6362d32856715910e98677456ee",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -424,10 +423,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 49
+   "elementos": 50,
+   "hash": "245e71546f53e011a9e656dca4b7605ce11a9478"
   },
   "p2/midcentury": {
-   "hash": "352dcb1a43842fa682b947900d2c64b379253e2e",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -436,10 +435,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 48
+   "elementos": 49,
+   "hash": "f809eca3258c43cec6b7e8df71304947e7dcb124"
   },
   "p2/rustico": {
-   "hash": "cbf39638e40a6e45401d3c5d22f9e7dc1377cd82",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -448,10 +447,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 53
+   "elementos": 54,
+   "hash": "4ef396f8b9b664d6c27c05b4b7522c50b22b35f2"
   },
   "p3/claro": {
-   "hash": "43012cf319cf112c58ad8c3fb6843f405f95580b",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -460,10 +459,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 34
+   "elementos": 36,
+   "hash": "62625ee1dc62a69368fe016cf71273761c9cbac6"
   },
   "p3/industrial": {
-   "hash": "93b4b0d84a1e1dee9922dbe521481fe8c4e18716",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -472,10 +471,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 46
+   "elementos": 47,
+   "hash": "46da1632a87645fabf9a5590dad7c235aea04fd0"
   },
   "p3/americano": {
-   "hash": "16abb51a389b419803c0573962ff4ab0b772fb9b",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -484,10 +483,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 57
+   "elementos": 59,
+   "hash": "1b701dadd150f2cc018be4a0e0696bea74a2eab9"
   },
   "p3/japandi": {
-   "hash": "09338f4b9d690ad1db2ba76e48b8621abef7451a",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -496,10 +495,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 38
+   "elementos": 39,
+   "hash": "9d0dfc345676cb32540af482b9785da86e3b12b8"
   },
   "p3/organico": {
-   "hash": "a80ed08f504981aa490c0e592c34664b2b140959",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -508,10 +507,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 39
+   "elementos": 40,
+   "hash": "59efa3fef12a7e2d70d8503e8369bd859e84503f"
   },
   "p3/midcentury": {
-   "hash": "6b88dbe8ca8e488045dd1aab6819432cd0f13f6d",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -520,10 +519,10 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 38
+   "elementos": 39,
+   "hash": "ddcf4ad08b12b06596b72d77cb6482bf1b15767e"
   },
   "p3/rustico": {
-   "hash": "890aaaa5517cabcfae299b695ca94884b96a8b58",
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
@@ -532,7 +531,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 44
+   "elementos": 45,
+   "hash": "337de552649bcfd3e2cd10a5d8bdd345617b3b89"
   }
  }
 }
