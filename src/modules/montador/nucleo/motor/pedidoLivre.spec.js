@@ -56,4 +56,20 @@ describe('móveis do pedido livre no quarto', () => {
     expect(m).toBeTruthy()
     expect(r.projeto.elementos.filter((e) => e.movel === m.id).map((e) => e.ap).filter(Boolean).sort()).toEqual(['banqueta', 'espelhobanho'])
   })
+
+  it('sem a mesa na lista o quarto sai sem mesa, mesmo sem texto', () => {
+    const nomes = (pedido) => gerarComMotor({ planta: CASOS_QUARTO.plantas.principal, tipo: 'quarto_casal', estilo: { id: 'claro' }, pedido }).projeto.moveis.map((m) => m.nome)
+    expect(nomes(undefined)).not.toContain('Escrivaninha')
+    expect(nomes(pedidoDoTexto('quarto_casal', 'Cama queen e TV 55.'))).not.toContain('Escrivaninha')
+    expect(nomes(pedidoDoTexto('quarto_casal', 'Cama queen, TV 55 e mesa de trabalho.'))).toContain('Escrivaninha')
+  }, 90_000)
+
+  it('com a cama sob a janela, a cabeceira encosta na parede e a cortina desce só até ela', () => {
+    const r = gerar(CASOS_QUARTO.plantas.principal, 'Cama queen e TV 55.')
+    const cama = r.projeto.moveis.find((m) => m.nome.startsWith('Cama')), ct = r.projeto.moveis.find((m) => m.nome === 'Cortina')
+    expect(ct.parede).toBe(cama.parede)
+    const cab = r.projeto.elementos.filter((e) => e.movel === cama.id && e.tipo === 'painel')
+    const yCortina = Math.min(...r.projeto.elementos.filter((e) => e.movel === ct.id).map((e) => e.y))
+    expect(yCortina).toBeGreaterThanOrEqual(Math.max(...cab.map((e) => e.y + e.A)) - 1)
+  })
 })

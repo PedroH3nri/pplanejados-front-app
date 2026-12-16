@@ -19,7 +19,7 @@ import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA, SOLICITACAO_ESTAR as SOL_ESTAR } from './sala/solicitacao.js'
 import { plantaDoPedido, respostasValidas, solicitacaoDoPedido } from './pedido.js'
-import { extrasDoPedido } from './pedidoLivre.js'
+import { extrasDoPedido, pedidoEfetivo, soAsExclusoes } from './pedidoLivre.js'
 import * as extrasQuarto from './quarto/extras.js'
 import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
 
@@ -123,7 +123,8 @@ const avisosDosExtras = (faltou) => faltou.map((f) => `Não coube ${f.peso === '
  * Gera o cômodo com o motor sem IA. Mesmo formato de gerarAmbiente; devolve null quando o
  * motor não atende (tipo sem motor ou planta que não fecha), para cair no gerador antigo.
  */
-export function gerarComMotor({ planta, amb, tipo, estilo, pedido }) {
+export function gerarComMotor({ planta, amb, tipo, estilo, pedido: pedidoDaTela }) {
+  const pedido = pedidoEfetivo(tipo, pedidoDaTela)
   const pl = planta || retangular(amb.L, amb.P, amb.A)
   if (!atendeComMotor(tipo, pl)) return null
   const { motor, solicitacao } = MOTORES[tipo], familia = familiaDoEstilo(estilo)
@@ -135,10 +136,11 @@ export function gerarComMotor({ planta, amb, tipo, estilo, pedido }) {
     return { plm, r: motor.gerar(plm, { ...sol, estilo: familia }, familia) }
   }
   let { plm, r } = rodar(pedido), voltou = false
-  // o pedido não coube nem cedendo: gera com o padrão das rodadas e avisa
-  if (!r.melhores.length && Object.keys(respostasValidas(tipo, pedido)).length) ({ plm, r } = rodar(null), (voltou = true))
+  // o pedido não coube nem cedendo: gera com o padrão das rodadas, sem pôr de volta o que o cliente tirou, e avisa
+  const padrao = soAsExclusoes(pedido)
+  if (!r.melhores.length && Object.keys(respostasValidas(tipo, pedido)).length) ({ plm, r } = rodar(padrao), (voltou = true))
   if (!r.melhores.length) return { projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo.'], opcoes: 0 }
-  const esc = escolherComExtras(MOTORES[tipo], r, pedido, (gm) => rodar(voltou ? null : pedido, gm)), { c, faltou } = esc
+  const esc = escolherComExtras(MOTORES[tipo], r, pedido, (gm) => rodar(voltou ? padrao : pedido, gm)), { c, faltou } = esc
   if (esc.plm) ({ r, plm } = esc)
   const m0 = motor.montar(c, r.L, familia), m = MOTORES[tipo].extras ? MOTORES[tipo].extras.juntarExtras(m0, c, familia) : m0
   const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
