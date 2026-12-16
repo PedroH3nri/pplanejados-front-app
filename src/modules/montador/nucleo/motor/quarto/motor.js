@@ -381,7 +381,7 @@ function guardaRoupaFicha(g) {
     versao: 2, id: 'gr-casal', tipo: 'guarda_roupa', nome: 'Guarda-roupa do casal',
     lugar: { parede: g.parede, de: g.s0, ate: g.s1 },
     envelope: { largura: g.L, altura: g.topo, profundidade: g.prof, do_chao: 0 },
-    estrutura: { chapa: { textura: 'carvalho-claro', espessura: 18 }, fundo: { textura: 'carvalho-claro', espessura: 6 }, base: { tipo: 'rodape', altura: 100, recuo: 50 }, topo: { tipo: 'tampo', folga_do_teto: REGRAS.guarda.folgaTeto, testeira: { altura: 50, recuo: 80, textura: A_.testeira || 'grafite' } } },
+    estrutura: { chapa: { textura: 'carvalho-claro', espessura: 18 }, fundo: { textura: 'carvalho-claro', espessura: 6 }, base: { tipo: 'rodape', altura: 100, recuo: 50 }, topo: { tipo: 'tampo', folga_do_teto: REGRAS.guarda.folgaTeto, testeira: { altura: 50, recuo: 80, textura: A_.testeira || 'grafite', pontas: { ini: g.s0 > 0, fim: g.s1 < g.p.comprimento } } } },
     frente: { tipo: 'correr', folhas },
     vao: { id: 'v', divide: 'colunas', separador: { tipo: 'divisoria', espessura: 18 }, filhos },
   }
@@ -498,24 +498,42 @@ function tvMovel(t) {
 function estruturaMesa(m, P, R, quadro, RG) {
   const TP = A_.tampoE || 30, H = R.topo - TP, corT = tinta('tampo', A_.tampo), corG = tinta('mesaGav', A_.caixa)
   const susp = (x) => ({ ...CAIXA, ...GAV, id: 'gv', tipo: 'gaveteiro', x, y: H - RG.A, z: 0, L: RG.L, A: RG.A, P: P - 50, R: 0, G: 2, puxModelo: A_.puxGav || A_.pux, cor: corG })
-  if (A_.mesa === 'metalon') return [...quadro('a', 0), ...quadro('b', m.L - 30), susp(m.L - 30 - RG.L)]
+  // a gaveta só entra se sobrar o vão das pernas para a cadeira (mesa cedida fica sem gaveta)
+  const comGaveta = (a, b) => b - RG.L - a >= R.pernasLivres
+  const comSusp = (els, a, b) => (comGaveta(a, b) ? { els: [...els, susp(b - RG.L)], livre: [a, b - RG.L] } : { els, livre: [a, b] })
+  if (A_.mesa === 'metalon') return comSusp([...quadro('a', 0), ...quadro('b', m.L - 30)], 30, m.L - 30)
   if (A_.mesa === 'pernas') {
     const pq = REGRAS.estilo.perna, perna = (id, x, z) => ({ ...PAINEL, id, orient: 'lateral', x, y: 0, z, L: pq, A: H, P: pq, e: pq, cor: corT })
-    return [perna('p1', 0, 0), perna('p2', m.L - pq, 0), perna('p3', 0, P - pq), perna('p4', m.L - pq, P - pq),
-      { ...PAINEL, id: 'sa', orient: 'vertical', x: pq, y: H - 90, z: 0, L: m.L - 2 * pq, A: 90, P: 18, e: 18, cor: corT }, ...(A_.gavetaSaia ? gavetaNaSaia() : [susp(m.L - pq - RG.L)])]
+    const base = [perna('p1', 0, 0), perna('p2', m.L - pq, 0), perna('p3', 0, P - pq), perna('p4', m.L - pq, P - pq),
+      { ...PAINEL, id: 'sa', orient: 'vertical', x: pq, y: H - 90, z: 0, L: m.L - 2 * pq, A: 90, P: 18, e: 18, cor: corT }]
+    return A_.gavetaSaia ? { els: [...base, ...gavetaNaSaia()], livre: [pq, m.L - pq] } : comSusp(base, pq, m.L - pq)
     // americano: escrivaninha clássica, a gaveta rasa fica na própria saia da frente (nada pendurado sob o tampo)
     function gavetaNaSaia() {
       const gw = 520, xg = m.L - pq - 80 - gw, sf = (id, x0, x1) => ({ ...PAINEL, id, orient: 'vertical', x: x0, y: H - 110, z: P - 18, L: x1 - x0, A: 110, P: 18, e: 18, cor: corT })
       return [sf('sf1', pq, xg), sf('sf2', xg + gw, m.L - pq), { ...CAIXA, ...GAV, id: 'gv', tipo: 'gaveteiro', x: xg, y: H - 110, z: 60, L: gw, A: 110, P: P - 60, R: 0, G: 1, puxModelo: A_.puxGav || A_.pux, cor: corT }]
     }
   }
-  if (A_.mesa === 'pes') return [pesPalito('pp', 0, 0, m.L, P, H), susp(m.L - 60 - RG.L)]
+  if (A_.mesa === 'pes') return comSusp([pesPalito('pp', 0, 0, m.L, P, H)], 60, m.L - 60)
   if (A_.mesa === 'lateral') {
     const g = REGRAS.estilo.lateral
-    return [{ ...PAINEL, id: 'la', orient: 'lateral', x: 0, y: 0, z: 0, L: g, A: H, P, e: g, cor: corT }, { ...PAINEL, id: 'lb', orient: 'lateral', x: m.L - g, y: 0, z: 0, L: g, A: H, P, e: g, cor: corT }, susp(m.L - g - RG.L)]
+    return comSusp([{ ...PAINEL, id: 'la', orient: 'lateral', x: 0, y: 0, z: 0, L: g, A: H, P, e: g, cor: corT }, { ...PAINEL, id: 'lb', orient: 'lateral', x: m.L - g, y: 0, z: 0, L: g, A: H, P, e: g, cor: corT }], g, m.L - g)
   }
-  return [{ ...PAINEL, id: 'pe', orient: 'lateral', x: 0, y: 0, z: 0, L: 30, A: H, P, e: 30, cor: corT },
-    { ...CAIXA, ...GAV, id: 'gv', tipo: 'gaveteiro', x: m.L - 450, y: 0, z: 0, L: 450, A: H, P: P - 50, R: 0, G: 3, puxModelo: A_.puxGav || A_.pux, cor: corG }]
+  const pe = (id, x) => ({ ...PAINEL, id, orient: 'lateral', x, y: 0, z: 0, L: 30, A: H, P, e: 30, cor: corT })
+  // claro: gaveteiro até o chão; mesa curta troca o gaveteiro por um segundo pé
+  if (!comGaveta(30, m.L)) return { els: [pe('pe', 0), pe('pe2', m.L - 30)], livre: [30, m.L - 30] }
+  return { els: [pe('pe', 0), { ...CAIXA, ...GAV, id: 'gv', tipo: 'gaveteiro', x: m.L - 450, y: 0, z: 0, L: 450, A: H, P: P - 50, R: 0, G: 3, puxModelo: A_.puxGav || A_.pux, cor: corG }], livre: [30, m.L - 450] }
+}
+
+/** Vão das pernas da mesa embutida: do lado da estante até o apoio (gaveteiro ou lateral) da outra ponta. */
+function livreDaEmbutida(m, emb) {
+  const w = m.L >= 1300 ? 420 : E
+  return emb.lado === 'esq' ? [0, m.L - w] : [w, m.L]
+}
+
+/** Cadeira no meio do vão livre das pernas; se o vão não cabe a cadeira, ela fica fora do tampo. */
+function cadeiraDaMesa(P, [a, b]) {
+  const L = 650, cabe = b - a >= L
+  return { ...APARELHO, id: 'cad', ap: 'cadeiraescritorio', x: Math.round(a + (b - a - L) / 2), y: 0, z: cabe ? P - 150 : P, L, A: 1100, P: 650, rot: 180 }
 }
 
 function mesaMovel(m, emb = null) {
@@ -524,13 +542,14 @@ function mesaMovel(m, emb = null) {
   // sob o tampo (nada de metalon na frente de gaveta) e o chão fica livre para a cadeira
   const quadro = (k, x) => [barra(`pe${k}1`, 'vertical', x, 0, 0, R.topo - 30), barra(`pe${k}2`, 'vertical', x, 0, P - 30, R.topo - 30), barra(`pe${k}3`, 'profundidade', x, 0, 30, P - 60), barra(`pe${k}4`, 'profundidade', x, R.topo - 60, 30, P - 60)]
   const RG = REGRAS.mesa.gavetaSuspensa, TP = A_.tampoE || 30
+  const estrutura = emb ? { els: mesaEmbutida(m, P, R, emb), livre: livreDaEmbutida(m, emb) } : estruturaMesa(m, P, R, quadro, RG)
   const els = [
     { ...PAINEL, id: 'tp', orient: 'horizontal', x: 0, y: R.topo - TP, z: 0, L: m.L, A: TP, P, e: TP, cor: tinta('tampo', A_.tampo) },
     // orgânico: a mesa fica dentro de um arco na parede, da mesma cor das frentes
     ...(A_.arcoMesa ? painelParede('ar', 'liso', m.L + 200, 2300, 0, 'frente', (m.L + 200) / 2).map((e) => ({ ...e, x: e.x - 100 })) : []),
-    ...(emb ? mesaEmbutida(m, P, R, emb) : estruturaMesa(m, P, R, quadro, RG)),
+    ...estrutura.els,
     { ...APARELHO, id: 'mon', ap: 'monitor', x: (m.L - 620) / 2, y: R.topo, z: 80, L: 620, A: 450, P: 200 },
-    { ...APARELHO, id: 'cad', ap: 'cadeiraescritorio', x: (m.L - 650) / 2, y: 0, z: P - 150, L: 650, A: 1100, P: 650, rot: 180 },
+    cadeiraDaMesa(P, estrutura.livre),
   ]
   return { mv: { nome: 'Escrivaninha', parede: m.parede, inicio_mm: m.s0, largura_mm: m.L, altura_mm: R.topo, profundidade_mm: P, altura_do_chao_mm: 0, intencao: 'Mesa de trabalho para o dia todo', porque: 'Motor: trabalhar.', atende: [], papel: 'apoio' }, els }
 }

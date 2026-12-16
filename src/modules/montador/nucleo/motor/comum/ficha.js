@@ -81,7 +81,13 @@ function corpo(ficha, parte, env) {
   const els = [caixa]
   if (parte.vao) vao(parte.vao, { x0: E, x1: env.largura - E, y0: R + E, y1: env.altura - E }, Pcorpo, els)
   const t = ficha.estrutura?.topo?.testeira
-  if (t) els.push(empe(0, env.altura, Pcorpo - (t.recuo || 80), env.largura, t.altura, 'contraste'))
+  if (t) {
+    // a testeira contorna o móvel: frente recuada e, em cada ponta exposta, a lateral até a parede (sem fresta para pó)
+    const zt = Pcorpo - (t.recuo || 80)
+    els.push(empe(0, env.altura, zt, env.largura, t.altura, 'contraste'))
+    if (t.pontas?.ini) els.push(lateral(0, env.altura, 0, t.altura, zt, 'contraste'))
+    if (t.pontas?.fim) els.push(lateral(env.largura - E, env.altura, 0, t.altura, zt, 'contraste'))
+  }
   return els
 }
 
