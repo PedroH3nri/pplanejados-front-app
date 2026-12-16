@@ -44,6 +44,16 @@ describe('planta do cômodo', () => {
   })
 })
 
+describe('aberturas e detalhes na altura', () => {
+  it('recusa janela, porta e viga que passam do teto', () => {
+    const base = { cantos: [[0, 0], [3600, 0], [3600, 2800], [0, 2800]], pe_direito: 2600 }
+    expect(pl.problema({ ...base, aberturas: [{ id: 'j', tipo: 'janela', parede: 0, x: 500, largura: 1200, peitoril: 1500, altura: 1200 }] })).toBe('A janela da parede A passa do teto.')
+    expect(pl.problema({ ...base, aberturas: [{ id: 'j', tipo: 'janela', parede: 0, x: 500, largura: 1200, peitoril: 1400, altura: 1200 }] })).toBeNull()
+    expect(pl.problema({ ...base, aberturas: [{ id: 'p', tipo: 'porta', parede: 1, x: 100, largura: 800, altura: 2700 }] })).toBe('A porta da parede B passa do teto.')
+    expect(pl.problema({ ...base, detalhes: [{ id: 'v', tipo: 'viga', parede: 2, x: 0, largura: 600, altura: 2600 }] })).toBe('A viga da parede C desce até o chão.')
+  })
+})
+
 describe('coluna solta', () => {
   const sala = { cantos: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] }
 

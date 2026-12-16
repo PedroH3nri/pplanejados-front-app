@@ -107,6 +107,8 @@ function girar(p, rot, largura, prof) {
   return o
 }
 
+/** Fundo da caixa num canal: recuo da parede (para a parede torta), espessura do HDF e fundo do canal. */
+export const FUNDO = { recuo: 10, e: 3, canal: 8 }
 const SEM_PUX = { forma: 'toque' }
 
 /** Chapa lateral, deitada ou de frente; a de frente pode ser ripada; cantos podem ser curvos. */
@@ -232,6 +234,7 @@ function corpoCaixa({ add, solido }, el, D, N) {
   const { L, A, P, e } = el
   const R = el.R || 0, r = raioDe(el)
   const lv = (L - 2 * e - D * e) / (D + 1)
+  const zi = (el.fundo ?? true) ? FUNDO.recuo + FUNDO.e : 0
   if (r > 0) {
     add('lateral', 0, e, R + r, A - r, 0, P)
     add('lateral', L - e, L, R + r, A - r, 0, P)
@@ -248,24 +251,30 @@ function corpoCaixa({ add, solido }, el, D, N) {
   }
   for (let i = 0; i < D; i++) {
     const x = e + (i + 1) * lv + i * e
-    add('divisoria', x, x + e, R + e, A - e, 0, P)
+    add('divisoria', x, x + e, R + e, A - e, zi, P)
   }
   const gap = (A - R - 2 * e - N * e) / (N + 1)
   let gavetasInternas = 0
   for (let v = 0; v <= D; v++) {
     const x = e + v * (lv + e)
     if (el.interno?.length) {
-      gavetasInternas += pecasDoInterno(add, { x0: x, x1: x + lv, y0: R + e, y1: A - e, P }, itemDaColuna(el, v), e, gavetasInternas)
+      gavetasInternas += pecasDoInterno(add, { x0: x, x1: x + lv, y0: R + e, y1: A - e, P, z0: zi }, itemDaColuna(el, v), e, gavetasInternas)
       continue
     }
     for (let k = 0; k < N; k++) {
       const y = R + e + (k + 1) * gap + k * e
-      add('prateleira', x + 1, x + lv - 1, y, y + e, 0, P - 20)
+      add('prateleira', x + 1, x + lv - 1, y, y + e, zi, P - 20)
     }
   }
   if (R > 0) add('rodape', e, L - e, 0, R, P - 50 - e, P - 50)
-  if ((el.fundo ?? true) && r > 0) solido('fundo', [extZ(retArred(2, L - 2, R + 2, A - 2, Math.max(1, r - 2), 6), -3, 0)])
-  else if (el.fundo ?? true) add('fundo', 2, L - 2, R + 2, A - 2, -3, 0)
+  if (el.fundo ?? true) fundoNoCanal({ add, solido }, L, A, R, e, r)
+}
+
+/** Fundo de 3 mm encaixado no canal das laterais, da base e do tampo, recuado da parede. */
+function fundoNoCanal({ add, solido }, L, A, R, e, r) {
+  const c = e - Math.min(FUNDO.canal, e / 2), z0 = FUNDO.recuo, z1 = FUNDO.recuo + FUNDO.e
+  if (r > 0) solido('fundo', [extZ(retArred(c, L - c, R + c, A - c, Math.max(1, r - c), 6), z0, z1)])
+  else add('fundo', c, L - c, R + c, A - c, z0, z1)
 }
 
 /** Fita de LED 12 V em perfil: embaixo do móvel, sob as prateleiras ou nas laterais; a luz leva cor, alcance e acionamento. */

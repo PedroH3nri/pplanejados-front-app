@@ -7,8 +7,14 @@ import { LETRAS, alturaCanto, dentro, distanciaParede, paredes, teto } from './p
 export const AMBIENTE_PADRAO = { L: 3000, P: 2200, A: 2700, vaoMin: 600, vaoCook: 650 }
 const FORA_DA_CAIXA = new Set(['cooktop', 'queimador', 'cuba', 'rodabanca'])
 const SUSPENSO = 1000
+// RENTE_AO_CHAO: tapete e o que fica rente ao chão não fecham a passagem; só a folha da porta, que varre a 10 mm do piso
+const RENTE_AO_CHAO = 20
+// FRENTE_PORTA: livre na frente da porta, como o batente dos motores (a folha que abre para dentro conta à parte)
+const FRENTE_PORTA = 400
 const ENCOSTADO = 30, FRENTE_JANELA = 100, PASSAGEM = 600, ALCANCE_TETO = 700, CUBA_ATE = 600, COOKTOP_ATE = 1000
-const NOME_PONTO = { tomada: 'Tomada', interruptor: 'Interruptor', quadro: 'Quadro de luz', ar: 'Ponto do ar' }
+const NOME_PONTO = { tomada: 'Tomada', interruptor: 'Interruptor', quadro: 'Quadro de luz', ar: 'Ponto do ar', luz: 'Ponto de luz' }
+const FRENTE_LIVRE = { quadro: 700 }
+const TITULOS_DE_PONTO = ['Ponto escondido', 'Recorte para tomada']
 const NOME_ABERTURA = { porta: 'da porta', correr: 'da porta de correr', vao: 'do vão livre' }
 const NOME_TIPO = { caixa: 'Caixa em chapa', metalon: 'Estrutura em metalon', gaveteiro: 'Gaveteiro', nicho: 'Nicho', porta: 'Porta', gavetas: 'Gavetas', aparelho: 'Eletrodoméstico', pes: 'Pés palito', painel: 'Chapa', barra: 'Barra de metalon' }
 const SEM_TIPO = new RegExp(` \\((?:${Object.values(NOME_TIPO).map((n) => n.toLowerCase()).join('|')})\\)`, 'g')
@@ -49,8 +55,9 @@ function preparar(projeto, catalogo) {
     const cs = els.filter((e) => movelDe(e) === mid && caixa[e.id]).map((e) => caixa[e.id])
     return cs.length ? cs.reduce(juntar) : null
   }
+  const caixasDoMovel = (mid) => els.filter((e) => movelDe(e) === mid && caixa[e.id]).map((e) => caixa[e.id]).sort((p, q) => q.y1 - p.y1)
   const idsDoMovel = (mid) => els.filter((e) => movelDe(e) === mid).map((e) => e.id)
-  return { amb, els, moveis, pecas, caixa, movelDe, nomeMovel, nomeEl, caixaMovel, idsDoMovel }
+  return { amb, els, moveis, pecas, caixa, movelDe, nomeMovel, nomeEl, caixaMovel, caixasDoMovel, idsDoMovel }
 }
 
 /** Confere o ambiente inteiro e resume em "Tudo encaixado" ou nos pontos para conferir. */
@@ -109,13 +116,16 @@ function par(a, el1, el2) {
   return out
 }
 
+/** Chapa em pé (painel de parede, mural, pé lateral): não é bancada, nada se mede a partir do topo dela. */
+const chapaEmPe = (el) => el.tipo === 'painel' && el.orient !== 'horizontal'
+
 /** Vão entre a bancada (ou o que estiver logo abaixo) e cada elemento suspenso. */
 function vaos(a) {
   const out = []
   for (const up of a.els) {
     const u = a.caixa[up.id]
     if (!u || u.y0 < SUSPENSO) continue
-    const abaixo = a.els.filter((o) => a.movelDe(o) !== a.movelDe(up) && a.caixa[o.id] && a.caixa[o.id].y1 <= u.y0 + 1 && sobre(a.caixa[o.id], u))
+    const abaixo = a.els.filter((o) => a.movelDe(o) !== a.movelDe(up) && !chapaEmPe(o) && a.caixa[o.id] && a.caixa[o.id].y1 <= u.y0 + 1 && sobre(a.caixa[o.id], u))
     if (!abaixo.length) continue
     const baixo = abaixo.reduce((m, o) => (a.caixa[o.id].y1 > a.caixa[m.id].y1 ? o : m))
     out.push(...vao(a, up, u, baixo))
@@ -131,6 +141,8 @@ function vao(a, up, u, baixo) {
     return [conexao('ok', ids, 'Sobre a geladeira', `${a.nomeEl(up)} com ${mm(v)} mm de folga para a ventilação.`)]
   }
   if (baixo.tipo === 'aparelho' && baixo.ap !== 'fogao') return []
+  // apoiado em cima (testeira sobre o armário, torre empilhada; a geladeira já foi conferida acima): não tem vão para conferir
+  if (v <= 2) return []
   if (ap(up, 'pendente', 'barra', 'parede', 'tv')) return []
   if (a.els.some((o) => o !== up && a.movelDe(o) === mid && a.caixa[o.id] && Math.abs(a.caixa[o.id].y1 - u.y0) <= 2 && sobre(a.caixa[o.id], u))) return []
   const coifaEmCima = a.els.some((o) => ap(o, 'coifa') && a.movelDe(o) === mid && a.caixa[o.id] && sobre(a.caixa[o.id], u))
@@ -165,7 +177,7 @@ function movel(a, m) {
   else out.push(naParede(a, m, c, ids, nome))
   const tol = doMovel.every((e) => ap(e, 'parede')) ? 20 : 1
   if (a.amb.planta) {
-    if (m.solto !== 'teto') out.push(...contraAPlanta(a, m, c, ids, nome))
+    if (m.solto !== 'teto') out.push(...contraAPlanta(a, m, ids, nome))
     return [...out, ...foraDaPlanta(a, c, ids, nome, tol)]
   }
   if (c.x1 > a.amb.L + tol || c.y1 > a.amb.A + 1 || c.z1 > a.amb.P + tol) out.push(conexao('erro', ids, 'Fora do ambiente', `${nome} passa das paredes medidas. Confira as medidas do ambiente.`))
@@ -213,6 +225,19 @@ function faixa(p, x0, x1, fundo, frente) {
 /** As duas caixas se sobrepõem olhando de cima. */
 const noPiso = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 2 && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 2
 
+/** O móvel encosta num revestimento de parede (cimento, tijolinho) de outro móvel. */
+function noRevestimento(a, m, c) {
+  return a.els.some((e) => {
+    const b = a.caixa[e.id]
+    if (a.movelDe(e) === m.id || !b || !ap(e, 'parede')) return false
+    const folga = Math.max(b.x0 - c.x1, c.x0 - b.x1, b.z0 - c.z1, c.z0 - b.z1)
+    return folga <= 2 && Math.min(b.y1, c.y1) - Math.max(b.y0, c.y0) > 2
+  })
+}
+
+/** O móvel está apoiado em cima de outro (testeira sobre o armário): é preso nele, não na parede. */
+const apoiadoEmOutro = (a, m, c) => a.els.some((e) => a.movelDe(e) !== m.id && a.caixa[e.id] && Math.abs(a.caixa[e.id].y1 - c.y0) <= 2 && sobre(a.caixa[e.id], c))
+
 /** Móvel preso na parede mais perto dele na planta; avisa se ficou afastado. */
 function naParedeDaPlanta(a, m, c, ids, nome) {
   const planta = a.amb.planta, cs = cantosNoPiso(c)
@@ -221,7 +246,7 @@ function naParedeDaPlanta(a, m, c, ids, nome) {
     const dw = Math.min(...cs.map((q) => distanciaParede(w, q)))
     if (dw < d) { p = w; d = dw }
   }
-  if (d > 2 && cs.every(([x, z]) => dentro(planta, x, z))) {
+  if (d > 2 && cs.every(([x, z]) => dentro(planta, x, z)) && !noRevestimento(a, m, c) && !apoiadoEmOutro(a, m, c)) {
     const reta = Math.abs(p.u[0]) > 0.999 || Math.abs(p.u[1]) > 0.999
     const cor = reta ? correcao('Encostar na parede', m.id, { dx: Math.round(p.n[0] * d) + 0, dz: Math.round(p.n[1] * d) + 0 }) : null
     return conexao('aviso', ids, 'Afastado da parede', `${nome} está a ${mm(d)} mm da parede ${LETRAS[p.i]}.`, cor)
@@ -237,9 +262,29 @@ function foraDaPlanta(a, c, ids, nome, tol) {
   return fora ? [conexao('erro', ids, 'Fora do ambiente', `${nome} passa das paredes medidas. Confira a planta do cômodo.`)] : []
 }
 
-/** Pilar, porta, janela, viga e pontos que o móvel encobre ou em que ele bate. */
-function contraAPlanta(a, m, c, ids, nome) {
+/**
+ * Pilar, porta, janela, viga e pontos que algum elemento do móvel encobre ou em que bate. Confere elemento por
+ * elemento: a caixa do móvel inteiro cobriria o vão entre o balcão e o aéreo (tomada da bancada, janela sobre a
+ * cuba) e o canto vazio de um móvel em L.
+ */
+function contraAPlanta(a, m, ids, nome) {
   const planta = a.amb.planta, ps = paredes(planta.cantos), out = []
+  // a cortina existe para ficar na frente da janela: só a porta conta para ela
+  const cortina = a.els.filter((e) => a.movelDe(e) === m.id).every((e) => ap(e, 'cortina'))
+  for (const c of a.caixasDoMovel(m.id)) {
+    out.push(...pilaresEColunas(planta, ps, c, ids, nome))
+    for (const o of planta.aberturas || []) if (!(cortina && o.tipo === 'janela')) out.push(...abertura(ps[o.parede], o, c, ids, nome))
+    for (const d of planta.detalhes || []) {
+      if (d.tipo === 'viga' || d.tipo === 'rebaixo') out.push(...tetoBaixo(planta, ps[d.parede], d, c, m.id, ids, nome))
+    }
+    out.push(...pontosAtras(planta, ps, c, ids, nome))
+  }
+  return out
+}
+
+/** Pilar encostado ou coluna solta no lugar do elemento. */
+function pilaresEColunas(planta, ps, c, ids, nome) {
+  const out = []
   for (const pi of planta.pilares || []) {
     if (noPiso(c, faixa(ps[pi.parede], pi.x, pi.x + pi.largura, 0, pi.prof))) out.push(conexao('erro', ids, 'Bate no pilar', `${nome} ocupa o lugar do pilar da parede ${LETRAS[pi.parede]}.`))
   }
@@ -247,12 +292,15 @@ function contraAPlanta(a, m, c, ids, nome) {
     const mx = co.largura / 2, mz = (co.formato === 'redonda' ? co.largura : co.prof) / 2
     if (noPiso(c, { x0: co.x - mx, x1: co.x + mx, z0: co.z - mz, z1: co.z + mz })) out.push(conexao('erro', ids, 'Bate na coluna', `${nome} ocupa o lugar da coluna ${co.id}.`))
   }
-  for (const o of planta.aberturas || []) out.push(...abertura(ps[o.parede], o, c, ids, nome))
-  for (const d of planta.detalhes || []) {
-    if (d.tipo === 'viga' || d.tipo === 'rebaixo') out.push(...tetoBaixo(planta, ps[d.parede], d, c, m.id, ids, nome))
-  }
-  out.push(...pontosAtras(planta, ps, c, ids, nome))
   return out
+}
+
+/** A folha da porta varre a caixa (quarto de círculo a partir da dobradiça), olhando de cima. */
+function naFolha(p, o, c) {
+  const q = faixa(p, o.x, o.x + o.largura, 0, o.largura)
+  const x0 = Math.max(c.x0, q.x0), x1 = Math.min(c.x1, q.x1), z0 = Math.max(c.z0, q.z0), z1 = Math.min(c.z1, q.z1)
+  const [hx, hz] = p.ponto((o.lado || 'esq') === 'esq' ? o.x : o.x + o.largura, 0)
+  return Math.hypot(Math.min(Math.max(hx, x0), x1) - hx, Math.min(Math.max(hz, z0), z1) - hz) < o.largura - 2
 }
 
 /** Móvel na passagem de porta ou vão, ou na frente da janela. */
@@ -263,8 +311,11 @@ function abertura(p, o, c, ids, nome) {
     if (c.y0 >= peitoril + o.altura || c.y1 <= peitoril) return []
     return [conexao('aviso', ids, 'Cobre a janela', `${nome} fica na frente da janela da parede ${letra} (peitoril de ${mm(peitoril)} mm).`)]
   }
-  const fundo = o.tipo === 'porta' && (o.abre || 'dentro') === 'dentro' ? o.largura : PASSAGEM
-  if (!noPiso(c, faixa(p, o.x, o.x + o.largura, 0, fundo)) || c.y0 >= o.altura) return []
+  // porta: o quarto de círculo da folha (abrindo para dentro) e 400 livres na frente do vão; vão sem porta: 600
+  const giro = o.tipo === 'porta' && (o.abre || 'dentro') === 'dentro', frente = o.tipo === 'porta' ? FRENTE_PORTA : PASSAGEM
+  if (c.y0 >= o.altura) return []
+  const naFrente = c.y1 > RENTE_AO_CHAO && noPiso(c, faixa(p, o.x, o.x + o.largura, 0, frente))
+  if (!naFrente && !(giro && noPiso(c, faixa(p, o.x, o.x + o.largura, 0, o.largura)) && naFolha(p, o, c))) return []
   return [conexao('erro', ids, 'Na frente da porta', `${nome} fica na passagem ${NOME_ABERTURA[o.tipo]} da parede ${letra}.`)]
 }
 
@@ -277,15 +328,40 @@ function tetoBaixo(planta, p, d, c, mid, ids, nome) {
   return [conexao('aviso', ids, `Bate n${qual}`, `${nome} sobe até ${mm(c.y1)} mm e ${qual} da parede ${LETRAS[p.i]} desce até ${mm(limite)} mm.`, correcao(`Descer ${mm(desce)} mm`, mid, { dy: -desce }))]
 }
 
-/** Tomada atrás do móvel vira recorte no fundo; interruptor, quadro e ar não podem sumir. */
+/** Retângulo do ponto na parede (x0, x1, y0, y1) com a zona morta em volta. */
+function areaDoPonto(pt) {
+  if (!pt.ocupa) return [pt.x - 5, pt.x + 5, pt.y, pt.y]
+  const z = pt.zona || 0, l = pt.ocupa.largura / 2 + z, h = pt.ocupa.altura / 2 + z
+  return [pt.x - l, pt.x + l, pt.y - h, pt.y + h]
+}
+
+/** O elemento cobre o ponto (com a zona morta) ou ocupa a frente livre dele. */
+function cobrePonto(c, p, pt, frente) {
+  const [x0, x1, y0, y1] = areaDoPonto(pt)
+  if (!noPiso(c, faixa(p, x0, x1, 0, Math.max(ENCOSTADO, frente)))) return false
+  return pt.ocupa ? Math.min(c.y1, y1) - Math.max(c.y0, y0) > 2 : c.y0 < pt.y && pt.y < c.y1
+}
+
+/** Onde o ponto está na parede, pelo centro. */
+const ondeNaParede = (pt) => `${mm(pt.x)} mm da esquerda, ${mm(pt.y)} mm do chão`
+
+/** Medida do recorte no fundo para a tomada (tamanho dela mais 20 mm). */
+const recorteTomada = (pt) => (pt.ocupa ? `recorte de ${mm(pt.ocupa.largura + 20)} × ${mm(pt.ocupa.altura + 20)} mm no fundo` : 'recorte no fundo para alcançar')
+
+/** Tomada atrás do móvel vira recorte no fundo; os outros pontos e a zona morta ficam livres. */
 function pontosAtras(planta, ps, c, ids, nome) {
   const out = []
   for (const pt of planta.pontos || []) {
-    if (!NOME_PONTO[pt.tipo]) continue
-    if (!noPiso(c, faixa(ps[pt.parede], pt.x - 5, pt.x + 5, 0, ENCOSTADO)) || !(c.y0 < pt.y && pt.y < c.y1)) continue
-    const letra = LETRAS[pt.parede]
-    if (pt.tipo === 'tomada') out.push(conexao('ok', ids, 'Recorte para tomada', `Tomada da parede ${letra} atrás de ${nome}: recorte no fundo para alcançar.`))
-    else out.push(conexao('aviso', ids, 'Ponto escondido', `${NOME_PONTO[pt.tipo]} da parede ${letra} fica escondido atrás de ${nome}.`))
+    if (!NOME_PONTO[pt.tipo] || (pt.tipo === 'luz' && !pt.ocupa)) continue
+    const frente = pt.ocupa ? FRENTE_LIVRE[pt.tipo] || 0 : 0
+    if (!cobrePonto(c, ps[pt.parede], pt, frente)) continue
+    const letra = `${LETRAS[pt.parede]} (${ondeNaParede(pt)})`
+    if (pt.tipo === 'tomada' && !pt.zona) {
+      out.push(conexao('ok', ids, 'Recorte para tomada', `Tomada da parede ${letra} atrás de ${nome}: ${recorteTomada(pt)}.`))
+      continue
+    }
+    const extra = frente ? ` A frente dele precisa de ${mm(frente)} mm livres.` : pt.zona ? ` A zona morta em volta é de ${mm(pt.zona)} mm.` : ''
+    out.push(conexao('aviso', ids, 'Ponto escondido', `${NOME_PONTO[pt.tipo]} da parede ${letra} fica escondido atrás de ${nome}.${extra}`))
   }
   return out
 }
@@ -333,7 +409,7 @@ function aparelhosEPontos(a) {
 /** Junta conexões com o mesmo título entre os mesmos móveis (sem o tipo do elemento). */
 function semRepetidas(a, conexoes) {
   const porId = Object.fromEntries(a.els.map((e) => [e.id, e]))
-  const chave = (c) => `${c.titulo}|${c.ids.filter((i) => porId[i]).map((i) => a.movelDe(porId[i])).sort().join(',')}`
+  const chave = (c) => `${c.titulo}|${c.ids.filter((i) => porId[i]).map((i) => a.movelDe(porId[i])).sort().join(',')}|${TITULOS_DE_PONTO.includes(c.titulo) ? c.detalhe : ''}`
   const out = [], vistos = new Map()
   for (const c of conexoes) {
     const k = chave(c)

@@ -113,8 +113,12 @@ function escolherComExtras(m, r, pedido, rodar) {
   return melhor
 }
 
+// vão mínimo entre a bancada e o que fica suspenso sobre ela, pela regra do cômodo: o 600 do ambiente é o da cozinha;
+// no banheiro a espelheira fica a 250 da bancada (torneira) e na lavanderia o aéreo a 1.450, 530 acima do tampo
+const VAO_DO_COMODO = { banheiro: 200, lavabo: 200, lavanderia: 500 }
+
 /** Onde cada extra do pedido ficou. */
-const motivosDosExtras = (c) => (c.extras || []).map((x) => `${NOME_EXTRA[x.id][0].toUpperCase()}${NOME_EXTRA[x.id].slice(1)} na parede ${x.parede}, como o cliente pediu.`)
+const motivosDosExtras = (c) => (c.extras || []).filter((x) => NOME_EXTRA[x.id]).map((x) => `${NOME_EXTRA[x.id][0].toUpperCase()}${NOME_EXTRA[x.id].slice(1)} na parede ${x.parede}, como o cliente pediu.`)
 
 /** Aviso de cada extra pedido que não coube (o obrigatório primeiro). */
 const avisosDosExtras = (faltou) => faltou.map((f) => `Não coube ${f.peso === 'obrigatoria' ? 'o que o cliente pediu' : 'o que ficou como "se couber"'}: ${NOME_EXTRA[f.id]}.`)
@@ -145,5 +149,5 @@ export function gerarComMotor({ planta, amb, tipo, estilo, pedido: pedidoDaTela 
   const m0 = motor.montar(c, r.L, familia), m = MOTORES[tipo].extras ? MOTORES[tipo].extras.juntarExtras(m0, c, familia) : m0
   const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
   const motivos = [...(voltou ? ['O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'] : []), ...motivosDo(r, familia, estilo), ...(esc.guardaMenor ? [`Guarda-roupa de até ${(esc.guardaMenor / 1000).toFixed(1).replace('.', ',')} m para caber o que o cliente pediu.`] : []), ...motivosDosExtras(c)]
-  return { projeto, motivos, avisos: [...avisosDosExtras(faltou), ...avisosDo(motor, c, r, m0, familia)].slice(0, 8), opcoes: 1, motor: { familia } }
+  return { projeto, motivos, avisos: [...avisosDosExtras(faltou), ...avisosDo(motor, c, r, m0, familia)].slice(0, 8), opcoes: 1, motor: { familia }, ...(VAO_DO_COMODO[tipo] ? { vaoMin: VAO_DO_COMODO[tipo] } : {}) }
 }

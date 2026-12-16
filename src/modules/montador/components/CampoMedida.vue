@@ -1,7 +1,7 @@
 <script setup>
 // Campo de medida no padrão GitHub, com setinhas que aparecem no hover/foco: clique anda 10 mm (Shift 1 mm), segurar repete.
 // Guarda em mm; mostra e recebe na unidade da equipe (Ajustes).
-import { onBeforeUnmount } from 'vue'
+import { nextTick, onBeforeUnmount } from 'vue'
 import { emMm, naUnidade, unidade } from '@/services/medidas'
 import { PASSO, PASSO_FINO } from '../nucleo/edicao.js'
 
@@ -9,6 +9,7 @@ const props = defineProps({
   rotulo: { type: String, required: true },
   modelValue: { type: Number, required: true },
   minimo: { type: Number, default: -50000 },
+  erro: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue', 'passo'])
 let repete = null
@@ -39,21 +40,22 @@ function tecla(ev) {
   passo(ev.key === 'ArrowUp' ? 1 : -1, ev.shiftKey)
 }
 
-/** Aceita só número dentro do mínimo; senão volta ao valor atual. */
-function digitar(ev) {
-  const v = emMm(String(ev.target.value).replace(',', '.'))
-  if (ev.target.value !== '' && Number.isFinite(v) && v >= props.minimo) emit('update:modelValue', v)
-  else ev.target.value = naUnidade(props.modelValue)
+/** Aceita só número dentro do mínimo; depois mostra o valor que ficou (quem usa pode recusar o digitado). */
+async function digitar(ev) {
+  const campo = ev.target, v = emMm(String(campo.value).replace(',', '.'))
+  if (campo.value !== '' && Number.isFinite(v) && v >= props.minimo) emit('update:modelValue', v)
+  await nextTick()
+  campo.value = naUnidade(props.modelValue)
 }
 
 onBeforeUnmount(parar)
 </script>
 
 <template>
-  <label class="campo">
+  <label class="campo" :class="{ 'campo--erro': erro }">
     <span class="campo__rotulo">{{ rotulo }}</span>
     <span class="campo__caixa">
-      <input class="campo__input" type="number" :step="unidade === 'cm' ? 0.1 : 1" :value="naUnidade(modelValue)" @change="digitar" @keydown="tecla" />
+      <input class="campo__input" type="number" :aria-invalid="erro || undefined" :step="unidade === 'cm' ? 0.1 : 1" :value="naUnidade(modelValue)" @change="digitar" @keydown="tecla" />
       <span class="campo__mm">{{ unidade }}</span>
       <span class="campo__setas">
         <button type="button" tabindex="-1" aria-label="Mais" @pointerdown.prevent="apertar(1, $event)" @pointerup="parar" @pointerleave="parar"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.22 10.53a.749.749 0 0 1 0-1.06l4.25-4.25a.749.749 0 0 1 1.06 0l4.25 4.25a.749.749 0 1 1-1.06 1.06L8 6.811 4.28 10.53a.749.749 0 0 1-1.06 0Z" /></svg></button>
@@ -64,6 +66,10 @@ onBeforeUnmount(parar)
 </template>
 
 <style scoped>
+.campo--erro .campo__caixa,
+.campo--erro .campo__caixa:hover {
+  border-color: var(--erro);
+}
 .campo {
   display: grid;
   gap: 4px;

@@ -2,6 +2,8 @@
 // (paredes em diagonal, canto recortado, L), o polígono do piso, para nenhuma peça sair do cômodo.
 // Num retângulo a conta é a mesma de antes (só a caixa), e os motores geram igual às rodadas.
 
+import { pecasNoAmbiente } from '../../geometria.js'
+
 const TOL = 1
 
 /** Os cantos formam um retângulo em esquadro (4 cantos, 2 valores de x e 2 de z)? */
@@ -159,4 +161,30 @@ export function mascaraDoComodo(c, G, folga) {
   }
   c.mascaras.set(chave, m)
   return m
+}
+
+/** Trechos de [x0, x1] que sobram fora dos vãos ocupados (ex.: reforço sob o tampo sem passar pelo gaveteiro). */
+export function trechosLivres(x0, x1, ocupados) {
+  const out = []
+  let a = x0
+  for (const [o0, o1] of [...ocupados].sort((p, q) => p[0] - q[0])) {
+    if (o0 > a) out.push([a, Math.min(o0, x1)])
+    a = Math.max(a, o1)
+  }
+  if (a < x1) out.push([a, x1])
+  return out.filter(([p, q]) => q - p > 1)
+}
+
+/** Até onde as peças saem da parede (z máximo): um painel ripado tem as ripas sobre a base, além do P dele. */
+export const espessuraDe = (els) => Math.max(0, ...els.flatMap((el) => pecasNoAmbiente(el).map((q) => q.z1)))
+
+/** Tijolinho atrás do móvel: o que começa na altura dele e passa por trás anda para a frente até a face do revestimento. */
+export function afastarDoRevestimento(els, rv) {
+  const face = rv.z + rv.P
+  for (const el of els) {
+    if (el === rv || el.y < rv.y - 1) continue
+    const atras = pecasNoAmbiente(el).filter((q) => q.x0 < rv.x + rv.L - 1 && q.x1 > rv.x + 1 && q.y0 < rv.y + rv.A - 1 && q.y1 > rv.y + 1)
+    const z0 = Math.min(...atras.map((q) => q.z0))
+    if (atras.length && z0 < face - 0.5) el.z += face - z0
+  }
 }

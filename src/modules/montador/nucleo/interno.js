@@ -37,7 +37,7 @@ function prateleirasEntre(add, c, y0, y1, n, e) {
   const gap = (y1 - y0 - n * e) / (n + 1)
   for (let k = 0; k < n; k++) {
     const y = y0 + (k + 1) * gap + k * e
-    add('prateleira', c.x0 + 1, c.x1 - 1, y, y + e, 0, c.P - RECUO)
+    add('prateleira', c.x0 + 1, c.x1 - 1, y, y + e, c.z0 || 0, c.P - RECUO)
   }
 }
 
@@ -52,7 +52,7 @@ function tubo(add, c, h) {
 function cabideNoTopo(add, c, topo, livre, e) {
   const cabe = topo - c.y0 >= livre + DO_TUBO + e + 300
   const prat = cabe ? topo - 300 - e : null
-  if (prat != null) add('prateleira', c.x0 + 1, c.x1 - 1, prat, prat + e, 0, c.P - RECUO)
+  if (prat != null) add('prateleira', c.x0 + 1, c.x1 - 1, prat, prat + e, c.z0 || 0, c.P - RECUO)
   const h = (prat ?? topo) - DO_TUBO
   tubo(add, c, h)
   return h - livre
@@ -63,8 +63,8 @@ function gavetasInternas(add, c, G, e, k0) {
   const x0 = c.x0 + CALCO, x1 = c.x1 - CALCO, zf = c.P - RECUO
   const tl = trilhoInterno(c.P, e)
   const topo = c.y0 + G * ALTURA_GAVETA + (G - 1) * 3
-  add('calco', c.x0, x0, c.y0, topo, 0, zf)
-  add('calco', x1, c.x1, c.y0, topo, 0, zf)
+  add('calco', c.x0, x0, c.y0, topo, c.z0 || 0, zf)
+  add('calco', x1, c.x1, c.y0, topo, c.z0 || 0, zf)
   for (let k = 0; k < G; k++) {
     const y0 = c.y0 + k * (ALTURA_GAVETA + 3), y1 = y0 + ALTURA_GAVETA
     const sai = { gaveta: k0 + k + 1, interna: true, abre: { tipo: 'desliza', d: [0, 0, Math.max(0, tl - 30)] } }
@@ -78,7 +78,7 @@ function gavetasInternas(add, c, G, e, k0) {
     add('gav-fundo', xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - e, sai)
     for (const [a0, a1] of [[x0, xb0], [xb1, x1]]) add('trilho', a0, a1, y0 + 37 - 22.5, y0 + 37 + 22.5, z0, zf - e, { gaveta: k0 + k + 1 })
   }
-  add('prateleira', c.x0 + 1, c.x1 - 1, topo + 3, topo + 3 + e, 0, c.P - RECUO)
+  add('prateleira', c.x0 + 1, c.x1 - 1, topo + 3, topo + 3 + e, c.z0 || 0, c.P - RECUO)
   return topo + 3 + e
 }
 
@@ -97,7 +97,7 @@ export function pecasDoInterno(add, c, item, e, k0 = 0) {
   if (tipo === 'cabideiro_curto') {
     const fim = cabideNoTopo(add, c, c.y1, 1000, e)
     if (fim - c.y0 > 2 * e) {
-      add('prateleira', c.x0 + 1, c.x1 - 1, fim - e, fim, 0, c.P - RECUO)
+      add('prateleira', c.x0 + 1, c.x1 - 1, fim - e, fim, c.z0 || 0, c.P - RECUO)
       prateleirasEntre(add, c, c.y0, fim - e, Math.max(0, Math.round((fim - e - c.y0) / 350) - 1), e)
     }
     return 0
@@ -119,7 +119,7 @@ export function pecasDoInterno(add, c, item, e, k0 = 0) {
     const passo = (h - n * e) / (n + 1)
     for (let k = 0; k < n; k++) {
       const y = c.y0 + (k + 1) * passo + k * e
-      add('prateleira', c.x0 + 1, c.x1 - 1, y, y + e, 0, c.P - RECUO)
+      add('prateleira', c.x0 + 1, c.x1 - 1, y, y + e, c.z0 || 0, c.P - RECUO)
       add('batente', c.x0 + 1, c.x1 - 1, y + e, y + e + BATENTE, c.P - RECUO - e, c.P - RECUO)
     }
     return 0

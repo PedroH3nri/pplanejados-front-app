@@ -1,4 +1,4 @@
-import { configs, pecasDoElemento, recortesTampo } from './geometria.js'
+import { configs, FUNDO, pecasDoElemento, recortesTampo } from './geometria.js'
 import { modeloMoldura, PEDRAS, TEXTURAS_PADRAO } from './catalogo.js'
 import { nomeElemento } from './corte.js'
 import { NOME_MATERIAL } from './custo.js'
@@ -95,15 +95,20 @@ export function usinagem(el, p) {
   return usinagemSimples(el, p)
 }
 
+const CANAL_DO_FUNDO = ` · canal do fundo de ${FUNDO.canal} mm a ${FUNDO.recuo} mm da traseira`
+
+/** A caixa leva fundo no canal. */
+const temFundo = (el) => CAIXA_BASE.has(el.tipo) && (el.fundo ?? true)
+
 /** Usinagem das peças de corpo, fundo, canto e tampo. */
 function usinagemSimples(el, p) {
   const raio = CAIXA_BASE.has(el.tipo) || el.tipo === 'painel' ? el.raio || 0 : 0
-  if (p.g === 'lateral') return 'furação sistema 32 para prateleiras' + (el.tipo === 'caixa' && (el.n || 0) > 0 && !correr(el) ? ' · calços das dobradiças' : '')
+  if (p.g === 'lateral') return 'furação sistema 32 para prateleiras' + (el.tipo === 'caixa' && (el.n || 0) > 0 && !correr(el) ? ' · calços das dobradiças' : '') + (temFundo(el) ? CANAL_DO_FUNDO : '')
   if (p.g === 'canto') return `MDF flexível: colar no gabarito do raio ${raio} mm`
   if (p.g === 'frente') return 'furação do puxador · trilho a 37 mm da base'
-  if (p.g === 'fundo') return raio > 0 ? 'recorte com o raio dos cantos' : 'sobreposto, pregado'
+  if (p.g === 'fundo') return raio > 0 ? 'recorte com o raio dos cantos · entra no canal' : 'entra no canal'
   if (p.g === 'painel' && el.tipo === 'painel' && el.orient === 'horizontal' && !raio) return recortesTampo(el).map((r) => `${r.nome}: recorte ${r.w} × ${r.d} mm`).join(' · ')
-  if (p.g === 'basetampo') return raio > 0 ? 'cantos arredondados na CNC' : 'cavilhas e minifix'
+  if (p.g === 'basetampo') return (raio > 0 ? 'cantos arredondados na CNC' : 'cavilhas e minifix') + (temFundo(el) ? CANAL_DO_FUNDO : '')
   return ''
 }
 
@@ -270,9 +275,8 @@ function instrucoes(k, el, ps) {
     return ['Prateleiras apoiadas em suportes no sistema 32. Use a mesma altura dos dois lados.', ferr, ferramentas]
   }
   if (k === 'fundo') {
-    f(Math.round((el.L + el.A) / 50), 'prego 15 mm ou grampo')
-    const dica = raio > 0 ? 'O fundo já vem recortado no raio. Comece pregando pelo centro da curva.' : 'Use o fundo para acertar o esquadro: alinhe um canto e pregue seguindo pelas bordas.'
-    return [dica, ferr, 'Grampeador pneumático ou martelo']
+    const dica = raio > 0 ? 'Solte o tampo, corra o fundo recortado no raio pelos canais e feche o tampo de novo.' : 'Solte o tampo, corra o fundo pelos canais das laterais e da base e feche o tampo de novo. Confira o esquadro nas diagonais.'
+    return [dica, ferr, 'Martelo de borracha']
   }
   if (k === 'gavetas') {
     const gav = el.tipo === 'gaveteiro' || el.tipo === 'gavetas'

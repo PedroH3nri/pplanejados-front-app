@@ -9,7 +9,7 @@ const semDesenho = () => ({ desenhando: false, rascunho: [], pausado: false, ram
 const copia = (o) => JSON.parse(JSON.stringify(o))
 
 export const usePlantaStore = defineStore('planta', {
-  state: () => ({ aberta: false, etapa: 'baixa', planta: null, sel: null, parede: 0, colocando: null, desenhando: false, rascunho: [], pausado: false, ramos: [], ativo: null, soInternas: false, esquadro: true, passado: [], futuro: [], mexeu: false, verMedidas: true, verPontos: false, nova: false, foto: null, imprimindo: false }),
+  state: () => ({ aberta: false, etapa: 'baixa', planta: null, sel: null, parede: 0, colocando: null, desenhando: false, rascunho: [], pausado: false, ramos: [], ativo: null, soInternas: false, esquadro: true, passado: [], futuro: [], mexeu: false, verMedidas: true, verPontos: false, nova: false, foto: null, imprimindo: false, janelaPonto: null }),
   getters: {
     /** Problema que impede salvar a planta (null quando está tudo certo). */
     erro: (s) => (s.planta ? problema(s.planta) : null),
@@ -27,7 +27,7 @@ export const usePlantaStore = defineStore('planta', {
     },
     /** Fecha o editor sem guardar o rascunho. */
     fechar() {
-      this.$patch({ aberta: false, foto: null, imprimindo: false, planta: null, sel: null, colocando: null, ...semDesenho() })
+      this.$patch({ aberta: false, foto: null, imprimindo: false, planta: null, sel: null, colocando: null, janelaPonto: null, ...semDesenho() })
     },
     /** Troca de etapa (planta baixa, paredes, proposta). */
     irPara(etapa) {
@@ -286,6 +286,27 @@ export const usePlantaStore = defineStore('planta', {
       // cada peça da hidráulica existe uma vez no cômodo: marcar de novo muda o lugar dela
       this.mudar((p) => { p.pontos = [...p.pontos.filter((q) => !peca || q.tipo !== novo.tipo), novo] })
       this.selecionar('ponto', novo.id)
+    },
+    /** Abre o modal do ponto: um ponto da parede (id) ou um novo nela (sem id). */
+    abrirPonto(parede, id = null) {
+      this.janelaPonto = { parede, id }
+      this.colocando = null
+    },
+    /** Fecha o modal do ponto sem mudar nada. */
+    fecharPonto() {
+      this.janelaPonto = null
+    },
+    /** Guarda o ponto do modal (novo ou editado) e fecha o modal. */
+    salvarPonto(ponto) {
+      const existe = this.planta.pontos.some((q) => q.id === ponto.id)
+      this.mudar((p) => { p.pontos = existe ? p.pontos.map((q) => (q.id === ponto.id ? ponto : q)) : [...p.pontos, ponto] })
+      this.janelaPonto = null
+    },
+    /** Tira um ponto da planta pelo id. */
+    tirarPonto(id) {
+      this.mudar((p) => { p.pontos = p.pontos.filter((q) => q.id !== id) })
+      if (this.sel?.id === id) this.sel = this.etapa === 'baixa' ? { tipo: 'parede', i: this.parede } : null
+      this.janelaPonto = null
     },
     /** Muda campos do item selecionado. */
     mudarItem(dados) {

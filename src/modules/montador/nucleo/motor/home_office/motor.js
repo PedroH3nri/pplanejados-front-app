@@ -4,7 +4,7 @@
 // quem senta quando ainda passa uma pessoa, contorna os altos com testeira, testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
-import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, larguraDe, noComodo, pessoaNoComodo, opostaDe } from '../comum/comodo.js'
+import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, larguraDe, noComodo, pessoaNoComodo, opostaDe, trechosLivres } from '../comum/comodo.js'
 import { REGRAS } from './regras.js'
 import { acabamentoHome } from './estilos.js'
 
@@ -220,7 +220,8 @@ function retorno(L, m) {
     const q = L.ps.find((o) => o !== m.p && Math.abs(o.local([x, z])[1]) < 1)
     if (!q) continue
     const qs = q.local([x, z])[0], noIni = qs < 1
-    const a = noIni ? m.P : q.comprimento - m.P - Rr.L, b = a + Rr.L
+    // o retorno começa na frente da mesa principal, que fica sobre o revestimento quando o estilo tem um
+    const fm = m.P + revestimento(), a = noIni ? fm : q.comprimento - fm - Rr.L, b = a + Rr.L
     if (a < 0 || b > q.comprimento) continue
     const j = L.janelas.find((o) => o.p === q && a < o.s1 + R.cortina.sobra && b > o.s0 - R.cortina.sobra)
     // sob a janela só o tampo: o peitoril precisa passar do tampo
@@ -327,8 +328,8 @@ const portas = (w) => (w > REGRAS.porMax ? 2 : 1)
 /** Testeira: frente recuada 80 e laterais nas pontas expostas, na cor de contraste do estilo. */
 function testeiraEls(id, x0, L, y, A, P, pontas) {
   const R = REGRAS.testeira, els = [{ ...PAINEL, id, orient: 'vertical', x: x0, y, z: P - R.recuo - E, L, A, P: E, e: E, cor: 'contraste' }]
-  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: x0, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
-  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: x0 + L - E, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
+  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: x0, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
+  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: x0 + L - E, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
   return els
 }
 
@@ -401,7 +402,7 @@ function sobreMesa(L, m, s) {
   } else if (d === 'ripado') {
     // japandi: painel ripado de carvalho do tampo ao teto e uma prateleira com LED
     els.push({ ...PAINEL, id: 'sr', orient: 'vertical', x: 0, y: R.mesa.topo, z: 0, L: w, A: L.pe - R.mesa.topo, P: 25, e: 25, ripado: true, ripaL: 30, ripaV: 15, cor: 'madeira' })
-    els.push({ ...prateleira('sp', R.sobre.y0, 250), z: 25 }, { ...led('spl', R.sobre.y0, 275) })
+    els.push({ ...prateleira('sp', R.sobre.y0, 250), z: 15 + PAINEL.ripaP }, { ...led('spl', R.sobre.y0, 290) })
   } else if (d === 'arco') {
     // orgânico: arco na parede atrás da mesa (cor de destaque), nicho arredondado dentro dele e armário até o teto
     const r = Math.min(400, w / 2 - 1)
@@ -423,7 +424,16 @@ function mesaEls(L, c) {
   const R = REGRAS.mesa, m = c.mesa, P = m.P, TP = ['tabua', 'flutuante', 'lateral'].includes(A_.mesa) ? 40 : R.tampo, H = R.topo - TP, els = [], x = (s) => s - m.s0
   els.push({ ...PAINEL, id: 'tp', orient: 'horizontal', x: 0, y: R.topo - TP, z: 0, L: m.w, A: TP, P, e: TP, cor: 'frente' })
   const quadro = (k, xx) => [barra(`q${k}1`, 'vertical', xx, 0, 0, H), barra(`q${k}2`, 'vertical', xx, 0, P - 30, H), barra(`q${k}3`, 'profundidade', xx, 0, 30, P - 60), barra(`q${k}4`, 'profundidade', xx, H - 30, 30, P - 60)]
+  // o gaveteiro fica por dentro do apoio da ponta (quadro de 30 ou lateral de 40), nunca atravessando ele
+  const apoio = A_.mesa === 'metalon' ? 30 : A_.mesa === 'lateral' ? 40 : 0
+  const gavX = (l) => Math.min(Math.max(x(l.gav.s0), apoio), m.w - apoio - R.gaveta.L)
   const encosta = (s) => c.cols.some((o) => Math.abs(o.s0 - s) < 1 || Math.abs(o.s1 - s) < 1) || s < 1 || s > m.p.comprimento - 1
+  // o gaveteiro de chão na ponta livre já apoia o tampo: o pé de chapa só entra quando a ponta está vazia
+  const px = !encosta(m.s1) ? m.w - 30 : 0
+  const gavNaPonta = c.lugares.some((l) => l.gav && x(l.gav.s0) < px + 30 && x(l.gav.s0) + R.gaveta.L > px)
+  const pe = A_.mesa === 'chapa' && !(m.retorno && RODADA === 5) && !gavNaPonta ? [px, px + 30] : null
+  // o que já ocupa a faixa sob o tampo: reforço e sarrafo param nisso, nunca atravessam
+  const ocupado = [...c.lugares.filter((l) => l.gav).map((l) => [gavX(l), gavX(l) + R.gaveta.L]), ...(apoio ? [[0, apoio], [m.w - apoio, m.w]] : []), ...(pe ? [pe] : [])]
   if (A_.mesa === 'metalon') els.push(...quadro('a', 0), ...quadro('b', m.w - 30))
   if (A_.mesa === 'lateral') els.push({ ...PAINEL, id: 'la', orient: 'lateral', x: 0, y: 0, z: 0, L: 40, A: H, P, e: 40, cor: 'frente' }, { ...PAINEL, id: 'lb', orient: 'lateral', x: m.w - 40, y: 0, z: 0, L: 40, A: H, P, e: 40, cor: 'frente' })
   if (A_.mesa === 'pes') els.push({ id: 'pp', tipo: 'pes', x: 0, y: 0, z: 0, L: m.w, A: H, P, diam: 30, rot: 0 })
@@ -431,7 +441,9 @@ function mesaEls(L, c) {
     // r6: nada no chão sob o L (a cadeira corre livre de um braço ao outro): reforço de aço 30 × 30 embutido sob o tampo,
     // na borda da frente e na emenda com o retorno, preso na parede do canto e na coluna
     const xc = m.retorno.lado === 'ini' ? REGRAS.retorno.P : m.w - REGRAS.retorno.P, y = H - 30
-    els.push(barra('rf1', 'horizontal', 0, y, P - 60, m.w), barra('rf2', 'profundidade', xc - 15, y, 0, P))
+    trechosLivres(0, m.w, ocupado).forEach(([a, b], i) => els.push(barra(i ? `rf1${i}` : 'rf1', 'horizontal', a, y, P - 60, b - a)))
+    // a emenda com o retorno vai da parede até o reforço da frente (encosta nele, não cruza)
+    els.push(barra('rf2', 'profundidade', xc - 15, y, 0, P - 60))
   } else if (m.retorno && RODADA >= 5) {
     // r5: quina de fora do L escorada até o chão, na divisa entre o canto e o lugar (fora das pernas); segura as duas mesas
     const xc = m.retorno.lado === 'ini' ? REGRAS.retorno.P - 30 : m.w - REGRAS.retorno.P
@@ -439,35 +451,41 @@ function mesaEls(L, c) {
     else if (A_.mesa === 'pes') els.push({ id: 'pq', tipo: 'pes', x: xc - 15, y: 0, z: 0, L: 60, A: H, P, diam: 30, rot: 0 })
     else els.push({ ...PAINEL, id: 'pq', orient: 'lateral', x: xc, y: 0, z: 0, L: 30, A: H, P, e: 30, cor: 'frente' })
   }
-  if (A_.mesa === 'chapa' && !(m.retorno && RODADA === 5)) {
+  if (pe) {
     // claro: pé de chapa na ponta livre; o gaveteiro do lugar vai até o chão
-    const livreFim = !encosta(m.s1)
-    els.push({ ...PAINEL, id: 'pc', orient: 'lateral', x: livreFim ? m.w - 30 : 0, y: 0, z: 0, L: 30, A: H, P, e: 30, cor: 'frente' })
+    els.push({ ...PAINEL, id: 'pc', orient: 'lateral', x: pe[0], y: 0, z: 0, L: 30, A: H, P, e: 30, cor: 'frente' })
   }
   for (const [k, l] of c.lugares.entries()) {
     if (l.gav) {
       const chao = A_.mesa === 'chapa'
-      els.push({ ...CAIXA, ...GAV, ...frente(), id: `gv${k}`, tipo: 'gaveteiro', x: x(l.gav.s0), y: chao ? 0 : H - R.gaveta.A, z: 0, L: R.gaveta.L, A: chao ? H : R.gaveta.A, P: P - 50, R: chao ? 100 : 0, G: chao ? 3 : 2, puxModelo: A_.pux, cor: corPorta() })
+      els.push({ ...CAIXA, ...GAV, ...frente(), id: `gv${k}`, tipo: 'gaveteiro', x: gavX(l), y: chao ? 0 : H - R.gaveta.A, z: 0, L: R.gaveta.L, A: chao ? H : R.gaveta.A, P: P - 50, R: chao ? 100 : 0, G: chao ? 3 : 2, puxModelo: A_.pux, cor: corPorta() })
     }
     const cx = x(l.centro)
     els.push({ ...APARELHO, id: `mo${k}`, ap: 'monitorhome', x: cx - 310, y: R.topo, z: 60, L: 620, A: 460, P: 200 })
     els.push({ ...APARELHO, id: `tc${k}`, ap: 'teclado', x: cx - 230, y: R.topo, z: P - 230, L: 560, A: 24, P: 140 })
-    els.push({ ...APARELHO, id: `ap${k}`, ap: 'apoiomesa', x: Math.max(x(l.s0) + 40, cx - 600), y: R.topo, z: P - 330, L: 300, A: 100, P: 290 })
+    // apoio de papel à esquerda do teclado, sem cair no teclado do lugar ao lado (senão vai à direita)
+    const antes = k ? x(c.lugares[k - 1].centro) + 350 : -Infinity, ax = Math.max(x(l.s0) + 40, cx - 600, antes)
+    els.push({ ...APARELHO, id: `ap${k}`, ap: 'apoiomesa', x: ax + 300 > cx - 250 ? Math.min(cx + 350, m.w - 320) : ax, y: R.topo, z: P - 330, L: 300, A: 100, P: 290 })
     els.push({ ...APARELHO, id: `cd${k}`, ap: 'cadeirahome', x: cx - 330, y: 0, z: P - 120, L: 660, A: 1150, P: 660, rot: 180 })
   }
   // luminária de mesa na ponta do lado da janela (luz pela esquerda) ou do lado livre
   const l0 = c.lugares[0], lx = l0.pernas.s1 - m.s0 > m.w - 300 ? m.w - 300 : x(l0.pernas.s1) - 260
-  if (c.lugares.length === 1) els.push({ ...APARELHO, id: 'lm', ap: 'luminariamesa', x: Math.max(20, Math.min(m.w - 280, lx)), y: R.topo, z: 30, L: 160, A: 480, P: 380 })
+  if (c.lugares.length === 1) els.push({ ...APARELHO, id: 'lm', ap: 'luminariamesa', x: Math.max(20, Math.min(m.w - 280, lx)), y: R.topo, z: 50, L: 160, A: 480, P: 380 })
   return els
 }
+
+/** Espessura do revestimento atrás da mesa (cimento queimado do industrial), ou 0. */
+const revestimento = () => (A_.parede ? 8 : 0)
 
 function montarParedeMesa(L, c) {
   const m = c.mesa, out = []
   // industrial: cimento queimado atrás da mesa
-  if (A_.parede) out.push({ mv: mv('Cimento queimado atrás da mesa', m.p.letra, m.s0, m.w, L.pe, 10, 'Parede do estilo'), els: [{ ...APARELHO, id: 'rv', ap: 'parede', rev: A_.parede, x: 0, y: 0, z: 0, L: m.w, A: L.pe, P: 8 }] })
-  out.push({ mv: mv(c.lugares.length > 1 ? 'Bancada de trabalho para dois' : 'Mesa de trabalho', m.p.letra, m.s0, m.w, REGRAS.mesa.topo, m.P, 'Trabalhar o dia todo: monitor, teclado, caderno, luz de lado'), els: mesaEls(L, c) })
+  // a mesa e o que fica sobre ela encostam no revestimento, não na parede crua
+  const rv = revestimento(), naFrente = (els) => els.map((e) => ({ ...e, z: (e.z || 0) + rv }))
+  if (A_.parede) out.push({ mv: mv('Cimento queimado atrás da mesa', m.p.letra, m.s0, m.w, L.pe, rv, 'Parede do estilo'), els: [{ ...APARELHO, id: 'rv', ap: 'parede', rev: A_.parede, x: 0, y: 0, z: 0, L: m.w, A: L.pe, P: rv }] })
+  out.push({ mv: mv(c.lugares.length > 1 ? 'Bancada de trabalho para dois' : 'Mesa de trabalho', m.p.letra, m.s0, m.w, REGRAS.mesa.topo, m.P, 'Trabalhar o dia todo: monitor, teclado, caderno, luz de lado'), els: naFrente(mesaEls(L, c)) })
   const se = sobreMesa(L, m, c.sobre)
-  if (se.length) out.push({ mv: mv('Sobre a mesa', m.p.letra, m.s0, m.w, L.pe, REGRAS.sobre.P, 'Guardar no alto, nada abaixo de 1.450'), els: se })
+  if (se.length) out.push({ mv: mv('Sobre a mesa', m.p.letra, m.s0, m.w, L.pe, REGRAS.sobre.P, 'Guardar no alto, nada abaixo de 1.450'), els: naFrente(se) })
   for (const [k, x] of c.cols.entries()) out.push({ mv: mv(x.apoio ? 'Coluna de arquivo e impressora' : x.t === 'painel' ? 'Painel de fechamento' : 'Coluna até o teto', x.p.letra, x.s0, x.s1 - x.s0, L.pe, x.P, x.apoio ? 'Arquivo de pasta suspensa, impressora e guardar até o teto' : 'Guardar até o teto'), els: moduloAlto(`c${k}`, x, 0, L, x.P) })
   return out
 }
@@ -483,14 +501,16 @@ function montarRetorno(L, c) {
   // r4: a ponta de fora nunca fica em balanço; nos estilos sem pé o gaveteiro desce até o chão e vira a escora
   const chao = A_.mesa === 'chapa' || (RODADA >= 4 && ['embutida', 'flutuante', 'tabua'].includes(A_.mesa))
   // r4: sarrafo de 40 × 40 parafusado na parede sob o fundo do tampo (apoio escondido do lado da parede)
-  if (RODADA >= 4) els.push({ ...PAINEL, id: 'rs', orient: 'horizontal', x: fora ? 0 : R.gaveta.L, y: H - 40, z: 0, L: w - R.gaveta.L, A: 40, P: 40, e: 40, cor: 'frente' })
+  // o apoio da ponta (lateral de 40 ou quadro de 30) fica por fora do gaveteiro, nunca dentro dele
+  const apoio = A_.mesa === 'lateral' ? 40 : A_.mesa === 'metalon' ? 30 : 0
+  const g0 = fora ? gx - apoio : apoio, gav = [[g0, g0 + R.gaveta.L], ...(apoio ? [fora ? [w - apoio, w] : [0, apoio]] : [])]
+  if (RODADA >= 4) trechosLivres(0, w, gav).forEach(([a, b], i) => els.push({ ...PAINEL, id: i ? `rs${i}` : 'rs', orient: 'horizontal', x: a, y: H - 40, z: 0, L: b - a, A: 40, P: 40, e: 40, cor: 'frente' }))
   if (A_.mesa === 'lateral') els.push({ ...PAINEL, id: 'rl', orient: 'lateral', x: fora ? w - 40 : 0, y: 0, z: 0, L: 40, A: H, P, e: 40, cor: 'frente' })
-  const g0 = A_.mesa === 'lateral' ? (fora ? gx - 40 : 40) : gx
   els.push({ ...CAIXA, ...GAV, ...frente(), id: 'rg', tipo: 'gaveteiro', x: g0, y: chao ? 0 : H - R.gaveta.A, z: 0, L: R.gaveta.L, A: chao ? H : R.gaveta.A, P: P - 50, R: chao ? 100 : 0, G: chao ? 3 : 2, puxModelo: A_.pux, cor: corPorta() })
   if (A_.mesa === 'metalon') { const xx = fora ? w - 30 : 0; els.push(barra('rq1', 'vertical', xx, 0, 0, H), barra('rq2', 'vertical', xx, 0, P - 30, H), barra('rq3', 'profundidade', xx, 0, 30, P - 60), barra('rq4', 'profundidade', xx, H - 30, 30, P - 60)) }
   if (A_.mesa === 'pes') els.push({ id: 'rp', tipo: 'pes', x: fora ? w - 400 : 0, y: 0, z: 0, L: 400, A: H, P, diam: 30, rot: 0 })
   // r6: reforço de aço sob a borda da frente do retorno, da emenda com a mesa até a escora da ponta
-  if (RODADA >= 6) els.push(barra('rr1', 'horizontal', 0, H - 30, P - 60, w))
+  if (RODADA >= 6) trechosLivres(0, w, gav).forEach(([a, b], i) => els.push(barra(i ? `rr${i + 1}` : 'rr1', 'horizontal', a, H - 30, P - 60, b - a)))
   // apoio de papel do dia no retorno
   els.push({ ...APARELHO, id: 'ra', ap: 'apoiomesa', x: fora ? 120 : w - 420, y: R.topo, z: P - 340, L: 300, A: 100, P: 290 })
   return [{ mv: mv('Retorno da mesa em L', r.p.letra, r.s0, w, R.topo, P, r.j ? 'Apoio de papel e de livro sob a janela (só o tampo; cortina até o peitoril)' : 'Apoio de papel e de livro, gaveteiro na ponta de fora'), els }]

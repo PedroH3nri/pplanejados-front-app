@@ -165,6 +165,9 @@ export function dentro(planta, x, z, folga = 0) {
   return Math.min(...paredes(cs).map((p) => distanciaParede(p, [x, z]))) <= folga
 }
 
+/** Meia largura do ponto (pelo tamanho que ocupa) ou da peça da hidráulica (box, tanque). */
+export const meiaLarguraPonto = (pt) => (pt.ocupa ? pt.ocupa.largura : pt.largura || 0) / 2
+
 /** Problema da planta (mesmas regras do back) ou null se ela é válida. */
 export function problema(planta) {
   const cs = planta.cantos || [], n = cs.length
@@ -183,9 +186,24 @@ export function problema(planta) {
     for (const o of lista || []) {
       const p = ps[o.parede]
       if (!p) return `Um ${nome} está numa parede que não existe.`
-      const alem = nome === 'ponto' ? (o.largura || 0) / 2 : o.largura || 0 // peça da hidráulica: x no centro
+      const alem = nome === 'ponto' ? meiaLarguraPonto(o) : o.largura || 0 // ponto e peça da hidráulica: x no centro
       if (o.x + alem > p.comprimento + 1) return `Um ${nome} passa do fim da parede ${LETRAS[o.parede]}.`
+      if (nome === 'ponto' && o.x - alem < -1) return `Um ponto passa do começo da parede ${LETRAS[o.parede]}.`
     }
+  }
+  const tetoEntre = (i, x0, x1) => Math.min(teto(planta, i, x0), teto(planta, i, x1))
+  for (const o of planta.aberturas || []) {
+    const topo = o.tipo === 'janela' ? (o.peitoril || 0) + o.altura : o.altura
+    if (topo > tetoEntre(o.parede, o.x, o.x + o.largura) + 1) return `${o.tipo === 'janela' ? 'A janela' : o.tipo === 'porta' ? 'A porta' : 'O vão'} da parede ${LETRAS[o.parede]} passa do teto.`
+  }
+  for (const d of planta.detalhes || []) {
+    if ((d.tipo === 'viga' || d.tipo === 'rebaixo') && d.altura >= tetoEntre(d.parede, d.x, d.x + d.largura)) return `${d.tipo === 'viga' ? 'A viga' : 'O rebaixo'} da parede ${LETRAS[d.parede]} desce até o chão.`
+  }
+  for (const pt of planta.pontos || []) {
+    if (!pt.ocupa) continue
+    const meia = pt.ocupa.altura / 2, l = meiaLarguraPonto(pt)
+    if (pt.y - meia < -1) return `Um ponto da parede ${LETRAS[pt.parede]} passa do chão.`
+    if (pt.y + meia > Math.min(teto(planta, pt.parede, pt.x - l), teto(planta, pt.parede, pt.x + l)) + 1) return `Um ponto da parede ${LETRAS[pt.parede]} passa do teto.`
   }
   if ((planta.colunas || []).some((c) => !dentro(planta, c.x, c.z))) return 'Uma coluna ficou fora do cômodo.'
   return null
