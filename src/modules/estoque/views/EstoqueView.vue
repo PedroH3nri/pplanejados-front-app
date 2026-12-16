@@ -47,7 +47,7 @@ const indicadores = computed(() => {
   return [
     { rotulo: 'Produtos com saldo', valor: String(r.produtos_com_saldo), detalhe: 'com alguma quantidade em estoque' },
     { rotulo: 'Abaixo do mínimo', valor: String(r.abaixo_do_minimo), detalhe: r.abaixo_do_minimo ? 'veja Sugestões de compra' : 'nada abaixo do mínimo', alerta: r.abaixo_do_minimo > 0 },
-    { rotulo: 'Reservado em ordens', valor: `${r.com_reserva} ${r.com_reserva === 1 ? 'produto' : 'produtos'}`, detalhe: 'separado para ordens de produção' },
+    { rotulo: 'Reservado em ordens', valor: String(r.com_reserva), detalhe: r.com_reserva === 1 ? 'produto separado para ordens de produção' : 'produtos separados para ordens de produção' },
     { rotulo: 'Valor em estoque', valor: reais(r.valor_em_estoque), detalhe: 'pelo custo médio' },
   ]
 })

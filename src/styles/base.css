@@ -1106,7 +1106,7 @@ a.btn.tracejado { text-decoration: none; }
 .fv-num { align-self: center; justify-self: center; width: 22px; height: 22px; border-radius: 50%; background: var(--superficie); font-size: 12px; font-weight: 600; display: grid; place-items: center; color: var(--texto-suave); }
 .pg-venc { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .sem-sombra { box-shadow: none; overflow: hidden; }
-.tbl-compacta td { padding: 8px 14px; }
+.tbl-compacta td { padding: 8px 16px; }
 .tbl-compacta td.num { white-space: nowrap; }
 .sem-margem { margin: 0; }
 @media (max-width: 700px) {
@@ -1157,12 +1157,12 @@ fieldset.sem-borda { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pc:active { transform: translateY(1px); }
 .pc:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
 .pc-foto { position: relative; display: block; }
-.pc-alerta { position: absolute; top: 10px; right: 10px; }
-.pc-corpo { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px 12px; }
+.pc-alerta { position: absolute; top: 12px; right: 12px; }
+.pc-corpo { display: flex; flex-direction: column; gap: 4px; padding: 16px 16px 12px; }
 .pc-cat { font-size: 12px; font-weight: 500; color: var(--texto-suave); }
-.pc-nome { min-height: 39px; overflow: hidden; font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pc-nome { min-height: 2.8em; overflow: hidden; font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pc-sub { overflow: hidden; font-size: 12px; color: var(--texto-suave); white-space: nowrap; text-overflow: ellipsis; }
-.pc-num { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.pc-num { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
 .pc-num > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pc-num small { font-size: 12px; color: var(--texto-suave); }
 .pc-num b { font-size: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1175,24 +1175,24 @@ fieldset.sem-borda { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 .prod-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .mv-kp { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; border: 1px solid var(--linha); border-radius: var(--raio-cartao); overflow: hidden; background: var(--linha); }
-.mv-kp > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--cartao); }
+.mv-kp > div { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--cartao); }
 .mv-kp span, .mv-kp small { font-size: 12px; color: var(--texto-suave); }
 .mv-kp b { font-size: 16px; font-weight: 600; }
 
 .est-cat td { padding: 8px 12px; border-top: 1px solid var(--linha); background: var(--superficie); font-size: 13px; }
 
 .nota-itens { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.nota-linha { display: grid; grid-template-columns: minmax(200px, 2.4fr) minmax(90px, 1fr) minmax(110px, 1fr) minmax(120px, 1fr) auto; gap: 10px; align-items: end; width: 100%; }
+.nota-linha { display: grid; grid-template-columns: minmax(200px, 2.4fr) minmax(90px, 1fr) minmax(110px, 1fr) minmax(120px, 1fr) auto; gap: 12px; align-items: end; width: 100%; }
 @media (max-width: 760px) {
-  .nota-linha { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--linha); }
+  .nota-linha { grid-template-columns: 1fr 1fr; padding-bottom: 12px; border-bottom: 1px solid var(--linha); }
   .nota-linha > .campo:first-child { grid-column: 1 / -1; }
   .nota-linha .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
 }
 
-.faixa-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; font-size: 14px; }
-.sug-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--linha); }
+.faixa-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; font-size: 14px; }
+.sug-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--linha); }
 .sug-cab h2 { margin: 0; font-size: 16px; }
-.qtd-compra { display: inline-flex; align-items: center; gap: 6px; }
+.qtd-compra { display: inline-flex; align-items: center; gap: 8px; }
 .qtd-compra .in { width: 80px; text-align: right; }
 .qtd-compra small { color: var(--texto-suave); }
 .card.sem-padding { padding: 0; overflow: hidden; }

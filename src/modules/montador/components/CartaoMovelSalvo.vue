@@ -34,7 +34,7 @@ onMounted(async () => {
     </div>
     <div class="ms-corpo">
       <strong>{{ movel.nome }}</strong>
-      <span class="nota">{{ movel.medidas || '—' }} mm · {{ elementos(movel.elementos) }}</span>
+      <span class="nota">{{ movel.medidas || '–' }} mm · {{ elementos(movel.elementos) }}</span>
       <span v-if="movel.orcamento" class="nota">Salvo do {{ movel.orcamento }}</span>
       <div class="ms-tags"><span class="tag">{{ movel.ambiente }}</span><span class="tag">{{ usos(movel.usos) }}</span></div>
       <div class="ms-pe">

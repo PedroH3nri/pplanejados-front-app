@@ -63,7 +63,7 @@ const visiveis = computed(() => linhas.value.slice(pagina.value * 10, pagina.val
 const grupos = computed(() => (aba.value === 'texturas' ? [...new Set(dados.value.map((t) => t.grupo))] : []))
 
 const linhaTextura = (t) => `${t.grupo}${t.tipo === 'madeira' ? ' · veio' : ''}`
-const adicional = (t) => (t.adicional ? `+${String(t.adicional).replace('.', ',')}%` : '—')
+const adicional = (t) => (t.adicional ? `+${String(t.adicional).replace('.', ',')}%` : '–')
 const valorAtual = (v) => (v.tipo === 'reais' ? reais(v.atual) : `${v.chave === 'desconto_maximo' ? 'até ' : ''}${String(v.atual).replace('.', ',')}%`)
 
 /** Busca o que a aba mostra. */
@@ -146,13 +146,13 @@ onMounted(carregar)
                 <td class="sub-linha">{{ tipoPuxador(item) }}</td>
                 <td class="sub-linha">{{ medidasPuxador(item) }}</td>
                 <td class="direita num sem-quebra">{{ reais(item.preco) }}/{{ item.unidade }}</td>
-                <td class="sub-linha">{{ item.codigo || '—' }}</td>
+                <td class="sub-linha">{{ item.codigo || '–' }}</td>
               </template>
               <template v-else-if="aba === 'molduras'">
                 <td class="sub-linha">{{ tipoMoldura(item) }}</td>
                 <td class="sub-linha">{{ medidasMoldura(item) }}</td>
                 <td class="direita num sem-quebra">{{ reais(item.usinagem) }}/frente</td>
-                <td class="sub-linha">{{ item.codigo || '—' }}</td>
+                <td class="sub-linha">{{ item.codigo || '–' }}</td>
               </template>
               <template v-else>
                 <td class="sub-linha sem-quebra">{{ textoEspessuras(item.espessuras) }}</td>
