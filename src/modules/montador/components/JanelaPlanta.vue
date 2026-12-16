@@ -69,9 +69,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
         <button v-for="([k, r], i) in ETAPAS" :key="k" type="button" class="jp__passo" :disabled="pl.nova && k !== 'baixa'" :title="pl.nova && k !== 'baixa' ? 'Feche o desenho do cômodo primeiro' : undefined" :aria-current="pl.etapa === k ? 'step' : undefined" @click="pl.irPara(k)"><i>{{ i + 1 }}</i>{{ r }}</button>
       </nav>
       <div class="jp__acoes">
-        <BotaoMontador :disabled="!pl.passado.length" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" @click="pl.desfazer()">↶</BotaoMontador>
-        <BotaoMontador :disabled="!pl.futuro.length" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" @click="pl.refazer()">↷</BotaoMontador>
-        <BotaoMontador @click="cancelar">Cancelar</BotaoMontador>
+        <BotaoMontador icone :disabled="!pl.passado.length" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" @click="pl.desfazer()"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" /></svg></BotaoMontador>
+        <BotaoMontador icone :disabled="!pl.futuro.length" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" @click="pl.refazer()"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z" /></svg></BotaoMontador>
+        <BotaoMontador secundario @click="cancelar">Cancelar</BotaoMontador>
         <BotaoMontador primario :disabled="!!pl.erro || salvando || pl.desenhando" @click="salvar">{{ salvando ? 'Salvando…' : 'Salvar e ver em 3D' }}</BotaoMontador>
       </div>
     </header>
@@ -90,7 +90,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
 .jp__titulo { margin: 0; font-size: 16px; }
 .jp__passos { display: flex; gap: 4px; background: var(--superficie); border-radius: var(--raio-cartao); padding: 3px; }
 .jp__passo { display: inline-flex; gap: 6px; align-items: center; font: inherit; font-size: 13px; color: var(--texto-suave); background: transparent; border: 0; border-radius: var(--raio-pequeno); padding: 6px 12px; cursor: pointer; transition: background var(--tempo) ease, color var(--tempo) ease; }
-.jp__passo i { font-style: normal; font-size: 11px; font-weight: 700; width: 18px; height: 18px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--linha); color: var(--texto); transition: background var(--tempo) ease; }
+.jp__passo i { font-style: normal; font-size: 11px; font-weight: 600; width: 18px; height: 18px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--linha); color: var(--texto); transition: background var(--tempo) ease; }
 .jp__passo:hover:not(:disabled) { color: var(--texto); background: var(--cartao); }
 .jp__passo:disabled { opacity: 0.5; cursor: not-allowed; }
 .jp__passo:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); }

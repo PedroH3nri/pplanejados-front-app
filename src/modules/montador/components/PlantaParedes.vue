@@ -205,7 +205,7 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
 .alta__bloco:hover .alta__det { fill-opacity: 0.55; }
 .alta__on { stroke: var(--destaque); stroke-width: 18; }
 .alta__ponto { cursor: pointer; }
-.alta__ponto text { fill: var(--sobre-destaque); font-weight: 700; pointer-events: none; }
+.alta__ponto text { fill: var(--sobre-destaque); font-weight: 600; pointer-events: none; }
 .alta__ponto circle { stroke: var(--cartao); stroke-width: 10; transition: stroke var(--tempo) ease; }
 .alta__ponto:hover circle, .alta__ponto--on circle { stroke: var(--destaque); stroke-width: 18; }
 .alta__cota path { fill: none; stroke: var(--texto-suave); stroke-width: 8; }
@@ -214,7 +214,7 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
 .grupo__sub { margin: 0; font-size: 12px; color: var(--texto-suave); }
 .grupo__aviso { margin: 0; font-size: 12px; color: var(--alerta); background: var(--alerta-suave); border-radius: var(--raio-pequeno); padding: 6px 8px; }
 .op--ponto i.op__peca { background: var(--texto-suave); border-radius: var(--raio-pequeno); }
-.op--ponto i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--sobre-destaque); border-radius: 999px; min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 4px; }
+.op--ponto i { font-style: normal; font-size: 11px; font-weight: 600; color: var(--sobre-destaque); border-radius: 999px; min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 4px; }
 .livres { margin: 0; display: grid; gap: 4px; font-size: 13px; }
 .livres dt { color: var(--texto-suave); font-size: 12px; }
 .livres dd { margin: 0 0 4px; }

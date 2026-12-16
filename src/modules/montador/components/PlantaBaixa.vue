@@ -90,9 +90,9 @@ function digitarAngulo(i, ev) {
 
 <template>
   <div class="pbt" :class="{ 'pbt--sem-painel': !painel }">
-    <DesenhoPlanta ref="desenho" class="pbt__desenho" cheia :reserva-direita="painel ? 340 : 0" :planta="pl.planta" :esquadro="pl.esquadro" :pausado="pl.pausado" :sel="pl.sel" :rascunho="pl.rascunho" :ramos="pl.ramos" :ativo="pl.ativo" :so-internas="pl.soInternas" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @mover-ponto="pl.moverPonto" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-canto="pl.arrastarCanto" @arraste-interna="pl.arrastarInterna" @dividir="pl.dividirParede" @arraste-item="pl.arrastarItem" />
+    <DesenhoPlanta ref="desenho" class="pbt__desenho" cheia :reserva-direita="painel ? 320 : 0" :planta="pl.planta" :esquadro="pl.esquadro" :pausado="pl.pausado" :sel="pl.sel" :rascunho="pl.rascunho" :ramos="pl.ramos" :ativo="pl.ativo" :so-internas="pl.soInternas" :desenhando="pl.desenhando" :ver-pontos="false" arrastavel :fantasma="novo?.fantasma" @parede="pl.selecionarParede" @item="pl.selecionar" @clique="pl.cliqueDesenho" @mover-ponto="pl.moverPonto" @inicio-arraste="pl.comecarArraste()" @arraste-angulo="pl.arrastarAngulo" @arraste-canto="pl.arrastarCanto" @arraste-interna="pl.arrastarInterna" @dividir="pl.dividirParede" @arraste-item="pl.arrastarItem" />
     <div class="pbt__vista">
-      <button type="button" class="pbt__botao" title="Mostrar o cômodo inteiro" @click="desenho?.enquadrar()">⤢ Centralizar</button>
+      <button type="button" class="pbt__botao" title="Mostrar o cômodo inteiro" @click="desenho?.enquadrar()"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 10a.75.75 0 0 1 .75.75v2.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 1 13.25v-2.5a.75.75 0 0 1 .75-.75Zm12.5 0a.75.75 0 0 1 .75.75v2.5A1.75 1.75 0 0 1 13.25 15h-2.5a.75.75 0 0 1 0-1.5h2.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 .75-.75ZM2.75 2.5a.25.25 0 0 0-.25.25v2.5a.75.75 0 0 1-1.5 0v-2.5C1 1.784 1.784 1 2.75 1h2.5a.75.75 0 0 1 0 1.5ZM10 1.75a.75.75 0 0 1 .75-.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a.75.75 0 0 1-1.5 0v-2.5a.25.25 0 0 0-.25-.25h-2.5a.75.75 0 0 1-.75-.75Z" /></svg>Centralizar</button>
       <button type="button" class="pbt__botao" :aria-pressed="painel" @click="painel = !painel">{{ painel ? 'Ocultar painel' : 'Mostrar painel' }}</button>
     </div>
     <p class="pbt__dica" role="status">{{ pl.desenhando ? dicaDesenho : `Área do piso: ${areaM2} m². Arraste o fundo para mover o desenho e role o mouse para aproximar. Arraste os cantos para ajustar as paredes (ímã a cada 45°, Shift solta) e dê duplo clique numa parede para pôr um canto novo. Arraste pilar, porta ou janela da paleta até a parede, e a coluna para qualquer ponto do cômodo.` }}</p>
@@ -162,7 +162,7 @@ function digitarAngulo(i, ev) {
             <input v-if="c.editavel" class="canto__input" type="text" inputmode="decimal" :value="c.graus" :aria-label="`Ângulo do canto ${c.rotulo}`" @change="digitarAngulo(c.i, $event)">
             <span v-else class="canto__calc" :title="`A parede ${LETRAS[n - 1]} fecha o cômodo: este ângulo sai das outras paredes`">{{ c.graus.toLocaleString('pt-BR') }}° calculado</span>
             <span class="canto__un" aria-hidden="true">{{ c.editavel ? '°' : '' }}</span>
-            <button type="button" class="canto__tirar" :disabled="n <= 3" :title="n <= 3 ? 'O cômodo precisa de pelo menos 3 paredes' : `Tirar o canto ${c.rotulo} (as duas paredes viram uma)`" :aria-label="`Tirar o canto ${c.rotulo}`" @click="pl.removerCanto(c.i)">×</button>
+            <button type="button" class="canto__tirar" :disabled="n <= 3" :title="n <= 3 ? 'O cômodo precisa de pelo menos 3 paredes' : `Tirar o canto ${c.rotulo} (as duas paredes viram uma)`" :aria-label="`Tirar o canto ${c.rotulo}`" @click="pl.removerCanto(c.i)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
           </div>
           <p class="grupo__nota">Ângulo medido por dentro do cômodo (90° é esquadro). A parede {{ LETRAS[n - 1] }} fecha o cômodo. Também dá para arrastar os cantos no desenho; duplo clique numa parede põe um canto novo.</p>
         </section>
@@ -183,17 +183,18 @@ function digitarAngulo(i, ev) {
 <style scoped>
 .pbt { position: relative; height: calc(100% + 18px); margin: 0 -18px -18px; overflow: hidden; border-top: 1px solid var(--linha); background: var(--cartao); }
 .pbt__desenho { position: absolute; inset: 0; }
-.pbt__vista { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; }
-.pbt__botao { font: inherit; font-size: 12px; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 6px 10px; cursor: pointer; box-shadow: var(--montador-sombra); transition: background var(--tempo) ease, border-color var(--tempo) ease, transform var(--tempo) ease, box-shadow var(--tempo) ease; }
+.pbt__vista { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; }
+.pbt__botao { font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 4px 8px; cursor: pointer; transition: background var(--tempo) ease, border-color var(--tempo) ease, transform var(--tempo) ease, box-shadow var(--tempo) ease; }
 .pbt__botao:hover { background: var(--superficie); border-color: var(--texto-suave); transform: translateY(-1px); box-shadow: var(--sombra-botao); }
 .pbt__botao:active { transform: scale(0.97); box-shadow: none; }
+.pbt__botao svg { width: 14px; height: 14px; color: var(--texto-suave); }
 .pbt__botao:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); border-color: var(--destaque); }
-.pbt__dica { position: absolute; left: 12px; bottom: 12px; max-width: min(720px, calc(100% - 380px)); margin: 0; font-size: 12px; color: var(--texto-suave); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 6px 10px; box-shadow: var(--montador-sombra); pointer-events: none; }
+.pbt__dica { position: absolute; left: 12px; bottom: 12px; max-width: min(720px, calc(100% - 356px)); margin: 0; font-size: 12px; color: var(--texto-suave); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 4px 8px; pointer-events: none; }
 .pbt--sem-painel .pbt__dica { max-width: min(720px, calc(100% - 24px)); }
-.pbt__painel { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 320px; padding: 0 4px 0 0; }
-.pbt__painel .grupo { box-shadow: var(--montador-sombra); }
+.pbt__painel { position: absolute; top: 0; right: 0; bottom: 0; width: 320px; gap: 0; padding: 0; background: var(--cartao); border-left: 1px solid var(--linha); }
+.pbt__painel .grupo { border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; padding: 16px; }
 @media (max-width: 900px) {
-  .pbt__painel { top: auto; left: 12px; width: auto; max-height: 45%; }
+  .pbt__painel { top: auto; left: 0; width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--linha); }
   .pbt__dica { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -202,13 +203,14 @@ function digitarAngulo(i, ev) {
 }
 .op--arrasta { cursor: grab; touch-action: none; }
 .op--arrasta:active { cursor: grabbing; }
-.canto { display: grid; grid-template-columns: 1fr 80px 14px 26px; align-items: center; gap: 6px; font-size: 13px; }
-.canto__tirar { font: inherit; font-size: 15px; line-height: 1; width: 26px; height: 26px; color: var(--texto-suave); background: transparent; border: 1px solid transparent; border-radius: var(--raio-pequeno); cursor: pointer; transition: background var(--tempo) ease, color var(--tempo) ease, border-color var(--tempo) ease; }
+.canto { display: grid; grid-template-columns: 1fr 80px 16px 28px; align-items: center; gap: 8px; font-size: 13px; }
+.canto__tirar { font: inherit; display: inline-flex; align-items: center; justify-content: center; line-height: 1; width: 28px; height: 28px; color: var(--texto-suave); background: transparent; border: 1px solid transparent; border-radius: var(--raio-pequeno); cursor: pointer; transition: background var(--tempo) ease, color var(--tempo) ease, border-color var(--tempo) ease; }
+.canto__tirar svg { width: 14px; height: 14px; }
 .canto__tirar:hover:not(:disabled) { color: var(--erro); background: var(--erro-suave); border-color: var(--erro); }
 .canto__tirar:active:not(:disabled) { transform: scale(0.94); }
 .canto__tirar:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); }
-.canto__tirar:disabled { opacity: 0.35; cursor: not-allowed; }
-.canto__input { font: inherit; font-size: 13px; text-align: right; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 5px 8px; transition: background var(--tempo) ease, border-color var(--tempo) ease, box-shadow var(--tempo) ease; }
+.canto__tirar:disabled { opacity: var(--opacidade-desabilitado); cursor: not-allowed; }
+.canto__input { font: inherit; font-size: 13px; text-align: right; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); padding: 4px 8px; transition: background var(--tempo) ease, border-color var(--tempo) ease, box-shadow var(--tempo) ease; }
 .canto__input:hover { background: var(--superficie); border-color: var(--texto-suave); }
 .canto__input:focus-visible { outline: none; border-color: var(--destaque); box-shadow: 0 0 0 3px var(--anel-foco); }
 .canto__calc { grid-column: 2 / 4; font-size: 12px; color: var(--texto-suave); text-align: right; }
