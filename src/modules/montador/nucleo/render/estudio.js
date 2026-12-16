@@ -36,6 +36,9 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMuda
   const orbita = new OrbitControls(camera, canvas)
   orbita.enableDamping = true
   orbita.maxPolarAngle = Math.PI * 0.6
+  orbita.screenSpacePanning = false
+  orbita.zoomToCursor = true
+  orbita.minDistance = 50
 
   const sol = new THREE.DirectionalLight()
   sol.castShadow = true
@@ -71,10 +74,68 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMuda
 
   let luz = 'dia', fase = 'previa', alvo = QUALIDADES.boa.n, inicio = 0, ceuAtual = null, quadro = 0, vivo = true
 
-  /** Paredes entre a câmera e o centro somem (a mesma regra do montador). */
+  /** Só some a parede que fica entre a câmera e o cômodo (câmera do lado de fora dela); com a câmera dentro, todas aparecem. */
   function paredesPelaCamera() {
-    const d = camera.position.clone().sub(orbita.target).normalize().toArray()
-    for (const m of copia.paredes.children) m.visible = m.userData.ve ? m.userData.ve(d) : true
+    const p = camera.position.toArray(), d = camera.position.clone().sub(orbita.target).normalize().toArray()
+    for (const m of copia.paredes.children) m.visible = m.userData.veDe ? m.userData.veDe(p) : m.userData.ve ? m.userData.ve(d) : true
+  }
+
+  const teclas = new Set()
+  const ANDAR = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] }
+  const SUBIR = { e: 1, pageup: 1, q: -1, pagedown: -1 }
+  let ultimo = 0, correr = false
+
+  /** Guarda as teclas de andar (W A S D, setas, Q e E); fora de campos de texto. */
+  function aoTeclar(ev) {
+    correr = ev.shiftKey
+    const k = ev.key.toLowerCase()
+    if (!(k in ANDAR || k in SUBIR) || ev.target.closest?.('input, select, textarea') || ev.ctrlKey || ev.metaKey) return
+    ev.preventDefault()
+    if (ev.type === 'keydown') {
+      if (!teclas.size) { ultimo = performance.now(); if (fase !== 'previa') parar(); aoMexer() }
+      teclas.add(k)
+    } else teclas.delete(k)
+  }
+  const soltarTudo = () => { teclas.clear(); correr = false }
+  window.addEventListener('keydown', aoTeclar)
+  window.addEventListener('keyup', aoTeclar)
+  window.addEventListener('blur', soltarTudo)
+
+  /** Anda com a câmera e o ponto para onde ela olha juntos, no plano do piso (1,5 m/s; Shift corre). */
+  function andar(agora) {
+    const dt = Math.min(0.1, (agora - ultimo) / 1000)
+    ultimo = agora
+    if (!teclas.size || !dt) return false
+    const frente = orbita.target.clone().sub(camera.position).setY(0)
+    if (frente.lengthSq() < 1) frente.set(0, 0, -1)
+    frente.normalize()
+    const lado = new THREE.Vector3(-frente.z, 0, frente.x)
+    let f = 0, l = 0, y = 0
+    for (const k of teclas) {
+      if (ANDAR[k]) { l += ANDAR[k][0]; f += ANDAR[k][1] }
+      if (SUBIR[k]) y += SUBIR[k]
+    }
+    const passo = (correr ? 3000 : 1500) * dt
+    const mov = frente.multiplyScalar(f * passo).add(lado.multiplyScalar(l * passo))
+    mov.y = y * passo * 0.6
+    const novoY = THREE.MathUtils.clamp(camera.position.y + mov.y, 200, 20000)
+    mov.y = novoY - camera.position.y
+    camera.position.add(mov)
+    orbita.target.add(mov)
+    return true
+  }
+
+  /** Câmera na altura dos olhos (1,60 m), olhando para a frente, para andar dentro do cômodo. */
+  function alturaDosOlhos() {
+    const frente = orbita.target.clone().sub(camera.position).setY(0)
+    if (frente.lengthSq() < 1) frente.set(0, 0, -1)
+    frente.normalize()
+    const dentro = camera.position.clone()
+    if (!copia.caixa.containsPoint(dentro.setY(centro.y))) dentro.copy(centro).sub(frente.clone().multiplyScalar(Math.min(1200, tam / 6)))
+    camera.position.set(dentro.x, 1600, dentro.z)
+    orbita.target.copy(camera.position).add(frente.multiplyScalar(1000)).setY(1450)
+    orbita.update()
+    parar()
   }
 
   /** Resolução do desenho: o tamanho da tela no máximo 1.600 px de largura. */
@@ -177,7 +238,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMuda
         filtro.render(renderer)
       }
       aoMudar({ fase, amostras: Math.min(n, alvo), alvo, ms })
-    } else if (orbita.update() && fase === 'previa') previa()
+    } else if ((andar(performance.now()) | orbita.update()) && fase === 'previa') previa()
   }
 
   /** Imagem pronta (ou a prévia) como Blob; redesenha no mesmo instante, porque o canvas não guarda o quadro. */
@@ -201,6 +262,9 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMuda
   function fechar() {
     vivo = false
     cancelAnimationFrame(quadro)
+    window.removeEventListener('keydown', aoTeclar)
+    window.removeEventListener('keyup', aoTeclar)
+    window.removeEventListener('blur', soltarTudo)
     observador.disconnect()
     orbita.dispose()
     pt.dispose()
@@ -221,5 +285,5 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, aoMuda
   definirLuz('dia')
   irPara(vistaInicial(copia.caixa, copia.cam))
   passo()
-  return { irPara, vistaAtual, miniDaVista, definirLuz, definirQualidade, renderizar, parar, imagem, fechar, previa }
+  return { irPara, alturaDosOlhos, vistaAtual, miniDaVista, definirLuz, definirQualidade, renderizar, parar, imagem, fechar, previa }
 }

@@ -395,18 +395,18 @@ export function criarCena(canvas) {
       const matParede = new THREE.MeshStandardMaterial({ color: token('--montador-parede'), roughness: 0.95, side: THREE.DoubleSide })
       const linha = new THREE.LineBasicMaterial({ color: token('--montador-aresta') })
       const caixas = [
-        ['fundo', -t, L, 0, A, -t, 0, (d) => d[2] > 0],
-        ['esquerda', -t, 0, 0, A, 0, P, (d) => d[0] > 0],
-        ['frente', 0, L + t, 0, A, P, P + t, (d) => d[2] < 0],
-        ['direita', L, L + t, 0, A, -t, P, (d) => d[0] < 0],
-        ['piso', -t, L + t, -t, 0, -t, P + t, () => true],
+        ['fundo', -t, L, 0, A, -t, 0, (d) => d[2] > 0, (p) => p[2] >= 0],
+        ['esquerda', -t, 0, 0, A, 0, P, (d) => d[0] > 0, (p) => p[0] >= 0],
+        ['frente', 0, L + t, 0, A, P, P + t, (d) => d[2] < 0, (p) => p[2] <= P],
+        ['direita', L, L + t, 0, A, -t, P, (d) => d[0] < 0, (p) => p[0] <= L],
+        ['piso', -t, L + t, -t, 0, -t, P + t, () => true, () => true],
       ]
-      for (const [nome, x0, x1, y0, y1, z0, z1, ve] of caixas) {
+      for (const [nome, x0, x1, y0, y1, z0, z1, ve, veDe] of caixas) {
         const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0)
         const malha = new THREE.Mesh(geo, nome === 'piso' ? new THREE.MeshStandardMaterial({ color: token('--montador-piso'), roughness: 1 }) : matParede)
         malha.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
         malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
-        malha.userData = { ve }
+        malha.userData = { ve, veDe }
         paredesGrupo.add(malha)
       }
     }
