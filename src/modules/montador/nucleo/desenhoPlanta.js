@@ -4,16 +4,24 @@ import { area, dentro, paredes } from './planta.js'
 export const GRADE = 50
 export const ABERTURAS = { porta: 'Porta', correr: 'Porta de correr', janela: 'Janela', vao: 'Vão livre' }
 export const DETALHES = { viga: 'Viga', rebaixo: 'Rebaixo de gesso', cano: 'Cano aparente', revestimento: 'Revestimento' }
+/** Modelo de ponto: o que preenche o tamanho (largura × altura em volta do centro) e quanto sai da parede. */
+const m = (id, rotulo, L, A, sai) => ({ id, rotulo, L, A, sai })
+const SAIDA_AGUA = [m('saida', 'Saída 1/2"', 60, 60, 60), m('registro', 'Registro', 150, 150, 80)]
+
+/**
+ * Pontos da parede. Cada tipo traz os modelos mais comuns (medidas de referência, que o vendedor corrige na obra),
+ * a zona morta padrão em volta, que o móvel não pode cobrir, e a regra que o montador segue.
+ */
 export const PONTOS = {
-  tomada: { rotulo: 'Tomada', sigla: 'T', y: 300 },
-  interruptor: { rotulo: 'Interruptor', sigla: 'I', y: 1100 },
-  luz: { rotulo: 'Ponto de luz', sigla: 'L', y: 2100 },
-  agua: { rotulo: 'Água fria', sigla: 'AF', y: 600 },
-  quente: { rotulo: 'Água quente', sigla: 'AQ', y: 600 },
-  esgoto: { rotulo: 'Esgoto', sigla: 'E', y: 500 },
-  gas: { rotulo: 'Gás', sigla: 'G', y: 500 },
-  ar: { rotulo: 'Ar-condicionado', sigla: 'AC', y: 2200 },
-  quadro: { rotulo: 'Quadro de luz', sigla: 'Q', y: 1500 },
+  tomada: { rotulo: 'Tomada', sigla: 'T', y: 300, zona: 0, modelos: [m('4x2', '4x2', 100, 50, 10), m('4x4', '4x4', 100, 100, 10), m('dupla', 'Dupla lado a lado', 200, 50, 10)], regra: 'Atrás do móvel: recorte no fundo do tamanho da caixa, com 20 mm de folga.' },
+  interruptor: { rotulo: 'Interruptor', sigla: 'I', y: 1100, zona: 0, modelos: [m('4x2', '4x2', 100, 50, 10), m('4x4', '4x4', 100, 100, 10)], regra: 'Nunca coberto: o móvel para antes dele ou ganha recorte na lateral.' },
+  luz: { rotulo: 'Ponto de luz', sigla: 'L', y: 2100, zona: 150, modelos: [m('arandela', 'Arandela', 150, 150, 120), m('fio', 'Saída de fio', 50, 50, 0)], regra: 'Nada encostado: aéreo e painel ficam fora da zona morta da luminária.' },
+  agua: { rotulo: 'Água fria', sigla: 'AF', y: 600, zona: 0, modelos: SAIDA_AGUA, regra: 'Sai da parede: fundo recortado e o móvel recua o que o cano sai, se for preciso.' },
+  quente: { rotulo: 'Água quente', sigla: 'AQ', y: 600, zona: 0, modelos: SAIDA_AGUA, regra: 'Sai da parede: fundo recortado e o móvel recua o que o cano sai, se for preciso.' },
+  esgoto: { rotulo: 'Esgoto', sigla: 'E', y: 500, zona: 0, modelos: [m('40', 'Tubo 40 mm', 80, 80, 50), m('50', 'Tubo 50 mm', 100, 100, 60)], regra: 'Sob a cuba ou a máquina: o gabinete fica sem fundo nesse trecho.' },
+  gas: { rotulo: 'Gás', sigla: 'G', y: 500, zona: 100, modelos: [m('registro', 'Registro', 150, 150, 80), m('regulador', 'Regulador', 200, 250, 150)], regra: 'Precisa ficar acessível e ventilado: porta com ventilação ou vão livre na frente.' },
+  ar: { rotulo: 'Ar-condicionado', sigla: 'AC', y: 2200, zona: 150, modelos: [m('split12', 'Split 9 a 12 mil', 800, 300, 200), m('split24', 'Split 18 a 24 mil', 1000, 320, 230), m('saida', 'Só a saída', 150, 150, 0)], regra: 'Nada acima nem na frente: a zona morta em volta da máquina fica livre.' },
+  quadro: { rotulo: 'Quadro de luz', sigla: 'Q', y: 1500, zona: 100, frente: 700, modelos: [m('12', '12 disjuntores', 300, 350, 100), m('24', '24 disjuntores', 400, 500, 100), m('36', '36 disjuntores', 450, 650, 110)], regra: 'Acesso livre: 700 mm na frente; o móvel contorna, ou o quadro fica atrás de uma porta que abre inteira.' },
 }
 
 /**

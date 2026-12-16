@@ -8,7 +8,6 @@ import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import EsteAmbiente from './EsteAmbiente.vue'
-import CoresParede from './CoresParede.vue'
 import PainelGerado from './PainelGerado.vue'
 import { useAmbientesStore } from '../stores/ambientes.js'
 
@@ -123,14 +122,8 @@ function editar() {
 
       <section v-if="planta" class="amb__grupo">
         <h3>Planta do cômodo</h3>
-        <p class="m-nota">{{ resumoPlanta }}</p>
-        <p class="m-nota">{{ paredesPlanta }} mm</p>
-        <div class="amb__opcoes">
-          <BotaoMontador @click="emit('planta', 'baixa')">Editar a planta</BotaoMontador>
-          <BotaoMontador @click="emit('planta', 'paredes')">Pontos e paredes</BotaoMontador>
-          <BotaoMontador @click="emit('planta', 'proposta')">Folha da proposta</BotaoMontador>
-        </div>
-        <CoresParede />
+        <p class="m-nota">{{ resumoPlanta }}. {{ paredesPlanta }} mm.</p>
+        <BotaoMontador secundario @click="emit('planta', 'baixa')">Editar no modo Planta</BotaoMontador>
       </section>
 
       <section v-else class="amb__grupo">

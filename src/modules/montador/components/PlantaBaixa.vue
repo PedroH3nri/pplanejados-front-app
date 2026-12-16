@@ -9,6 +9,10 @@ import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import DesenhoPlanta from '@/components/global/planta/DesenhoPlanta.vue'
 import PainelItemPlanta from './PainelItemPlanta.vue'
+import CoresParede from './CoresParede.vue'
+import VistaPontos from './VistaPontos.vue'
+import { PONTOS } from '../nucleo/desenhoPlanta.js'
+import { resumoDoPonto } from '../nucleo/pontosParede.js'
 
 const pl = usePlantaStore()
 const desenho = ref(null)
@@ -31,6 +35,7 @@ const itensDaParede = computed(() => {
     ...pl.planta.pilares.filter((p) => p.parede === i).map((p) => ({ tipo: 'pilar', id: p.id, rotulo: 'Pilar', det: `${medida(p.largura)} × ${medida(p.prof)} ${unidade.value}` })),
   ]
 })
+const pontosDaParede = computed(() => (paredeSel.value === null ? [] : pl.planta.pontos.filter((q) => q.parede === paredeSel.value && PONTOS[q.tipo])))
 const dicaDesenho = computed(() => {
   if (pl.soInternas) return pl.ativo !== null ? 'Parede interna: clique nos cantos dela. Esc termina a parede.' : 'Clique numa parede (ou no meio de uma parede interna) para começar uma parede interna. Arraste os pontos para ajustar.'
   const k = pl.rascunho.length
@@ -140,6 +145,21 @@ function digitarAngulo(i, ev) {
           <button v-for="it in itensDaParede" :key="it.id" type="button" class="item" @click="pl.selecionar(it.tipo, it.id)"><b>{{ it.rotulo }}</b><span>{{ it.det }}</span></button>
         </section>
 
+        <section v-if="paredeSel !== null" class="grupo">
+          <div class="grupo__cab">
+            <h3>Pontos da parede {{ LETRAS[paredeSel] }}</h3>
+            <BotaoMontador primario @click="pl.abrirPonto(paredeSel)">+ Adicionar ponto</BotaoMontador>
+          </div>
+          <VistaPontos :planta="pl.planta" :parede="paredeSel" clicavel @ponto="pl.abrirPonto(paredeSel, $event)" />
+          <button v-for="q in pontosDaParede" :key="q.id" type="button" class="item" @click="pl.abrirPonto(paredeSel, q.id)"><b>{{ PONTOS[q.tipo].rotulo }}</b><span>{{ resumoDoPonto(pl.planta, q) }}</span></button>
+          <p class="grupo__nota">{{ pontosDaParede.length ? 'Clique no ponto para ver e mudar os dados. Pontilhado amarelo: zona morta, que o móvel não cobre.' : 'Nenhum ponto nesta parede. Tomadas, interruptores, água, gás e quadro entram aqui com o tamanho e a zona morta.' }}</p>
+        </section>
+
+        <section v-if="paredeSel !== null" class="grupo">
+          <h3>Cor da parede {{ LETRAS[paredeSel] }}</h3>
+          <CoresParede :parede="paredeSel" />
+        </section>
+
         <section class="grupo">
           <h3>Colunas no meio do cômodo</h3>
           <div class="grupo__opcoes">
@@ -165,6 +185,11 @@ function digitarAngulo(i, ev) {
             <button type="button" class="canto__tirar" :disabled="n <= 3" :title="n <= 3 ? 'O cômodo precisa de pelo menos 3 paredes' : `Tirar o canto ${c.rotulo} (as duas paredes viram uma)`" :aria-label="`Tirar o canto ${c.rotulo}`" @click="pl.removerCanto(c.i)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
           </div>
           <p class="grupo__nota">Ângulo medido por dentro do cômodo (90° é esquadro). A parede {{ LETRAS[n - 1] }} fecha o cômodo. Também dá para arrastar os cantos no desenho; duplo clique numa parede põe um canto novo.</p>
+        </section>
+
+        <section class="grupo">
+          <h3>Cor de todas as paredes</h3>
+          <CoresParede parede="todas" />
         </section>
 
         <section class="grupo">
@@ -201,6 +226,8 @@ function digitarAngulo(i, ev) {
   .pbt__botao { transition: none; }
   .pbt__botao:hover { transform: none; }
 }
+.grupo__cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.grupo__cab h3 { margin: 0; }
 .op--arrasta { cursor: grab; touch-action: none; }
 .op--arrasta:active { cursor: grabbing; }
 .canto { display: grid; grid-template-columns: 1fr 80px 16px 28px; align-items: center; gap: 8px; font-size: 13px; }
