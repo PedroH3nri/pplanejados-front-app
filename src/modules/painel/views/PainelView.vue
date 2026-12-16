@@ -155,7 +155,7 @@ onMounted(carregar)
           <div v-for="o in origens" :key="o.nome" class="pn-linha">
             <span>{{ o.nome }}</span><span class="pn-trilho"><span :style="{ width: o.largura }" /></span><strong>{{ o.percentual }}</strong>
           </div>
-          <p v-if="!origens.length" class="pn-nota">Nenhuma venda nos últimos 90 dias.</p>
+          <p v-if="!origens.length" class="pn-nota pn-vazio">Nenhuma venda nos últimos 90 dias.</p>
           <span v-else class="pn-nota">Percentual do valor vendido, pela origem do cliente.</span>
         </section>
       </div>
