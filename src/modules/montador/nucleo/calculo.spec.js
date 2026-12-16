@@ -22,10 +22,10 @@ describe('cálculo de produção', () => {
     expect(json(r)).toEqual(caso.saida)
   })
 
-  it('caixa simples dá laterais, base, tampo, prateleira e fundo', () => {
+  it('caixa simples dá laterais, base, tampo, prateleira na frente do fundo e fundo no canal', () => {
     const projeto = { elementos: [{ id: 'e1', tipo: 'caixa', L: 800, A: 700, P: 500, e: 18, N: 1, n: 0 }], ov: {} }
     expect(listaDeCorte(projeto).map((p) => [p.nome, p.c, p.l, p.esp])).toEqual([
-      ['Lateral 1', 700, 500, 18], ['Lateral 2', 700, 500, 18], ['Base', 764, 500, 18], ['Tampo', 764, 500, 18], ['Prateleira 1', 762, 480, 18], ['Fundo 1', 796, 696, 3],
+      ['Lateral 1', 700, 500, 18], ['Lateral 2', 700, 500, 18], ['Base', 764, 500, 18], ['Tampo', 764, 500, 18], ['Prateleira 1', 762, 467, 18], ['Fundo 1', 780, 680, 3],
     ])
   })
 })

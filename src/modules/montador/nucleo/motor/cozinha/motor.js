@@ -2,7 +2,7 @@
 // seca e quente), escolhe a tipologia do estilo (linha, L, U, paralela, com ilha, península ou mesa),
 // põe geladeira, cuba, cooktop e colunas pelas regras de calor, fluxo e ergonomia, dá nota com cada
 // parcela à mostra e monta os móveis com as peças do montador.
-import { emEsquadro, noComodo, opostaDe } from '../comum/comodo.js'
+import { afastarDoRevestimento, emEsquadro, noComodo, opostaDe } from '../comum/comodo.js'
 import { lerPlanta } from '../quarto/motor.js'
 import { REGRAS } from './regras.js'
 import { acabamentoCozinha } from './estilos.js'
@@ -836,7 +836,10 @@ function bracoBancada(c, f, k) {
     els.push({ ...APARELHO, id: `${k}cu`, ap: dupla ? 'cubadupla' : 'cuba', x: xc, y: topo, z: 320 - d / 2 - 85, L: Lc, A: At, P: d + 100 })
   }
   // revestimento entre a bancada e os aéreos (industrial: tijolinho)
-  if (A_.parede) els.push({ ...APARELHO, id: `${k}rv`, ap: 'parede', rev: A_.parede, juntas: MONTA.rodada >= 19, x: f.a, y: REGRAS.base.corpo + REGRAS.base.tampo, z: MONTA.rodada >= 19 ? -9 : -15, L: f.c - f.a, A: REGRAS.pe - REGRAS.base.corpo - REGRAS.base.tampo, P: 15 })
+  // (Pedro, 16/12) parede de tijolinho: 15 mm sobre a parede, acima da rodabanca; o que fica na frente dele anda 15 mm
+  const rvY = REGRAS.base.corpo + REGRAS.base.tampo + 100
+  const rv = A_.parede ? { ...APARELHO, id: `${k}rv`, ap: 'parede', rev: A_.parede, juntas: MONTA.rodada >= 19, x: f.a, y: rvY, z: 0, L: f.c - f.a, A: REGRAS.pe - rvY, P: 15 } : null
+  if (rv) els.push(rv)
   // aéreos: nunca na janela, nem sobre o cooktop (coifa); o canto do outro braço fica livre de 350
   let livres = [[b.cantoIni ? f.a : b.pontaIni || c.cols.some((x2) => x2.b === b && Math.abs(x2.s1 - f.a) < 1) ? f.a : f.a - REGRAS.base.prof + REGRAS.aereo.prof, b.cantoFim ? f.c : b.pontaFim || c.cols.some((x2) => x2.b === b && Math.abs(x2.s0 - f.c) < 1) ? f.c : f.c + REGRAS.base.prof - REGRAS.aereo.prof]]
   livres = livres.map(([a2, c2]) => [Math.max(0, a2), Math.min(b.p.comprimento, c2)])
@@ -903,6 +906,7 @@ function bracoBancada(c, f, k) {
       if (ok) els.push({ ...APARELHO, id: `${k}br`, ap: 'barra', x: ok[0], y: 1150, z: 0, L: ok[1], A: 220, P: 110 })
     }
   }
+  if (rv) afastarDoRevestimento(els, rv)
   return { mv: { nome: `Bancada da parede ${b.letra}`, parede: b.letra, inicio_mm: 0, largura_mm: b.p.comprimento, altura_mm: REGRAS.pe, profundidade_mm: REGRAS.base.prof, altura_do_chao_mm: 0, intencao: 'Bancada', porque: 'Motor: lavar, preparar e cozinhar.', atende: [], papel: 'focal' }, els }
 }
 
