@@ -453,6 +453,27 @@ export function criarCena(canvas) {
     return tela.toDataURL('image/jpeg', 0.85)
   }
 
+  /**
+   * Cópia do que está desenhado para o modo render (peças, modelos dos itens e paredes), sem arestas, guias,
+   * grade nem contornos. Divide geometria e material com a cena; quem usa só tira do grupo, nunca libera.
+   */
+  function copiaParaRender() {
+    const grupo = new THREE.Group()
+    const semLinhas = (o) => {
+      const c = o.clone(false)
+      c.userData = o.userData // o clone do three passa userData por JSON e perde a função ve das paredes
+      for (const f of o.children) if (f.isMesh || (f.isGroup && !f.userData.contorno)) c.add(semLinhas(f))
+      return c
+    }
+    for (const m of pecasGrupo.children) if (m.visible && m.material?.visible !== false) grupo.add(semLinhas(m))
+    for (const m of modelosGrupo.children) if (m.visible && !m.userData.contorno) grupo.add(semLinhas(m))
+    const paredes = new THREE.Group()
+    for (const m of paredesGrupo.children) paredes.add(semLinhas(m))
+    grupo.add(paredes)
+    grupo.updateMatrixWorld(true)
+    return { grupo, paredes, caixa: new THREE.Box3().setFromObject(grupo), cam: ultimaCam }
+  }
+
   /** Libera geometrias, materiais e o contexto WebGL. */
   function destruir() {
     limparGrupo(pecasGrupo)
@@ -467,7 +488,7 @@ export function criarCena(canvas) {
     renderer.dispose()
   }
 
-  return { canvasRect: () => canvas.getBoundingClientRect(), desenhar, definirRaioX, pegarPonto, noPlano, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
+  return { canvasRect: () => canvas.getBoundingClientRect(), renderer, copiaParaRender, desenhar, definirRaioX, pegarPonto, noPlano, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
 }
 
 /** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */

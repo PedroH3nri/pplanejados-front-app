@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useProjetoStore } from './projeto.js'
 import EXEMPLOS from '../nucleo/exemplos.json'
 
-vi.mock('@/modules/orcamentos/services/orcamentos', () => ({ salvarMovel: vi.fn(), guardarFotoDaObra: vi.fn(), salvarPlantaDoComodo: vi.fn() }))
-import { guardarFotoDaObra, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
+vi.mock('@/modules/orcamentos/services/orcamentos', () => ({ salvarMovel: vi.fn(), guardarFotoDaObra: vi.fn(), salvarPlantaDoComodo: vi.fn(), guardarRender: vi.fn(), removerRender: vi.fn(), rendersDoMovel: vi.fn() }))
+import { guardarFotoDaObra, guardarRender, removerRender, rendersDoMovel, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
 
 const chapa = { id: 'e1', tipo: 'painel', orient: 'horizontal', L: 800, A: 18, P: 550, e: 18, x: 0, y: 0, z: 0 }
 
@@ -171,6 +171,28 @@ describe('ações de edição', () => {
     expect([f.orcamento, f.item, f.legenda]).toEqual(['ORC-2026-061', 1, 'Parede da pia'])
     s.fecharAR()
     expect(s.ar).toEqual({ aberta: false, foto: null })
+  })
+
+  it('render: vistas ficam no projeto e a imagem só vai para a proposta do item salvo', async () => {
+    const s = useProjetoStore()
+    s.vistasDoRender().push({ nome: 'Vista 1', pos: [1, 2, 3], alvo: [0, 0, 0] })
+    expect(s.projeto.vistas).toHaveLength(1)
+    await s.carregarRendersDaProposta()
+    expect(s.render.naProposta).toEqual([])
+    expect(rendersDoMovel).not.toHaveBeenCalled()
+    await expect(s.porNaProposta('data:image/jpeg;base64,AAAA')).rejects.toThrow('Salve o móvel')
+    s.definirDestino({ orcamentoId: 'o1', codigo: 'ORC-2026-061', comodoId: 'c1', comodoNome: 'Cozinha', item: 2, nome: 'Aéreo', quantidade: 1 })
+    rendersDoMovel.mockResolvedValueOnce([{ id: 7, item: 2 }])
+    await s.carregarRendersDaProposta()
+    expect(rendersDoMovel).toHaveBeenCalledWith('o1', 2)
+    s.render.luz = 'noite'
+    guardarRender.mockResolvedValueOnce({ id: 8, orcamento: 'ORC-2026-061', item: 2 })
+    await s.porNaProposta('data:image/jpeg;base64,AAAA', 'Cozinha · Vista 1')
+    expect(guardarRender).toHaveBeenCalledWith('o1', 2, { imagem: 'data:image/jpeg;base64,AAAA', luz: 'noite', legenda: 'Cozinha · Vista 1' })
+    expect(s.render.naProposta.map((r) => r.id)).toEqual([7, 8])
+    await s.tirarDaProposta(7)
+    expect(removerRender).toHaveBeenCalledWith('o1', 2, 7)
+    expect(s.render.naProposta.map((r) => r.id)).toEqual([8])
   })
 })
 

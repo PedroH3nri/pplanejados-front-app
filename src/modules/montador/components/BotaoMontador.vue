@@ -75,6 +75,10 @@ defineProps({
   background: var(--botao);
   border-color: var(--borda-botao);
 }
+.botao--primario[aria-pressed='true'] {
+  background: var(--botao-hover);
+  box-shadow: var(--sombra-pressionado);
+}
 .botao--primario :deep(svg) {
   color: currentColor;
 }

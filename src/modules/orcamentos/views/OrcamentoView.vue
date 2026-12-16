@@ -33,6 +33,7 @@ import {
   removerComodo,
   removerFoto,
   removerMovel,
+  rendersDoOrcamento,
   versaoEnviada,
 } from '../services/orcamentos'
 import { diaMes, linkWhatsApp, moeda } from '@/services/formatos'
@@ -57,6 +58,7 @@ const proposta = ref(null)
 const formas = ref([])
 const ocupado = ref(false)
 const imprimindo = ref(false)
+const renders = ref([])
 const versaoAberta = ref(null)
 const venda = ref(null)
 const fechandoVenda = ref(false)
@@ -295,7 +297,9 @@ async function garantirEnvio() {
 }
 
 async function baixarPdf() {
-  if (await garantirEnvio()) imprimindo.value = true
+  if (!(await garantirEnvio())) return
+  renders.value = await rendersDoOrcamento(props.id).catch(() => [])
+  imprimindo.value = true
 }
 
 async function enviarWhatsApp() {
@@ -503,6 +507,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
         :comodos="comodos"
         :moveis="moveis"
         :formas="formas"
+        :renders="renders"
         @fim="imprimindo = false"
       />
     </template>

@@ -28,6 +28,11 @@ export const recalcularVersao = (id, retratoId) => api.post(`${base(id)}/versoes
 export const removerMovel = (id, item) => api.delete(`${base(id)}/moveis/${item}`)
 export const fotosDaObra = (id, item) => api.get(`${base(id)}/moveis/${item}/fotos-obra`)
 export const guardarFotoDaObra = (id, item, dados) => api.post(`${base(id)}/moveis/${item}/fotos-obra`, dados)
+// Imagens do modo render na folha da proposta (até 6 por móvel; só no rascunho).
+export const rendersDoMovel = (id, item) => api.get(`${base(id)}/moveis/${item}/renders`)
+export const rendersDoOrcamento = (id) => api.get(`${base(id)}/renders`)
+export const guardarRender = (id, item, dados) => api.post(`${base(id)}/moveis/${item}/renders`, dados)
+export const removerRender = (id, item, renderId) => api.delete(`${base(id)}/moveis/${item}/renders/${renderId}`)
 
 // Proposta: desconto, indicação, pagamento, aprovação, envio e versões (valores sempre calculados no back).
 export const obterProposta = (id) => api.get(`${base(id)}/proposta`)

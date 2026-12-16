@@ -19,6 +19,7 @@ vi.mock('../services/orcamentos', () => ({
   removerFoto: vi.fn(),
   enviarFoto: vi.fn(),
   listarMoveis: vi.fn().mockResolvedValue([]),
+  rendersDoOrcamento: vi.fn().mockResolvedValue([]),
   removerMovel: vi.fn(),
   obterProposta: vi.fn(),
   atualizarProposta: vi.fn(),
