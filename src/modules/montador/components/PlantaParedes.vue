@@ -6,7 +6,9 @@ import { medida, unidade } from '@/services/medidas'
 import { usePlantaStore } from '../stores/planta.js'
 import { AEREO_DESDE, BALCAO_ATE, LETRAS, alturaCanto, paredes, trechosLivres } from '../nucleo/planta.js'
 import { ABERTURAS, COR_PONTO, DETALHES, PECAS, PONTOS, alturaDaPeca, infoPonto, larguraDaPeca, pecasQueBatem } from '../nucleo/desenhoPlanta.js'
+import { resumoDoPonto, tamanhoDoPonto } from '../nucleo/pontosParede.js'
 import CampoMedida from './CampoMedida.vue'
+import BotaoMontador from './BotaoMontador.vue'
 import PainelItemPlanta from './PainelItemPlanta.vue'
 
 const pl = usePlantaStore()
@@ -51,7 +53,10 @@ const blocos = computed(() => [
     return { tipo: 'ponto', id: q.id, x: q.x - w / 2, y: Y(base + h), w, h, rotulo: PECAS[q.tipo].rotulo, cls: q.tipo === 'box' ? 'peca alta__peca--box' : 'peca' }
   }),
 ])
-const pontos = computed(() => naParede('pontos').filter((q) => PONTOS[q.tipo]).map((q) => ({ ...q, cy: Y(q.y), cor: `var(${COR_PONTO[q.tipo]})`, sigla: PONTOS[q.tipo].sigla })))
+const pontos = computed(() => naParede('pontos').filter((q) => PONTOS[q.tipo]).map((q) => {
+  const t = tamanhoDoPonto(q), z = q.ocupa ? t.zona : 0
+  return { ...q, cy: Y(q.y + t.A / 2 + z) - fs.value * 1.3, cor: `var(${COR_PONTO[q.tipo]})`, sigla: PONTOS[q.tipo].sigla, medido: !!q.ocupa, caixa: { x: q.x - t.L / 2, y: Y(q.y + t.A / 2), w: t.L, h: t.A }, zonaCaixa: z ? { x: q.x - t.L / 2 - z, y: Y(q.y + t.A / 2 + z), w: t.L + 2 * z, h: t.A + 2 * z } : null }
+}))
 /** Peças da hidráulica por cômodo, para a paleta. */
 const gruposDePeca = [...new Set(Object.values(PECAS).map((p) => p.comodo))].map((c) => [c, Object.entries(PECAS).filter(([, p]) => p.comodo === c)])
 /** O que ainda falta marcar para o Gerar ambiente usar o motor do banheiro ou da lavanderia. */
@@ -90,6 +95,13 @@ function clicar(ev) {
   pl.colocarPonto(p.x, altura)
 }
 
+/** Abre o modal do ponto sem chegar ao clique da parede. */
+function abrirPonto(id, ev) {
+  if (pl.colocando) return
+  ev.stopPropagation()
+  pl.abrirPonto(i.value, id)
+}
+
 /** Seleciona um item sem chegar ao clique da parede. */
 const escolher = (tipo, id) => (ev) => {
   if (pl.colocando) return
@@ -117,7 +129,9 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
           <rect v-else :x="b.x" :y="b.y" :width="b.w" :height="b.h" :class="[`alta__${b.cls}`, { 'alta__on': sel(b.tipo, b.id) }]" />
           <text v-if="b.rotulo && b.w > fs * 4" :x="b.x + b.w / 2" :y="b.y + b.h / 2" :font-size="fs" text-anchor="middle" dominant-baseline="middle">{{ b.rotulo }}</text>
         </g>
-        <g v-for="q in pontos" :key="q.id" class="alta__ponto" :class="{ 'alta__ponto--on': sel('ponto', q.id) }" @click="escolher('ponto', q.id)($event)">
+        <g v-for="q in pontos" :key="q.id" class="alta__ponto" :class="{ 'alta__ponto--on': sel('ponto', q.id) }" role="button" tabindex="0" :aria-label="`${PONTOS[q.tipo].rotulo}: abrir os dados`" @click="abrirPonto(q.id, $event)" @keydown.enter.prevent="abrirPonto(q.id, $event)">
+          <rect v-if="q.zonaCaixa" class="alta__ponto-zona" :x="q.zonaCaixa.x" :y="q.zonaCaixa.y" :width="q.zonaCaixa.w" :height="q.zonaCaixa.h" />
+          <rect class="alta__ponto-caixa" :class="{ 'alta__ponto-caixa--a-medir': !q.medido }" :x="q.caixa.x" :y="q.caixa.y" :width="q.caixa.w" :height="q.caixa.h" :style="{ fill: q.cor, stroke: q.cor }" />
           <circle :cx="q.x" :cy="q.cy" :r="fs * 1.1" :fill="q.cor" />
           <text :x="q.x" :y="q.cy" :font-size="fs * 0.85" text-anchor="middle" dominant-baseline="central">{{ q.sigla }}</text>
         </g>
@@ -139,10 +153,9 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
       <template v-else>
         <section class="grupo">
           <h3>Pontos na parede {{ LETRAS[i] }}</h3>
-          <div class="grupo__opcoes">
-            <button v-for="(t, k) in PONTOS" :key="k" type="button" class="op op--ponto" :aria-pressed="pl.colocando === k" @click="pl.escolherPonto(k)"><i :style="{ background: `var(${COR_PONTO[k]})` }">{{ t.sigla }}</i>{{ t.rotulo }}</button>
-          </div>
-          <p class="grupo__nota">Escolha o tipo e clique na parede. Depois ajuste a distância e a altura.</p>
+          <BotaoMontador primario @click="pl.abrirPonto(i)">+ Adicionar ponto</BotaoMontador>
+          <button v-for="q in pontos" :key="q.id" type="button" class="item" @click="pl.abrirPonto(i, q.id)"><b>{{ PONTOS[q.tipo].rotulo }}</b><span>{{ resumoDoPonto(pl.planta, q) }}</span></button>
+          <p class="grupo__nota">Clique num ponto (aqui ou na parede) para ver e mudar os dados dele.</p>
         </section>
         <section class="grupo">
           <h3>Peças da hidráulica</h3>
@@ -204,7 +217,11 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
 .alta__bloco:hover .alta__vao { fill: var(--destaque-suave); }
 .alta__bloco:hover .alta__det { fill-opacity: 0.55; }
 .alta__on { stroke: var(--destaque); stroke-width: 18; }
-.alta__ponto { cursor: pointer; }
+.alta__ponto { cursor: pointer; outline: none; }
+.alta__ponto-caixa { fill-opacity: 0.3; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.alta__ponto-caixa--a-medir { stroke-dasharray: 3 3; }
+.alta__ponto-zona { fill: none; stroke: var(--alerta); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.alta__ponto:focus-visible circle { stroke: var(--destaque); stroke-width: 18; }
 .alta__ponto text { fill: var(--sobre-destaque); font-weight: 600; pointer-events: none; }
 .alta__ponto circle { stroke: var(--cartao); stroke-width: 10; transition: stroke var(--tempo) ease; }
 .alta__ponto:hover circle, .alta__ponto--on circle { stroke: var(--destaque); stroke-width: 18; }

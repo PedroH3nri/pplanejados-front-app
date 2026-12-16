@@ -155,7 +155,8 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
   for (const q of planta.pontos.filter((p) => PONTOS[p.tipo])) {
     const nome = COR_PONTO[q.tipo] || '--texto'
     if (!porTipo.has(nome)) porTipo.set(nome, new THREE.MeshStandardMaterial({ color: cor(nome), roughness: 0.6 }))
-    grupo.push(caixaNaParede(ps[q.parede], q.x - 40, 80, q.y - 40, q.y + 40, 12, porTipo.get(nome), null))
+    const l = q.ocupa?.largura || 80, a = q.ocupa?.altura || 80, sai = Math.max(12, Math.min(q.sai || 12, 300))
+    grupo.push(caixaNaParede(ps[q.parede], q.x - l / 2, l, q.y - a / 2, q.y + a / 2, sai, porTipo.get(nome), null))
   }
   return grupo
 }

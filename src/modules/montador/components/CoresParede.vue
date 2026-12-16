@@ -1,40 +1,43 @@
 <script setup>
-// Cor das paredes do cômodo: uma tinta para todas e, se quiser, uma própria em cada parede.
-import { computed, ref } from 'vue'
-import { useProjetoStore } from '../stores/projeto.js'
+// Cor das paredes no editor da planta: uma tinta para todas ou uma própria na parede escolhida.
+import { computed } from 'vue'
+import { usePlantaStore } from '../stores/planta.js'
 import { CORES_PAREDE } from '../nucleo/paredes3d.js'
 import { LETRAS } from '../nucleo/planta.js'
 
-const store = useProjetoStore()
-const planta = computed(() => store.projeto.amb?.planta || null)
-const parede = ref('todas')
-const opcoesParede = computed(() => [['todas', 'Todas'], ...(planta.value?.cantos || []).map((_, i) => [i, LETRAS[i]])])
-const atual = computed(() => (parede.value === 'todas' ? planta.value?.corParede || '' : planta.value?.coresParede?.[parede.value] || ''))
+const props = defineProps({ parede: { type: [Number, String], default: 'todas' } })
+const pl = usePlantaStore()
+const todas = computed(() => props.parede === 'todas')
+const propria = computed(() => (todas.value ? '' : pl.planta.coresParede?.[props.parede] || ''))
+const atual = computed(() => (todas.value ? pl.planta.corParede || '' : propria.value || pl.planta.corParede || ''))
+const nomeDa = (hex) => CORES_PAREDE.find(([h]) => h === hex)?.[1] || 'Padrão'
+const nota = computed(() => {
+  if (todas.value) return `${nomeDa(atual.value)} em todas as paredes. Trocar aqui tira as cores próprias de cada parede.`
+  return propria.value ? `${nomeDa(propria.value)} só na parede ${LETRAS[props.parede]}.` : `Segue a cor de todas (${nomeDa(atual.value)}).`
+})
 
-/** Pinta todas as paredes (limpa as próprias) ou só a escolhida ('' volta ao padrão). */
+/** Pinta todas as paredes (limpa as próprias) ou só a escolhida ('' volta à cor de todas). */
 function pintar(cor) {
-  store.mudar((p) => {
-    const pl = p.amb.planta
-    if (parede.value === 'todas') {
-      pl.corParede = cor || undefined
-      delete pl.coresParede
-    } else {
-      pl.coresParede = { ...(pl.coresParede || {}), [parede.value]: cor || undefined }
+  pl.mudar((p) => {
+    if (todas.value) {
+      p.corParede = cor || undefined
+      delete p.coresParede
+      return
     }
+    const cores = { ...(p.coresParede || {}) }
+    if (cor) cores[props.parede] = cor
+    else delete cores[props.parede]
+    p.coresParede = cores
   })
 }
 </script>
 
 <template>
-  <div v-if="planta" class="cores">
-    <span class="cores__rotulo">Cor das paredes</span>
-    <div class="cores__paredes" role="group" aria-label="Qual parede">
-      <button v-for="[v, t] in opcoesParede" :key="v" type="button" class="cores__parede" :aria-pressed="parede === v" @click="parede = v">{{ t }}</button>
+  <div class="cores">
+    <div class="cores__tintas" role="group" :aria-label="todas ? 'Cor de todas as paredes' : `Cor da parede ${LETRAS[parede]}`">
+      <button v-for="[hex, nome] in CORES_PAREDE" :key="nome" type="button" class="cores__tinta" :class="{ 'cores__tinta--padrao': !hex }" :style="hex ? { background: hex } : null" :aria-pressed="(todas ? atual : propria) === hex" :title="!todas && !hex ? 'Seguir a cor de todas' : nome" :aria-label="!todas && !hex ? 'Seguir a cor de todas' : nome" @click="pintar(hex)" />
     </div>
-    <div class="cores__tintas" role="group" aria-label="Cor">
-      <button v-for="[hex, nome] in CORES_PAREDE" :key="nome" type="button" class="cores__tinta" :class="{ 'cores__tinta--padrao': !hex }" :style="hex ? { background: hex } : null" :aria-pressed="atual === hex" :title="nome" :aria-label="nome" @click="pintar(hex)" />
-    </div>
-    <p class="m-nota">{{ CORES_PAREDE.find(([h]) => h === atual)?.[1] || 'Padrão' }}{{ parede === 'todas' ? ' em todas as paredes' : ` na parede ${LETRAS[parede]}` }}. Aparece no 3D, no modo Móvel e no Ambiente.</p>
+    <p class="m-nota">{{ nota }} Aparece no 3D e na folha da proposta.</p>
   </div>
 </template>
 
