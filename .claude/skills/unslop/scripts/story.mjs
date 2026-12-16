@@ -46,10 +46,14 @@ const root = dirname(file);
 const html = readFileSync(file, "utf8");
 // A meta tag is valid HTML whatever order its attributes are in and
 // whichever quotes they use, so read the tag first, then its attributes.
+const metaAttrs = {
+  name: /(?:^|\s)name\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+  content: /(?:^|\s)content\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+};
 const meta = (name) => {
   for (const [, attrs] of html.matchAll(/<meta\s+([^>]*)>/gi)) {
     const get = (attr) =>
-      new RegExp(`(?:^|\\s)${attr}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i")
+      metaAttrs[attr]
         .exec(attrs)
         ?.slice(1)
         .find((value) => value !== undefined);

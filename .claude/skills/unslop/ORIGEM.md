@@ -8,6 +8,7 @@
 
 - `SKILL.md`: um bloco "PPlanejados (adaptação local)" logo abaixo do crédito, apontando para a seção "Polimento com unslop" do `CLAUDE.md`. O resto do arquivo está igual ao original.
 - `agents/openai.yaml` foi removido (só serve para o Codex).
+- `scripts/story.mjs`: as duas expressões regulares do leitor de `<meta>` viraram literais (`metaAttrs`), no lugar de `new RegExp` com o nome do atributo. O comportamento é o mesmo; a troca só tira o alerta do semgrep (`detect-non-literal-regexp`), que era falso positivo porque o nome só podia ser `name` ou `content`.
 - `LICENSE` copiado da raiz do repositório original.
 
 ## Auditoria (16/12/2026)
@@ -19,4 +20,4 @@
 
 ## Atualizar
 
-Ler o diff do upstream desde o commit acima, repetir a auditoria, copiar `skills/unslop` por cima, reaplicar o bloco do `SKILL.md`, remover `agents/` e atualizar o commit aqui.
+Ler o diff do upstream desde o commit acima, repetir a auditoria, copiar `skills/unslop` por cima, reaplicar o bloco do `SKILL.md` e a troca do `story.mjs`, remover `agents/` e atualizar o commit aqui.
