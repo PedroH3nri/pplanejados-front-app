@@ -894,6 +894,9 @@ function estanteMetalonMovel(id, L, A, P, faixa, bar = false, variacao = 0) {
   return out
 }
 
+/** Quanto o painel ripado sai da parede: base de 15 e ripas de 25 (rack e TV começam aí, não a 30). */
+const RIPADO = 15 + PAINEL.ripaP
+
 /** Painel de parede: ripado, liso (com raio no topo), batten ou tábuas. */
 function painel(id, tipo, x, L, A, cor, raio = 0) {
   const P0 = { ...PAINEL, orient: 'vertical', y: 0, z: 0, cor }
@@ -930,12 +933,12 @@ function paredeTv(c) {
   }
   const v = A_.tvParede
   if (v === 'paredao') {
-    els.push(...painel('pn', 'ripado', x0, t.W, topo, A_.painel), ...rackSusp(t.tvL + 400, t.s - t.tvL / 2 - 200, A_.caixa), tv)
+    els.push(...painel('pn', 'ripado', x0, t.W, topo, A_.painel), ...rackSusp(t.tvL + 400, t.s - t.tvL / 2 - 200, A_.caixa).map((q) => ({ ...q, z: RIPADO })), { ...tv, z: RIPADO })
     for (const e of est) els.push(...estanteMovel(`es${e.lado}`, e.L, topo, e.P, { bar: e.bar, espelho: e.lado === 'dir', variacao: e.lado === 'dir' ? 1 : 0 }).map((q) => ({ ...q, x: q.x + e.s0 })))
   } else if (v === 'metalon') {
     const g0 = Math.min(x0, ...est.map((e) => e.s0)), g1 = Math.max(x0 + t.W, ...est.map((e) => e.s1))
     els.push({ ...APARELHO, id: 'ci', ap: 'parede', rev: 'cimento', x: g0, y: 0, z: 0, L: g1 - g0, A: R.pe, P: 12 })
-    els.push(...painel('pn', 'ripado', x0, t.W, topo, 'madeira').map((q) => ({ ...q, z: 12 })), ...rackSusp(t.W, x0, 'madeira').map((q) => ({ ...q, z: 42 })), { ...tv, z: 42 })
+    els.push(...painel('pn', 'ripado', x0, t.W, topo, 'madeira').map((q) => ({ ...q, z: 12 })), ...rackSusp(t.W, x0, 'madeira').map((q) => ({ ...q, z: 12 + RIPADO })), { ...tv, z: 12 + RIPADO })
     for (const e of est) els.push(...estanteMetalonMovel(`em${e.lado}`, e.L, topo, e.P, { y: rackY, A: rackA }, e.bar, e.lado === 'dir' ? 1 : 0).map((q) => ({ ...q, x: q.x + e.s0, z: (q.z || 0) + 12 })))
   } else if (v === 'builtins') {
     els.push(...painel('pn', 'batten', x0, t.W, topo, 'frente'))
@@ -962,7 +965,7 @@ function paredeTv(c) {
   } else if (v === 'credenza') {
     const Lr = t.tvL + 800
     els.push(...painel('pn', 'ripado', t.s - (t.tvL + 600) / 2, t.tvL + 600, topo, 'madeira'))
-    els.push({ ...CAIXA, id: 'rk', tipo: 'caixa', x: t.s - Lr / 2, y: 200, z: 30, L: Lr, A: 450, P: Pr, R: 0, N: 1, n: 4, puxModelo: A_.puxPorta, cor: 'madeira' }, pesPalito('rkp', t.s - Lr / 2, 30, Lr, Pr, 200), tv)
+    els.push({ ...CAIXA, id: 'rk', tipo: 'caixa', x: t.s - Lr / 2, y: 200, z: RIPADO, L: Lr, A: 450, P: Pr, R: 0, N: 1, n: 4, puxModelo: A_.puxPorta, cor: 'madeira' }, pesPalito('rkp', t.s - Lr / 2, RIPADO, Lr, Pr, 200), { ...tv, z: RIPADO })
   } else {
     // tabuas (rústico): parede de cimento, painel de tábuas e rack no chão com portas
     els.push({ ...APARELHO, id: 'ci', ap: 'parede', rev: 'cimento', x: x0 - 300, y: 0, z: 0, L: t.W + 600, A: R.pe, P: 12 })
@@ -970,13 +973,19 @@ function paredeTv(c) {
     els.push({ ...CAIXA, id: 'rk', tipo: 'caixa', x: t.s - (t.tvL + 400) / 2, y: 0, z: 37, L: t.tvL + 400, A: 560, P: Pr - 7, R: 80, N: 1, n: 3, puxModelo: A_.puxPorta, cor: 'destaque' }, { ...tv, z: 37 })
     for (const e of est) els.push(...estanteMovel(`es${e.lado}`, e.L, topo, e.P, { cor: 'madeira', bar: e.bar, espelho: e.lado === 'dir', variacao: e.lado === 'dir' ? 1 : 0 }).map((q) => ({ ...q, x: q.x + e.s0 })))
   }
+  // a TV (ou o quadro) nunca desce para dentro do rack: fica 50 acima do topo do que estiver embaixo dela
+  const tela = els.find((e) => e.id === 'tv' || e.id === 'qd')
+  if (tela) {
+    const baixo = els.filter((e) => /^rk/.test(e.id) && e.x < tela.x + tela.L && e.x + (e.L || 0) > tela.x && (e.y || 0) < tela.y + tela.A).map((e) => (e.y || 0) + (e.A || 0))
+    if (baixo.length) tela.y = Math.max(tela.y, Math.max(...baixo) + 50)
+  }
   // sala de estar: moldura de madeira atrás da tela do quadro, na mesma profundidade em que o quadro ficou
   if (SEM_TV) { const q = els.find((e) => e.id === 'qd'); if (q) { els.push({ ...PAINEL, id: 'qdm', orient: 'vertical', x: q.x - 50, y: q.y - 50, z: q.z, L: q.L + 100, A: q.A + 100, P: 30, e: 30, cor: 'madeira' }); q.z += 30 } }
   // testeira: só sobre o grupo de móveis altos encostados (painel + estantes)
   if (['paredao', 'builtins', 'tabuas'].includes(v)) {
     const g0 = Math.min(x0, ...est.map((e) => e.s0)), g1 = Math.max(x0 + t.W, ...est.map((e) => e.s1)), P = est.length ? R.estante.P : 30
     els.push({ ...PAINEL, id: 'tt', orient: 'vertical', x: g0, y: topo, z: P - 80 - E < 0 ? 0 : P - 80 - E, L: g1 - g0, A: R.pe - topo, P: E, e: E, cor: 'contraste' })
-    if (P > 30) for (const [i, x] of [[0, g0], [1, g1 - E]]) if (x > 1 && x < T.comprimento - E - 1) els.push({ ...PAINEL, id: `ttl${i}`, orient: 'lateral', x, y: topo, z: 0, L: E, A: R.pe - topo, P: P - 80, e: E, cor: 'contraste' })
+    if (P > 30) for (const [i, x] of [[0, g0], [1, g1 - E]]) if (x > 1 && x < T.comprimento - E - 1) els.push({ ...PAINEL, id: `ttl${i}`, orient: 'lateral', x, y: topo, z: 0, L: E, A: R.pe - topo, P: P - 80 - E, e: E, cor: 'contraste' })
   }
   return { mv: mv(SEM_TV ? 'Parede de foco' : 'Parede da TV', T.letra, 0, T.comprimento, R.pe, R.tv.rackP, SEM_TV ? 'Quadro no eixo da conversa' : 'TV no eixo do sofá'), els }
 }

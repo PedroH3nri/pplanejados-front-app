@@ -2,7 +2,7 @@
 // combina, dá nota e monta os móveis com as peças do montador. Veio das rodadas aprovadas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
-import { caixaDoComodo, celulaDaPorta, mascaraDoComodo, noComodo } from '../comum/comodo.js'
+import { caixaDoComodo, celulaDaPorta, espessuraDe, mascaraDoComodo, noComodo } from '../comum/comodo.js'
 import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 import { acabamento } from '../comum/estilos.js'
@@ -410,7 +410,10 @@ function bancoPe(c, zc) {
 
 function camaMovel(c, PE = 2700) {
   const R = REGRAS.cama, RE = REGRAS.estilo, W = c.bw + 2 * c.c
-  const z0 = c.recuo || 0, zc = z0 + R.cabeceira, Pc = R.profCriado - R.cabeceira
+  // cama e criados começam onde a cabeceira termina (o ripado sai 40 da parede, não 30)
+  const cabL = A_.cabSoCama ? c.bw + 2 * RE.sobraCab : W, cabX = (W - cabL) / 2, z0 = c.recuo || 0
+  const cab = painelParede('cab', A_.cab || 'ripado', cabL, c.topo, z0, A_.corCab ?? tinta('cabeceira', A_.painel), A_.cabRaio).map((e) => ({ ...e, x: e.x + cabX }))
+  const zc = Math.max(z0 + R.cabeceira, espessuraDe(cab)), Pc = R.profCriado - (zc - z0)
   const corCr = tinta('criados', A_.caixa)
   const criado = (id, x) => ({ ...CAIXA, ...GAV, id, tipo: 'gaveteiro', x, y: R.criadoDoChao, z: zc, L: c.c, A: R.alturaCriado - R.criadoDoChao, P: Pc, R: 0, G: 2, puxModelo: A_.puxGav || A_.pux, cor: corCr })
   // industrial: criado de metalon preto apoiado no chão, com tampo e prateleira de freijó
@@ -427,8 +430,6 @@ function camaMovel(c, PE = 2700) {
       : A_.criados === 'pes' ? [...criadoPes('cr1', 0), ...criadoPes('cr2', W - c.c)]
         : [criado('cr1', 0), criado('cr2', W - c.c)]
   // a cabeceira pode ser só da largura da cama (estofada) ou da cama com os criados
-  const cabL = A_.cabSoCama ? c.bw + 2 * RE.sobraCab : W, cabX = (W - cabL) / 2
-  const cab = painelParede('cab', A_.cab || 'ripado', cabL, c.topo, z0, A_.corCab ?? tinta('cabeceira', A_.painel), A_.cabRaio).map((e) => ({ ...e, x: e.x + cabX }))
   const els = [
     ...cab,
     // japandi: cama baixa sobre um estrado de madeira que parece flutuar (base preta recuada)
@@ -439,12 +440,12 @@ function camaMovel(c, PE = 2700) {
     ] : []),
     { ...APARELHO, id: 'cama', ap: 'cama', x: c.c, y: A_.camaPlataforma ? 150 : 0, z: zc, L: c.bw, A: A_.camaPlataforma ? 330 : 550, P: c.bc },
     ...criados,
-    ...(A_.pendentes ? [0, W - c.c].map((x, i) => ({ ...APARELHO, id: `pd${i + 1}`, ap: 'pendente', ...(A_.lanterna ? { lanterna: true } : A_.cone ? { cone: true } : { domo: true }), x: x + (c.c - REGRAS.pendente.L) / 2, y: REGRAS.pendente.baixa, z: zc + (Pc - REGRAS.pendente.L) / 2, L: REGRAS.pendente.L, A: PE - REGRAS.pendente.baixa, P: REGRAS.pendente.L })) : []),
+    ...(A_.pendentes ? [0, W - c.c].map((x, i) => ({ ...APARELHO, id: `pd${i + 1}`, ap: 'pendente', ...(A_.lanterna ? { lanterna: true } : A_.cone ? { cone: true } : { domo: true }), x: x + (c.c - REGRAS.pendente.L) / 2, y: REGRAS.pendente.baixa, z: Math.max(zc + (Pc - REGRAS.pendente.L) / 2, REGRAS.cortina.prof + 20), L: REGRAS.pendente.L, A: PE - REGRAS.pendente.baixa, P: REGRAS.pendente.L })) : []),
     // americano: abajur sobre cada criado (a luz de leitura fica no próprio móvel)
     ...(A_.abajur ? [0, W - c.c].map((x, i) => ({ ...APARELHO, id: `ab${i + 1}`, ap: 'abajur', x: x + (c.c - 300) / 2, y: A_.criados === 'chao' ? RE.criadoChao : A_.criados === 'metalon' ? R.alturaCriado : R.alturaCriado, z: zc + (Pc - 300) / 2, L: 300, A: 520, P: 300 })) : []),
     ...bancoPe(c, zc),
-    // tapete sob 2/3 da cama, sobrando para os lados e para o pé
-    { ...APARELHO, id: 'tap', ap: 'tapete', x: (W - R.tapete.L) / 2, y: 0, z: zc + c.bc / 3, L: R.tapete.L, A: 12, P: R.tapete.P },
+    // tapete sob 2/3 da cama, sobrando para o pé; dos lados não passa dos criados (a folha da porta varre rente ao chão)
+    { ...APARELHO, id: 'tap', ap: 'tapete', x: (W - Math.min(R.tapete.L, W)) / 2, y: 0, z: zc + c.bc / 3, L: Math.min(R.tapete.L, W), A: 12, P: R.tapete.P },
   ]
   return { mv: { nome: 'Cama do casal com criados', parede: c.parede, inicio_mm: c.s0, largura_mm: W, altura_mm: c.topo, profundidade_mm: c.prof, altura_do_chao_mm: 0, intencao: 'Cama queen com cabeceira e criados', porque: 'Motor: dormir.', atende: [], papel: 'focal' }, els }
 }
@@ -488,7 +489,9 @@ function tvMovel(t) {
   const longo = A_.rackLongo ? [1, 2].map((k) => ({ ...CAIXA, ...GAV, id: `rk${k}`, tipo: 'gaveteiro', x: k === 1 ? 100 : t.L / 2, y: 300, z: 30, L: t.L / 2 - 100, A: 320, P: Pr, R: 0, G: 1, puxModelo: A_.puxGav || A_.pux, cor: corRk })) : null
   const fundo = A_.tvSemPainel ? [] : A_.paredeTv ? [{ ...APARELHO, id: 'pn', ap: 'parede', rev: A_.paredeTv, x: 0, y: 0, z: 0, L: t.L, A: R.topo, P: 30 }]
     : painelParede('pn', A_.painelTv || A_.cab || 'ripado', t.L, R.topo, 0, (A_.corTv === 'interno' ? undefined : A_.corTv ?? tinta('painelTv', A_.painel)), A_.tvRaio || 0)
-  const els = [...fundo, ...(longo || rack), { ...APARELHO, id: 'tv', ap: 'tv', x: (t.L - t.tvL) / 2, y: R.tvDe, z: 30, L: t.tvL, A: t.tvA, P: 50 }]
+  // rack e TV saem do painel (o ripado tem 40) ou, sem painel, da própria parede; montados a 30, vão para lá
+  const fz = espessuraDe(fundo), naFrente = (e) => ({ ...e, z: e.z - 30 + fz })
+  const els = [...fundo, ...[...(longo || rack), { ...APARELHO, id: 'tv', ap: 'tv', x: (t.L - t.tvL) / 2, y: R.tvDe, z: 30, L: t.tvL, A: t.tvA, P: 50 }].map(naFrente)]
   return { mv: { nome: 'Painel da TV', parede: t.parede, inicio_mm: t.s0, largura_mm: t.L, altura_mm: R.topo, profundidade_mm: t.prof, altura_do_chao_mm: 0, intencao: 'TV de frente para a cama', porque: 'Motor: ver TV.', atende: [], papel: 'apoio' }, els }
 }
 

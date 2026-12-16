@@ -191,6 +191,14 @@ export function problema(planta) {
       if (nome === 'ponto' && o.x - alem < -1) return `Um ponto passa do começo da parede ${LETRAS[o.parede]}.`
     }
   }
+  const tetoEntre = (i, x0, x1) => Math.min(teto(planta, i, x0), teto(planta, i, x1))
+  for (const o of planta.aberturas || []) {
+    const topo = o.tipo === 'janela' ? (o.peitoril || 0) + o.altura : o.altura
+    if (topo > tetoEntre(o.parede, o.x, o.x + o.largura) + 1) return `${o.tipo === 'janela' ? 'A janela' : o.tipo === 'porta' ? 'A porta' : 'O vão'} da parede ${LETRAS[o.parede]} passa do teto.`
+  }
+  for (const d of planta.detalhes || []) {
+    if ((d.tipo === 'viga' || d.tipo === 'rebaixo') && d.altura >= tetoEntre(d.parede, d.x, d.x + d.largura)) return `${d.tipo === 'viga' ? 'A viga' : 'O rebaixo'} da parede ${LETRAS[d.parede]} desce até o chão.`
+  }
   for (const pt of planta.pontos || []) {
     if (!pt.ocupa) continue
     const meia = pt.ocupa.altura / 2, l = meiaLarguraPonto(pt)

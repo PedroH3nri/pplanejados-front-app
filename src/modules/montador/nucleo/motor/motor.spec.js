@@ -139,6 +139,12 @@ describe('planta fora do retângulo (parede em diagonal, canto recortado)', () =
       expect(r.avisos.filter((a) => a.startsWith('Conferir')), `${id}/${tipo}`).toEqual([])
     }
   }, 120_000)
+
+  it('sala gera pelo Gerar ambiente sem quebrar nos extras do próprio motor', () => {
+    const r = gerarComMotor({ planta: CASOS_SALA.plantas.p1, tipo: 'sala', estilo: { id: 'claro', nome: 'Claro' } })
+    expect(r.projeto.moveis.length).toBeGreaterThan(0)
+    expect(r.motivos.every((m) => typeof m === 'string' && !m.includes('undefined'))).toBe(true)
+  }, 60_000)
 })
 
 describe('peças do motor no contrato', () => {

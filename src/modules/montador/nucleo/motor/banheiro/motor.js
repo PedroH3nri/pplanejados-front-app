@@ -3,6 +3,7 @@
 // o espelho e as peças de guardar do estilo, encosta tudo (nada de vão), testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
+import { pecasNoAmbiente } from '../../geometria.js'
 import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, noComodo, pessoaNoComodo, vizinhaDe } from '../comum/comodo.js'
 import { REGRAS } from './regras.js'
 import { acabamentoBanho } from './estilos.js'
@@ -142,9 +143,23 @@ function notaBancada(b) {
 let L_ = null
 
 // ---------- 3. espelho e espelheira ----------
+/** Quanto a cuba com a torneira sobe acima da pedra junto da parede, onde fica o espelho (a mesma peça que a bancada vai montar). */
+function alturaDaCuba(modo) {
+  const R = REGRAS, Pc = 90 + R.cuba.Pbacia
+  const el = { ...APARELHO, ap: 'cubamodelo', modelo: modo === 'embutir' ? 'retangular' : A_.cubaModelo, modo, redonda: !!A_.cubaRedonda, metal: A_.metal, torneiraParede: !!A_.torneiraParede, pedraP: Pc + 30, x: 0, y: 0, z: 0, L: R.cuba.L, A: 300, P: Pc }
+  return Math.max(0, ...pecasNoAmbiente(el).filter((q) => q.z0 < 40).map((q) => q.y1))
+}
+
+/** Faixa do espelho acima da pedra: 200 a 320, subindo junto quando a torneira passa de 150 (fica 50 acima dela). */
+function faixaDoEspelho(modo) {
+  const [f0, f1] = REGRAS.espelho.faixa, min = Math.max(f0, REGRAS.espelho.acimaDaPedra, alturaDaCuba(modo) + 50)
+  return [min, Math.max(f1, min + (f1 - f0))]
+}
+
 const TAMANHO_ESPELHO = { ret: [800, 800], redondo: [650, 650], oval: [560, 820], arco: [620, 900], arredondado: [700, 900], organico: [680, 860] }
-function espelhos(L, b, topo) {
-  const R = REGRAS, e = A_.espelho, c = L.cuba, y0 = topo + R.espelho.acimaDaPedra
+function espelhos(L, b, topo, modo) {
+  // o espelho começa 250 acima da pedra e nunca abaixo da torneira (de parede ou da cuba de apoio) + 50
+  const R = REGRAS, e = A_.espelho, c = L.cuba, y0 = topo + faixaDoEspelho(modo)[0]
   if (e.tipo === 'espelheira') {
     const span = Math.max(...c.centros) - Math.min(...c.centros)
     const Lw = Math.min(b.L, span + 900), mid = (Math.min(...c.centros) + Math.max(...c.centros)) / 2
@@ -309,7 +324,7 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
   // r4 (Pedro): a cuba nunca passa do armário; bancada rasa leva cuba de embutir rasa, não de semiencaixe
   const modo = RODADA >= 4 ? (A_.cubaR4 || (A_.cuba === 'semi' ? 'embutir' : A_.cuba)) : b.semi ? 'semi' : A_.cuba
   const topo = modo === 'apoio' ? R.cuba.borda - 140 : R.cuba.borda
-  const altos = espelhos(L, b, topo)
+  const altos = espelhos(L, b, topo, modo)
   const ocup = [{ tipo: 'peca', r: b.pe, p: b.p, s0: b.s0, s1: b.s1, piso: true }, ...b.usos.map((u) => ({ tipo: 'usoCuba', r: u }))]
   const abertOcup = [b.abert, ...b.usos]
   // guardar: a primeira preferência do estilo que couber; se o volume de toalhas não fechar, entra a próxima
@@ -443,8 +458,8 @@ export const resumo = (c) => ({
 // ---------- 7. montagem no formato do montador ----------
 function testeira(id, L, y, A, P, pontas) {
   const R = REGRAS.testeira, els = [{ ...PAINEL, id, orient: 'vertical', x: 0, y, z: P - R.recuo - E, L, A, P: E, e: E, cor: 'contraste' }]
-  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: 0, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
-  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: L - E, y, z: 0, L: E, A, P: P - R.recuo, e: E, cor: 'contraste' })
+  if (pontas.ini) els.push({ ...PAINEL, id: id + 'a', orient: 'lateral', x: 0, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
+  if (pontas.fim) els.push({ ...PAINEL, id: id + 'b', orient: 'lateral', x: L - E, y, z: 0, L: E, A, P: P - R.recuo - E, e: E, cor: 'contraste' })
   return els
 }
 const corFrente = () => (A_.gabinete === 'aberto' ? 'madeira' : undefined)
@@ -557,7 +572,7 @@ function montarAlto(L, x, i) {
     return { mv: mv('Espelheira', x.p.letra, x.s0, Lw, x.y1, x.P, 'Espelho e guardar a higiene do dia a dia'), els }
   }
   if (x.tipo === 'espelho') {
-    els.push({ ...APARELHO, id: `ep${i}`, ap: 'espelhobanho', formato: A_.espelho.formato, moldura: A_.espelho.moldura, led: A_.espelho.led, x: 0, y: x.y0, z: A_.parede ? 12 : 4, L: Lw, A, P: 30 })
+    els.push({ ...APARELHO, id: `ep${i}`, ap: 'espelhobanho', formato: A_.espelho.formato, moldura: A_.espelho.moldura, led: A_.espelho.led, x: 0, y: x.y0, z: 0, L: Lw, A, P: 30 })
     return { mv: mv('Espelho', x.p.letra, x.s0, Lw, x.y1, 30, 'Espelho no eixo da cuba'), els }
   }
   if (x.tipo === 'armarioPorta') {
@@ -596,11 +611,19 @@ function montarAlto(L, x, i) {
 
 function montarFixos(L, c) {
   const R = REGRAS, V = L.vaso, bx = L.box, partes = []
-  // vaso: ducha e papeleira do lado sem bancada
+  // vaso: ducha e papeleira na parede, do lado sem bancada. Normal: até 260 além da louça; junto: papeleira ao lado
+  // da caixa, até 200. Nunca dentro do box nem embaixo da bancada; sem lugar nos dois lados, fica o lado preferido
   const bancadaLado = c.b.p === V.p ? (c.b.s0 >= V.s ? 'dir' : 'esq') : 'dir'
-  const ac = bancadaLado === 'dir' ? 'esq' : 'dir'
+  const meia = R.vaso.L / 2, rb = ret(c.b.p, c.b.s0, c.b.s1, 0, c.b.P, 'bancada')
+  const cabe = (lado, ext) => {
+    const [a, b] = lado === 'dir' ? [V.s + meia, V.s + meia + ext] : [V.s - meia - ext, V.s - meia]
+    const r = ret(V.p, a, b, 0, 120, 'acessórios do vaso')
+    return a >= 0 && b <= V.p.comprimento && !cruza(r, bx.r) && !cruza(r, rb)
+  }
+  const preferido = bancadaLado === 'dir' ? 'esq' : 'dir', outro = preferido === 'dir' ? 'esq' : 'dir'
+  const [ac, junto] = [[preferido, 260], [outro, 260], [preferido, 200], [outro, 200]].find(([l, e]) => cabe(l, e))?.map((v, k) => (k ? v < 260 : v)) || [preferido, false]
   const zr = A_.ripado ? 20 : 0
-  const elsV = [{ ...APARELHO, id: 'vs', ap: 'vasobanho', metal: A_.metal, acessorios: ac, x: 0, y: 0, z: zr, L: R.vaso.L, A: R.vaso.A, P: R.vaso.P }]
+  const elsV = [{ ...APARELHO, id: 'vs', ap: 'vasobanho', metal: A_.metal, acessorios: ac, ...(junto ? { acessoriosJunto: true } : {}), x: 0, y: 0, z: zr, L: R.vaso.L, A: R.vaso.A, P: R.vaso.P }]
   if (A_.ripado) {
     // r2: o ripado vai do vizinho ao vizinho (bancada, vidro do box), nunca atrás do gabinete
     let a = V.s - 450, z = V.s + 450
@@ -707,8 +730,8 @@ export function falhas(c, L, m) {
   for (const [k, cs] of L.cuba.centros.entries()) {
     const e = c.altos.length === L.cuba.centros.length ? c.altos[k] : c.altos[0]
     if (e.tipo === 'espelho' && Math.abs((e.s0 + e.s1) / 2 - cs) > R.cuba.eixoTol) out.push('espelho fora do eixo da cuba')
-    const d = e.y0 - c.topo
-    if (d < R.espelho.faixa[0] || d > R.espelho.faixa[1]) out.push(`espelho a ${d} da pedra (faixa 200-320)`)
+    const d = e.y0 - c.topo, [f0, f1] = faixaDoEspelho(c.modo)
+    if (d < f0 || d > f1) out.push(`espelho a ${d} da pedra (faixa ${f0}-${f1})`)
   }
   // junta de módulos embaixo da cuba (o sifão passa nela) e junta de portas da espelheira no eixo de quem se olha
   for (const cs of L.cuba.centros) {

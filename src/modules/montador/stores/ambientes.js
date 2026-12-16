@@ -33,7 +33,9 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
     aplicar(r, extra = {}) {
       const p = useProjetoStore(), amb = p.ambiente
       p.guardarAntes()
-      p.abrir({ versao_esquema: 1, nome: amb.nome || NOME_TIPO[amb.tipo], amb: copia(p.projeto.amb || amb), ...r.projeto, ocultas: {} })
+      // o motor do cômodo traz o vão mínimo dele (banheiro, lavanderia); o resto continua o do ambiente
+      const ambDoProjeto = { ...copia(p.projeto.amb || amb), ...(r.vaoMin ? { vaoMin: r.vaoMin } : {}) }
+      p.abrir({ versao_esquema: 1, nome: amb.nome || NOME_TIPO[amb.tipo], amb: ambDoProjeto, ...r.projeto, ocultas: {} })
       p.modoAmbiente = true
       p.movelSel = null
       this.gerado = { ...r, ...extra }

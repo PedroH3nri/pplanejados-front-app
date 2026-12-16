@@ -290,7 +290,7 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "50442fdef91cc34125fc152f1d6c728d82446911",
+   "hash": "3711c6b7fe89c687a0afcf0d806c9a0a64dc07df",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -301,7 +301,7 @@
    "elementos": 14
   },
   "principal/industrial": {
-   "hash": "e5a1d9772233bd02e0d9228f0234c4a469630e56",
+   "hash": "0fea440f7bace05430a835eb0a517536fcb3da57",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -313,7 +313,7 @@
    "elementos": 25
   },
   "principal/americano": {
-   "hash": "784de00bc987c2f7a747cccbdbb1f9b25639f02c",
+   "hash": "cc401c3b99010d799e92f89013c583cf8aea40d9",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -324,7 +324,7 @@
    "elementos": 13
   },
   "principal/japandi": {
-   "hash": "94f9918f2abee64be5d44e77839c495979157c19",
+   "hash": "a48d3e6a985fbbff7bdadddf5badd8170399153a",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -336,7 +336,7 @@
    "elementos": 14
   },
   "principal/organico": {
-   "hash": "ab89b9ca62df1238284d34b2c9fd365e67b55ea7",
+   "hash": "f065bf4437de8793037f7d212173dd4b8d657871",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -348,7 +348,7 @@
    "elementos": 12
   },
   "principal/midcentury": {
-   "hash": "925626885f03813c2e5b5fbbe4e215f877946533",
+   "hash": "580407b715e0c0f0a846ca19cc712aa3c4275433",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -360,7 +360,7 @@
    "elementos": 16
   },
   "principal/rustico": {
-   "hash": "3baa122cbd05576ca1cf5f99ed4208dda46d5954",
+   "hash": "f3e250d7b529777180751076eeafd6cc1cfd153e",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -372,7 +372,7 @@
    "elementos": 17
   },
   "p1/claro": {
-   "hash": "bc694306ec1d6418e09bb2715b4242af79927770",
+   "hash": "a8060412842c16925e79259b3f9d44af616a781e",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -383,7 +383,7 @@
    "elementos": 12
   },
   "p1/industrial": {
-   "hash": "8bfc620cf57e9955c0ef6201f18c2f45b813482f",
+   "hash": "ba8cfdc752c060da1772a7fac1c7c9676bc5449b",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -395,7 +395,7 @@
    "elementos": 24
   },
   "p1/americano": {
-   "hash": "770b9dd395cfccfd172d95357b8c406b35d24518",
+   "hash": "ba4ca379f9417fd5608603ebd78e4761f49fda48",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -406,7 +406,7 @@
    "elementos": 11
   },
   "p1/japandi": {
-   "hash": "b74a62bf2a2a811c738b7842ce1d0e150cf93112",
+   "hash": "a414086d332b7a6ef806dbb16a98372f3d6f32a8",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -418,7 +418,7 @@
    "elementos": 10
   },
   "p1/organico": {
-   "hash": "b72b3094e05897cedb6a68a4516d90fdeba8fc92",
+   "hash": "263c6785a4424f87f92cb11a0ec48f6c151ace6d",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -430,7 +430,7 @@
    "elementos": 10
   },
   "p1/midcentury": {
-   "hash": "fda92ed4583e733c21ab2b9f15e4268fe20b12e2",
+   "hash": "8e3d4522fa36c8adf74ef8186af58ba86c64395d",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -441,7 +441,7 @@
    "elementos": 8
   },
   "p1/rustico": {
-   "hash": "e2d97545d70bc8e1ff40751d84ec726abc88a1a7",
+   "hash": "cac0b7a73a891c31979b567a9698aba07066c15f",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -453,7 +453,7 @@
    "elementos": 16
   },
   "p2/claro": {
-   "hash": "8eca871166e8e3d8452a80b7ef832ae3fa50523d",
+   "hash": "aa51d1dd01470d831f9b5ce2501737af32733b31",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -465,7 +465,7 @@
    "elementos": 24
   },
   "p2/industrial": {
-   "hash": "bea6f6db52e1f0e1ed956551ca7d1ad1d4ee5024",
+   "hash": "657cff622e884d6ec3e8ca4b675ded37fee19c98",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -478,7 +478,7 @@
    "elementos": 28
   },
   "p2/americano": {
-   "hash": "536d422e1473fab16d4047d123e7fdc8a69b2867",
+   "hash": "39e32bbf3fb524c4cffcf49974e9a4b9e17655ea",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -490,7 +490,7 @@
    "elementos": 23
   },
   "p2/japandi": {
-   "hash": "4729bbe23841fe762be059980731124e1926fa41",
+   "hash": "9cdcc046a5af496e941a25ee8538dc683def8a3d",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -503,7 +503,7 @@
    "elementos": 20
   },
   "p2/organico": {
-   "hash": "71298cf3e4837b7d7e8705d2869a2e3825bf9f84",
+   "hash": "d46ea39bd80690e05f83c18ba553d2d53f76ff47",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -516,7 +516,7 @@
    "elementos": 16
   },
   "p2/midcentury": {
-   "hash": "ff99b85ae8bf1cda372d665cebe08382f93b56c4",
+   "hash": "ed64fea3e812926995a5dd5b77157838f3b78066",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -529,7 +529,7 @@
    "elementos": 23
   },
   "p2/rustico": {
-   "hash": "07223fccad0e7aa9ee7132acd400324a786551ce",
+   "hash": "a4c8d0609cd20bd8f4126ad78d3f7e957d0f80fd",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -542,7 +542,7 @@
    "elementos": 20
   },
   "p3/claro": {
-   "hash": "e2fb7893ef976d372f646ef3cc32eefb34411792",
+   "hash": "f6b65a89debc6e61a59f1a2641c7c9f0746513f9",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -553,7 +553,7 @@
    "elementos": 13
   },
   "p3/industrial": {
-   "hash": "32d423e1acae76047f605521f9c7b5e8a4561066",
+   "hash": "e65805af83ca0e942e1e5a069ff79cf46f53f27f",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -565,7 +565,7 @@
    "elementos": 25
   },
   "p3/americano": {
-   "hash": "3ff69f80dea9c465ccfca988fc846a8edc43b0fb",
+   "hash": "44578d6ab16c32b74313be46cd7b053dab7f3681",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -576,7 +576,7 @@
    "elementos": 12
   },
   "p3/japandi": {
-   "hash": "bcc6d5c49d9f78da87bc851a0d7ebd54b34d376c",
+   "hash": "772839c989ff48edea137e9554994e237e229de8",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -588,7 +588,7 @@
    "elementos": 10
   },
   "p3/organico": {
-   "hash": "f4d1d7c134923de922b4f19782f2a5f980d141b6",
+   "hash": "87cd763cc217cc5c9cdf56fb30bca1e1d5c1b78c",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -600,7 +600,7 @@
    "elementos": 10
   },
   "p3/midcentury": {
-   "hash": "a67737cd3bc8d8bce7e8311f41da2429246be0be",
+   "hash": "a30ce0b87ded05c694a124c5c3fe2818a3a0f321",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -611,7 +611,7 @@
    "elementos": 8
   },
   "p3/rustico": {
-   "hash": "45698af1c8b221db15830e81ad224d3c60bd36b6",
+   "hash": "298777d7136134d500fad0fc3aa0987735ea34e8",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -623,7 +623,7 @@
    "elementos": 17
   },
   "p4/claro": {
-   "hash": "80212d417cf23b5b7be2c1aba176ec078c403fc2",
+   "hash": "04fdafcf0b4376ccf89d44badf58a8670daf85bc",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -634,7 +634,7 @@
    "elementos": 16
   },
   "p4/industrial": {
-   "hash": "4902cf5b9e49febf7035367f187dc9e85e39fbe7",
+   "hash": "29c8d576b17da5a366da4ac16d04027cab648686",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -645,7 +645,7 @@
    "elementos": 18
   },
   "p4/americano": {
-   "hash": "3e85c3c38c12186a18845d5230f6f04428effb7f",
+   "hash": "229d08c10574e6bf0bd01d8d984c3ee6fb33bf52",
    "moveis": [
     "Bancada com gabinete",
     "Espelheira",
@@ -656,7 +656,7 @@
    "elementos": 15
   },
   "p4/japandi": {
-   "hash": "1bbc258f136022fefc1b35e5dff8e10f5ff125a3",
+   "hash": "ef09e53e3c097701cba5f5745328f1e12154de4a",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -667,7 +667,7 @@
    "elementos": 11
   },
   "p4/organico": {
-   "hash": "b6e10dd94a0b4bb2f2fa95a1da603e7bf5b2efc2",
+   "hash": "b4ba0bc11dc015f5c7cfcc543fe6cf87297dc5de",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -678,7 +678,7 @@
    "elementos": 11
   },
   "p4/midcentury": {
-   "hash": "2820b57349c166e8343ac6f8ef9c789e20f82b38",
+   "hash": "2a1b855a7e2dd8abc55ef12da4006eb86fe41366",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
@@ -689,7 +689,7 @@
    "elementos": 11
   },
   "p4/rustico": {
-   "hash": "91399b4e615a24fd35917a730204fc8152c6e0c3",
+   "hash": "0a53fca100523c4857a1d55abe9d959c10a2532f",
    "moveis": [
     "Bancada com gabinete",
     "Espelho",
