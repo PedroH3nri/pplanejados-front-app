@@ -19,6 +19,9 @@ const FUNDO_DETALHE = { viga: 150, rebaixo: 400, cano: 100 }
 
 /** A parede fica visível quando a câmera olha para ela por dentro do cômodo. */
 const visivel = (w) => (d) => d[0] * w.n[0] + d[2] * w.n[1] < 0.05
+/** No modo render a parede só some com a câmera do lado de fora dela (as laterais ficam). */
+const deDentro = (w) => (p) => (p[0] - w.a[0]) * w.n[0] + (p[2] - w.a[1]) * w.n[1] <= 0
+const marcas = (w) => ({ ve: visivel(w), veDe: deDentro(w) })
 
 /** Base da parede: x ao longo dela, y para cima e z para dentro do cômodo, partindo da face de fora. */
 function base(w, t) {
@@ -48,7 +51,7 @@ function caixaNaParede(w, x, largura, y0, y1, fundo, material, linha) {
   malha.position.set(c[0], (y0 + y1) / 2, c[1])
   malha.rotation.y = Math.atan2(-w.u[1], w.u[0])
   if (linha) malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
-  malha.userData = { ve: visivel(w) }
+  malha.userData = marcas(w)
   return malha
 }
 
@@ -109,7 +112,7 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
     const propria = corDaParede(planta, w.i)
     const malha = new THREE.Mesh(geo, propria ? new THREE.MeshStandardMaterial({ color: propria, roughness: 0.95, side: THREE.DoubleSide }) : matParede)
     malha.add(new THREE.LineSegments(arestas, linha))
-    malha.userData = { ve: visivel(w) }
+    malha.userData = marcas(w)
     grupo.push(malha)
   }
   grupo.push(...aberturas3d(planta, ps, cor, linha, batidas))
@@ -180,7 +183,7 @@ function aberturas3d(planta, ps, cor, linha, batidas) {
       m.rotation.y = Math.atan2(g.dir[0], g.dir[1])
       m.add(new THREE.LineSegments(new THREE.EdgesGeometry(folha), linha))
       // a folha aberta some junto com a parede dela (parede da frente da câmera), senão tapa o cômodo; o arco no piso fica
-      m.userData = { ve: visivel(w) }
+      m.userData = marcas(w)
       r.push(m)
       const a0 = Math.atan2(g.ao[1], g.ao[0]), a1 = Math.atan2(g.dir[1], g.dir[0])
       let d = a1 - a0
@@ -217,6 +220,6 @@ function caixaFina(w, x, largura, y0, y1, meio, esp, material, linha) {
   m.position.set(c[0], (y0 + y1) / 2, c[1])
   m.rotation.y = Math.atan2(-w.u[1], w.u[0])
   if (linha) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
-  m.userData = { ve: visivel(w) }
+  m.userData = marcas(w)
   return m
 }

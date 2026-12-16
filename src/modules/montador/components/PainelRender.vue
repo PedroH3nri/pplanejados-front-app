@@ -56,6 +56,12 @@ function guardarVista() {
   ativa.value = store.vistasDoRender().length - 1
 }
 
+/** Põe a câmera dentro do cômodo, na altura dos olhos. */
+function entrarNoComodo() {
+  estudio.value?.alturaDosOlhos()
+  ativa.value = -1
+}
+
 /** Tira a vista da lista. */
 function tirarVista(i) {
   store.vistasDoRender().splice(i, 1)
@@ -162,6 +168,8 @@ const notaProposta = computed(() => {
         </div>
       </div>
       <BotaoMontador secundario class="rd__bloco" :disabled="!estudio" @click="guardarVista">Guardar vista atual</BotaoMontador>
+      <BotaoMontador secundario class="rd__bloco" :disabled="!estudio" @click="entrarNoComodo">Ver de dentro (altura dos olhos)</BotaoMontador>
+      <p class="m-nota">Ande com W A S D ou as setas, suba e desça com E e Q (Shift corre). Arraste para girar, botão direito para deslizar e a roda para chegar perto.</p>
     </section>
     <section class="rd__secao">
       <h3 class="m-menu__titulo">Luz</h3>
