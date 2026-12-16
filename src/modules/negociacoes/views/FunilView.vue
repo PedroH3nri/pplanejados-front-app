@@ -212,16 +212,16 @@ onMounted(() => {
     </div>
 
     <div class="filtros">
-      <div class="seg" role="group" aria-label="Quais negociações">
-        <button v-for="v in VISTAS" :key="v.valor" type="button" :aria-pressed="vista === v.valor" @click="vista = v.valor">
-          {{ v.rotulo }} <span class="seg-n">{{ listas[v.valor].length }}</span>
-        </button>
-      </div>
       <label class="busca campo-filtro">
         <span class="sr-only">Buscar no funil</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
         <input v-model="busca" class="in" type="search" placeholder="Buscar cliente" maxlength="100" />
       </label>
+      <div class="seg" role="group" aria-label="Quais negociações">
+        <button v-for="v in VISTAS" :key="v.valor" type="button" :aria-pressed="vista === v.valor" @click="vista = v.valor">
+          {{ v.rotulo }} <span class="seg-n">{{ listas[v.valor].length }}</span>
+        </button>
+      </div>
       <SelectBusca v-if="veTodos" id="filtro-vendedor" v-model="vendedorId" class="sel-filtro" :opcoes="opcoesVendedor" rotulo="Vendedor" />
     </div>
 
@@ -241,7 +241,7 @@ onMounted(() => {
         >
           <div class="kh" :style="{ '--cor-etapa': `var(${c.cor})` }">
             <i /><span class="kh-nome">{{ c.rotulo }}</span><span class="n">{{ c.cartoes.length }}</span>
-            <span class="kh-v">{{ c.soma ? moeda(c.soma) : '–' }}</span>
+            <span v-if="c.soma" class="kh-v">{{ moeda(c.soma) }}</span>
           </div>
           <div
             v-for="d in c.cartoes"
