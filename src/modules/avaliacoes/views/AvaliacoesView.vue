@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import ImagemProtegida from '@/components/global/cards/ImagemProtegida.vue'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import { useAvisosStore } from '@/stores/avisos'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -29,6 +30,12 @@ const resultado = ref({ itens: [], total: 0 })
 const resumo = ref(null)
 const estado = ref('carregando')
 const ocupado = ref(null)
+
+const VAZIO = {
+  aprovar: { titulo: 'Nenhuma avaliação para aprovar', texto: 'Quando um cliente responder o link, a avaliação chega aqui para a equipe aprovar.' },
+  aguardando: { titulo: 'Nenhum cliente com link pendente', texto: 'O link vai pelo WhatsApp depois que a montagem é entregue.' },
+  publicada: { titulo: 'Nenhuma avaliação no site ainda', texto: 'Avaliações aprovadas, com autorização do cliente, aparecem aqui e no site.' },
+}
 
 const abas = computed(() => [
   { id: 'aprovar', rotulo: 'Para aprovar', n: resumo.value?.aprovar ?? '…' },
@@ -152,7 +159,9 @@ onMounted(() => {
         </article>
       </template>
     </div>
-    <p v-if="estado === 'pronto' && !itens.length" class="sub-linha">Nada por aqui agora.</p>
-    <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    <div class="card">
+      <EstadoVazio v-if="estado === 'pronto' && !itens.length" icone="avaliacoes" :titulo="VAZIO[aba].titulo" :texto="VAZIO[aba].texto" />
+      <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    </div>
   </section>
 </template>
