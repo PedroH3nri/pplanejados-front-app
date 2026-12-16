@@ -14,6 +14,11 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    # three-gpu-pathtracer 0.0.28+ só roda em WebGPU; o modo render usa o WebGLPathTracer da 0.0.27
+    # até a troca para WebGPU (alerta de vulnerabilidade continua chegando)
+    ignore:
+      - dependency-name: three-gpu-pathtracer
+        versions: ['>=0.0.28']
     labels: [dependencies]
 
   - package-ecosystem: docker

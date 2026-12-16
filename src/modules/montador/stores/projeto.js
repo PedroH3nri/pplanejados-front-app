@@ -126,7 +126,7 @@ function texturaPadrao(projeto, ids) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, render: { aberto: false, luz: 'dia', qualidade: 'boa', vistas: [] }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** A lista de móveis salvos está aberta. */
     bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
@@ -855,6 +855,17 @@ export const useProjetoStore = defineStore('montador-projeto', {
     alternarMenu(nome, aberto = this.menuAberto !== nome) {
       if (aberto) this.menuAberto = nome
       else if (this.menuAberto === nome) this.menuAberto = ''
+    },
+    /** Entra ou sai do modo render (imagem com cara de foto); entrar fecha a produção e os menus. */
+    alternarRender(aberto = !this.render.aberto) {
+      if (aberto) {
+        if (this.montagem.aberta) this.sairMontagem()
+        this.producao.aberta = false
+        this.menuAberto = ''
+        this.alternarItens(false)
+        this.selecao = []
+      }
+      this.render.aberto = aberto
     },
     /** Abre ou fecha a biblioteca de itens da casa; trocar = id do item que será substituído pelo escolhido. */
     alternarItens(aberta = !this.itens.aberta, trocar = null) {

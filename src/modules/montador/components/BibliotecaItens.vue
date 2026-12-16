@@ -104,7 +104,7 @@ defineExpose({ focarBusca })
     </div>
     <div class="bib__lista">
       <template v-if="recentes.length">
-        <h3 class="m-menu__titulo bib__grupo">Usados agora</h3>
+        <h3 class="bib__grupo">Usados agora</h3>
         <div class="bib__recentes">
           <button v-for="r in recentes" :key="chave(r.it, r.v)" type="button" class="bib__card bib__card--mini" draggable="true" :title="`${r.it.nome}: ${varianteDe(r.it, r.v).nome}`" :aria-label="`${r.it.nome}: ${varianteDe(r.it, r.v).nome}`" @click="usar(r.it, r.v)" @dragstart="arrastar($event, r.it, r.v)">
             <img v-if="fotos[chave(r.it, r.v)]" :src="fotos[chave(r.it, r.v)]" alt="" />
@@ -113,7 +113,7 @@ defineExpose({ focarBusca })
         </div>
       </template>
       <section v-for="g in grupos" :key="g.id">
-        <h3 class="m-menu__titulo bib__grupo"><span>{{ g.nome }}</span><span>{{ g.itens.length }}</span></h3>
+        <h3 class="bib__grupo"><span>{{ g.nome }}</span><span>{{ g.itens.length }}</span></h3>
         <div class="bib__grade">
           <button v-for="it in g.itens" :key="it.id" type="button" class="bib__card" draggable="true" :title="it.apoio === 'tampo' ? `${it.nome}: entra como recorte no tampo` : it.nome" @click="usar(it)" @dragstart="arrastar($event, it)">
             <img v-if="fotos[chave(it)]" :src="fotos[chave(it)]" alt="" />
@@ -240,7 +240,9 @@ defineExpose({ focarBusca })
   display: flex;
   justify-content: space-between;
   margin: 12px 0 8px;
-  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-suave);
 }
 .bib__grade {
   display: grid;
