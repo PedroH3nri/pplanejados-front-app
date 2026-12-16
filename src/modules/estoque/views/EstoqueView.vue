@@ -40,14 +40,14 @@ const modal = ref(null)
 const notaAberta = ref(null)
 let espera = null
 
-const abasCategoria = computed(() => [{ id: '', nome: 'Todas' }, ...categorias.value.map((c) => ({ id: c.id, nome: `${c.nome} · ${c.produtos}` }))])
+const abasCategoria = computed(() => [{ id: '', nome: 'Todas' }, ...categorias.value.map((c) => ({ id: c.id, nome: c.nome, n: c.produtos }))])
 const indicadores = computed(() => {
   const r = resumo.value
   if (!r) return []
   return [
     { rotulo: 'Produtos com saldo', valor: String(r.produtos_com_saldo), detalhe: 'com alguma quantidade em estoque' },
     { rotulo: 'Abaixo do mínimo', valor: String(r.abaixo_do_minimo), detalhe: r.abaixo_do_minimo ? 'veja Sugestões de compra' : 'nada abaixo do mínimo', alerta: r.abaixo_do_minimo > 0 },
-    { rotulo: 'Reservado em ordens', valor: `${r.com_reserva} ${r.com_reserva === 1 ? 'produto' : 'produtos'}`, detalhe: 'separado para ordens de produção' },
+    { rotulo: 'Reservado em ordens', valor: String(r.com_reserva), detalhe: r.com_reserva === 1 ? 'produto separado para ordens de produção' : 'produtos separados para ordens de produção' },
     { rotulo: 'Valor em estoque', valor: reais(r.valor_em_estoque), detalhe: 'pelo custo médio' },
   ]
 })
@@ -152,7 +152,7 @@ onMounted(async () => {
         <input v-model="busca" class="in" type="search" :placeholder="placeholder" />
       </label>
       <div v-if="aba === 'saldo'" class="seg" role="group" aria-label="Categoria">
-        <button v-for="c in abasCategoria" :key="c.id" type="button" :aria-pressed="categoria === c.id" @click="escolherCategoria(c.id)">{{ c.nome }}</button>
+        <button v-for="c in abasCategoria" :key="c.id" type="button" :aria-pressed="categoria === c.id" @click="escolherCategoria(c.id)">{{ c.nome }} <span v-if="c.n != null" class="seg-n">{{ c.n }}</span></button>
       </div>
     </div>
 

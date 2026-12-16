@@ -1,8 +1,10 @@
 <script setup>
 // Botão do montador no padrão GitHub (Primer): cinza com borda, primário azul, perigo vermelho no hover.
-// Sobe 1 px no hover e afunda no clique (padrão do app). "icone" deixa quadrado; "invisivel" tira fundo e borda.
+// Sobe 1 px no hover e afunda no clique (padrão do app). "icone" deixa quadrado; "invisivel" tira fundo e borda;
+// "secundario" é o azul com contorno do app (.bg), para a ação ao lado da principal.
 defineProps({
   primario: { type: Boolean, default: false },
+  secundario: { type: Boolean, default: false },
   perigo: { type: Boolean, default: false },
   icone: { type: Boolean, default: false },
   invisivel: { type: Boolean, default: false },
@@ -14,7 +16,7 @@ defineProps({
   <button
     type="button"
     class="botao"
-    :class="{ 'botao--primario': primario || (!perigo && !icone && !invisivel), 'botao--perigo': perigo, 'botao--icone': icone, 'botao--invisivel': invisivel, 'botao--pequeno': pequeno }"
+    :class="{ 'botao--primario': primario || (!secundario && !perigo && !icone && !invisivel), 'botao--secundario': secundario, 'botao--perigo': perigo, 'botao--icone': icone, 'botao--invisivel': invisivel, 'botao--pequeno': pequeno }"
   >
     <slot />
   </button>
@@ -26,7 +28,7 @@ defineProps({
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -66,12 +68,12 @@ defineProps({
 }
 .botao[aria-pressed='true'] {
   background: var(--montador-sutil);
-  box-shadow: inset 0 1px 0 rgb(31 35 40 / 8%);
+  box-shadow: var(--sombra-pressionado);
 }
 .botao--primario {
   color: var(--sobre-botao);
   background: var(--botao);
-  border-color: rgb(31 35 40 / 15%);
+  border-color: var(--borda-botao);
 }
 .botao--primario :deep(svg) {
   color: currentColor;
@@ -79,12 +81,23 @@ defineProps({
 .botao--primario :deep(.m-tecla),
 .botao--primario :deep(kbd) {
   color: currentColor;
-  background: rgb(255 255 255 / 15%);
-  border-color: rgb(255 255 255 / 35%);
+  background: var(--tecla-sobre-botao);
+  border-color: var(--tecla-sobre-botao-borda);
   box-shadow: none;
 }
 .botao--primario:hover:not(:disabled) {
   background: var(--botao-hover);
+}
+.botao--secundario {
+  color: var(--destaque);
+  background: var(--cartao);
+  border-color: var(--botao);
+}
+.botao--secundario :deep(svg) {
+  color: currentColor;
+}
+.botao--secundario:hover:not(:disabled) {
+  background: var(--destaque-suave);
 }
 .botao--perigo,
 .botao--perigo :deep(svg) {
@@ -121,7 +134,7 @@ defineProps({
   padding: 0;
 }
 .botao:disabled {
-  opacity: 0.5;
+  opacity: var(--opacidade-desabilitado);
   cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {

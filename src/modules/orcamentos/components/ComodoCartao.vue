@@ -1,5 +1,6 @@
 <script setup>
 // Cartão de um cômodo do rascunho: tipo, identificação, fotos, medidas, materiais e o que o cliente pediu.
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { computed, ref } from 'vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { moeda } from '@/services/formatos'
@@ -107,12 +108,12 @@ function escolherFotos(evento) {
           <label class="campo">Onde<input v-model="m.onde" class="in" maxlength="80" placeholder="Ex.: parede da pia" /></label>
           <label class="campo">Largura<input v-model="m.largura" class="in num" inputmode="decimal" /></label>
           <label class="campo">Altura<input v-model="m.altura" class="in num" inputmode="decimal" /></label>
-          <label class="campo">Profund.<input v-model="m.profundidade" class="in num" inputmode="decimal" placeholder="—" /></label>
+          <label class="campo">Profund.<input v-model="m.profundidade" class="in num" inputmode="decimal" placeholder="–" /></label>
           <button class="btn bg bs bi" type="button" :aria-label="`Remover medida ${i + 1}`" @click="removerMedida(i)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </div>
-        <button class="btn bg bs tracejado" type="button" @click="adicionarMedida">+ Medida</button>
+        <button class="btn bg bs tracejado" type="button" @click="adicionarMedida"><IconeMenu nome="adicionar" />Medida</button>
       </section>
 
       <section class="comodo-secao" :aria-labelledby="`${prefixo}-mat`">
@@ -144,7 +145,7 @@ function escolherFotos(evento) {
         <div v-if="planta" class="planta-mini">
           <DesenhoPlanta :planta="planta" :moveis="planta.moveis || []" :ver-pontos="false" :interativo="false" />
         </div>
-        <RouterLink v-if="editavel && comodo.tipo" class="btn bg bs" :class="{ tracejado: !planta }" :to="montador({ planta: 1 })">{{ planta ? 'Editar a planta' : '+ Desenhar a planta' }}</RouterLink>
+        <RouterLink v-if="editavel && comodo.tipo" class="btn bg bs" :class="{ tracejado: !planta }" :to="montador({ planta: 1 })"><IconeMenu v-if="!planta" nome="adicionar" />{{ planta ? 'Editar a planta' : 'Desenhar a planta' }}</RouterLink>
       </section>
 
       <section class="comodo-secao campo-largo" :aria-labelledby="`${prefixo}-moveis`">
@@ -171,7 +172,7 @@ function escolherFotos(evento) {
             </button>
           </div>
         </div>
-        <RouterLink v-if="editavel && comodo.tipo" class="btn bg bs tracejado" :to="montador()">+ Móvel no montador</RouterLink>
+        <RouterLink v-if="editavel && comodo.tipo" class="btn bg bs tracejado" :to="montador()"><IconeMenu nome="adicionar" />Móvel no montador</RouterLink>
         <span v-else-if="editavel" class="nota">Escolha o cômodo para montar os móveis dele.</span>
       </section>
 

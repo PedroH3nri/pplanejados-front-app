@@ -1,6 +1,7 @@
 <script setup>
 // Registrar entrada por nota fiscal de compra: soma ao saldo, rateia o frete pelo valor dos itens
 // e atualiza o custo médio. Pode apontar o pedido de compra (já vem com o que falta chegar).
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import CampoDinheiro from '@/components/global/forms/CampoDinheiro.vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
@@ -133,7 +134,7 @@ onMounted(async () => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </div>
-      <button class="btn bg bs" type="button" @click="itens.push(linhaVazia())">+ Produto</button>
+      <button class="btn bg bs" type="button" @click="itens.push(linhaVazia())"><IconeMenu nome="adicionar" />Produto</button>
     </div>
 
     <div class="linha-total">

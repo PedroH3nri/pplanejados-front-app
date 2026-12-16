@@ -25,12 +25,12 @@ const linhas = computed(() => {
         <span class="rel-trilho"><i :style="{ width: `${l.largura}%` }" /></span>
         <span class="rel-hb-t">{{ l.texto }}</span>
       </div>
-      <p v-if="!linhas.length" class="nota">Nada no período.</p>
+      <p v-if="!linhas.length" class="nota rel-nada">Nada no período.</p>
     </div>
 
     <div v-else-if="bloco.tipo === 'colunas'" class="rel-colunas" role="img" :aria-label="`${bloco.titulo}: ${linhas.map((l) => `${l.rotulo} ${l.texto}`).join(', ')}`">
       <div v-for="l in linhas" :key="l.rotulo" class="rel-col">
-        <b>{{ l.texto }}</b>
+        <b>{{ l.valor ? l.texto : '' }}</b>
         <span class="rel-col-area"><i :class="{ atual: l.destaque }" :style="{ height: `${l.altura}%` }" /></span>
         <span>{{ l.rotulo }}</span>
       </div>
@@ -49,5 +49,6 @@ const linhas = computed(() => {
         </tbody>
       </table>
     </div>
+    <p v-if="bloco.tipo === 'colunas' && !linhas.some((l) => l.valor)" class="nota rel-nada">Nada no período.</p>
   </div>
 </template>

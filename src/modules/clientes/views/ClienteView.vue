@@ -1,6 +1,7 @@
 <script setup>
 // Página do cliente (protótipo aprovado): topo com ações, indicadores, dados, negociações, endereços e histórico.
 // Orçamentos, vendas, pagamentos e montagem entram aqui nas fases em que esses módulos chegam.
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import CartaoFaixa from '@/components/global/cards/CartaoFaixa.vue'
@@ -145,7 +146,7 @@ onMounted(() => {
 
           <CartaoFaixa titulo="Negociações" sem-padding>
             <template #acoes>
-              <button v-if="sessao.pode('negociar')" class="btn bg bs" type="button" @click="negociando = true">+ Negociação</button>
+              <button v-if="sessao.pode('negociar')" class="btn bg bs" type="button" @click="negociando = true"><IconeMenu nome="adicionar" />Negociação</button>
             </template>
             <p v-if="!cliente.negociacoes.length" class="nota corpo-nota">Nenhuma negociação ainda.</p>
             <div v-else class="rolagem-x">
@@ -187,7 +188,7 @@ onMounted(() => {
         <div class="pilha-lateral">
           <CartaoFaixa titulo="Endereços" nivel="h2">
             <template #acoes>
-              <button v-if="sessao.pode('editar_clientes')" class="btn bg bs" type="button" @click="editando = true">+ Endereço</button>
+              <button v-if="sessao.pode('editar_clientes')" class="btn bg bs" type="button" @click="editando = true"><IconeMenu nome="adicionar" />Endereço</button>
             </template>
             <p v-if="!cliente.enderecos.length" class="nota">Nenhum endereço ainda. Cada orçamento é aberto para um endereço do cliente.</p>
             <div v-for="e in cliente.enderecos" :key="e.id" class="item-endereco">

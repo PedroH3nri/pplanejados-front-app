@@ -1,6 +1,7 @@
 <script setup>
 // Fechar venda (protótipo aprovado): o cliente aprovou a versão enviada; aqui se define como ele vai pagar.
 // Cada forma tem valor (com Restante), parcelas e 1º vencimento; a prévia mostra os pagamentos que serão gerados.
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { computed, ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import CampoDinheiro from '@/components/global/forms/CampoDinheiro.vue'
@@ -111,7 +112,7 @@ async function confirmarVenda() {
         <small v-if="textoDaTaxa(formaDe(l.forma_id), l.valor)" class="nota pg-taxa">{{ textoDaTaxa(formaDe(l.forma_id), l.valor) }}</small>
       </div>
       <div class="chips">
-        <button v-if="linhas.length < 6" type="button" class="btn bg bs" @click="outraForma">+ Outra forma de pagamento</button>
+        <button v-if="linhas.length < 6" type="button" class="btn bg bs" @click="outraForma"><IconeMenu nome="adicionar" />Outra forma de pagamento</button>
         <span v-if="somaCerta" class="tag ok empurra">Soma certa: {{ reais(total) }}</span>
         <span v-else class="chips empurra">
           <span class="tag wn">{{ soma }}</span>

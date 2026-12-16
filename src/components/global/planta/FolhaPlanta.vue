@@ -63,12 +63,12 @@ const fotoSegura = computed(() => (props.foto?.startsWith('data:image/') ? props
 .fp__corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 210px; gap: 14px; }
 .fp__planta { min-height: 0; }
 .fp__lado { display: flex; flex-direction: column; gap: 12px; font-size: 12px; }
-.fp__lado h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texto-suave); }
+.fp__lado h4 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--texto-suave); }
 .fp__lado ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .fp__lado li { display: grid; }
 .fp__lado li span { color: var(--texto-suave); }
 .fp__legenda li { display: flex; gap: 6px; align-items: center; }
-.fp__legenda i { font-style: normal; font-size: 9px; font-weight: 700; color: var(--sobre-destaque); border-radius: 999px; min-width: 18px; height: 18px; display: inline-grid; place-items: center; padding: 0 3px; }
+.fp__legenda i { font-style: normal; font-size: 11px; font-weight: 600; color: var(--sobre-destaque); border-radius: 999px; min-width: 18px; height: 18px; display: inline-grid; place-items: center; padding: 0 4px; }
 .fp__foto { margin: 0; display: grid; gap: 4px; }
 .fp__foto img { width: 100%; border: 1px solid var(--linha); border-radius: var(--raio-pequeno); }
 .fp__foto figcaption, .fp__nota { color: var(--texto-suave); font-size: 11px; margin: 0; }

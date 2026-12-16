@@ -97,12 +97,12 @@ onMounted(carregar)
         </div>
       </article>
     </div>
-    <div v-if="estado === 'pronto' && !resultado.itens.length" class="card">
-      <EstadoVazio icone="portfolio" titulo="Ainda não há projetos no portfólio" texto="Crie o primeiro a partir de uma montagem entregue, escolhendo as melhores fotos.">
+    <div class="card">
+      <EstadoVazio v-if="estado === 'pronto' && !resultado.itens.length" icone="portfolio" titulo="Ainda não há projetos no portfólio" texto="Crie o primeiro a partir de uma montagem entregue, escolhendo as melhores fotos.">
         <template v-if="podeGerir" #acoes><button class="btn bp" type="button" @click="abrir()">Novo projeto de uma montagem</button></template>
       </EstadoVazio>
+      <Paginacao v-model:pagina="pagina" :total="resultado.total" />
     </div>
-    <Paginacao v-model:pagina="pagina" :total="resultado.total" />
 
     <ProjetoModal v-if="editando && opcoes" :opcoes="opcoes" :projeto="editando.projeto" @fechar="editando = null" @salvo="salvo" />
   </section>

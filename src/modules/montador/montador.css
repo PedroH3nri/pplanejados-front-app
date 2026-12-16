@@ -350,9 +350,6 @@
   height: 32px;
   font-size: 14px;
   padding-left: 8px;
-  background: var(--montador-botao);
-}
-.montador .sel .in:hover {
-  background: var(--montador-sutil);
+  background: var(--cartao);
 }
 /* A lista do SelectBusca vai para o <body>: o estilo do montador nela é .sel-lista--montador (base.css). */

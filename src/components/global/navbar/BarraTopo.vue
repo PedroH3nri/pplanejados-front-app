@@ -15,8 +15,12 @@ const escuro = computed(() => tema.tema === 'dark')
 const buscaAberta = ref(false)
 
 // Grupo da barra lateral em que a tela atual mora (ex.: Vendas › Negociação).
-const grupo = computed(() => MENU.find((item) => item.filhos?.some((f) => f.chave === route.meta.menu))?.rotulo ?? null)
+// Quando o grupo tem o mesmo nome da tela (Montagens › Montagens), a trilha mostra só um.
 const tela = computed(() => route.meta.titulo ?? '')
+const grupo = computed(() => {
+  const rotulo = MENU.find((item) => item.filhos?.some((f) => f.chave === route.meta.menu))?.rotulo ?? null
+  return rotulo && rotulo !== tela.value ? rotulo : null
+})
 
 function atalho(evento) {
   if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'k') {

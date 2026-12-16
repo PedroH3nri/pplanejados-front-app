@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import ImagemProtegida from '@/components/global/cards/ImagemProtegida.vue'
 import Paginacao from '@/components/global/tabelas/Paginacao.vue'
+import EstadoVazio from '@/components/global/tabelas/EstadoVazio.vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import { useAvisosStore } from '@/stores/avisos'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -30,9 +31,15 @@ const resumo = ref(null)
 const estado = ref('carregando')
 const ocupado = ref(null)
 
+const VAZIO = {
+  aprovar: { titulo: 'Nenhuma avaliação para aprovar', texto: 'Quando um cliente responder o link, a avaliação chega aqui para a equipe aprovar.' },
+  aguardando: { titulo: 'Nenhum cliente com link pendente', texto: 'O link vai pelo WhatsApp depois que a montagem é entregue.' },
+  publicada: { titulo: 'Nenhuma avaliação no site ainda', texto: 'Avaliações aprovadas, com autorização do cliente, aparecem aqui e no site.' },
+}
+
 const abas = computed(() => [
-  { id: 'aprovar', rotulo: `Para aprovar (${resumo.value?.aprovar ?? '…'})` },
-  { id: 'aguardando', rotulo: `Aguardando cliente (${resumo.value?.aguardando ?? '…'})` },
+  { id: 'aprovar', rotulo: 'Para aprovar', n: resumo.value?.aprovar ?? '…' },
+  { id: 'aguardando', rotulo: 'Aguardando cliente', n: resumo.value?.aguardando ?? '…' },
   { id: 'publicada', rotulo: 'Publicadas no site' },
 ])
 const itens = computed(() => resultado.value.itens.map((a) => ({ ...a, estrelas: estrelas(a.nota), assinatura: assinatura(a, diaRelativo(a.respondida_em)) })))
@@ -116,7 +123,7 @@ onMounted(() => {
     </div>
 
     <div class="seg" role="group" aria-label="Ver">
-      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }}</button>
+      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }} <span v-if="a.n != null" class="seg-n">{{ a.n }}</span></button>
     </div>
 
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar as avaliações. Recarregue a página.</p>
@@ -152,7 +159,9 @@ onMounted(() => {
         </article>
       </template>
     </div>
-    <p v-if="estado === 'pronto' && !itens.length" class="sub-linha">Nada por aqui agora.</p>
-    <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    <div class="card">
+      <EstadoVazio v-if="estado === 'pronto' && !itens.length" icone="avaliacoes" :titulo="VAZIO[aba].titulo" :texto="VAZIO[aba].texto" />
+      <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    </div>
   </section>
 </template>

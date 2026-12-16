@@ -163,7 +163,7 @@ onMounted(() => {
 
     <div class="seg abas-pg" role="group" aria-label="O que mostrar">
       <button v-for="a in ABAS" :key="a.valor" type="button" :aria-pressed="aba === a.valor" @click="trocarAba(a.valor)">
-        {{ a.rotulo }}<template v-if="a.valor === 'receber' && aba === 'receber' && estado === 'pronto'"> ({{ resultado.total }})</template>
+        {{ a.rotulo }} <span v-if="a.valor === 'receber' && aba === 'receber' && estado === 'pronto'" class="seg-n">{{ resultado.total }}</span>
       </button>
     </div>
 

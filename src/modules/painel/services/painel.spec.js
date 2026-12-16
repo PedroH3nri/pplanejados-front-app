@@ -67,6 +67,12 @@ describe('painel', () => {
     expect(conversaoTotal([{ etapa: 'possivel_cliente', quantidade: 0 }])).toBe('–')
   })
 
+  it('etapa sem negociação fica sem barra', () => {
+    const etapas = etapasDoFunil([{ etapa: 'possivel_cliente', quantidade: 5 }, { etapa: 'medicao', quantidade: 0 }])
+    expect(etapas[0].largura).toBe('100%')
+    expect(etapas[1].largura).toBe('0%')
+  })
+
   it('origens, semanas e o dia da agenda', () => {
     expect(barrasDeOrigem(comercial.origens)[1]).toEqual({ nome: 'Instagram', percentual: '38%', largura: '60%' })
     expect(semanas(financeiro.semanas).map((s) => s.nome)).toEqual(['Esta semana', '14/12 a 20/12'])

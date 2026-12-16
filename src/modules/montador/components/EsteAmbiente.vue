@@ -8,6 +8,7 @@ import { useProjetoStore } from '../stores/projeto.js'
 import { useAmbientesStore } from '../stores/ambientes.js'
 import { TIPOS_COMODO } from '../nucleo/gerador/index.js'
 import BotaoMontador from './BotaoMontador.vue'
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import PedidoMotor from './PedidoMotor.vue'
 
 const store = useProjetoStore()
@@ -73,7 +74,7 @@ async function colar() {
         </button>
         <p v-if="!estilosFiltrados.length" class="m-nota este__vazio">Nenhum estilo com “{{ buscaEstilo.trim() }}”.</p>
       </div>
-      <a class="este__novo" :href="novoEstilo" target="_blank" rel="noopener">+ Novo estilo</a>
+      <a class="este__novo" :href="novoEstilo" target="_blank" rel="noopener"><IconeMenu nome="adicionar" />Novo estilo</a>
     </div>
     <PedidoMotor />
     <div class="este__acoes">
@@ -146,17 +147,23 @@ async function colar() {
 }
 .este__novo {
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-top: 4px;
   font-size: 13px;
   color: var(--destaque);
   text-decoration: none;
 }
+.este__novo svg {
+  width: 14px;
+  height: 14px;
+}
 .este__novo:hover {
   text-decoration: underline;
 }
 .este__acoes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {

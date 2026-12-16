@@ -64,7 +64,9 @@ onMounted(async () => {
         <h1>Estilos</h1>
         <p>Cadastro da empresa: gerente e marceneiro adicionam e editam. O gerador usa o estilo escolhido no ambiente, com o arranjo da família do motor.</p>
       </div>
-      <button v-if="podeEditar" class="btn bp" type="button" @click="editando = { estilo: null, copia: false }">Novo estilo</button>
+      <div class="cab-acoes">
+        <button v-if="podeEditar" class="btn bp" type="button" @click="editando = { estilo: null, copia: false }">Novo estilo</button>
+      </div>
     </div>
     <p v-if="aviso" class="nota" role="status">{{ aviso }}</p>
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar os estilos. Recarregue a página.</p>

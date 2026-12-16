@@ -111,16 +111,20 @@ onMounted(async () => {
         <h1>Ambientes salvos</h1>
         <p>Planta e móveis juntos, com nome, tipo de cômodo e estilo. Abrir leva ao montador; salvar de novo cria a versão seguinte.</p>
       </div>
-      <div class="as-acoes">
+      <div class="cab-acoes">
         <button v-if="copiado" class="btn bg" type="button" @click="colando = copiado">Colar no cômodo do orçamento</button>
         <button class="btn bp" type="button" @click="router.push({ name: 'montador', query: { ambiente: 'novo' } })">Novo ambiente</button>
       </div>
     </div>
-    <div class="as-filtros">
+    <div class="filtros">
+      <label class="busca campo-filtro">
+        <span class="sr-only">Buscar ambiente</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+        <input v-model="busca" class="in" type="search" maxlength="80" placeholder="Nome, orçamento ou cômodo" />
+      </label>
       <div class="seg rolagem-x" role="group" aria-label="Tipo de cômodo">
         <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="tipo === a.id" @click="trocarTipo(a.id)">{{ a.rotulo }}</button>
       </div>
-      <label class="as-busca"><span class="sr-only">Buscar ambiente</span><input v-model="busca" class="in" type="search" maxlength="80" placeholder="Nome, orçamento ou cômodo" /></label>
     </div>
     <p v-if="aviso" class="nota" role="status">{{ aviso }}</p>
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar os ambientes salvos. Recarregue a página.</p>
@@ -135,7 +139,7 @@ onMounted(async () => {
             <td><strong>{{ a.nome }}</strong><span v-if="copiado?.id === a.id" class="tag ok as-tag">Copiado</span></td>
             <td class="sub-linha">{{ NOME_TIPO[a.tipo] || a.tipo }}</td>
             <td class="sub-linha">{{ estilos[a.estilo] || a.estilo }}</td>
-            <td class="sub-linha">{{ a.orcamento ? `${a.orcamento}${a.comodo ? ` · ${a.comodo}` : ''}` : '—' }}</td>
+            <td class="sub-linha">{{ a.orcamento ? `${a.orcamento}${a.comodo ? ` · ${a.comodo}` : ''}` : '–' }}</td>
             <td class="direita num">{{ a.moveis }}</td>
             <td class="direita num">{{ a.versao }}</td>
             <td class="sub-linha sem-quebra">{{ data(a.atualizado_em) }}</td>
@@ -175,28 +179,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.as-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.as-filtros {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-}
-.as-busca {
-  flex: 0 1 280px;
-}
-.as-busca input {
-  width: 100%;
-}
 .as-tag {
   margin-left: 8px;
-}
-.tbl td .btn + .btn {
-  margin-left: 6px;
 }
 </style>

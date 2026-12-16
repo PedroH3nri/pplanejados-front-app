@@ -127,7 +127,7 @@ export function etapasDoFunil(funil) {
     return {
       nome: FUNIL[e.etapa] ?? e.etapa,
       quantidade: plural(e.quantidade, 'negociação', 'negociações'),
-      largura: `${primeira ? Math.max(3, (e.quantidade / primeira) * 100) : 3}%`,
+      largura: `${primeira && e.quantidade ? Math.max(3, (e.quantidade / primeira) * 100) : 0}%`,
       avancou: i && antes ? `${Math.round((e.quantidade / antes) * 100)}% avançaram` : i ? '–' : null,
     }
   })

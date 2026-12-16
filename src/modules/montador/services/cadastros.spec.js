@@ -13,7 +13,7 @@ describe('cadastros do montador', () => {
   it('lê e mostra espessuras', () => {
     expect(lerEspessuras('18, 15 15;6 abc 200')).toEqual([6, 15, 18])
     expect(textoEspessuras([15, 18])).toBe('15, 18 mm')
-    expect(textoEspessuras([])).toBe('—')
+    expect(textoEspessuras([])).toBe('–')
   })
 
   it('descreve o puxador como no protótipo', () => {

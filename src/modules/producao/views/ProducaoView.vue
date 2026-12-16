@@ -45,8 +45,8 @@ const plano = ref(null)
 const tampo = ref(null)
 
 const abas = computed(() => [
-  { id: 'marcenaria', rotulo: `Marcenaria (${resumo.value?.ordens_abertas ?? '…'})` },
-  { id: 'marmoraria', rotulo: `Marmoraria parceira (${tampoAbertos.value})` },
+  { id: 'marcenaria', rotulo: 'Marcenaria', n: resumo.value?.ordens_abertas ?? '…' },
+  { id: 'marmoraria', rotulo: 'Marmoraria parceira', n: tampoAbertos.value },
 ])
 const filtros = computed(() =>
   aba.value === 'marcenaria'
@@ -174,7 +174,7 @@ onMounted(() => {
     </div>
 
     <div class="seg" role="group" aria-label="Ver">
-      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }}</button>
+      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }} <span v-if="a.n != null" class="seg-n">{{ a.n }}</span></button>
     </div>
 
     <template v-if="aba === 'marcenaria'">
@@ -198,8 +198,8 @@ onMounted(() => {
       </div>
     </template>
 
-    <div class="seg" role="group" aria-label="Situação">
-      <button v-for="f in filtros" :key="String(f.id)" type="button" :aria-pressed="concluidas === f.id" @click="trocarFiltro(f.id)">{{ f.rotulo }}</button>
+    <div class="sub-abas" role="group" aria-label="Situação">
+      <button v-for="f in filtros" :key="String(f.id)" type="button" :aria-pressed="concluidas === f.id" @click="trocarFiltro(f.id)"><span>{{ f.rotulo }}</span></button>
     </div>
 
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar a produção. Recarregue a página.</p>
@@ -224,13 +224,6 @@ onMounted(() => {
             <span v-if="!o.proxima_etapa" class="tag ok">Pronta para entrega</span>
           </div>
         </article>
-        <div v-if="estado === 'pronto' && !ordens.length" class="card">
-          <EstadoVazio
-            icone="producao"
-            :titulo="concluidas ? 'Ainda não há ordens prontas' : 'Nenhuma ordem em produção'"
-            :texto="concluidas ? 'Ordens com todas as etapas concluídas aparecem aqui.' : 'A ordem nasce da venda com a entrada paga.'"
-          />
-        </div>
       </template>
       <template v-else>
         <article v-for="m in resultado.itens" :key="m.id" class="card pr-card">
@@ -250,16 +243,23 @@ onMounted(() => {
             <span v-if="!m.proxima_etapa" class="tag ok">Instalado</span>
           </div>
         </article>
-        <div v-if="estado === 'pronto' && !resultado.itens.length" class="card">
-          <EstadoVazio
-            icone="servicos"
-            :titulo="concluidas ? 'Ainda não há tampos instalados' : 'Nenhum tampo na marmoraria'"
-            :texto="concluidas ? 'Tampos instalados pela marmoraria parceira aparecem aqui.' : 'Móveis com pedra viram pedido para a marmoraria quando a ordem entra em produção.'"
-          />
-        </div>
       </template>
     </div>
-    <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    <div class="card">
+      <EstadoVazio
+        v-if="aba === 'marcenaria' && estado === 'pronto' && !ordens.length"
+        icone="producao"
+        :titulo="concluidas ? 'Ainda não há ordens prontas' : 'Nenhuma ordem em produção'"
+        :texto="concluidas ? 'Ordens com todas as etapas concluídas aparecem aqui.' : 'A ordem nasce da venda com a entrada paga.'"
+      />
+      <EstadoVazio
+        v-else-if="aba !== 'marcenaria' && estado === 'pronto' && !resultado.itens.length"
+        icone="servicos"
+        :titulo="concluidas ? 'Ainda não há tampos instalados' : 'Nenhum tampo na marmoraria'"
+        :texto="concluidas ? 'Tampos instalados pela marmoraria parceira aparecem aqui.' : 'Móveis com pedra viram pedido para a marmoraria quando a ordem entra em produção.'"
+      />
+      <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    </div>
 
     <p v-if="aba === 'marcenaria'" class="nota">Etapas: separar material, corte, fita de borda, usinagem, pré-montagem e embalagem. Enviar para a marcenaria reserva chapas e retalhos no estoque; ao concluir o corte, as sobras de 300 × 200 mm ou mais voltam como retalho.</p>
     <p v-else class="nota">O projeto do tampo sai do montador (vista de cima com cotas, recortes, borda e rodabanca). A marmoraria parceira tira o gabarito depois que os balcões estão instalados na obra.</p>

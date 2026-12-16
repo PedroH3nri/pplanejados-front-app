@@ -1,6 +1,7 @@
 <script setup>
 // Orçamento (protótipo aprovado): cômodos com fotos, medidas, materiais e pedido (passo 1), móveis do montador
 // por cômodo (passo 2) e a proposta com desconto, indicação, pagamento, aprovação, envio e versões (passo 3).
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { unidade } from '@/services/medidas'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -49,6 +50,7 @@ const comodos = ref([])
 const originais = ref({})
 const erro = ref('')
 const salvando = ref(false)
+const salvoEm = ref(null)
 const enviandoEm = ref(null)
 const moveis = ref([])
 const proposta = ref(null)
@@ -220,6 +222,7 @@ async function salvar() {
       const i = comodos.value.findIndex((x) => x.id === c.id)
       comodos.value[i] = { ...aceitar(salvo), fotos: c.fotos }
     }
+    salvoEm.value = new Date()
     avisos.mostrar('Rascunho salvo.')
   } catch (e) {
     avisos.erro(e.status === 422 ? 'Confira as medidas: só números maiores que zero.' : e.message)
@@ -399,8 +402,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
         </div>
         <div v-if="proposta && (proposta.versoes.length || proposta.versao > 1)" class="cab-acoes versoes" aria-label="Versões do orçamento">
           <button v-for="v in proposta.versoes.filter((x) => x.numero !== proposta.versao)" :key="v.numero" class="btn bg bs" type="button" :disabled="ocupado" @click="abrirVersao(v.numero)">v{{ v.numero }}</button>
-          <button class="btn bs" type="button" :disabled="ocupado || proposta.situacao === 'rascunho'" @click="abrirVersao(proposta.versao)">v{{ proposta.versao }} atual</button>
-          <button v-if="proposta.situacao === 'enviado' && sessao.pode('salvar_orcamento')" class="btn bg bs" type="button" :disabled="ocupado" @click="criarNovaVersao">+ Nova versão</button>
+          <button class="btn bg bs" type="button" :disabled="ocupado || proposta.situacao === 'rascunho'" @click="abrirVersao(proposta.versao)">v{{ proposta.versao }} atual</button>
+          <button v-if="proposta.situacao === 'enviado' && sessao.pode('salvar_orcamento')" class="btn bg bs" type="button" :disabled="ocupado" @click="criarNovaVersao"><IconeMenu nome="adicionar" />Nova versão</button>
         </div>
       </div>
 
@@ -430,7 +433,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
             @remover-movel="tirarMovel"
           />
           <p v-if="!comodos.length" class="nota">Nenhum cômodo ainda. Comece pelo cômodo que o cliente mais quer resolver.</p>
-          <button v-if="editavel" class="btn bg tracejado" type="button" @click="novoComodo">+ Adicionar cômodo</button>
+          <button v-if="editavel" class="btn bg tracejado" type="button" @click="novoComodo"><IconeMenu nome="adicionar" />Adicionar cômodo</button>
         </div>
 
         <div class="pilha-lateral">
@@ -480,9 +483,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
           </dl>
           <span v-if="aviso" class="tag wn quebra">{{ aviso }}</span>
           <p v-if="!moveis.length" class="nota">Cada cômodo recebe os móveis feitos no montador, com preço e lista de materiais congelados. Com o primeiro móvel, a proposta aparece aqui.</p>
-          <button v-if="editavel" class="btn bp" type="button" :disabled="salvando" @click="salvar">
-            {{ salvando ? 'Salvando…' : mudados.length ? 'Salvar rascunho' : 'Rascunho salvo' }}
-          </button>
+          <template v-if="editavel">
+            <button v-if="salvando || mudados.length" class="btn bp" type="button" :disabled="salvando" @click="salvar">
+              {{ salvando ? 'Salvando…' : 'Salvar rascunho' }}
+            </button>
+            <p v-else class="status-salvo" role="status">
+              <IconeMenu nome="confere" />Rascunho salvo<template v-if="salvoEm"> às {{ salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}</template>
+            </p>
+          </template>
         </aside>
         </div>
       </div>

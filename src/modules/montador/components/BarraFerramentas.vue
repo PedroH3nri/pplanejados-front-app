@@ -25,18 +25,17 @@ const ORDEM = ['selecionar', 'mover', 'girar', 'empurrar', 'trena', 'apagar']
         icone
         :aria-pressed="f.ferramenta === nome"
         :aria-label="`${FERRAMENTAS[nome].nome} (${FERRAMENTAS[nome].tecla})`"
-        :title="`${FERRAMENTAS[nome].nome} (${FERRAMENTAS[nome].tecla})`"
+        :title="`${FERRAMENTAS[nome].nome} · ${FERRAMENTAS[nome].tecla}`"
         @click="f.escolher(nome)"
       >
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path :d="ICONES[nome]" fill-rule="evenodd" /></svg>
-        <span class="ferramentas__tecla" aria-hidden="true">{{ FERRAMENTAS[nome].tecla === 'Espaço' ? '␣' : FERRAMENTAS[nome].tecla }}</span>
       </BotaoMontador>
     </div>
     <div class="ferramentas__grupo" role="group" aria-label="Exibir">
-      <BotaoMontador icone :aria-pressed="f.cotas" aria-label="Cotas no 3D (K)" title="Cotas no 3D (K)" @click="f.cotas = !f.cotas">
+      <BotaoMontador icone :aria-pressed="f.cotas" aria-label="Cotas no 3D (K)" title="Cotas no 3D · K" @click="f.cotas = !f.cotas">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 3h1.5v10H1Zm12.5 0H15v10h-1.5ZM4.3 5.9 2.5 8l1.8 2.1V8.75h7.4v1.35L13.5 8l-1.8-2.1v1.35H4.3Z" /></svg>
       </BotaoMontador>
-      <BotaoMontador icone :aria-pressed="f.raioX" aria-label="Raio-X (X)" title="Raio-X (X)" @click="f.raioX = !f.raioX">
+      <BotaoMontador icone :aria-pressed="f.raioX" aria-label="Raio-X (X)" title="Raio-X · X" @click="f.raioX = !f.raioX">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h8v1.5H3.5v6.5H2Zm4 4h8v8H6Zm1.5 1.5v5h5v-5Z" opacity=".55" /><path d="M2 2h8v8H2Zm1.5 1.5v5h5v-5Z" /></svg>
       </BotaoMontador>
     </div>
@@ -81,13 +80,5 @@ const ORDEM = ['selecionar', 'mover', 'girar', 'empurrar', 'trena', 'apagar']
   color: var(--destaque);
   background: var(--montador-sutil);
   border-color: var(--linha);
-}
-.ferramentas__tecla {
-  position: absolute;
-  right: 2px;
-  bottom: 1px;
-  font: 600 9px/10px var(--fonte-mono);
-  color: var(--texto-suave);
-  pointer-events: none;
 }
 </style>

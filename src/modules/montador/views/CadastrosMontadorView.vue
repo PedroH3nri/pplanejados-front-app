@@ -63,7 +63,7 @@ const visiveis = computed(() => linhas.value.slice(pagina.value * 10, pagina.val
 const grupos = computed(() => (aba.value === 'texturas' ? [...new Set(dados.value.map((t) => t.grupo))] : []))
 
 const linhaTextura = (t) => `${t.grupo}${t.tipo === 'madeira' ? ' · veio' : ''}`
-const adicional = (t) => (t.adicional ? `+${String(t.adicional).replace('.', ',')}%` : '—')
+const adicional = (t) => (t.adicional ? `+${String(t.adicional).replace('.', ',')}%` : '–')
 const valorAtual = (v) => (v.tipo === 'reais' ? reais(v.atual) : `${v.chave === 'desconto_maximo' ? 'até ' : ''}${String(v.atual).replace('.', ',')}%`)
 
 /** Busca o que a aba mostra. */
@@ -106,7 +106,9 @@ onMounted(carregar)
         <h1>Cadastros do montador</h1>
         <p>Tudo o que o montador usa para desenhar e calcular. Mudar um preço vale para orçamentos novos; o que já foi salvo fica com o preço congelado.</p>
       </div>
-      <button v-if="ehCatalogo && podeEditar" class="btn bp" type="button" @click="editando = { item: null }">{{ atual.novo }}</button>
+      <div class="cab-acoes">
+        <button v-if="ehCatalogo && podeEditar" class="btn bp" type="button" @click="editando = { item: null }">{{ atual.novo }}</button>
+      </div>
     </div>
     <p v-if="somenteLeitura" class="card cad-leitura">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
@@ -144,13 +146,13 @@ onMounted(carregar)
                 <td class="sub-linha">{{ tipoPuxador(item) }}</td>
                 <td class="sub-linha">{{ medidasPuxador(item) }}</td>
                 <td class="direita num sem-quebra">{{ reais(item.preco) }}/{{ item.unidade }}</td>
-                <td class="sub-linha">{{ item.codigo || '—' }}</td>
+                <td class="sub-linha">{{ item.codigo || '–' }}</td>
               </template>
               <template v-else-if="aba === 'molduras'">
                 <td class="sub-linha">{{ tipoMoldura(item) }}</td>
                 <td class="sub-linha">{{ medidasMoldura(item) }}</td>
                 <td class="direita num sem-quebra">{{ reais(item.usinagem) }}/frente</td>
-                <td class="sub-linha">{{ item.codigo || '—' }}</td>
+                <td class="sub-linha">{{ item.codigo || '–' }}</td>
               </template>
               <template v-else>
                 <td class="sub-linha sem-quebra">{{ textoEspessuras(item.espessuras) }}</td>

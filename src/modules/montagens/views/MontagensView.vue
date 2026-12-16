@@ -172,15 +172,16 @@ onMounted(carregar)
           <div v-else-if="m.avaliacao" class="mt-pri mt-ok"><span class="tag ok">Cliente avaliou</span></div>
         </footer>
       </article>
-      <div v-if="estado === 'pronto' && !montagens.length" class="card mt-vazio">
-        <EstadoVazio
-          icone="montagens"
-          :titulo="entregues ? 'Ainda não há montagens entregues' : 'Nenhuma montagem em andamento'"
-          :texto="entregues ? 'Montagens concluídas aparecem aqui, com as fotos e a avaliação do cliente.' : 'Elas aparecem aqui quando a produção termina a embalagem.'"
-        />
-      </div>
     </div>
-    <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    <div class="card">
+      <EstadoVazio
+        v-if="estado === 'pronto' && !montagens.length"
+        icone="montagens"
+        :titulo="entregues ? 'Ainda não há montagens entregues' : 'Nenhuma montagem em andamento'"
+        :texto="entregues ? 'Montagens concluídas aparecem aqui, com as fotos e a avaliação do cliente.' : 'Elas aparecem aqui quando a produção termina a embalagem.'"
+      />
+      <Paginacao v-model:pagina="pagina" :total="resultado.total" />
+    </div>
 
     <PlanoOrdemModal v-if="plano" :ordem="{ id: plano.ordem_id, codigo: plano.ordem, venda: plano.venda, cliente: plano.cliente }" aba="montagem" @fechar="plano = null" />
     <AgendaMontagemModal v-if="agenda" :montagem="agenda" @fechar="agenda = null" @salvo="(nova) => { trocar(nova); agenda = null }" />

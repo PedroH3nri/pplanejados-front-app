@@ -1,6 +1,6 @@
 <script setup>
 // Montador em tela cheia: 3D, menu flutuante do elemento, adicionar, arrastar, teclado e menu do botão direito.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obterOrcamento, projetoDaVersao } from '@/modules/orcamentos/services/orcamentos'
 import { projetoVazio, useProjetoStore } from '../stores/projeto.js'
@@ -9,6 +9,7 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
+import { temModelo } from '../nucleo/biblioteca/visual.js'
 import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
@@ -19,6 +20,7 @@ import { arrastarComIma, caixaDe, facesDeEncosto, imaNaParede, PASSO, PASSO_FINO
 import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
+import BibliotecaItens from '../components/BibliotecaItens.vue'
 import JanelaModelo from '../components/JanelaModelo.vue'
 import BotaoMontador from '../components/BotaoMontador.vue'
 import PainelTexturas from '../components/PainelTexturas.vue'
@@ -41,6 +43,8 @@ const janela = ref(null)
 let animacaoVista = 0
 const planta = usePlantaStore()
 const canvas = ref(null)
+const bib = ref(null)
+const soltarAqui = ref(false)
 const cam = ref(cameraInicial())
 const menu = ref(null)
 const rotuloGuia = ref(null)
@@ -127,7 +131,8 @@ function redesenhar() {
   cena?.selecionar(vm || store.previaTextura ? [] : store.selecao)
   cena?.definirRaioX(f.raioX)
   const visiveis = store.pecas.filter((p) => f.visivel(p.el))
-  cena?.desenhar(vm ? visiveis.filter(vm.visivel) : visiveis, (p) => store.estaAberta(p), vm?.destaque, acesa)
+  const aparelhos = new Map(store.projeto.elementos.filter((el) => temModelo(el) && f.visivel(el.id)).map((el) => [el.id, el]))
+  cena?.desenhar(vm ? visiveis.filter(vm.visivel) : visiveis, (p) => store.estaAberta(p), vm?.destaque, acesa, aparelhos)
   cena?.guiaMovimento(vm ? null : caixaSelecao())
   render()
 }
@@ -402,6 +407,34 @@ function abrirAR() {
   store.abrirAR(fotoDe(store.moveis.length > 1 ? store.movelSel || store.moveis[0].id : null), fotoDe)
 }
 
+/** Abre a biblioteca de itens com o foco na busca (tecla /). */
+function abrirBuscaDeItens() {
+  store.alternarItens(true, store.itens.trocar)
+  nextTick(() => bib.value?.focarBusca())
+}
+
+/** Item da biblioteca arrastado sobre o 3D: mostra onde vai entrar. */
+function aoArrastarItem(ev) {
+  if (!ev.dataTransfer?.types.includes('application/x-item-da-casa')) return
+  ev.preventDefault()
+  ev.dataTransfer.dropEffect = 'copy'
+  soltarAqui.value = true
+}
+
+/** Item da biblioteca solto no 3D: entra no ponto do chão (ou em cima do tampo sob o ponteiro). */
+function aoSoltarItem(ev) {
+  soltarAqui.value = false
+  const dado = ev.dataTransfer?.getData('application/x-item-da-casa')
+  if (!dado || !cena) return
+  ev.preventDefault()
+  const [itemId, varId] = dado.split('|')
+  const hit = cena.pegarPonto(ev.clientX, ev.clientY)
+  const sobre = hit && store.projeto.elementos.find((e) => e.id === hit.el)
+  const tampoId = sobre?.tipo === 'painel' && sobre.orient === 'horizontal' ? sobre.id : null
+  const ponto = (tampoId && hit.ponto) || cena.noPlano(ev.clientX, ev.clientY, 'y', 0)
+  store.colocarItem(itemId, varId, { ponto, tampoId })
+}
+
 /** Atalhos do SketchUp: caixa de medidas, letras das ferramentas, vistas 1 a 6, ocultar, cotas e raio-X. */
 function teclaSketchup(ev) {
   const ctrl = ev.ctrlKey || ev.metaKey
@@ -428,6 +461,8 @@ function teclaSketchup(ev) {
   if (k === 'x') return !!(f.raioX = !f.raioX) || true
   if (k === 'g') return store.criarComponente() || true
   if (k === 'a' && !store.modoAmbiente) return store.abrirMontarMovel() || true
+  if (k === 'b') return store.alternarItens() || true
+  if (ev.key === '/') return abrirBuscaDeItens() || true
   if (k === 'c') return store.pedirContraste() || true
   return false
 }
@@ -445,6 +480,10 @@ function aoTeclar(ev) {
   }
   if (atalhos.value && ev.key === 'Escape') {
     store.alternarMenu('atalhos', false)
+    return
+  }
+  if (store.itens.aberta && ev.key === 'Escape' && !ev.target.closest?.('input, select, textarea')) {
+    store.alternarItens(false)
     return
   }
   if (store.bibliotecaAberta && ev.key === 'Escape') {
@@ -675,22 +714,27 @@ onBeforeUnmount(() => {
       <span class="montador__espaco" />
       <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" title="Plano de corte, marcenaria e plano de montagem" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length" title="Ver o móvel no local, pelo celular" @click="abrirAR">AR na obra</BotaoMontador>
+      <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
       <BotaoMontador icone invisivel :aria-label="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :title="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :aria-pressed="tema.tema === 'dark'" @click="tema.alternar()">
         <svg v-if="tema.tema === 'dark'" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z" /></svg>
         <svg v-else viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z" /></svg>
       </BotaoMontador>
-      <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
     </header>
 
     <div class="montador__corpo">
       <PainelMontagem v-if="store.montagem.aberta" />
       <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
       <PainelElemento v-else />
+      <BibliotecaItens v-if="store.itens.aberta && !store.montagem.aberta" ref="bib" />
       <div id="montador-submenu" class="montador__submenu" />
 
       <section class="montador__centro">
         <div class="montador__faixa">
           <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.abrirModelos()" />
+          <BotaoMontador :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" title="Biblioteca de itens da casa: eletrodomésticos, cubas, luminárias e decoração (B)" @click="store.alternarItens()">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 8h-3.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 8h-3.5A1.75 1.75 0 0 1 9 6.25v-3.5C9 1.784 9.784 1 10.75 1Zm-9 8h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 16h-3.5A1.75 1.75 0 0 1 0 14.25v-3.5C0 9.784.784 9 1.75 9Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-3.5C9 9.784 9.784 9 10.75 9ZM1.5 2.75v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm-9 8v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z" /></svg>
+            Biblioteca
+          </BotaoMontador>
           <MenuMoveisSalvos />
           <div class="montador__grupo" role="group" aria-label="Histórico">
             <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">
@@ -710,7 +754,7 @@ onBeforeUnmount(() => {
             <BotaoMontador icone aria-label="Afastar" title="Afastar" @click="zoomPasso(-1)">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 7.75A.75.75 0 0 1 2.75 7h10a.75.75 0 0 1 0 1.5h-10A.75.75 0 0 1 2 7.75Z" /></svg>
             </BotaoMontador>
-            <BotaoMontador class="montador__zoom" title="Enquadrar o móvel" @click="enquadrarAgora">{{ Math.round(cam.zoom * 100) }}%</BotaoMontador>
+            <BotaoMontador class="montador__zoom" icone title="Enquadrar o móvel" @click="enquadrarAgora">{{ Math.round(cam.zoom * 100) }}%</BotaoMontador>
             <BotaoMontador icone aria-label="Aproximar" title="Aproximar" @click="zoomPasso(1)">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z" /></svg>
             </BotaoMontador>
@@ -781,7 +825,11 @@ onBeforeUnmount(() => {
             @wheel="aoRolar"
             @contextmenu="aoMenu"
             @dblclick="aoDuploClique"
+            @dragover="aoArrastarItem"
+            @dragleave="soltarAqui = false"
+            @drop="aoSoltarItem"
           />
+          <p v-if="soltarAqui" class="montador__soltar" aria-hidden="true">Solte para pôr aqui</p>
           <CamadaVista :projetar="projetarNaTela" :janela="janela" />
           <div v-if="rotuloGuia && f.ferramenta === 'selecionar'" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
           <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
@@ -870,6 +918,19 @@ onBeforeUnmount(() => {
 }
 .montador__espaco {
   flex: 1;
+}
+.montador__soltar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--texto);
+  color: var(--cartao);
+  font-size: 12px;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .montador__corpo {
   flex: 1;
