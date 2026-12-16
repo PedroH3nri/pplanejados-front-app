@@ -5,7 +5,7 @@ import { direcao } from './camera.js'
 import { paredesDaPlanta } from './paredes3d.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { definirReflexo, mapaDeReflexo } from './biblioteca/materiais.js'
-import { modeloNoAmbiente } from './biblioteca/visual.js'
+import { cooktopDoTampo, modeloNoAmbiente, trocaPeloModelo } from './biblioteca/visual.js'
 
 /** Peças desenhadas como metal (dobradiça e cabideiro). */
 const METAL_CENA = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide'])
@@ -90,7 +90,7 @@ export function criarCena(canvas) {
       const ehLed = p.g === 'led' && !sel
       const base = sel ? matSel : ehLed ? materialLed(p) : vidro ? matVidro : espelho ? matCor('#cfd9df') : METAL_CENA.has(p.g) ? matMetal : p.cor ? matCor(p.cor) : mat
       // item da casa com modelo detalhado: a caixa oficial fica invisível, só para clique e encaixe
-      const oculto = !raioX && p.aparelho && aparelhos.has(p.el)
+      const oculto = !raioX && aparelhos.has(p.el) && trocaPeloModelo(aparelhos.get(p.el), p)
       if (oculto) comModelo.add(p.el)
       const material = oculto ? matOculto : raioX ? transparente(base) : base
       const malha = new THREE.Mesh(geo, material)
@@ -117,10 +117,14 @@ export function criarCena(canvas) {
     const corSel = token('--montador-selecao')
     for (const id of ids) {
       const el = aparelhos.get(id)
-      const m = modeloNoAmbiente(el)
+      const doEl = pecas.filter((p) => p.el === id)
+      const placa = el.tipo === 'painel' && doEl.find((p) => p.g === 'cooktop')
+      if (el.tipo === 'painel' && !placa) continue
+      const m = modeloNoAmbiente(placa ? cooktopDoTampo(el, placa) : el)
       m.userData.movel = el.movel
       modelosGrupo.add(m)
-      const doEl = pecas.filter((p) => p.el === id)
+      // o tampo selecionado já fica na cor de seleção; o contorno é só dos itens da casa
+      if (el.tipo === 'painel') continue
       if (!selecionados.has(id) && !doEl.some(destaque)) continue
       const caixa = new THREE.Box3()
       for (const p of doEl) caixa.union(new THREE.Box3(new THREE.Vector3(p.x0, p.y0, p.z0), new THREE.Vector3(p.x1, p.y1, p.z1)))

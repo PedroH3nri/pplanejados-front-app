@@ -43,7 +43,7 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
     <p v-if="ehCuba(el)" class="aparelho__info">{{ tampoLigado ? `Apoiada em ${nomeElemento(store.projeto, tampoLigado)}: o tampo ganhou o recorte de ${RECORTE_CUBA[FURO_DA_CUBA[el.ap]]} mm (vai para a marmoraria e para o custo).` : 'Ainda fora de um tampo: arraste até ficar em cima de um tampo deitado para ele ganhar o recorte.' }}</p>
     <p v-else class="aparelho__info">Volume de referência com as medidas típicas; confira o manual do aparelho. Fora do plano de corte e do preço.</p>
     <p v-if="faixa" class="aparelho__info">Tamanho típico (mm): {{ faixa }}.</p>
-    <OpcoesBotoes v-if="['geladeira', 'forno', 'micro', 'coifa', 'lavalouca'].includes(el.ap)" rotulo="Acabamento" :opcoes="[[false, 'Inox'], [true, 'Inox preto']]" :model-value="!!el.escuro" @update:model-value="mudar({ escuro: $event })" />
+    <OpcoesBotoes v-if="['geladeira', 'fogao', 'forno', 'micro', 'coifa', 'lavalouca'].includes(el.ap)" rotulo="Acabamento" :opcoes="[['inox', 'Inox'], ['inox-preto', 'Inox preto'], ['branco', 'Branco']]" :model-value="el.acab || (el.escuro ? 'inox-preto' : 'inox')" @update:model-value="mudar({ acab: $event, escuro: $event === 'inox-preto' })" />
     <OpcoesBotoes v-if="el.ap === 'coifa'" rotulo="Chaminé" :opcoes="[[false, 'Sem chaminé'], [true, 'Com chaminé até o teto']]" :model-value="!!el.chamine" @update:model-value="mudar({ chamine: $event })" />
     <OpcoesBotoes v-if="el.ap === 'pendente'" rotulo="Cúpula" :opcoes="[[false, 'Simples'], [true, 'Domo industrial']]" :model-value="!!el.domo" @update:model-value="mudar({ domo: $event })" />
     <template v-if="el.ap === 'sofa'">
@@ -68,7 +68,8 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
       <OpcoesBotoes rotulo="Borda" :opcoes="[['reta', 'Reta'], ['boleada', 'Boleada'], ['saia', 'Meia-esquadria com saia']]" :model-value="el.borda || 'reta'" @update:model-value="mudar({ borda: $event })" />
       <OpcoesBotoes rotulo="Rodabanca" :opcoes="[[0, 'Sem'], [70, '70 mm'], [100, '100 mm']]" :model-value="el.rodabanca || 0" @update:model-value="mudar({ rodabanca: $event })" />
     </template>
-    <OpcoesBotoes rotulo="Cooktop" :opcoes="[[0, 'Sem cooktop'], [4, '4 bocas'], [5, '5 bocas']]" :model-value="el.cooktop || 0" @update:model-value="mudar({ cooktop: $event })" />
+    <OpcoesBotoes rotulo="Cooktop" :opcoes="[[0, 'Sem cooktop'], [4, '4 bocas'], [5, '5 bocas']]" :model-value="el.cooktop || 0" @update:model-value="mudar($event ? { cooktop: $event } : { cooktop: 0, inducao: false })" />
+    <OpcoesBotoes v-if="el.cooktop" rotulo="Tipo do cooktop" :opcoes="[[false, 'A gás'], [true, 'Indução']]" :model-value="!!el.inducao" @update:model-value="mudar({ inducao: $event })" />
     <p class="aparelho__info">{{ el.cuba && el.cuba !== 'nenhum' ? 'A cuba apoiada aqui abre o recorte sozinha; mova a cuba para mudar o centro.' : 'Cuba: adicione em Adicionar elemento › Eletrodomésticos › Cuba e apoie em cima deste tampo.' }}</p>
     <div v-for="r in recortes.filter((x) => x.tipo === 'cooktop')" :key="r.tipo" class="aparelho__campos">
       <CampoMedida :rotulo="`Centro do ${r.tipo === 'cooktop' ? 'cooktop' : 'da cuba'} (largura)`" :model-value="Math.round(r.cx)" :minimo="0" @update:model-value="centro(r.tipo, 'X', $event)" @passo="(d, p) => centro(r.tipo, 'X', Math.round(r.cx) + d * p)" />

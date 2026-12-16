@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { caixasAparelho, MEDIDAS_PADRAO } from './aparelhos.js'
 import { MODELOS } from './biblioteca/modelos.js'
-import { chaveDaForma, modeloNoAmbiente, temModelo } from './biblioteca/visual.js'
+import { chaveDaForma, cooktopDoTampo, modeloNoAmbiente, temModelo, trocaPeloModelo } from './biblioteca/visual.js'
+import { pecasNoAmbiente } from './geometria.js'
 
 /** Caixa envolvente das caixas oficiais do aparelho. */
 function envolventeOficial(el) {
@@ -50,5 +51,30 @@ describe('biblioteca de modelos detalhados', () => {
     expect(chaveDaForma(a)).not.toBe(chaveDaForma({ ...a, escuro: true }))
     expect(temModelo(a)).toBe(true)
     expect(temModelo({ tipo: 'caixa' })).toBe(false)
+  })
+
+  it.each([[4, 0], [5, 90], [4, 180], [5, 270]])('cooktop de %i bocas do tampo girado %i° fica sobre a placa', (bocas, rot) => {
+    const tampo = { id: 't1', tipo: 'painel', orient: 'horizontal', papel: 'tampo', mat: 'pedra', pedra: 'granito', L: 1800, A: 600, P: 600, e: 20, x: 500, y: 880, z: 0, rot, cooktop: bocas }
+    const pecas = pecasNoAmbiente(tampo, {})
+    const placa = pecas.find((p) => p.g === 'cooktop')
+    expect(temModelo(tampo)).toBe(true)
+    expect(pecas.filter((p) => trocaPeloModelo(tampo, p)).map((p) => p.g).sort()[0]).toBe('cooktop')
+    expect(trocaPeloModelo(tampo, pecas.find((p) => p.g === 'painel'))).toBe(false)
+    const b = new THREE.Box3().setFromObject(modeloNoAmbiente(cooktopDoTampo(tampo, placa)))
+    for (const [eixo, a0, a1] of [['x', placa.x0, placa.x1], ['z', placa.z0, placa.z1]]) {
+      expect(b.min[eixo]).toBeGreaterThanOrEqual(a0 - 2)
+      expect(b.max[eixo]).toBeLessThanOrEqual(a1 + 2)
+      expect(b.max[eixo] - b.min[eixo]).toBeGreaterThan((a1 - a0) * 0.9)
+    }
+    expect(b.min.y).toBeCloseTo(placa.y0, 0)
+  })
+
+  it('indução e acabamento mudam a forma; escuro antigo vira inox preto', () => {
+    const ck = { tipo: 'aparelho', ap: 'cooktop', L: 600, A: 8, P: 520, bocas: 4 }
+    expect(chaveDaForma(ck)).not.toBe(chaveDaForma({ ...ck, inducao: true }))
+    const cores = (el) => { const s = new Set(); MODELOS.geladeira(el).traverse((o) => o.material && s.add(o.material.color.getHexString())); return [...s].sort().join() }
+    const gel = { tipo: 'aparelho', ap: 'geladeira', ...MEDIDAS_PADRAO.geladeira }
+    expect(cores({ ...gel, escuro: true })).toBe(cores({ ...gel, acab: 'inox-preto' }))
+    expect(cores({ ...gel, acab: 'branco' })).not.toBe(cores(gel))
   })
 })
