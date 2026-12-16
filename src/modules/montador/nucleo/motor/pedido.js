@@ -54,9 +54,11 @@ export function respostasValidas(tipo, pedido) {
 
 /** Solicitação do motor com as respostas do pedido (sem resposta, a padrão; nunca muda a original). */
 export function solicitacaoDoPedido(tipo, base, pedido) {
-  const r = respostasValidas(tipo, pedido)
-  if (!Object.keys(r).length) return base
+  const r = respostasValidas(tipo, pedido), ml = Number(pedido?.mesa_largura) || 0
+  if (!Object.keys(r).length && !ml) return base
   const sol = structuredClone(base)
+  // pedido livre: a largura da mesa dita pelo cliente vira o teto da busca (e o mínimo, se for menor)
+  if (ml >= 1000 && ml <= 1800 && funcao(sol, 'trabalhar')) Object.assign(funcao(sol, 'trabalhar').mesa, { largura_max: ml, largura_min: Math.min(funcao(sol, 'trabalhar').mesa.largura_min, ml) })
   if (r.cama) funcao(sol, 'dormir').cama = { ...CAMAS[r.cama] }
   if (r.guarda_roupa) Object.assign(funcao(sol, 'guardar_roupa'), { largura_min: GUARDA[r.guarda_roupa][0], largura_desejada: GUARDA[r.guarda_roupa][1] })
   if (r.mesa === false) sol.funcoes = sol.funcoes.filter((f) => f.id !== 'trabalhar')
