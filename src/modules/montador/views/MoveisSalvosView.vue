@@ -71,11 +71,15 @@ onMounted(carregar)
         <button class="btn bp" type="button" @click="router.push({ name: 'montador' })">Novo móvel no montador</button>
       </div>
     </div>
-    <div class="ms-filtros">
-      <div class="seg" role="group" aria-label="Ambiente">
+    <div class="filtros">
+      <label class="busca campo-filtro">
+        <span class="sr-only">Buscar móvel salvo</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+        <input v-model="busca" class="in" type="search" maxlength="80" placeholder="Nome do móvel ou orçamento" />
+      </label>
+      <div class="seg rolagem-x" role="group" aria-label="Ambiente">
         <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="ambiente === a.id" @click="trocarAmbiente(a.id)">{{ a.rotulo }}</button>
       </div>
-      <label class="ms-busca"><span class="sr-only">Buscar móvel salvo</span><input v-model="busca" class="in" type="search" maxlength="80" placeholder="Nome do móvel ou orçamento" /></label>
     </div>
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar os móveis salvos. Recarregue a página.</p>
     <div class="ms-grade" :aria-busy="estado === 'carregando'">
