@@ -40,7 +40,7 @@ const modal = ref(null)
 const notaAberta = ref(null)
 let espera = null
 
-const abasCategoria = computed(() => [{ id: '', nome: 'Todas' }, ...categorias.value.map((c) => ({ id: c.id, nome: `${c.nome} · ${c.produtos}` }))])
+const abasCategoria = computed(() => [{ id: '', nome: 'Todas' }, ...categorias.value.map((c) => ({ id: c.id, nome: c.nome, n: c.produtos }))])
 const indicadores = computed(() => {
   const r = resumo.value
   if (!r) return []
@@ -152,7 +152,7 @@ onMounted(async () => {
         <input v-model="busca" class="in" type="search" :placeholder="placeholder" />
       </label>
       <div v-if="aba === 'saldo'" class="seg" role="group" aria-label="Categoria">
-        <button v-for="c in abasCategoria" :key="c.id" type="button" :aria-pressed="categoria === c.id" @click="escolherCategoria(c.id)">{{ c.nome }}</button>
+        <button v-for="c in abasCategoria" :key="c.id" type="button" :aria-pressed="categoria === c.id" @click="escolherCategoria(c.id)">{{ c.nome }} <span v-if="c.n != null" class="seg-n">{{ c.n }}</span></button>
       </div>
     </div>
 

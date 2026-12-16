@@ -1,6 +1,7 @@
 <script setup>
 // Cartão "Formas de pagamento" dos Ajustes (protótipo aprovado): o gerente liga, desliga, remove e ajusta parcelas,
 // taxa e prazo. Cada mudança grava na hora; só as formas ativas aparecem no orçamento e ao fechar a venda.
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { onMounted, ref } from 'vue'
 import { confirmar } from '@/components/global/feedback/confirmar'
 import CampoPercentual from '@/components/global/forms/CampoPercentual.vue'
@@ -118,6 +119,6 @@ onMounted(carregar)
         </tbody>
       </table>
     </div>
-    <div><button class="btn bg bs" type="button" @click="nova">+ Nova forma de pagamento</button></div>
+    <div><button class="btn bg bs" type="button" @click="nova"><IconeMenu nome="adicionar" />Nova forma de pagamento</button></div>
   </div>
 </template>

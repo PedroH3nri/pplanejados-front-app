@@ -115,6 +115,7 @@ A skill `unslop` (heydamir, CC BY 4.0, copiada e auditada em `.claude/skills/uns
 - Cores, espaçamentos e raios só pelos tokens de `src/styles/tokens.css`; a skill sugere valores, mas eles entram como token.
 - Tema claro e escuro via `data-theme`; o escuro é cinza neutro (como no Decor), nunca azul.
 - O acento é o azul da empresa. **Todos os botões de ação são azuis**, inclusive os do montador (ex.: "Abrir o mapa dos vãos"). Não trocar o botão principal por branco no tema escuro, como a skill sugere.
+- Botão secundário é azul com contorno (`.bg`: texto e borda azuis, fundo do cartão); o principal é azul cheio (`.bp`). Decisão do Pedro em 16/12.
 - Campo selecionado tem borda azul. Campos com fundo no hover e anel suave no foco (`--anel-foco`).
 - Botões sobem 1px com sombra no hover (`--sombra-botao`) e afundam no clique. Transições de 150 a 200 ms, respeitando `prefers-reduced-motion`.
 - Linha azul na base que cresce no hover só nos cards de métrica (`.kpi`, `.pn-kpi`), e em nenhum outro card. Ela fica, mesmo a skill pedindo card de número sem enfeite.

@@ -111,7 +111,7 @@ onMounted(async () => {
         <h1>Ambientes salvos</h1>
         <p>Planta e móveis juntos, com nome, tipo de cômodo e estilo. Abrir leva ao montador; salvar de novo cria a versão seguinte.</p>
       </div>
-      <div class="as-acoes">
+      <div class="cab-acoes">
         <button v-if="copiado" class="btn bg" type="button" @click="colando = copiado">Colar no cômodo do orçamento</button>
         <button class="btn bp" type="button" @click="router.push({ name: 'montador', query: { ambiente: 'novo' } })">Novo ambiente</button>
       </div>
@@ -175,11 +175,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.as-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .as-filtros {
   display: flex;
   flex-wrap: wrap;

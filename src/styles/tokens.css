@@ -30,7 +30,18 @@
   --erro: #d1242f;
   --erro-suave: #ffebe9;
   --veu: rgb(31 35 40 / 45%);
+  --veu-painel: rgb(8 10 14 / 25%);
   --trilho: #ffffff;
+  /* Auditoria unslop (16/12): cores que estavam soltas no base.css e no montador */
+  --borda-botao: rgb(31 35 40 / 15%);
+  --sobre-erro: #ffffff;
+  --opacidade-desabilitado: 0.4;
+  --sombra-painel-lado: 12px 0 32px -18px rgb(0 0 0 / 28%);
+  --sombra-gaveta: -16px 0 40px -20px rgb(0 0 0 / 35%);
+  --sombra-janela: 0 24px 64px -12px rgb(0 0 0 / 35%);
+  --sombra-cartao-hover: 0 6px 16px -10px rgb(0 0 0 / 35%);
+  --giro-trilha: rgb(255 255 255 / 45%);
+  --giro-ponta: #ffffff;
   --fonte: -apple-system, blinkmacsystemfont, 'Segoe UI', 'Noto Sans', helvetica, arial, sans-serif;
   --fonte-mono: ui-monospace, sfmono-regular, 'SF Mono', menlo, consolas, monospace;
   --raio: 6px;
@@ -118,6 +129,7 @@
   --erro-suave: rgb(248 81 73 / 10%);
   --veu: rgb(0 0 0 / 66%);
   --trilho: #18181b;
+  --borda-botao: rgb(240 246 252 / 10%);
   --etapa-possivel: #a371f7;
   --etapa-medicao: #4493f8;
   --etapa-projeto: #d29922;

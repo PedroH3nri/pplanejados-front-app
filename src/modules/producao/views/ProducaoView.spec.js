@@ -54,8 +54,8 @@ describe('ProducaoView', () => {
 
   it('mostra indicadores e o cartão da ordem com móveis, chapas e etapa', async () => {
     const tela = await montar(['ver_producao', 'editar_producao'])
-    expect(tela.text()).toContain('Marcenaria (1)')
-    expect(tela.text()).toContain('Marmoraria parceira (1)')
+    expect(tela.text()).toContain('Marcenaria 1')
+    expect(tela.text()).toContain('Marmoraria parceira 1')
     expect(tela.find('.kpis').text()).toContain('8,3 h')
     const cartao = tela.find('.pr-card').text()
     expect(cartao).toContain('2× Aéreo da pia')
@@ -91,7 +91,7 @@ describe('ProducaoView', () => {
 
   it('a aba Marmoraria lista os tampos e avança a etapa', async () => {
     const tela = await montar(['ver_producao', 'editar_producao'])
-    await botao(tela, 'Marmoraria parceira (1)').trigger('click')
+    await botao(tela, 'Marmoraria parceira 1').trigger('click')
     await flushPromises()
     expect(tela.find('.pr-card').text()).toContain('MAR-2026-001')
     expect(tela.findAll('.pr-passos li.feito')).toHaveLength(1)

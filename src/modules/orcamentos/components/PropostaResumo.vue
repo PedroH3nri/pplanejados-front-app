@@ -2,6 +2,7 @@
 // Resumo da proposta (protótipo aprovado): desconto, indicação, custo e margem (só quem vê custos),
 // formas de pagamento com Restante e Ajustar na última, total com a condição, prazo, validade e aprovação.
 // As contas oficiais vêm do back; a tela só ajuda a digitar e manda as mudanças com um pequeno atraso.
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import CampoDinheiro from '@/components/global/forms/CampoDinheiro.vue'
 import CampoPercentual from '@/components/global/forms/CampoPercentual.vue'
@@ -225,7 +226,7 @@ function porcento(valor) {
           </div>
           <small v-if="textoDaTaxa(formaDe(l.forma_id), l.valor)" class="nota pg-taxa">{{ textoDaTaxa(formaDe(l.forma_id), l.valor) }}</small>
         </div>
-        <button v-if="editavel && formas.length" type="button" class="btn bg bs alinha-inicio" @click="mudarLinhas(novaLinha(linhas, formas, total))">+ Outra forma</button>
+        <button v-if="editavel && formas.length" type="button" class="btn bg bs alinha-inicio" @click="mudarLinhas(novaLinha(linhas, formas, total))"><IconeMenu nome="adicionar" />Outra forma</button>
         <div v-if="soma && linhas.length" class="chips">
           <span class="tag wn">{{ soma }}</span>
           <button v-if="editavel" type="button" class="lk pequeno" @click="mudarLinhas(ajustarUltima(linhas, total))">Ajustar na última</button>

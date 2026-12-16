@@ -1,5 +1,6 @@
 <script setup>
 // "Novo orçamento" do topo da página do cliente: pergunta para qual endereço o orçamento é aberto.
+import IconeMenu from '@/components/global/sidebar/IconeMenu.vue'
 import { ref } from 'vue'
 import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import { enderecoEmLinha } from '@/modules/clientes/services/rotulos'
@@ -25,7 +26,7 @@ const escolhido = ref(props.cliente.enderecos.length === 1 ? props.cliente.ender
       </label>
     </fieldset>
     <p v-if="!cliente.enderecos.length" class="nota">Este cliente ainda não tem endereço. Inclua um para abrir o orçamento.</p>
-    <button class="btn bg bs" type="button" @click="emit('novo-endereco')">+ Novo endereço</button>
+    <button class="btn bg bs" type="button" @click="emit('novo-endereco')"><IconeMenu nome="adicionar" />Novo endereço</button>
     <template #rodape>
       <button class="btn bg" type="button" @click="emit('fechar')">Cancelar</button>
       <button class="btn bp" type="button" :disabled="!escolhido || enviando" @click="emit('escolhido', escolhido)">Abrir orçamento</button>

@@ -45,8 +45,8 @@ const plano = ref(null)
 const tampo = ref(null)
 
 const abas = computed(() => [
-  { id: 'marcenaria', rotulo: `Marcenaria (${resumo.value?.ordens_abertas ?? '…'})` },
-  { id: 'marmoraria', rotulo: `Marmoraria parceira (${tampoAbertos.value})` },
+  { id: 'marcenaria', rotulo: 'Marcenaria', n: resumo.value?.ordens_abertas ?? '…' },
+  { id: 'marmoraria', rotulo: 'Marmoraria parceira', n: tampoAbertos.value },
 ])
 const filtros = computed(() =>
   aba.value === 'marcenaria'
@@ -174,7 +174,7 @@ onMounted(() => {
     </div>
 
     <div class="seg" role="group" aria-label="Ver">
-      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }}</button>
+      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }} <span v-if="a.n != null" class="seg-n">{{ a.n }}</span></button>
     </div>
 
     <template v-if="aba === 'marcenaria'">

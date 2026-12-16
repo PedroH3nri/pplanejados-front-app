@@ -31,8 +31,8 @@ const estado = ref('carregando')
 const ocupado = ref(null)
 
 const abas = computed(() => [
-  { id: 'aprovar', rotulo: `Para aprovar (${resumo.value?.aprovar ?? '…'})` },
-  { id: 'aguardando', rotulo: `Aguardando cliente (${resumo.value?.aguardando ?? '…'})` },
+  { id: 'aprovar', rotulo: 'Para aprovar', n: resumo.value?.aprovar ?? '…' },
+  { id: 'aguardando', rotulo: 'Aguardando cliente', n: resumo.value?.aguardando ?? '…' },
   { id: 'publicada', rotulo: 'Publicadas no site' },
 ])
 const itens = computed(() => resultado.value.itens.map((a) => ({ ...a, estrelas: estrelas(a.nota), assinatura: assinatura(a, diaRelativo(a.respondida_em)) })))
@@ -116,7 +116,7 @@ onMounted(() => {
     </div>
 
     <div class="seg" role="group" aria-label="Ver">
-      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }}</button>
+      <button v-for="a in abas" :key="a.id" type="button" :aria-pressed="aba === a.id" @click="trocarAba(a.id)">{{ a.rotulo }} <span v-if="a.n != null" class="seg-n">{{ a.n }}</span></button>
     </div>
 
     <p v-if="estado === 'erro'" class="aviso-erro" role="alert">Não foi possível carregar as avaliações. Recarregue a página.</p>
