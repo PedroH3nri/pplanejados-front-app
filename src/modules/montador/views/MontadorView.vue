@@ -51,6 +51,8 @@ const soltarAqui = ref(false)
 // modo render: o estúdio usa o renderer da cena com câmera própria; enquanto ele existe, a cena do montador não desenha
 const estudio = shallowRef(null)
 const estadoRender = ref({ fase: 'previa', amostras: 0, alvo: 0, ms: 0, mexeu: 0 })
+/** Render em andamento: as ações da barra de cima ficam paradas, para nada interromper (só o botão Parar). */
+const renderizando = computed(() => store.render.aberto && estadoRender.value.fase === 'renderizando')
 provide('estudio', estudio)
 provide('estadoRender', estadoRender)
 const cam = ref(cameraInicial())
@@ -444,6 +446,7 @@ async function abrirOEstudio() {
   const pecas = pecasQueAparecem(store.pecas.filter((p) => f.visivel(p.el)), store.projeto.elementos)
   estudio.value = abrirEstudio(cena.renderer, canvas.value, cena.copiaParaRender(), {
     peDireito: store.ambiente.A,
+    ambiente: store.comParedes ? store.ambiente : null,
     faces: polimentoDeFaces(conflitosDeCamada(pecas)),
     aoMudar: (e) => { estadoRender.value = { ...estadoRender.value, ...e } },
     aoMexer: () => { estadoRender.value = { ...estadoRender.value, mexeu: estadoRender.value.mexeu + 1 } },
@@ -535,7 +538,8 @@ function teclaSketchup(ev) {
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
   if (store.render.aberto) {
-    if (ev.key === 'Escape') estadoRender.value.fase === 'previa' ? store.alternarRender(false) : estudio.value?.parar()
+    // durante o render o Esc não para nada (só o botão Parar); com o render pronto, volta à prévia
+    if (ev.key === 'Escape' && estadoRender.value.fase !== 'renderizando') estadoRender.value.fase === 'previa' ? store.alternarRender(false) : estudio.value?.parar()
     return
   }
   if (planta.aberta || store.montarMovel.aberto || store.janelaModelo) return
@@ -764,12 +768,12 @@ onBeforeUnmount(() => {
 <template>
   <main class="montador">
     <header class="montador__topo">
-      <BotaoMontador icone invisivel :aria-label="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" :title="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" @click="sair">
+      <BotaoMontador icone invisivel :disabled="renderizando" :aria-label="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" :title="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" @click="sair">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.06 1.06L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z" /></svg>
       </BotaoMontador>
       <nav class="montador__trilha" aria-label="Você está em">
         <template v-if="store.destino">
-          <button type="button" class="montador__elo" @click="sair">{{ store.destino.codigo }}</button>
+          <button type="button" class="montador__elo" :disabled="renderizando" @click="sair">{{ store.destino.codigo }}</button>
           <span class="montador__sep" aria-hidden="true">/</span>
           <span class="montador__meio">{{ store.destino.comodoNome }}</span>
           <span class="montador__sep" aria-hidden="true">/</span>
@@ -781,11 +785,11 @@ onBeforeUnmount(() => {
         <span class="montador__aqui">{{ store.modoAmbiente ? 'Ambiente' : store.projeto.nome }}</span>
       </nav>
       <span class="montador__espaco" />
-      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" title="Plano de corte, marcenaria e plano de montagem" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length || renderizando" :aria-pressed="store.montagem.aberta" title="Plano de corte, marcenaria e plano de montagem" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length || store.render.aberto" title="Ver o móvel no local, pelo celular" @click="abrirAR">AR na obra</BotaoMontador>
-      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.render.aberto" title="Imagem com cara de foto para mostrar ao cliente (no seu navegador)" @click="store.alternarRender()">Render</BotaoMontador>
-      <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
-      <BotaoMontador icone invisivel :aria-label="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :title="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :aria-pressed="tema.tema === 'dark'" @click="tema.alternar()">
+      <BotaoMontador :disabled="!store.projeto.elementos.length || renderizando" :aria-pressed="store.render.aberto" title="Imagem com cara de foto para mostrar ao cliente (no seu navegador)" @click="store.alternarRender()">Render</BotaoMontador>
+      <BotaoMontador primario :disabled="!store.projeto.elementos.length || renderizando" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
+      <BotaoMontador icone invisivel :disabled="renderizando" :aria-label="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :title="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :aria-pressed="tema.tema === 'dark'" @click="tema.alternar()">
         <svg v-if="tema.tema === 'dark'" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z" /></svg>
         <svg v-else viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z" /></svg>
       </BotaoMontador>
