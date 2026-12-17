@@ -77,6 +77,11 @@ export const usePlantaStore = defineStore('planta', {
       this.sel = { tipo, id }
       this.colocando = null
     },
+    /** Fecha o modal do item: na planta baixa volta para a parede dele; nas paredes, só tira a seleção. */
+    fecharItem() {
+      const item = this.item
+      this.sel = this.etapa === 'baixa' && item && this.sel?.tipo !== 'coluna' ? { tipo: 'parede', i: item.parede ?? 0 } : null
+    },
     /** Começa a desenhar o cômodo à mão (a planta atual só muda quando o desenho fecha). */
     redesenhar() {
       this.$patch({ ...semDesenho(), desenhando: true, sel: null, colocando: null })

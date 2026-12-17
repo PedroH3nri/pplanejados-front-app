@@ -132,40 +132,46 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
 
   const teclas = new Set()
   const ANDAR = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] }
-  const SUBIR = { e: 1, pageup: 1, q: -1, pagedown: -1 }
-  let ultimo = 0, correr = false
+  // (Pedro, 16/12) Q gira para a esquerda e E para a direita; Shift sobe e Ctrl desce
+  const SUBIR = { shift: 1, pageup: 1, control: -1, pagedown: -1 }
+  const GIRAR = { q: 1, e: -1 }
+  let ultimo = 0
 
-  /** Guarda as teclas de andar (W A S D, setas, Q e E); fora de campos de texto. */
+  /** Guarda as teclas de andar, girar, subir e descer; fora de campos de texto, e sem atalhos do sistema (Cmd, Ctrl + outra tecla). */
   function aoTeclar(ev) {
-    correr = ev.shiftKey
     const k = ev.key.toLowerCase()
-    if (!(k in ANDAR || k in SUBIR) || ev.target.closest?.('input, select, textarea') || ev.ctrlKey || ev.metaKey) return
+    if (!(k in ANDAR || k in SUBIR || k in GIRAR) || ev.target.closest?.('input, select, textarea')) return
+    if (ev.type === 'keyup') return teclas.delete(k)
+    if (ev.metaKey || (ev.ctrlKey && k !== 'control') || ev.altKey) return
     ev.preventDefault()
-    if (ev.type === 'keydown') {
-      if (!teclas.size) { ultimo = performance.now(); if (fase !== 'previa') parar(); aoMexer() }
-      teclas.add(k)
-    } else teclas.delete(k)
+    if (!teclas.size) { ultimo = performance.now(); if (fase !== 'previa') parar(); aoMexer() }
+    teclas.add(k)
   }
-  const soltarTudo = () => { teclas.clear(); correr = false }
+  const soltarTudo = () => teclas.clear()
   window.addEventListener('keydown', aoTeclar)
   window.addEventListener('keyup', aoTeclar)
   window.addEventListener('blur', soltarTudo)
 
-  /** Anda com a câmera e o ponto para onde ela olha juntos, no plano do piso (1,5 m/s; Shift corre). */
+  /** Anda com a câmera e o ponto para onde ela olha juntos, no plano do piso (1,5 m/s), sobe e desce, e gira em volta da câmera (90°/s). */
   function andar(agora) {
     const dt = Math.min(0.1, (agora - ultimo) / 1000)
     ultimo = agora
     if (!teclas.size || !dt) return false
+    let f = 0, l = 0, y = 0, g = 0
+    for (const k of teclas) {
+      if (ANDAR[k]) { l += ANDAR[k][0]; f += ANDAR[k][1] }
+      if (SUBIR[k]) y += SUBIR[k]
+      if (GIRAR[k]) g += GIRAR[k]
+    }
+    if (g) {
+      const olhar = orbita.target.clone().sub(camera.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), g * (Math.PI / 2) * dt)
+      orbita.target.copy(camera.position).add(olhar)
+    }
     const frente = orbita.target.clone().sub(camera.position).setY(0)
     if (frente.lengthSq() < 1) frente.set(0, 0, -1)
     frente.normalize()
     const lado = new THREE.Vector3(-frente.z, 0, frente.x)
-    let f = 0, l = 0, y = 0
-    for (const k of teclas) {
-      if (ANDAR[k]) { l += ANDAR[k][0]; f += ANDAR[k][1] }
-      if (SUBIR[k]) y += SUBIR[k]
-    }
-    const passo = (correr ? 3000 : 1500) * dt
+    const passo = 1500 * dt
     const mov = frente.multiplyScalar(f * passo).add(lado.multiplyScalar(l * passo))
     mov.y = y * passo * 0.6
     const novoY = THREE.MathUtils.clamp(camera.position.y + mov.y, 200, 20000)

@@ -8,7 +8,6 @@ import { ABERTURAS, paredeMaisPerta } from '../nucleo/desenhoPlanta.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import DesenhoPlanta from '@/components/global/planta/DesenhoPlanta.vue'
-import PainelItemPlanta from './PainelItemPlanta.vue'
 import CoresParede from './CoresParede.vue'
 import VistaPontos from './VistaPontos.vue'
 import { PONTOS } from '../nucleo/desenhoPlanta.js'
@@ -26,7 +25,7 @@ const n = computed(() => ps.value.length)
 const cantos = computed(() => ps.value.map((_, i) => ({
   i, rotulo: `${LETRAS[(i - 1 + n.value) % n.value]}/${LETRAS[i]}`, graus: Math.round(anguloInterno(pl.planta.cantos, i) * 10) / 10, editavel: anguloEditavel(n.value, i),
 })))
-const paredeSel = computed(() => (pl.sel?.tipo === 'parede' ? pl.sel.i : null))
+const paredeSel = computed(() => (pl.sel?.tipo === 'parede' ? pl.sel.i : (pl.item?.parede ?? null)))
 const itensDaParede = computed(() => {
   const i = paredeSel.value
   if (i === null) return []
@@ -110,7 +109,6 @@ function digitarAngulo(i, ev) {
         <BotaoMontador @click="pl.removerItem()">Remover a parede interna</BotaoMontador>
         <BotaoMontador @click="pl.selecionarParede(0)">Voltar</BotaoMontador>
       </section>
-      <PainelItemPlanta v-else-if="pl.item" />
       <template v-else>
         <section class="grupo">
           <h3>Desenho do cômodo</h3>

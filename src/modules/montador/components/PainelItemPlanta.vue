@@ -7,6 +7,7 @@ import { ABERTURAS, DETALHES, PECAS, infoPonto, pecasQueBatem } from '../nucleo/
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 
+defineProps({ emModal: { type: Boolean, default: false } })
 const pl = usePlantaStore()
 const item = computed(() => pl.item)
 const tipo = computed(() => pl.sel?.tipo)
@@ -67,8 +68,8 @@ function posicionarColuna(eixo, v) {
 </script>
 
 <template>
-  <section v-if="item" class="pi" aria-label="Item selecionado">
-    <button type="button" class="pi__voltar" @click="voltar">‹ {{ tipo === 'coluna' ? 'Planta' : `Parede ${LETRAS[item.parede]}` }}</button>
+  <section v-if="item" class="pi" :class="{ 'pi--modal': emModal }" aria-label="Item selecionado">
+    <button v-if="!emModal" type="button" class="pi__voltar" @click="voltar">‹ {{ tipo === 'coluna' ? 'Planta' : `Parede ${LETRAS[item.parede]}` }}</button>
     <h3 class="pi__titulo">{{ titulo }}</h3>
     <template v-if="tipo === 'coluna'">
       <div class="pi__opcoes">
@@ -102,12 +103,13 @@ function posicionarColuna(eixo, v) {
     <label v-if="tipo === 'ponto'" class="pi__obs">Observação <input :value="item.obs" maxlength="200" @change="opcao('obs', $event.target.value.slice(0, 200))"></label>
     <p class="pi__nota">{{ nota }}</p>
     <p v-for="t in batem" :key="t" class="pi__aviso" role="status">{{ t }}: afaste uma delas.</p>
-    <BotaoMontador perigo @click="pl.removerItem()">Tirar da planta</BotaoMontador>
+    <BotaoMontador v-if="!emModal" perigo @click="pl.removerItem()">Tirar da planta</BotaoMontador>
   </section>
 </template>
 
 <style scoped>
 .pi { display: grid; gap: 8px; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio-cartao); padding: 12px; }
+.pi--modal { border: 0; padding: 0; background: none; }
 .pi__voltar { justify-self: start; font: inherit; font-size: 12px; color: var(--destaque); background: none; border: 0; padding: 2px 0; cursor: pointer; border-radius: var(--raio-pequeno); transition: color var(--tempo) ease; }
 .pi__voltar:hover { color: var(--botao-hover); text-decoration: underline; }
 .pi__voltar:focus-visible, .pi__op:focus-visible, .pi__obs input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel-foco); }

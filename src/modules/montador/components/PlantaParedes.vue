@@ -9,7 +9,6 @@ import { ABERTURAS, COR_PONTO, DETALHES, PECAS, PONTOS, alturaDaPeca, infoPonto,
 import { resumoDoPonto, tamanhoDoPonto } from '../nucleo/pontosParede.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
-import PainelItemPlanta from './PainelItemPlanta.vue'
 
 const pl = usePlantaStore()
 const svg = ref(null)
@@ -149,8 +148,7 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
     </div>
 
     <aside class="etapa__painel" aria-label="Paredes">
-      <PainelItemPlanta v-if="pl.item" />
-      <template v-else>
+      <template>
         <section class="grupo">
           <h3>Pontos na parede {{ LETRAS[i] }}</h3>
           <BotaoMontador primario @click="pl.abrirPonto(i)">+ Adicionar ponto</BotaoMontador>

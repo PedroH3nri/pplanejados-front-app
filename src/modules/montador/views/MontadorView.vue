@@ -453,12 +453,6 @@ function fecharEstudio() {
 
 watch(() => store.render.aberto, (sim) => nextTick(() => (sim ? abrirOEstudio() : fecharEstudio())))
 
-/** Começa ou para o render na câmera atual. */
-function alternarRenderizacao() {
-  if (estadoRender.value.fase === 'renderizando') estudio.value?.parar()
-  else estudio.value?.renderizar(store.render.qualidade)
-}
-
 /** Tempo em m:ss. */
 const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`
 
@@ -796,12 +790,8 @@ onBeforeUnmount(() => {
       <div id="montador-submenu" class="montador__submenu" />
 
       <section class="montador__centro">
-        <div class="montador__faixa">
-          <template v-if="store.render.aberto">
-            <BotaoMontador :disabled="!estudio" @click="alternarRenderizacao">{{ estadoRender.fase === 'renderizando' ? 'Parar' : estadoRender.fase === 'pronto' ? 'Renderizar de novo' : 'Renderizar' }}</BotaoMontador>
-            <span class="montador__dica">{{ estadoRender.fase === 'renderizando' ? 'Renderizando na câmera atual. Mexer no 3D para o render.' : estadoRender.fase === 'pronto' ? 'Render pronto. Salve a imagem no painel da esquerda.' : 'Arraste para escolher o ângulo, roda do mouse para zoom. Depois clique em Renderizar.' }}</span>
-          </template>
-          <template v-else>
+        <div v-if="!store.render.aberto" class="montador__faixa">
+          <template>
           <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.abrirModelos()" />
           <BotaoMontador :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" title="Biblioteca de itens da casa: eletrodomésticos, cubas, luminárias e decoração (B)" @click="store.alternarItens()">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 8h-3.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 8h-3.5A1.75 1.75 0 0 1 9 6.25v-3.5C9 1.784 9.784 1 10.75 1Zm-9 8h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 16h-3.5A1.75 1.75 0 0 1 0 14.25v-3.5C0 9.784.784 9 1.75 9Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-3.5C9 9.784 9.784 9 10.75 9ZM1.5 2.75v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm-9 8v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z" /></svg>
