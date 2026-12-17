@@ -77,6 +77,11 @@ export const usePlantaStore = defineStore('planta', {
       this.sel = { tipo, id }
       this.colocando = null
     },
+    /** Fecha o modal do item: na planta baixa volta para a parede dele; nas paredes, só tira a seleção. */
+    fecharItem() {
+      const item = this.item
+      this.sel = this.etapa === 'baixa' && item && this.sel?.tipo !== 'coluna' ? { tipo: 'parede', i: item.parede ?? 0 } : null
+    },
     /** Começa a desenhar o cômodo à mão (a planta atual só muda quando o desenho fecha). */
     redesenhar() {
       this.$patch({ ...semDesenho(), desenhando: true, sel: null, colocando: null })
@@ -301,6 +306,11 @@ export const usePlantaStore = defineStore('planta', {
       const existe = this.planta.pontos.some((q) => q.id === ponto.id)
       this.mudar((p) => { p.pontos = existe ? p.pontos.map((q) => (q.id === ponto.id ? ponto : q)) : [...p.pontos, ponto] })
       this.janelaPonto = null
+    },
+    /** Guarda o ponto do modal e abre outro igual ao lado dele (o modal segue aberto, na cópia). */
+    duplicarPonto(ponto, copia) {
+      this.salvarPonto(ponto)
+      this.janelaPonto = { parede: ponto.parede, id: null, rascunho: copia, n: Date.now() }
     },
     /** Tira um ponto da planta pelo id. */
     tirarPonto(id) {

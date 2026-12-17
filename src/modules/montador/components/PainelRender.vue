@@ -1,6 +1,6 @@
 <script setup>
 // Painel da esquerda no modo render: vistas guardadas (com miniatura), luz, qualidade e a imagem pronta.
-// O estúdio (nucleo/render/estudio.js) vem da tela do montador; o botão Renderizar fica na faixa.
+// O estúdio (nucleo/render/estudio.js) vem da tela do montador; o botão Renderizar fica no topo deste painel.
 import { computed, inject, ref, watch } from 'vue'
 import { LUZES, QUALIDADES } from '../nucleo/render/opcoes.js'
 import { useProjetoStore } from '../stores/projeto.js'
@@ -14,6 +14,12 @@ const estado = inject('estadoRender')
 const ativa = ref(-1)
 const minis = ref([])
 const pronto = computed(() => estado.value.fase === 'pronto')
+
+/** Começa ou para o render na câmera atual. */
+function alternarRenderizacao() {
+  if (estado.value.fase === 'renderizando') estudio.value?.parar()
+  else estudio.value?.renderizar(store.render.qualidade)
+}
 const vistas = computed(() => store.projeto.vistas || [])
 const MAX_VISTAS = 12
 const MAX_NA_PROPOSTA = 6
@@ -153,6 +159,8 @@ const notaProposta = computed(() => {
     <header class="rd__cab">
       <h2>Render</h2>
       <p class="m-nota">Imagem com cara de foto, feita no seu navegador.</p>
+      <BotaoMontador primario class="rd__bloco" :disabled="!estudio" @click="alternarRenderizacao">{{ estado.fase === 'renderizando' ? 'Parar' : estado.fase === 'pronto' ? 'Renderizar de novo' : 'Renderizar' }}</BotaoMontador>
+      <p class="m-nota" role="status">{{ estado.fase === 'renderizando' ? 'Renderizando na câmera atual. Mexer no 3D para o render.' : estado.fase === 'pronto' ? 'Render pronto. Salve a imagem abaixo.' : 'Escolha o ângulo no 3D e clique em Renderizar.' }}</p>
     </header>
     <section class="rd__secao">
       <h3 class="m-menu__titulo">Enquadramento</h3>
@@ -169,7 +177,7 @@ const notaProposta = computed(() => {
       </div>
       <BotaoMontador secundario class="rd__bloco" :disabled="!estudio" @click="guardarVista">Guardar vista atual</BotaoMontador>
       <BotaoMontador secundario class="rd__bloco" :disabled="!estudio" @click="entrarNoComodo">Ver de dentro (altura dos olhos)</BotaoMontador>
-      <p class="m-nota">Ande com W A S D ou as setas, suba e desça com E e Q (Shift corre). Arraste para girar, botão direito para deslizar e a roda para chegar perto.</p>
+      <p class="m-nota">Ande com W A S D ou as setas, gire com Q (esquerda) e E (direita), suba com Shift e desça com Ctrl. Arraste para girar, botão direito para deslizar e a roda para chegar perto.</p>
     </section>
     <section class="rd__secao">
       <h3 class="m-menu__titulo">Luz</h3>
@@ -213,7 +221,9 @@ const notaProposta = computed(() => {
   overflow-y: auto;
 }
 .rd__cab {
-  padding: 12px 16px 8px;
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
 }
 .rd__cab h2 {
   margin: 0;

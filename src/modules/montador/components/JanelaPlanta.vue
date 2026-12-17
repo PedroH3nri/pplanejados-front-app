@@ -10,6 +10,7 @@ import PlantaBaixa from './PlantaBaixa.vue'
 import PlantaParedes from './PlantaParedes.vue'
 import PlantaProposta from './PlantaProposta.vue'
 import JanelaPonto from './JanelaPonto.vue'
+import JanelaItemPlanta from './JanelaItemPlanta.vue'
 
 const pl = usePlantaStore()
 const store = useProjetoStore()
@@ -43,7 +44,7 @@ async function salvar() {
 
 /** Atalhos: desfazer, refazer e Esc para cancelar a parede em andamento ou largar o ponto. */
 function tecla(ev) {
-  if (pl.janelaPonto || ev.target.closest?.('input, textarea, select')) return
+  if (pl.janelaPonto || pl.item || ev.target.closest?.('input, textarea, select')) return
   const z = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z'
   if (z && pl.desenhando) {
     ev.preventDefault()
@@ -82,7 +83,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
       <PlantaParedes v-else-if="pl.etapa === 'paredes'" />
       <PlantaProposta v-else />
     </main>
-    <JanelaPonto v-if="pl.janelaPonto" />
+    <JanelaPonto v-if="pl.janelaPonto" :key="`${pl.janelaPonto.id}-${pl.janelaPonto.n || 0}`" />
+    <JanelaItemPlanta v-else-if="pl.item" />
   </div>
 </template>
 

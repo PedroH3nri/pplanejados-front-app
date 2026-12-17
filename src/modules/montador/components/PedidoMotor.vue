@@ -1,21 +1,25 @@
 <script setup>
 // Pedido do cliente no menu Ambiente. Onde o cômodo aceita pedido livre (quarto de casal), o texto
-// do jeito que o cliente falou vira itens (sem IA), cada um "Precisa ter" ou "Se couber"; as
-// perguntas do cômodo (cama, TV...) seguem abaixo. Sem resposta, vale o padrão das rodadas.
+// do jeito que o cliente falou vira itens (sem IA), cada um "Precisa ter" ou "Se couber"; os itens
+// que o motor já monta (cama, TV...) também saem da lista (pedido.sem) e o motor gera sem eles.
+// As perguntas do cômodo seguem abaixo. Sem resposta, vale o padrão das rodadas.
 import { computed, ref, watch } from 'vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { PADRAO_DO_MOTOR, PERGUNTAS_DO_MOTOR } from '../nucleo/motor/pedido.js'
-import { ITENS_LIVRES, lerPedidoLivre, pedidoDoTexto } from '../nucleo/motor/pedidoLivre.js'
+import { DEPENDE, ITENS_LIVRES, ITENS_PADRAO, lerPedidoLivre, pedidoDoTexto, semDependentes } from '../nucleo/motor/pedidoLivre.js'
 
 const store = useProjetoStore()
 const tipo = computed(() => store.ambiente.tipo)
 const pedido = computed(() => store.ambiente.pedido || {})
-const catalogo = computed(() => ITENS_LIVRES[tipo.value] || [])
-const livre = computed(() => catalogo.value.length > 0)
-// no pedido livre a mesa é um item da lista, não uma pergunta
-const perguntas = computed(() => (PERGUNTAS_DO_MOTOR[tipo.value] || []).filter((q) => !(livre.value && q.id === 'mesa')))
+// quarto de casal: texto livre e itens a mais; nos outros cômodos, só a lista do que o motor já monta
+const catalogo = computed(() => ITENS_LIVRES[tipo.value] || ITENS_PADRAO[tipo.value] || [])
+const livre = computed(() => !!ITENS_LIVRES[tipo.value])
+const comLista = computed(() => catalogo.value.length > 0)
+const sem = computed(() => new Set(pedido.value.sem || []))
+// no pedido livre a mesa é um item da lista, não uma pergunta; item tirado não tem pergunta
+const perguntas = computed(() => (PERGUNTAS_DO_MOTOR[tipo.value] || []).filter((q) => !(livre.value && q.id === 'mesa') && !sem.value.has(q.id) && !(q.id === 'bicama' && sem.value.has('cama'))))
 const padrao = computed(() => PADRAO_DO_MOTOR[tipo.value] || '')
 
 const texto = ref(pedido.value.texto || '')
@@ -23,9 +27,9 @@ watch(() => store.ambiente.pedido?.texto, (t) => { texto.value = t || '' })
 
 const lido = computed(() => lerPedidoLivre(pedido.value.texto || ''))
 const itens = computed(() => catalogo.value
-  .filter((i) => i.sempre || pedido.value.itens?.[i.id])
+  .filter((i) => (i.sempre && !sem.value.has(i.id)) || pedido.value.itens?.[i.id])
   .map((i) => ({ ...i, detalhe: lido.value.detalhes[i.id] || i.detalhe, peso: pedido.value.itens?.[i.id] || 'obrigatoria' })))
-const faltam = computed(() => catalogo.value.filter((i) => !i.sempre && !pedido.value.itens?.[i.id]).map((i) => ({ valor: i.id, rotulo: i.rotulo })))
+const faltam = computed(() => catalogo.value.filter((i) => (i.sempre ? sem.value.has(i.id) : !pedido.value.itens?.[i.id])).map((i) => ({ valor: i.id, rotulo: i.rotulo })))
 const adicionar = ref(null)
 
 /** Grava o pedido no ambiente (vazio sai do ambiente). */
@@ -41,17 +45,37 @@ function pesar(id, peso) {
   gravar({ ...pedido.value, itens: { ...pedido.value.itens, [id]: peso } })
 }
 
-/** Tira um item do pedido (sem mesa na lista, o quarto fica sem mesa). */
+const ehPadrao = (id) => catalogo.value.some((i) => i.id === id && i.sempre)
+
+/** Pedido com a lista "sem" trocada (vazia sai do pedido). */
+function comSem(novo, lista) {
+  if (lista.length) novo.sem = lista
+  else delete novo.sem
+  return novo
+}
+
+/**
+ * Tira um item do pedido. Item que o motor já monta (cama, TV...) vai para a lista "sem" e o motor
+ * gera sem ele; sem cama, saem também os criados e o banco. Sem mesa na lista, o quarto fica sem mesa.
+ */
 function tirar(id) {
   const novo = { ...pedido.value, itens: { ...pedido.value.itens } }
-  delete novo.itens[id]
+  const dependentes = Object.keys(DEPENDE).filter((d) => DEPENDE[d] === id)
+  for (const d of [id, ...dependentes]) delete novo.itens[d]
   if (id === 'mesa') { novo.mesa = false; delete novo.mesa_largura }
+  if (ehPadrao(id)) { delete novo[id]; comSem(novo, semDependentes([...sem.value, id])) }
   gravar(novo)
 }
 
+/** Volta um item ao pedido; item padrão sai da lista "sem" (criados e banco trazem a cama de volta). */
 watch(adicionar, (id) => {
   if (!id) return
-  const novo = { ...pedido.value, itens: { ...pedido.value.itens, [id]: 'obrigatoria' } }
+  const novo = { ...pedido.value, itens: { ...pedido.value.itens } }
+  if (ehPadrao(id)) comSem(novo, [...sem.value].filter((x) => x !== id && x !== DEPENDE[id]))
+  else {
+    novo.itens[id] = 'obrigatoria'
+    if (DEPENDE[id]) comSem(novo, [...sem.value].filter((x) => x !== DEPENDE[id]))
+  }
   if (id === 'mesa') delete novo.mesa
   gravar(novo)
   adicionar.value = null
@@ -70,7 +94,7 @@ function responder(q, v) {
 </script>
 
 <template>
-  <section v-if="livre || perguntas.length || padrao" class="ped" aria-labelledby="ped-titulo">
+  <section v-if="comLista || perguntas.length || padrao" class="ped" aria-labelledby="ped-titulo">
     <span id="ped-titulo" class="m-rotulo">Pedido do cliente</span>
 
     <template v-if="livre">
@@ -84,14 +108,16 @@ function responder(q, v) {
         placeholder="Ex.: cama king, TV de 65 na frente da cama, penteadeira com espelho e uma poltrona de leitura perto da janela."
       />
       <BotaoMontador :disabled="!texto.trim()" @click="entender">Entender o pedido</BotaoMontador>
+    </template>
 
-      <span class="ped__rotulo">O que entendi</span>
+    <template v-if="comLista">
+      <span class="ped__rotulo">{{ livre ? 'O que entendi' : 'O que o motor monta' }}</span>
       <ul class="ped__itens">
         <li v-for="it in itens" :key="it.id" class="ped__item">
           <div class="ped__item-topo">
             <strong>{{ it.rotulo }}</strong>
             <span class="ped__selo" :class="{ 'ped__selo--novo': it.novo }">{{ it.novo ? 'Novo no motor' : 'Já monta' }}</span>
-            <button v-if="!it.sempre" type="button" class="ped__tirar" :aria-label="`Tirar ${it.rotulo} do pedido`" @click="tirar(it.id)">✕</button>
+            <button type="button" class="ped__tirar" :aria-label="`Tirar ${it.rotulo} do pedido`" @click="tirar(it.id)">✕</button>
           </div>
           <span class="m-nota">{{ it.detalhe }}</span>
           <div v-if="!it.sempre" class="ped__ops" role="radiogroup" :aria-label="`Prioridade de ${it.rotulo}`">
@@ -101,7 +127,7 @@ function responder(q, v) {
         </li>
       </ul>
 
-      <div v-if="lido.duvida.length" class="ped__duvida" role="note">
+      <div v-if="livre && lido.duvida.length" class="ped__duvida" role="note">
         <span class="ped__rotulo">Não entendi</span>
         <p v-for="d in lido.duvida" :key="d" class="m-nota">“{{ d }}”. Escolha em “Adicionar item” ou reescreva com outras palavras.</p>
       </div>
@@ -110,7 +136,7 @@ function responder(q, v) {
         <label class="ped__rotulo" for="ped-adicionar">Adicionar item</label>
         <SelectBusca id="ped-adicionar" v-model="adicionar" :opcoes="faltam" vazio="Escolha um item" />
       </div>
-      <p class="m-nota">Se não couber tudo, cede primeiro o “Se couber” e avisa no resultado o que ficou de fora.</p>
+      <p class="m-nota">Tire na ✕ o que o cliente não quer, até o que o motor já monta: ele gera sem o item.{{ livre ? ' Se não couber tudo, cede primeiro o “Se couber” e avisa no resultado o que ficou de fora.' : '' }}</p>
     </template>
 
     <div v-for="q in perguntas" :key="q.id" class="ped__perg">
@@ -130,7 +156,7 @@ function responder(q, v) {
       </div>
       <span v-if="q.dica" class="m-nota">{{ q.dica }}</span>
     </div>
-    <p v-if="padrao" class="m-nota">{{ perguntas.length || livre ? 'E sempre: ' : 'O gerador já faz: ' }}{{ padrao }}</p>
+    <p v-if="padrao" class="m-nota">{{ perguntas.length || comLista ? 'E sempre: ' : 'O gerador já faz: ' }}{{ padrao }}</p>
   </section>
 </template>
 

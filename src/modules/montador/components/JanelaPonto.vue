@@ -8,14 +8,14 @@ import { confirmar } from '@/components/global/feedback/confirmar'
 import { usePlantaStore } from '../stores/planta.js'
 import { COR_PONTO, PONTOS, novoId } from '../nucleo/desenhoPlanta.js'
 import { LETRAS } from '../nucleo/planta.js'
-import { conferir, distancias, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto } from '../nucleo/pontosParede.js'
+import { arrastarPonto, conferir, distancias, duplicarPonto, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto } from '../nucleo/pontosParede.js'
 import CampoMedida from './CampoMedida.vue'
 import VistaPontos from './VistaPontos.vue'
 
 const pl = usePlantaStore()
 const alvo = pl.janelaPonto
 const salvo = alvo.id ? pl.planta.pontos.find((q) => q.id === alvo.id) : null
-const r = ref(rascunhoDoPonto(pl.planta, alvo.parede, salvo))
+const r = ref(alvo.rascunho || rascunhoDoPonto(pl.planta, alvo.parede, salvo))
 const erro = ref('')
 const campoErrado = ref('')
 const novo = !salvo
@@ -53,6 +53,21 @@ function trocarTipo(k) {
   aplicar(res.erro ? conferir(pl.planta, { ...base, y: t.y }) : res, 'tipo')
 }
 
+const guias = ref([])
+const cotas = ref([])
+/** Arraste na prévia (ou setas): o ponto encaixa nas guias e os campos acompanham; posição que não cabe é ignorada. */
+function arrastar({ x, y, tol, encaixar, teclado }) {
+  const res = arrastarPonto(pl.planta, r.value, x, y, tol, encaixar)
+  if (res.erro) return teclado && aplicar(res)
+  r.value = res.rascunho
+  erro.value = ''
+  campoErrado.value = ''
+  guias.value = res.guias
+  cotas.value = res.cotas
+}
+/** Solta o ponto: as guias somem. */
+const soltar = () => { guias.value = []; cotas.value = [] }
+
 /** Zona morta e saída: só números dentro do limite do contrato. */
 const limitar = (campo, v, max) => { r.value = { ...r.value, [campo]: Math.max(0, Math.min(max, Math.round(v))) } }
 
@@ -60,6 +75,15 @@ const limitar = (campo, v, max) => { r.value = { ...r.value, [campo]: Math.max(0
 function salvar() {
   if (!aplicar(conferir(pl.planta, r.value))) return
   pl.salvarPonto(pontoDoRascunho(r.value, r.value.id || novoId(pl.planta, 'q')))
+}
+
+/** Guarda este ponto e já abre outro igual ao lado (mesmo tipo, tamanho e altura), sem sair do modal. */
+function duplicar() {
+  if (!aplicar(conferir(pl.planta, r.value))) return
+  const ponto = pontoDoRascunho(r.value, r.value.id || novoId(pl.planta, 'q'))
+  const res = duplicarPonto(pl.planta, { ...r.value, id: ponto.id })
+  if (!aplicar(res)) return
+  pl.duplicarPonto(ponto, res.rascunho)
 }
 
 /** Tira o ponto, depois de confirmar. */
@@ -73,7 +97,8 @@ async function tirar() {
   <JanelaModal :titulo="novo ? `Novo ponto na parede ${LETRAS[alvo.parede]}` : `${tipo.rotulo} da parede ${LETRAS[alvo.parede]}`" subtitulo="Meça da borda do ponto até cada parede, o chão e o teto." extra-larga sobre-tela-cheia @fechar="pl.fecharPonto()">
     <div class="jpt">
       <div class="jpt__previa">
-        <VistaPontos :planta="pl.planta" :parede="alvo.parede" :rascunho="r" />
+        <VistaPontos :planta="pl.planta" :parede="alvo.parede" :rascunho="r" arrastavel :guias="guias" :cotas="cotas" @arrastar="arrastar" @soltar="soltar" />
+        <p class="jpt__nota">Arraste o ponto na parede: ele encaixa no alinhamento dos outros pontos, dos vãos e das alturas de costume, e no mesmo espaçamento dos vizinhos (Shift solta o encaixe). As setas movem 10 mm.</p>
         <p class="jpt__tam">Tamanho: <b>{{ fmt(r.L) }} × {{ fmt(r.A) }} mm</b>, sai {{ fmt(r.sai) }} mm da parede{{ r.zona ? `, zona morta de ${fmt(r.zona)} mm em volta` : '' }}.</p>
         <p class="jpt__regra">{{ tipo.regra }}</p>
       </div>
@@ -102,6 +127,7 @@ async function tirar() {
     <template #rodape>
       <button v-if="!novo" class="btn bd jpt__tirar" type="button" @click="tirar">Tirar o ponto</button>
       <button class="btn bg" type="button" @click="pl.fecharPonto()">Cancelar</button>
+      <button class="btn bg" type="button" title="Guarda este ponto e abre outro igual ao lado" @click="duplicar">Duplicar</button>
       <button class="btn bp" type="button" @click="salvar">{{ novo ? 'Adicionar ponto' : 'Salvar' }}</button>
     </template>
   </JanelaModal>

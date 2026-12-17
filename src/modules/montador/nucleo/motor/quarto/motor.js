@@ -60,13 +60,15 @@ export function falhaNaPlanta(L, it) {
 export function camas(L, sol) {
   const f = sol.funcoes.find((x) => x.id === 'dormir'), R = REGRAS.cama
   const bw = f.cama.largura, bl = f.cama.comprimento + R.cabeceira, out = []
-  for (const p of L.ps) for (const c of R.criados) {
+  // sem criados no pedido: a cama vai sozinha, encostada na parede
+  const larguras = f.criados?.quantidade === 0 ? [0] : R.criados
+  for (const p of L.ps) for (const c of larguras) {
     const W = bw + 2 * c
     for (let s = W / 2; s + W / 2 <= p.comprimento; s += REGRAS.passo) {
       const b0 = s - bw / 2, b1 = s + bw / 2
-      const pe = [ret(p, b0, b1, 0, bl, 'cama'), ret(p, b0 - c, b0, 0, R.profCriado, 'criado'), ret(p, b1, b1 + c, 0, R.profCriado, 'criado')]
+      const pe = [ret(p, b0, b1, 0, bl, 'cama'), ...(c ? [ret(p, b0 - c, b0, 0, R.profCriado, 'criado'), ret(p, b1, b1 + c, 0, R.profCriado, 'criado')] : [])]
       const usos = [ret(p, b0 - R.lado, b0, R.profCriado, bl, 'lado da cama'), ret(p, b1, b1 + R.lado, R.profCriado, bl, 'lado da cama'), ret(p, b0, b1, bl, bl + R.pe, 'pé da cama')]
-      const base = { tipo: 'cama', bw, bc: f.cama.comprimento, p, parede: p.letra, s, s0: s - W / 2, s1: s + W / 2, c, prof: bl, pe, usos, recuo: 0, cede: c < R.criadoBom ? [`criados de ${c} mm`] : [] }
+      const base = { tipo: 'cama', bw, bc: f.cama.comprimento, p, parede: p.letra, s, s0: s - W / 2, s1: s + W / 2, c, prof: bl, pe, usos, recuo: 0, cede: c && c < R.criadoBom ? [`criados de ${c} mm`] : [] }
       const j = L.zonas.janelas.find((x) => x.parede === p.letra)
       if (!j) { out.push({ ...base, topo: R.altura }); continue }
       // na parede da janela: só no eixo dela (até 100 mm); fora do eixo, nunca embaixo dela.
@@ -99,6 +101,20 @@ export function mesas(L, sol) {
         out.push({ tipo: 'mesa', cede: [], p, parede: p.letra, s0, s1: s0 + w, L: w, prof: f.mesa.profundidade, topo: R.topo, pe: [ret(p, s0, s0 + w, 0, f.mesa.profundidade, 'mesa')], usos: [ret(p, s0, s0 + w, f.mesa.profundidade, f.mesa.profundidade + REGRAS.frente.mesa, 'cadeira')] })
       }
     }
+  }
+  return out
+}
+
+/** TV sem cama no pedido: no meio de cada parede (e um pouco para os lados), sem distância a conferir. */
+export function tvsSoltas(L, sol) {
+  const f = sol.funcoes.find((x) => x.id === 'ver_tv'), R = REGRAS.tv, out = []
+  const tvL = Math.round(f.polegadas * 22.14 + 10), tvA = Math.round(f.polegadas * 12.45 + 30), W = tvL + 2 * R.sobraPainel
+  const rk = tvL + 2 * R.sobraRack
+  for (const q of L.ps) for (const desvio of R.desvios) {
+    const s0 = (q.comprimento - W) / 2 + desvio
+    if (s0 < 0 || s0 + W > q.comprimento) continue
+    const r0 = s0 + (W - Math.min(W, rk)) / 2
+    out.push({ tipo: 'tv', p: q, parede: q.letra, s0, s1: s0 + W, L: W, rack: Math.min(W, rk), tvL, tvA, prof: R.prof, topo: R.topo, distancia: null, desvio: 0, cede: [], pe: [ret(q, r0, r0 + Math.min(W, rk), 0, R.prof, 'rack da TV')], fino: [ret(q, s0, s0 + W, 0, R.painel, 'painel da TV')], usos: [] })
   }
   return out
 }
@@ -202,10 +218,12 @@ export function pontosDaPlanta(c, L) {
 export function pontosEletricos(c, L) {
   const precisa = []
   const W = c.cama.bw + 2 * c.cama.c
-  precisa.push({ para: 'criado esquerdo', p: c.cama.p, s: c.cama.s0 + c.cama.c / 2, altura: 650 })
-  precisa.push({ para: 'criado direito', p: c.cama.p, s: c.cama.s0 + W - c.cama.c / 2, altura: 650 })
+  if (!c.cama.ausente && c.cama.c) {
+    precisa.push({ para: 'criado esquerdo', p: c.cama.p, s: c.cama.s0 + c.cama.c / 2, altura: 650 })
+    precisa.push({ para: 'criado direito', p: c.cama.p, s: c.cama.s0 + W - c.cama.c / 2, altura: 650 })
+  }
   if (!c.mesa.ausente) precisa.push({ para: 'mesa (acima do tampo)', p: c.mesa.p, s: (c.mesa.s0 + c.mesa.s1) / 2, altura: REGRAS.mesa.topo + 150 })
-  precisa.push({ para: 'TV (atrás da tela)', p: c.tv.p, s: (c.tv.s0 + c.tv.s1) / 2, altura: REGRAS.tv.tvDe + 300 })
+  if (!c.tv.ausente) precisa.push({ para: 'TV (atrás da tela)', p: c.tv.p, s: (c.tv.s0 + c.tv.s1) / 2, altura: REGRAS.tv.tvDe + 300 })
   const novos = [], atendidos = []
   for (const n of precisa) {
     const ja = L.pontos.find((o) => o.letra === n.p.letra && Math.abs(o.x - n.s) <= REGRAS.tomadaPerto)
@@ -221,11 +239,11 @@ export function pontosEletricos(c, L) {
 function nota(c, sol, L) {
   const P = REGRAS.pesos, g = sol.funcoes.find((x) => x.id === 'guardar_roupa')
   const parc = {
-    guarda_roupa: P.guarda * (Math.min(c.guarda.L, g.largura_desejada) - g.largura_min) / 100 * (c.guarda.L < g.largura_min ? 3 : 1),
+    guarda_roupa: c.guarda.ausente ? 0 : P.guarda * (Math.min(c.guarda.L, g.largura_desejada) - g.largura_min) / 100 * (c.guarda.L < g.largura_min ? 3 : 1),
     mesa: c.mesa.naoPedida ? 0 : c.mesa.ausente ? -P.semMesa : P.mesa * (Math.min(c.mesa.L, REGRAS.mesa.boa) - 1200) / 100,
-    criados: P.criados * (c.cama.c - 400) / 50,
-    tv_distancia: c.tv.distancia < REGRAS.tv.distMin ? -P.tvPerto * (REGRAS.tv.distMin - c.tv.distancia) / 100 : c.tv.distancia > REGRAS.tv.distMax ? -P.tvRuim : P.tvBoa,
-    cama_centrada: c.cama.noEixoDaJanela ? P.eixoJanela : -P.centro * Math.abs(c.cama.s - c.cama.p.comprimento / 2) / 100,
+    criados: c.cama.ausente || !c.cama.c ? 0 : P.criados * (c.cama.c - 400) / 50,
+    tv_distancia: c.tv.ausente || c.tv.distancia == null ? 0 : c.tv.distancia < REGRAS.tv.distMin ? -P.tvPerto * (REGRAS.tv.distMin - c.tv.distancia) / 100 : c.tv.distancia > REGRAS.tv.distMax ? -P.tvRuim : P.tvBoa,
+    cama_centrada: c.cama.ausente ? 0 : c.cama.noEixoDaJanela ? P.eixoJanela : -P.centro * Math.abs(c.cama.s - c.cama.p.comprimento / 2) / 100,
     vaos_mortos: -P.morto * (c.mortos = vaosMortos(c, L)).length,
     pontos: (c.pontos = pontosDaPlanta(c, L)).cobre.reduce((n, t) => n - (t.includes('recorte') ? P.recorte : P.cobreTomada), 0) + c.pontos.perto.length * P.tomadaUtil,
     cabeceira_baixa: c.cama.cabeceiraBaixa ? -P.cabeceiraBaixa : 0,
@@ -240,6 +258,8 @@ function nota(c, sol, L) {
 const SEM_MESA = { tipo: 'mesa', ausente: true, parede: '-', s0: 0, s1: 0, L: 0, prof: 0, topo: 0, pe: [], usos: [], cede: ['sem mesa: não coube'] }
 /** Mesa que o cliente não pediu: fica fora sem contar como cessão. */
 const SEM_MESA_PEDIDA = { ...SEM_MESA, naoPedida: true, cede: [] }
+/** Cama, TV ou guarda-roupa que o cliente tirou do pedido: fica fora sem contar como cessão. */
+const tirado = (tipo) => ({ tipo, ausente: true, naoPedida: true, parede: '-', s: 0, s0: 0, s1: 0, L: 0, c: 0, bw: 0, prof: 0, topo: 0, desvio: 0, distancia: null, pe: [], usos: [], cede: [] })
 
 /**
  * Gera o quarto. Quando nada cabe, cede na ordem combinada (uma cessão por vez, acumulando) e
@@ -259,8 +279,8 @@ export function gerar(planta, sol) {
     const c = r.melhores[0], f = (id) => sol.funcoes.find((x) => x.id === id)
     const usadas = feitas.filter((n) => (n.startsWith('mesa') ? !c.mesa.ausente && c.mesa.L < f('trabalhar').mesa.largura_min
       : n === 'sem mesa' && c.mesa.naoPedida ? false
-      : n.startsWith('cama') ? c.cama.bw < f('dormir').cama.largura && n.includes(c.cama.bw === 1580 ? '1,58' : '1,38')
-      : n.startsWith('guarda') ? c.guarda.L < REGRAS.guarda.minCedido : c.mesa.ausente))
+      : n.startsWith('cama') ? !c.cama.ausente && c.cama.bw < f('dormir').cama.largura && n.includes(c.cama.bw === 1580 ? '1,58' : '1,38')
+      : n.startsWith('guarda') ? !c.guarda.ausente && c.guarda.L < REGRAS.guarda.minCedido : c.mesa.ausente))
     return { ...r, cessoes: usadas, cessoesTentadas: feitas, recusasSemCeder: base.recusas }
   }
   return { ...base, cessoes: feitas }
@@ -269,9 +289,9 @@ export function gerar(planta, sol) {
 const funcao = (s, id) => s.funcoes.find((x) => x.id === id)
 const CESSOES = [
   ['mesa de 1,00 m (pedido: 1,20 m)', (s) => { if (funcao(s, 'trabalhar')) funcao(s, 'trabalhar').mesa.largura_min = 1000 }],
-  ['cama queen, 1,58 m (pedido: king)', (s) => { funcao(s, 'dormir').cama = { tipo: 'queen', largura: 1580, comprimento: 1980 } }, (s) => funcao(s, 'dormir').cama.tipo === 'king'],
-  [(s) => `cama de casal padrão, 1,38 m (pedido: ${funcao(s, 'dormir').cama.tipo})`, (s) => { funcao(s, 'dormir').cama = { tipo: 'casal', largura: 1380, comprimento: 1880 } }, (s) => funcao(s, 'dormir').cama.tipo !== 'casal'],
-  ['guarda-roupa a partir de 1,50 m', (s, o) => { o.guardaMin = 1500 }],
+  ['cama queen, 1,58 m (pedido: king)', (s) => { funcao(s, 'dormir').cama = { tipo: 'queen', largura: 1580, comprimento: 1980 } }, (s) => funcao(s, 'dormir')?.cama.tipo === 'king'],
+  [(s) => `cama de casal padrão, 1,38 m (pedido: ${funcao(s, 'dormir').cama.tipo})`, (s) => { funcao(s, 'dormir').cama = { tipo: 'casal', largura: 1380, comprimento: 1880 } }, (s) => funcao(s, 'dormir') && funcao(s, 'dormir').cama.tipo !== 'casal'],
+  ['guarda-roupa a partir de 1,50 m', (s, o) => { o.guardaMin = 1500 }, (s) => !!funcao(s, 'guardar_roupa')],
   ['sem mesa', (s, o) => { o.semMesa = true }],
 ]
 
@@ -279,11 +299,13 @@ function gerarUma(planta, sol, opc) {
   const L = lerPlanta(planta)
   const recusas = {}
   const filtra = (lista) => lista.filter((it) => { const m = falhaNaPlanta(L, it); if (m) recusas[`${it.tipo}: ${m}`] = (recusas[`${it.tipo}: ${m}`] || 0) + 1; return !m })
-  const cs = filtra(camas(L, sol)), gs = filtra(guardaRoupas(L, sol, opc)), ms = funcao(sol, 'trabalhar') ? [...filtra(mesas(L, sol)), ...(opc.semMesa ? [SEM_MESA] : [])] : [SEM_MESA_PEDIDA]
+  const cs = funcao(sol, 'dormir') ? filtra(camas(L, sol)) : [tirado('cama')]
+  const gs = funcao(sol, 'guardar_roupa') ? filtra(guardaRoupas(L, sol, opc)) : [tirado('guarda')], ms = funcao(sol, 'trabalhar') ? [...filtra(mesas(L, sol)), ...(opc.semMesa ? [SEM_MESA] : [])] : [SEM_MESA_PEDIDA]
   const combos = []
   for (const cama of cs) {
-    for (const tv of tvDaCama(L, cama, sol)) {
-    if (falhaNaPlanta(L, tv) || !compativeis(cama, tv)) continue
+    const tvs = !funcao(sol, 'ver_tv') ? [tirado('tv')] : cama.ausente ? tvsSoltas(L, sol) : tvDaCama(L, cama, sol) || []
+    for (const tv of tvs) {
+    if ((!tv.ausente && falhaNaPlanta(L, tv)) || !compativeis(cama, tv)) continue
     const gs2 = gs.filter((g) => compativeis(g, cama) && compativeis(g, tv))
     const ms2 = ms.filter((m) => compativeis(m, cama) && compativeis(m, tv))
     for (const g of gs2) for (const m of ms2) {
@@ -424,7 +446,7 @@ function camaMovel(c, PE = 2700) {
   const criadoPes = (id, x) => [{ ...CAIXA, ...GAV, id, tipo: 'gaveteiro', x, y: RE.pes, z: zc, L: c.c, A: R.alturaCriado - RE.pes, P: Pc, R: 0, G: 2, puxModelo: A_.puxGav || A_.pux, cor: corCr }, pesPalito(`${id}p`, x, zc, c.c, Pc, RE.pes)]
   // japandi: os criados são bandejas baixas de gaveta sobre o próprio estrado, que corre a largura toda
   const criadoEstrado = (id, x) => ({ ...CAIXA, ...GAV, id, tipo: 'gaveteiro', x: x + 30, y: 150, z: zc + 30, L: c.c - 60, A: 200, P: Pc - 60, R: 0, G: 1, puxModelo: A_.puxGav || A_.pux, cor: corCr })
-  const criados = A_.estradoCriados ? [criadoEstrado('cr1', 0), criadoEstrado('cr2', W - c.c)]
+  const criados = !c.c ? [] : A_.estradoCriados ? [criadoEstrado('cr1', 0), criadoEstrado('cr2', W - c.c)]
     : A_.criados === 'metalon' ? [criadoMetalon('cr1', 0), criadoMetalon('cr2', W - c.c)].flatMap((m, i) => [m, portaNosVaos(m, 1, `cp${i + 1}`)])
     : A_.criados === 'chao' ? [criadoChao('cr1', 0), criadoChao('cr2', W - c.c)]
       : A_.criados === 'pes' ? [...criadoPes('cr1', 0), ...criadoPes('cr2', W - c.c)]
@@ -440,14 +462,14 @@ function camaMovel(c, PE = 2700) {
     ] : []),
     { ...APARELHO, id: 'cama', ap: 'cama', x: c.c, y: A_.camaPlataforma ? 150 : 0, z: zc, L: c.bw, A: A_.camaPlataforma ? 330 : 550, P: c.bc },
     ...criados,
-    ...(A_.pendentes ? [0, W - c.c].map((x, i) => ({ ...APARELHO, id: `pd${i + 1}`, ap: 'pendente', ...(A_.lanterna ? { lanterna: true } : A_.cone ? { cone: true } : { domo: true }), x: x + (c.c - REGRAS.pendente.L) / 2, y: REGRAS.pendente.baixa, z: Math.max(zc + (Pc - REGRAS.pendente.L) / 2, REGRAS.cortina.prof + 20), L: REGRAS.pendente.L, A: PE - REGRAS.pendente.baixa, P: REGRAS.pendente.L })) : []),
+    ...(A_.pendentes && c.c ? [0, W - c.c].map((x, i) => ({ ...APARELHO, id: `pd${i + 1}`, ap: 'pendente', ...(A_.lanterna ? { lanterna: true } : A_.cone ? { cone: true } : { domo: true }), x: x + (c.c - REGRAS.pendente.L) / 2, y: REGRAS.pendente.baixa, z: Math.max(zc + (Pc - REGRAS.pendente.L) / 2, REGRAS.cortina.prof + 20), L: REGRAS.pendente.L, A: PE - REGRAS.pendente.baixa, P: REGRAS.pendente.L })) : []),
     // americano: abajur sobre cada criado (a luz de leitura fica no próprio móvel)
-    ...(A_.abajur ? [0, W - c.c].map((x, i) => ({ ...APARELHO, id: `ab${i + 1}`, ap: 'abajur', x: x + (c.c - 300) / 2, y: A_.criados === 'chao' ? RE.criadoChao : A_.criados === 'metalon' ? R.alturaCriado : R.alturaCriado, z: zc + (Pc - 300) / 2, L: 300, A: 520, P: 300 })) : []),
+    ...(A_.abajur && c.c ? [0, W - c.c].map((x, i) => ({ ...APARELHO, id: `ab${i + 1}`, ap: 'abajur', x: x + (c.c - 300) / 2, y: A_.criados === 'chao' ? RE.criadoChao : A_.criados === 'metalon' ? R.alturaCriado : R.alturaCriado, z: zc + (Pc - 300) / 2, L: 300, A: 520, P: 300 })) : []),
     ...bancoPe(c, zc),
     // tapete sob 2/3 da cama, sobrando para o pé; dos lados não passa dos criados (a folha da porta varre rente ao chão)
     { ...APARELHO, id: 'tap', ap: 'tapete', x: (W - Math.min(R.tapete.L, W)) / 2, y: 0, z: zc + c.bc / 3, L: Math.min(R.tapete.L, W), A: 12, P: R.tapete.P },
   ]
-  return { mv: { nome: 'Cama do casal com criados', parede: c.parede, inicio_mm: c.s0, largura_mm: W, altura_mm: c.topo, profundidade_mm: c.prof, altura_do_chao_mm: 0, intencao: 'Cama queen com cabeceira e criados', porque: 'Motor: dormir.', atende: [], papel: 'focal' }, els }
+  return { mv: { nome: c.c ? 'Cama do casal com criados' : 'Cama do casal', parede: c.parede, inicio_mm: c.s0, largura_mm: W, altura_mm: c.topo, profundidade_mm: c.prof, altura_do_chao_mm: 0, intencao: c.c ? 'Cama com cabeceira e criados' : 'Cama com cabeceira, sem criados (pedido do cliente)', porque: 'Motor: dormir.', atende: [], papel: 'focal' }, els }
 }
 
 /**
@@ -628,7 +650,7 @@ function estanteAberta(L, A, P, n, fecha = 0) {
 function complementos(c, L) {
   const R = REGRAS.complemento, out = []
   const outros = (k) => [...['cama', 'tv', 'guarda', 'mesa'].filter((x) => x !== k).map((x) => c[x]), ...(c.extras || [])]
-  for (const [k, A, nome] of [...(c.mesa.ausente ? [] : [['mesa', R.alturaMesa, 'Estante de nichos ao lado da mesa']]), ['guarda', c.guarda.topo, 'Prateleiras abertas no fim do guarda-roupa']]) {
+  for (const [k, A, nome] of [...(c.mesa.ausente ? [] : [['mesa', R.alturaMesa, 'Estante de nichos ao lado da mesa']]), ...(c.guarda.ausente ? [] : [['guarda', c.guarda.topo, 'Prateleiras abertas no fim do guarda-roupa']])]) {
     const it = c[k], p = it.p
     for (const [s0, s1] of [[0, it.s0], [it.s1, p.comprimento]]) {
       const w = s1 - s0
@@ -675,35 +697,35 @@ function complementos(c, L) {
 /** Combinação → arranjo e elementos no formato do montador. */
 export function montar(c, L, estilo = 'claro') {
   A_ = acabamento(estilo)
-  const fg = guardaRoupaFicha(c.guarda)
+  const fg = c.guarda.ausente ? null : guardaRoupaFicha(c.guarda)
   const el = L ? pontosEletricos(c, L) : null
-  if (el?.recortes.length) fg.estrutura.fundo.recortes = el.recortes
+  if (fg && el?.recortes.length) fg.estrutura.fundo.recortes = el.recortes
   c.eletrica = el
-  const m = montarFicha(fg)
+  const m = fg ? montarFicha(fg) : { arranjo: { moveis: [] }, moveis: [] }
   const comp = L ? complementos(c, L) : []
   c.complementos = comp.map((x) => ({ nome: x.mv.nome, parede: x.mv.parede, largura: x.mv.largura_mm, pe: x.pe }))
-  const ct = L ? cortina(L, c.cama) : null
+  const ct = L ? cortina(L, c.cama.ausente ? null : c.cama) : null
   // mesa embutida (americano): só quando há estante ao lado da mesa, na mesma parede
   const est = comp.find((x) => x.mv.nome.startsWith('Estante') && x.mv.parede === c.mesa.parede)
   const emb = A_.mesaEmbutida && est ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: est.mv.altura_mm } : null
-  const partes = [camaMovel(c.cama, L?.pe), tvMovel(c.tv), ...(c.mesa.ausente ? [] : [mesaMovel(c.mesa, emb)]), ...comp, ...(ct ? [ct] : [])]
+  const partes = [...(c.cama.ausente ? [] : [camaMovel(c.cama, L?.pe)]), ...(c.tv.ausente ? [] : [tvMovel(c.tv)]), ...(c.mesa.ausente ? [] : [mesaMovel(c.mesa, emb)]), ...comp, ...(ct ? [ct] : [])]
   // folhas do guarda-roupa com a moldura (ou o miolo) do estilo
-  if (A_.molGuarda || A_.mioloGuarda) for (const e of m.moveis[0]) if (e.abertura === 'correr') Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })
+  if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis[0]) if (e.abertura === 'correr') Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })
   // moldura do estilo em todas as frentes de caixa e gaveteiro (o guarda-roupa vem da ficha)
   if (A_.mol) for (const p of partes) for (const e of p.els) if (e.tipo === 'caixa' || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   return {
     cores: { id: estilo, ...A_.cores, ...(A_.mioloGuarda ? { miolo: A_.mioloGuarda } : {}), ...(A_.testeira ? { contraste: A_.testeira } : {}), ...(A_.tecidos ? { tecidos: A_.tecidos } : {}) },
-    ficha_guarda_roupa: fg,
-    arranjo: { resumo: 'Motor sem IA', moveis: [...partes.map((x) => x.mv), m.arranjo.moveis[0]] },
-    moveis: [...partes.map((x) => x.els), m.moveis[0]],
+    ...(fg ? { ficha_guarda_roupa: fg } : {}),
+    arranjo: { resumo: 'Motor sem IA', moveis: [...partes.map((x) => x.mv), ...m.arranjo.moveis.slice(0, 1)] },
+    moveis: [...partes.map((x) => x.els), ...m.moveis.slice(0, 1)],
   }
 }
 
 /** Resumo legível da combinação (paredes, medidas e nota). */
 export const resumo = (c) => ({
-  cama: { parede: c.cama.parede, centro: c.cama.s, criados: c.cama.c, cabeceira: c.cama.topo },
-  guarda_roupa: { parede: c.guarda.parede, de: c.guarda.s0, ate: c.guarda.s1, largura: c.guarda.L },
-  tv: { parede: c.tv.parede, de: Math.round(c.tv.s0), largura: c.tv.L, distancia_da_cama: c.tv.distancia },
+  cama: c.cama.ausente ? null : { parede: c.cama.parede, centro: c.cama.s, criados: c.cama.c, cabeceira: c.cama.topo },
+  guarda_roupa: c.guarda.ausente ? null : { parede: c.guarda.parede, de: c.guarda.s0, ate: c.guarda.s1, largura: c.guarda.L },
+  tv: c.tv.ausente ? null : { parede: c.tv.parede, de: Math.round(c.tv.s0), largura: c.tv.L, distancia_da_cama: c.tv.distancia },
   mesa: c.mesa.ausente ? null : { parede: c.mesa.parede, de: c.mesa.s0, largura: c.mesa.L },
   cedeu: ['cama', 'tv', 'guarda', 'mesa'].flatMap((k) => c[k].cede),
   vaos_mortos: c.mortos,

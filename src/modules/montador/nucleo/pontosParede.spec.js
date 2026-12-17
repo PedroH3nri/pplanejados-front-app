@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conferir, distancias, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto, resumoDoPonto } from './pontosParede.js'
+import { arrastarPonto, conferir, distancias, duplicarPonto, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto, resumoDoPonto } from './pontosParede.js'
 import { problema } from './planta.js'
 
 const RET = [[0, 0], [3300, 0], [3300, 2800], [0, 2800]]
@@ -60,5 +60,59 @@ describe('pontos da parede medidos como na obra', () => {
     expect(problema(planta([{ ...q, x: 100 }]))).toMatch('passa do começo')
     expect(problema(planta([{ ...q, y: 2600 }]))).toMatch('passa do teto')
     expect(problema(planta([{ ...q, y: 100 }]))).toMatch('passa do chão')
+  })
+})
+
+describe('arrastar o ponto na prévia', () => {
+  const tomada = (id, x, y) => ({ id, parede: 0, tipo: 'tomada', x, y, ocupa: { largura: 100, altura: 50 } })
+  const r = { id: null, parede: 0, tipo: 'tomada', x: 1000, y: 300, L: 100, A: 50, zona: 0, sai: 0 }
+
+  it('sem encaixe anda de 10 em 10 mm e para no fim da parede', () => {
+    expect(arrastarPonto(planta(), r, 1234, 333).rascunho).toMatchObject({ x: 1230, y: 330 })
+    expect(arrastarPonto(planta(), r, 9000, 333).rascunho.x).toBe(3250)
+  })
+
+  it('alinha com o centro de outro ponto e na altura de costume, com a guia', () => {
+    const res = arrastarPonto(planta([tomada('q1', 2000, 1100)]), r, 2012, 1092, 20)
+    expect([res.rascunho.x, res.rascunho.y]).toEqual([2000, 1100])
+    expect(res.guias).toEqual(expect.arrayContaining([{ eixo: 'x', v: 2000 }, { eixo: 'y', v: 1100 }]))
+  })
+
+  it('encaixa no mesmo espaçamento entre os vizinhos da fileira e mostra as cotas', () => {
+    const p = planta([tomada('q1', 500, 300), tomada('q2', 1500, 300)])
+    const res = arrastarPonto(p, r, 1008, 305, 20)
+    expect(res.rascunho.x).toBe(1000)
+    expect(res.cotas.map((c) => Math.round(c.g))).toEqual([400, 400])
+  })
+
+  it('Shift (sem encaixe) não puxa para a guia', () => {
+    expect(arrastarPonto(planta([tomada('q1', 2000, 1100)]), r, 2012, 1092, 20, false).rascunho).toMatchObject({ x: 2010, y: 1090 })
+  })
+
+  it('não entra no vão da janela', () => {
+    const p = planta([], { aberturas: [{ id: 'a1', parede: 0, tipo: 'janela', x: 800, largura: 1200, altura: 1000, peitoril: 1000 }] })
+    expect(arrastarPonto(p, r, 1200, 1500).erro).toMatch(/vão/)
+  })
+})
+
+describe('duplicar o ponto no modal', () => {
+  const tomada = { id: 'q1', parede: 0, tipo: 'tomada', x: 1000, y: 300, ocupa: { largura: 100, altura: 60 }, zona: 15 }
+
+  it('põe a cópia ao lado, na mesma altura e tamanho, com as zonas mortas encostadas', () => {
+    const pl = planta([tomada]), r = rascunhoDoPonto(pl, 0, tomada)
+    const { rascunho } = duplicarPonto(pl, r)
+    expect(rascunho).toMatchObject({ id: null, tipo: 'tomada', x: 1115, y: 300, L: 100, A: 60, zona: 15 })
+  })
+
+  it('pula o lugar já ocupado por outro ponto e, no fim da parede, vai para a esquerda', () => {
+    const vizinho = { ...tomada, id: 'q2', x: 1115 }
+    expect(duplicarPonto(planta([tomada, vizinho]), rascunhoDoPonto(planta(), 0, tomada)).rascunho.x).toBe(1230)
+    const noFim = { ...tomada, x: 3300 - 50 }
+    expect(duplicarPonto(planta([noFim]), rascunhoDoPonto(planta(), 0, noFim)).rascunho.x).toBe(3135)
+  })
+
+  it('avisa quando não há lugar livre na parede', () => {
+    const largo = { ...tomada, x: 1650, ocupa: { largura: 3290, altura: 60 }, zona: 0 }
+    expect(duplicarPonto(planta([largo]), rascunhoDoPonto(planta(), 0, largo)).erro).toMatch(/Não coube outro ponto igual/)
   })
 })
