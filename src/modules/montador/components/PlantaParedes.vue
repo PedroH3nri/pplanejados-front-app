@@ -148,7 +148,6 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
     </div>
 
     <aside class="etapa__painel" aria-label="Paredes">
-      <template>
         <section class="grupo">
           <h3>Pontos na parede {{ LETRAS[i] }}</h3>
           <BotaoMontador primario @click="pl.abrirPonto(i)">+ Adicionar ponto</BotaoMontador>
@@ -187,7 +186,6 @@ const mudarTeto = (lado, mm) => pl.alturaCanto(i.value + lado, Math.min(10000, M
             <dt>Altura livre até o teto</dt><dd>{{ txt(livres.altura_livre) }}</dd>
           </dl>
         </section>
-      </template>
     </aside>
   </div>
 </template>
