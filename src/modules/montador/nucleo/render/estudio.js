@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { DenoiseMaterial, WebGLPathTracer } from 'three-gpu-pathtracer'
+import { aplicarPbr } from './pbr.js'
 import { material } from '../biblioteca/materiais.js'
 import { contornoDoTeto, LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
 
@@ -118,6 +119,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   teto.position.set(centro.x, peDireito - 5, centro.z)
   teto.lookAt(centro.x, 0, centro.z)
   cena.add(sol, sol.target, hemi, teto)
+  if (window.__pbr) aplicarPbr(copia.grupo)
   polirMateriais(copia.grupo)
   afastarFaces(copia.grupo, faces)
 
