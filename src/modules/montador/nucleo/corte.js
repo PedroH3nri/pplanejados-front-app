@@ -11,16 +11,16 @@ export const REFILO = 10
 const SOBRA_MIN_L = 300, SOBRA_MIN_A = 200
 
 /** Tamanho da chapa nova por material (cada produto do estoque guarda o próprio tamanho). */
-export const CHAPAS_NOVAS = { mdf: [2750, 1840], mdp: [2750, 1850], compensado: [2200, 1600], hdf: [2750, 1840], flexivel: [2750, 1840] }
+export const CHAPAS_NOVAS = { mdf: [2750, 1850], mdp: [2750, 1850], compensado: [2200, 1600], hdf: [2750, 1850], flexivel: [2750, 1850] }
 const MATERIAIS_CHAPA = new Set(Object.keys(CHAPAS_NOVAS))
 
 /** Estoque de exemplo do protótipo; no sistema vem do módulo de estoque. */
 export const ESTOQUE_EXEMPLO = [
-  { id: 's1', tipo: 'chapa', mat: 'mdf', esp: 18, tex: 'padrao', L: 2750, A: 1840, qtd: 1, local: 'Depósito' },
+  { id: 's1', tipo: 'chapa', mat: 'mdf', esp: 18, tex: 'padrao', L: 2750, A: 1850, qtd: 1, local: 'Depósito' },
   { id: 's2', tipo: 'retalho', mat: 'mdf', esp: 18, tex: 'padrao', L: 1200, A: 900, qtd: 1, local: 'Prateleira de retalhos' },
   { id: 's3', tipo: 'retalho', mat: 'mdf', esp: 18, tex: 'padrao', L: 800, A: 450, qtd: 2, local: 'Prateleira de retalhos' },
   { id: 's4', tipo: 'retalho', mat: 'hdf', esp: 3, tex: 'padrao', L: 1300, A: 900, qtd: 1, local: 'Prateleira de retalhos' },
-  { id: 's5', tipo: 'chapa', mat: 'mdf', esp: 18, tex: 'freijo', L: 2750, A: 1840, qtd: 2, local: 'Depósito' },
+  { id: 's5', tipo: 'chapa', mat: 'mdf', esp: 18, tex: 'freijo', L: 2750, A: 1850, qtd: 2, local: 'Depósito' },
 ]
 
 const TUBOS = new Set(['montante', 'travessa-fr', 'travessa-lat', 'quadro-met', 'barra-met'])
@@ -156,17 +156,24 @@ export function planoCorte(pecas, estoque, usarEstoque = true, chapasNovas = CHA
     if (!grupos.has(k)) grupos.set(k, [])
     grupos.get(k).push(p)
   }
-  return [...grupos].map(([k, ps]) => planoGrupo(k, ps, usarEstoque ? estoque : [], chapasNovas))
+  return [...grupos].map(([k, ps]) => planoGrupo(k, ps, usarEstoque ? estoque : [], chapasNovas, estoque))
+}
+
+/** Medida da chapa a comprar: a do produto cadastrado (mesmo sem saldo), senão a padrão. */
+export function medidaDaChapaNova(cadastro, mat, esp, tex, novas = CHAPAS_NOVAS) {
+  const chapas = (cadastro || []).filter((s) => s.tipo === 'chapa' && s.mat === mat && s.esp === esp)
+  const produto = chapas.find((s) => (s.tex || 'padrao') === tex) || chapas[0]
+  return produto ? [produto.L, produto.A] : novas[mat] || [2750, 1850]
 }
 
 /** Plano de um grupo: peças da maior para a menor, abrindo chapas quando não cabem. */
-function planoGrupo(k, pecas, estoque, novas) {
+function planoGrupo(k, pecas, estoque, novas, cadastro) {
   const { mat, esp, tex } = pecas[0]
   const fontes = estoque
     .filter((s) => s.mat === mat && s.esp === esp && (s.tex || 'padrao') === tex)
     .sort((a, b) => (a.tipo !== 'retalho') - (b.tipo !== 'retalho') || a.L * a.A - b.L * b.A)
     .flatMap((s) => Array.from({ length: s.qtd ?? 1 }, () => novaChapa(s.tipo, s.L, s.A, s.id, s.local || '')))
-  const [NL, NA] = novas[mat] || [2750, 1840]
+  const [NL, NA] = medidaDaChapaNova(cadastro, mat, esp, tex, novas)
   const chapas = [], naoCabe = []
   const ordem = pecas.slice().sort((a, b) => Math.max(b.c, b.l) - Math.max(a.c, a.l) || b.c * b.l - a.c * a.l)
   for (const p of ordem) {
