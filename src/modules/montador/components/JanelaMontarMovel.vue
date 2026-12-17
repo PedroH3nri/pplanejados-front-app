@@ -17,7 +17,7 @@ const texto = ref('')
 const pedido = ref(pedidoInicial(chapa.value, 'balcao'))
 const caixaTexto = ref(null)
 const lido = computed(() => interpretar(texto.value))
-const MEDIDAS = [['L', 'Largura'], ['A', 'Altura'], ['P', 'Profund.']]
+const MEDIDAS = [['L', 'Largura'], ['A', 'Altura'], ['P', 'Profundidade']]
 const CONTAS = [['portas', 'Portas', [[0, 'Sem'], [1, '1'], [2, '2'], ['vao', 'Uma por vão']]], ['gavetas', 'Gavetas', [0, 1, 2, 3, 4, 5].map((n) => [n, n ? String(n) : 'Sem'])], ['prateleiras', 'Prateleiras', [0, 1, 2, 3, 4, 5].map((n) => [n, n ? String(n) : 'Sem'])], ['divisorias', 'Divisórias', [0, 1, 2, 3].map((n) => [n, n ? String(n) : 'Sem'])]]
 
 /** O que foi escrito manda: troca o tipo (com a construção típica dele) e por cima os campos citados. */
@@ -113,6 +113,7 @@ onMounted(() => nextTick(() => caixaTexto.value?.focus()))
           <div class="mm__medidas">
             <CampoMedida v-for="[k, t] in MEDIDAS" :key="k" :rotulo="t" :model-value="pedido[k]" :minimo="1" @update:model-value="pedido[k] = $event" @passo="(d, p) => (pedido[k] += d * p)" />
           </div>
+          <span class="mm__nota">Medidas totais do móvel, com portas, estrutura e fundo: é o espaço que ele ocupa.</span>
 
           <div class="mm__grade">
             <template v-for="[k, t, ops] in CONTAS" :key="k">

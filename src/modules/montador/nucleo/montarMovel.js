@@ -20,6 +20,14 @@ export const MODELOS = {
 export const BASES = [['rodape', 'Rodapé'], ['pes', 'Pés palito'], ['nenhuma', 'Sem base']]
 const ALTURA_BASE = { rodape: 100, pes: 150, nenhuma: 0 }
 const RECUO_RODAPE = 50
+/** Espessura das portas e frentes de gaveta, que ficam na frente do corpo. */
+const FRENTE = 18
+
+/** O pedido tem portas ou gavetas na frente do corpo? */
+const temFrente = (p) => p.portas === 'vao' || Number(p.portas) > 0 || Number(p.gavetas) > 0
+
+/** Profundidade do corpo: a pedida é a TOTAL do móvel (corpo, fundo no canal e portas). */
+export const profundidadeDoCorpo = (p) => p.Pcorpo ?? p.P - (temFrente(p) ? FRENTE : 0)
 
 const NUMEROS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 }
 const CONTAGENS = {
@@ -145,8 +153,9 @@ export function pedidoInicial(chapa, tipo = 'balcao') {
   delete p.nome
   if (chapa?.tipo === 'painel') {
     const c = caixaDe(chapa)
-    if (chapa.orient === 'lateral') Object.assign(p, { A: Math.round(c.y1 - c.y0) + (chapa.y > 0 ? 0 : ALTURA_BASE[p.base]), P: Math.round(c.z1 - c.z0) })
-    else if (chapa.orient === 'horizontal') Object.assign(p, { L: Math.round(c.x1 - c.x0), P: Math.round(c.z1 - c.z0) })
+    const total = Math.round(c.z1 - c.z0) + (temFrente(p) ? FRENTE : 0)
+    if (chapa.orient === 'lateral') Object.assign(p, { A: Math.round(c.y1 - c.y0) + (chapa.y > 0 ? 0 : ALTURA_BASE[p.base]), P: total })
+    else if (chapa.orient === 'horizontal') Object.assign(p, { L: Math.round(c.x1 - c.x0), P: total })
     else Object.assign(p, { L: Math.round(c.x1 - c.x0), A: Math.round(c.y1 - c.y0) })
   }
   return p
@@ -171,12 +180,13 @@ function prateleirasNasPortas(projeto, ref, n, ate) {
  * Devolve { projeto, ids, msg } ou { erro }.
  */
 export function montarMovel(projeto, chapaId, pedido) {
-  const { L, A, P } = pedido
+  const { L, A } = pedido
+  const P = profundidadeDoCorpo(pedido)
   const e = 18
   const hBase = pedido.hBase ?? ALTURA_BASE[pedido.base] ?? 0
   const Ac = A - hBase
   if (L < 2 * e + 50 || Ac < 2 * e + 50 || P < 60) return { erro: 'Medidas pequenas demais para montar o móvel.' }
-  if (pedido.interno?.length) return montarComInterno(projeto, chapaId, pedido, hBase)
+  if (pedido.interno?.length) return montarComInterno(projeto, chapaId, { ...pedido, P }, hBase)
   let novo = clonar(projeto)
   const chapa = novo.elementos.find((o) => o.id === chapaId && o.tipo === 'painel')
   const c0 = chapa ? caixaDe(chapa) : null
@@ -235,7 +245,7 @@ export function montarMovel(projeto, chapaId, pedido) {
   const ids = novo.elementos.filter((o) => !antes.has(o.id) || o.id === chapa?.id).map((o) => o.id)
   for (const o of novo.elementos) if (ids.includes(o.id)) o.movel = movel
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
-  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado com ${ids.length} peças${chapa ? ' (a chapa virou a lateral esquerda)' : ''}` }
+  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${pedido.P} mm (total) montado com ${ids.length} peças${chapa ? ' (a chapa virou a lateral esquerda)' : ''}` }
 }
 
 /** Portas da caixa com interno: o número pedido, ou uma por coluna (duas quando a coluna passa de 600 mm). */
@@ -278,7 +288,7 @@ function montarComInterno(projeto, chapaId, pedido, hBase) {
     ids.push(id)
   }
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
-  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm montado em ${modulos.length} ${modulos.length > 1 ? 'módulos' : 'módulo'}${chapa ? ' (no lugar da chapa)' : ''}: clique num módulo para trocar o interno, as portas e as dobradiças` }
+  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P + (caixa.n ? FRENTE : 0)} mm (total) montado em ${modulos.length} ${modulos.length > 1 ? 'módulos' : 'módulo'}${chapa ? ' (no lugar da chapa)' : ''}: clique num módulo para trocar o interno, as portas e as dobradiças` }
 }
 
 /** Campos da caixa que valem para as portas (puxador, frente lisa ou com moldura, miolo e furos). */
@@ -308,7 +318,7 @@ export function separarCaixa(projeto, caixaId) {
   const hBase = cx.R || 0
   const temporaria = { ...TIPOS.painel.novo, id: cx.id, tipo: 'painel', orient: 'lateral', papel: 'lateral', mat: cx.matCaixa || 'mdf', movel: cx.movel, rot: 0, x: cx.x || 0, y: (cx.y || 0) + hBase, z: cx.z || 0, A: cx.A - hBase, P: cx.P, e, L: e }
   const base = { ...projeto, elementos: projeto.elementos.map((o) => (o.id === cx.id ? temporaria : o)) }
-  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.interno?.length ? 0 : cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
+  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, Pcorpo: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.interno?.length ? 0 : cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
   const r = montarMovel(base, cx.id, pedido)
   if (r.erro) return r
   const novo = r.projeto
