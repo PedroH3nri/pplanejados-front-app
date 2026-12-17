@@ -148,3 +148,14 @@ export function soAsExclusoes(pedido) {
   const ex = { ...(pedido?.mesa === false ? { mesa: false } : {}), ...(pedido?.sem?.length ? { sem: [...pedido.sem] } : {}) }
   return Object.keys(ex).length ? ex : null
 }
+
+/** Resumo de uma linha do pedido para a barra lateral: quantos itens ficam e quantos o cliente tirou. */
+export function resumoDoPedido(tipo, pedido) {
+  const lista = ITENS_LIVRES[tipo] || ITENS_PADRAO[tipo] || []
+  const sem = new Set(pedido?.sem || []), tirados = lista.filter((i) => i.sempre && sem.has(i.id)).length
+  const ficam = lista.filter((i) => (i.sempre ? !sem.has(i.id) : pedido?.itens?.[i.id])).length
+  const mexeu = tirados || Object.keys(pedido || {}).some((k) => k !== 'sem')
+  if (!lista.length) return mexeu ? 'Com respostas do cliente' : 'Padrão do cômodo'
+  if (!mexeu) return `Padrão do cômodo, ${ficam} ${ficam === 1 ? 'item' : 'itens'}`
+  return `${ficam} ${ficam === 1 ? 'item' : 'itens'}${tirados ? ` · ${tirados} ${tirados === 1 ? 'tirado' : 'tirados'}` : ''}`
+}
