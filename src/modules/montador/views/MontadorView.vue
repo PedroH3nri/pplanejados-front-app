@@ -784,14 +784,13 @@ onBeforeUnmount(() => {
     <div class="montador__corpo">
       <PainelRender v-if="store.render.aberto" />
       <PainelMontagem v-else-if="store.montagem.aberta" />
-      <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
+      <PainelAmbiente v-else-if="store.modoAmbiente" />
       <PainelElemento v-else />
       <BibliotecaItens v-if="store.itens.aberta && !store.montagem.aberta && !store.render.aberto" ref="bib" />
       <div id="montador-submenu" class="montador__submenu" />
 
       <section class="montador__centro">
         <div v-if="!store.render.aberto" class="montador__faixa">
-          <template>
           <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.abrirModelos()" />
           <BotaoMontador :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" title="Biblioteca de itens da casa: eletrodomésticos, cubas, luminárias e decoração (B)" @click="store.alternarItens()">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 8h-3.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 8h-3.5A1.75 1.75 0 0 1 9 6.25v-3.5C9 1.784 9.784 1 10.75 1Zm-9 8h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 16h-3.5A1.75 1.75 0 0 1 0 14.25v-3.5C0 9.784.784 9 1.75 9Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-3.5C9 9.784 9.784 9 10.75 9ZM1.5 2.75v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm-9 8v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z" /></svg>
@@ -868,7 +867,6 @@ onBeforeUnmount(() => {
               </dl>
             </div>
           </div>
-          </template>
         </div>
         <div class="montador__palco">
         <BarraFerramentas v-if="!store.montagem.aberta && !store.render.aberto" />
