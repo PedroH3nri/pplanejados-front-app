@@ -39,11 +39,13 @@ const deChapa = computed(() => {
 })
 const modo = ref('uma')
 const sessao = ref(0)
+const aplicado = ref(false)
 const combo = computed(() => store.contraste)
 
 /** Aplica a combinação atual nas peças selecionadas (ajustes seguidos viram um só Desfazer). */
 function aplicarCombo(mudanca = {}) {
   store.aplicarContraste({ ...combo.value, ...mudanca }, sessao.value)
+  aplicado.value = true
 }
 /** Liga ou desliga um ponto de contraste. */
 function alternarPonto(id) {
@@ -56,18 +58,26 @@ const inverter = () => aplicarCombo({ principal: combo.value.contraste, contrast
 /** Quanto do móvel fica em cada textura com a combinação atual. */
 const parte = computed(() => proporcao(distribuir(store.pecas.filter((p) => store.selecao.includes(p.el)), store.selecionados, combo.value.pontos)))
 
-/** Entrar no modo contraste (pelo botão ou pela tecla C) já aplica a última combinação. */
-function entrarContraste() {
+/** Mostra as opções de contraste sem mexer no móvel (a aba só abre; aplicar é escolha do usuário). */
+function verContraste() {
   modo.value = 'contraste'
   aberto.value = true
   sessao.value = Date.now()
+  aplicado.value = false
+}
+/** Tecla C ou menu do botão direito: o pedido é explícito, então já aplica a última combinação. */
+function entrarContraste() {
+  verContraste()
   aplicarCombo()
 }
 watch(() => store.pedidoContraste, (n) => n && entrarContraste())
 // No modo contraste o 3D mostra as texturas sem a cor de seleção por cima.
 watch(() => modo.value === 'contraste' && store.selecao.length > 0, (sim) => (store.previaTextura = sim), { immediate: true })
 onBeforeUnmount(() => (store.previaTextura = false))
-watch(() => store.selecao.join(','), () => (sessao.value = Date.now()))
+watch(() => store.selecao.join(','), () => {
+  sessao.value = Date.now()
+  aplicado.value = false
+})
 
 /** Quantas peças estão nos elementos selecionados. */
 const nPecas = computed(() => store.pecas.filter((p) => store.selecao.includes(p.el)).length)
@@ -100,9 +110,13 @@ const nPecas = computed(() => store.pecas.filter((p) => store.selecao.includes(p
     <section class="tex__secao tex__secao--lista">
       <div class="seg tex__modo" role="group" aria-label="Como aplicar a textura">
         <button type="button" :aria-pressed="modo === 'uma'" @click="modo = 'uma'">Uma textura</button>
-        <button type="button" :aria-pressed="modo === 'contraste'" title="Com contraste (tecla C)" @click="entrarContraste">Com contraste</button>
+        <button type="button" :aria-pressed="modo === 'contraste'" title="Com contraste (tecla C aplica direto)" @click="verContraste">Com contraste</button>
       </div>
       <div v-if="modo === 'contraste'" class="tex__lista ct">
+        <div v-if="!aplicado" class="ct__aplicar">
+          <p class="m-nota">Nada mudou no móvel ainda. Escolha as texturas e os pontos abaixo, ou aplique a última combinação.</p>
+          <BotaoMontador @click="aplicarCombo()">Aplicar esta combinação</BotaoMontador>
+        </div>
         <div v-for="lado in ['principal', 'contraste']" :key="lado" class="ct__lado">
           <h3 class="m-menu__titulo">{{ lado === 'principal' ? 'Principal' : 'Contraste' }}: <b>{{ textura(combo[lado])?.nome }}</b></h3>
           <div class="ct__grade" role="radiogroup" :aria-label="lado === 'principal' ? 'Textura principal' : 'Textura de contraste'">
@@ -415,5 +429,14 @@ const nPecas = computed(() => store.pecas.filter((p) => store.selecao.includes(p
 .tex__info {
   padding: 8px 0 12px;
   border-top: 1px solid var(--linha);
+}
+.ct__aplicar {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--linha);
+}
+.ct__aplicar .m-nota {
+  margin: 0;
 }
 </style>

@@ -5,6 +5,7 @@ import { medida, unidade } from '@/services/medidas'
 import { usePlantaStore } from '../stores/planta.js'
 import { LETRAS, anguloEditavel, anguloInterno, area, dentro, paredes } from '../nucleo/planta.js'
 import { ABERTURAS, paredeMaisPerta } from '../nucleo/desenhoPlanta.js'
+import { confirmar } from '@/components/global/feedback/confirmar.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import DesenhoPlanta from '@/components/global/planta/DesenhoPlanta.vue'
@@ -90,6 +91,12 @@ function digitarAngulo(i, ev) {
   if (ev.target.value !== '' && v > 10 && v < 350) pl.angulo(i, v)
   ev.target.value = String(Math.round(anguloInterno(pl.planta.cantos, i) * 10) / 10)
 }
+
+/** Recomeça as paredes à mão só depois de confirmar: o que não couber na planta nova sai. */
+async function redesenhar() {
+  const ok = await confirmar({ titulo: 'Redesenhar as paredes?', texto: 'As paredes recomeçam do zero e o que não couber na planta nova (portas, janelas, pontos) sai.', botao: 'Redesenhar', perigo: true })
+  if (ok) pl.redesenhar()
+}
 </script>
 
 <template>
@@ -128,7 +135,7 @@ function digitarAngulo(i, ev) {
           </template>
           <template v-else>
             <BotaoMontador @click="pl.desenharInternas()">Desenhar paredes internas</BotaoMontador>
-            <BotaoMontador @click="pl.redesenhar()">Redesenhar à mão</BotaoMontador>
+            <BotaoMontador secundario @click="redesenhar">Redesenhar à mão</BotaoMontador>
             <p class="grupo__nota">Redesenhar recomeça as paredes; o que não couber sai.</p>
           </template>
         </section>
