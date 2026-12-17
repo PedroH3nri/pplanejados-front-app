@@ -908,7 +908,7 @@ onBeforeUnmount(() => {
               <dl>
                 <dt><kbd class="m-tecla">A</kbd></dt><dd>montar móvel (a partir da chapa selecionada)</dd>
                 <dt><kbd class="m-tecla">B</kbd> <kbd class="m-tecla">/</kbd></dt><dd>biblioteca de itens da casa, busca na biblioteca</dd>
-                <dt><kbd class="m-tecla">C</kbd></dt><dd>textura com contraste (principal + pontos de contraste)</dd>
+                <dt><kbd class="m-tecla">C</kbd></dt><dd>texturas do móvel (modal com a prévia, por parte)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
                 <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>no grupo, entra nele; na porta ou gaveta, abre e fecha</dd>

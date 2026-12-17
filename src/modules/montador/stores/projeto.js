@@ -620,6 +620,20 @@ export const useProjetoStore = defineStore('montador-projeto', {
       })
       this.avisar(`Textura aplicada em ${alvo.length} peças`)
     },
+    /** Modal "Texturas do móvel": aplica de uma vez as mudanças do rascunho ({ chave: textura ou null }); um só Desfazer. */
+    aplicarTexturasDasPartes(mudancas) {
+      const chaves = Object.keys(mudancas || {})
+      if (!chaves.length || this.bloqueado()) return 0
+      this.mudar((p) => {
+        p.ov = { ...(p.ov || {}) }
+        for (const k of chaves) {
+          if (mudancas[k] === null) delete p.ov[k]
+          else p.ov[k] = { ...(p.ov[k] || {}), tex: mudancas[k] }
+        }
+      })
+      this.avisar(`Texturas aplicadas em ${chaves.length} ${chaves.length === 1 ? 'peça' : 'peças'}. Ctrl+Z desfaz.`)
+      return chaves.length
+    },
     /** Tecla C: abre a textura com contraste; sem seleção, pega todos os elementos de chapa à vista. */
     pedirContraste() {
       if (!this.selecao.length) this.selecao = this.projeto.elementos.filter((el) => !['aparelho', 'pes', 'metalon', 'barra'].includes(el.tipo)).map((el) => el.id)
