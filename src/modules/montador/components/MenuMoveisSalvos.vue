@@ -52,8 +52,9 @@ watch(busca, () => {
 
 <template>
   <div class="ms">
-    <BotaoMontador :aria-expanded="store.bibliotecaAberta" @click="store.alternarBiblioteca()">
-      Móvel salvo
+    <BotaoMontador :aria-expanded="store.bibliotecaAberta" aria-label="Móvel salvo" title="Móvel salvo: usar um móvel da biblioteca da empresa" @click="store.alternarBiblioteca()">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25V5h13V1.75a.25.25 0 0 0-.25-.25Zm12.75 5h-13v7.75c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25ZM5.75 3h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5Zm0 6h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5Z" /></svg>
+      <span class="faixa__rotulo">Móvel salvo</span>
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z" /></svg>
     </BotaoMontador>
     <div v-if="store.bibliotecaAberta" class="m-menu ms__caixa" role="dialog" aria-label="Usar móvel salvo">
