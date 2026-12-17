@@ -297,8 +297,16 @@ function corpoCaixa({ add, solido }, el, D, N) {
   if (el.fundo ?? true) fundoNoCanal({ add, solido }, L, A, R, e, r, meios)
 }
 
-/** Área útil da chapa de HDF (2750 × 1840 menos o refilo de 10 mm em cada borda). */
-const HDF_UTIL = [2730, 1820]
+/** Área útil da chapa de HDF (2750 × 1850, padrão da marcenaria, menos o refilo de 10 mm em cada borda). */
+const HDF_UTIL = [2730, 1830]
+
+/** O fundo da caixa cabe numa chapa só? Regra do dono: móvel pequeno tem um fundo só, o grande vai em módulos. */
+export function fundoCabeNumaChapa(el) {
+  const [g, p] = HDF_UTIL
+  const c = (el.e || 18) - Math.min(FUNDO.canal, (el.e || 18) / 2)
+  const w = el.L - 2 * c, h = el.A - (el.R || 0) - 2 * c
+  return (w <= g && h <= p) || (w <= p && h <= g)
+}
 
 /**
  * Faixas de largura do fundo: inteiro quando cabe numa chapa; senão emendado sempre atrás de uma
