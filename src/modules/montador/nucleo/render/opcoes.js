@@ -5,8 +5,8 @@ import { direcao } from '../camera.js'
 /** Amostras por qualidade e o que esperar de cada uma. */
 export const QUALIDADES = {
   rascunho: { nome: 'Rascunho', n: 48, filtro: 2.6, info: 'Para conferir luz e ângulo. Poucos segundos.' },
-  boa: { nome: 'Boa', n: 240, filtro: 1.6, info: 'Para mandar ao cliente. Cerca de 20 a 60 s num computador comum.' },
-  maxima: { nome: 'Máxima', n: 800, filtro: 1, info: 'Para a proposta impressa. Alguns minutos.' },
+  boa: { nome: 'Boa', n: 240, filtro: 1.6, info: 'Para mandar ao cliente. Cerca de 1 a 3 min num computador comum.' },
+  maxima: { nome: 'Máxima', n: 800, filtro: 1, info: 'Para a proposta impressa. Vários minutos.' },
 }
 
 /** Luz do render: sol (cor, força, posição), céu (alto, força, baixo, força), lâmpadas, luz do teto (sem e com o teto fechado) e exposição. */
