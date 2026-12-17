@@ -76,3 +76,30 @@ describe('itens padrão tirados (lista sem)', () => {
     expect(solicitacaoDoPedido('quarto_casal', SOL_QUARTO, { sem: ['bicicleta'] })).toBe(SOL_QUARTO)
   })
 })
+
+describe('quarto infantil sem os itens que o cliente tirou', () => {
+  const gerar = (sem) => gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro' }, pedido: { sem } })
+  const nomes = (r) => r.projeto.moveis.map((m) => m.nome)
+
+  it('sem mesa, sem guarda-roupa ou sem estante e área de brincar, o motor gera sem eles e sem aviso', () => {
+    for (const [sem, sai] of [[['mesa'], /^Mesa de estudo|^Sobre a mesa/], [['guarda_roupa'], /^Guarda-roupa/], [['estante', 'brincar'], /^Estante|^Área de brincar/]]) {
+      const r = gerar(sem)
+      expect(nomes(r).some((n) => sai.test(n))).toBe(false)
+      expect(r.avisos).toEqual([])
+    }
+  })
+
+  it('sem criado, a cama vai sozinha; sem cama, saem cama e painel', () => {
+    const els = (r) => r.projeto.elementos.length
+    expect(els(gerar(['criados']))).toBeLessThan(els(gerar([])))
+    const semCama = nomes(gerar(['cama', 'criados']))
+    expect(semCama.some((n) => /^Cama|ao longo da cama/.test(n))).toBe(false)
+    expect(semCama).toContain('Guarda-roupa de correr')
+  })
+
+  it('tirar tudo deixa só a cortina, sem aviso de estilo', () => {
+    const r = gerar(['cama', 'criados', 'mesa', 'guarda_roupa', 'estante', 'brincar'])
+    expect(nomes(r)).toEqual(['Cortina'])
+    expect(r.avisos).toEqual([])
+  })
+})

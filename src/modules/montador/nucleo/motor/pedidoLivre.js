@@ -18,6 +18,22 @@ export const ITENS_LIVRES = {
   ],
 }
 
+/**
+ * Itens que o motor já monta nos cômodos sem texto livre: cada um com o ✕ para tirar (pedido.sem).
+ * O id é o mesmo do contrato do back (ItemDoPedido).
+ */
+export const ITENS_PADRAO = {
+  quarto_infantil: [
+    { id: 'cama', rotulo: 'Cama', detalhe: 'solteiro, com bicama se couber', sempre: true },
+    { id: 'criados', rotulo: 'Criado-mudo', detalhe: 'ao lado da cabeceira', sempre: true },
+    { id: 'guarda_roupa', rotulo: 'Guarda-roupa', detalhe: 'portas de correr, 1,5 a 1,8 m', sempre: true },
+    { id: 'mesa', rotulo: 'Mesa de estudo', detalhe: 'a partir de 1,0 m, com mural', sempre: true },
+    { id: 'estante', rotulo: 'Estante de brinquedos', detalhe: 'baixa, 0,8 a 1,2 m', sempre: true },
+    { id: 'brincar', rotulo: 'Área de brincar', detalhe: 'piso livre de 1,2 × 1,2 m com tapete', sempre: true },
+  ],
+}
+ITENS_PADRAO.quarto_solteiro = ITENS_PADRAO.quarto_infantil
+
 const POLEGADAS = [43, 50, 55, 65, 75]
 const CAMAS = { casal: 'Casal 1,38 m', queen: 'Queen 1,58 m', king: 'King 1,93 m' }
 const GUARDAS = { compacto: 'compacto, 1,8 a 2,4 m', medio: 'médio, 2,4 a 3,2 m', grande: 'grande, 3,0 a 3,6 m' }

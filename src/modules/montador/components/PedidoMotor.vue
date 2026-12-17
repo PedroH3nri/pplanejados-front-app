@@ -8,16 +8,18 @@ import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { PADRAO_DO_MOTOR, PERGUNTAS_DO_MOTOR } from '../nucleo/motor/pedido.js'
-import { DEPENDE, ITENS_LIVRES, lerPedidoLivre, pedidoDoTexto, semDependentes } from '../nucleo/motor/pedidoLivre.js'
+import { DEPENDE, ITENS_LIVRES, ITENS_PADRAO, lerPedidoLivre, pedidoDoTexto, semDependentes } from '../nucleo/motor/pedidoLivre.js'
 
 const store = useProjetoStore()
 const tipo = computed(() => store.ambiente.tipo)
 const pedido = computed(() => store.ambiente.pedido || {})
-const catalogo = computed(() => ITENS_LIVRES[tipo.value] || [])
-const livre = computed(() => catalogo.value.length > 0)
+// quarto de casal: texto livre e itens a mais; nos outros cômodos, só a lista do que o motor já monta
+const catalogo = computed(() => ITENS_LIVRES[tipo.value] || ITENS_PADRAO[tipo.value] || [])
+const livre = computed(() => !!ITENS_LIVRES[tipo.value])
+const comLista = computed(() => catalogo.value.length > 0)
 const sem = computed(() => new Set(pedido.value.sem || []))
 // no pedido livre a mesa é um item da lista, não uma pergunta; item tirado não tem pergunta
-const perguntas = computed(() => (PERGUNTAS_DO_MOTOR[tipo.value] || []).filter((q) => !(livre.value && q.id === 'mesa') && !sem.value.has(q.id)))
+const perguntas = computed(() => (PERGUNTAS_DO_MOTOR[tipo.value] || []).filter((q) => !(livre.value && q.id === 'mesa') && !sem.value.has(q.id) && !(q.id === 'bicama' && sem.value.has('cama'))))
 const padrao = computed(() => PADRAO_DO_MOTOR[tipo.value] || '')
 
 const texto = ref(pedido.value.texto || '')
@@ -92,7 +94,7 @@ function responder(q, v) {
 </script>
 
 <template>
-  <section v-if="livre || perguntas.length || padrao" class="ped" aria-labelledby="ped-titulo">
+  <section v-if="comLista || perguntas.length || padrao" class="ped" aria-labelledby="ped-titulo">
     <span id="ped-titulo" class="m-rotulo">Pedido do cliente</span>
 
     <template v-if="livre">
@@ -106,8 +108,10 @@ function responder(q, v) {
         placeholder="Ex.: cama king, TV de 65 na frente da cama, penteadeira com espelho e uma poltrona de leitura perto da janela."
       />
       <BotaoMontador :disabled="!texto.trim()" @click="entender">Entender o pedido</BotaoMontador>
+    </template>
 
-      <span class="ped__rotulo">O que entendi</span>
+    <template v-if="comLista">
+      <span class="ped__rotulo">{{ livre ? 'O que entendi' : 'O que o motor monta' }}</span>
       <ul class="ped__itens">
         <li v-for="it in itens" :key="it.id" class="ped__item">
           <div class="ped__item-topo">
@@ -123,7 +127,7 @@ function responder(q, v) {
         </li>
       </ul>
 
-      <div v-if="lido.duvida.length" class="ped__duvida" role="note">
+      <div v-if="livre && lido.duvida.length" class="ped__duvida" role="note">
         <span class="ped__rotulo">Não entendi</span>
         <p v-for="d in lido.duvida" :key="d" class="m-nota">“{{ d }}”. Escolha em “Adicionar item” ou reescreva com outras palavras.</p>
       </div>
@@ -132,7 +136,7 @@ function responder(q, v) {
         <label class="ped__rotulo" for="ped-adicionar">Adicionar item</label>
         <SelectBusca id="ped-adicionar" v-model="adicionar" :opcoes="faltam" vazio="Escolha um item" />
       </div>
-      <p class="m-nota">Tire na ✕ o que o cliente não quer, até o que o motor já monta: ele gera sem o item. Se não couber tudo, cede primeiro o “Se couber” e avisa no resultado o que ficou de fora.</p>
+      <p class="m-nota">Tire na ✕ o que o cliente não quer, até o que o motor já monta: ele gera sem o item.{{ livre ? ' Se não couber tudo, cede primeiro o “Se couber” e avisa no resultado o que ficou de fora.' : '' }}</p>
     </template>
 
     <div v-for="q in perguntas" :key="q.id" class="ped__perg">
@@ -152,7 +156,7 @@ function responder(q, v) {
       </div>
       <span v-if="q.dica" class="m-nota">{{ q.dica }}</span>
     </div>
-    <p v-if="padrao" class="m-nota">{{ perguntas.length || livre ? 'E sempre: ' : 'O gerador já faz: ' }}{{ padrao }}</p>
+    <p v-if="padrao" class="m-nota">{{ perguntas.length || comLista ? 'E sempre: ' : 'O gerador já faz: ' }}{{ padrao }}</p>
   </section>
 </template>
 
