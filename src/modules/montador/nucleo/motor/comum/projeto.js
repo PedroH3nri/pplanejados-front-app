@@ -3,7 +3,6 @@
 import { TEXTURAS_PADRAO } from '../../catalogo.js'
 import { ESTILOS_PADRAO, pintar } from '../../gerador/index.js'
 import { levarAoMundo, paredesDoComodo } from '../../gerador/espaco.js'
-import { listaEmModulos } from '../../modulos.js'
 import { normalizar } from '../../planta.js'
 
 const PAPEL = { frente: 'frente', contraste: 'preto' }
@@ -84,7 +83,7 @@ function pintarVolumes(els, ov, estilo) {
 /** Elementos locais do móvel i, prontos para a parede: na altura do chão e com o papel de cor. */
 function locaisDoMovel(resultado, i, estilo) {
   const mv = resultado.arranjo.moveis[i]
-  return listaEmModulos(structuredClone(resultado.moveis[i])).map(({ cor, id, movel, ...el }) => ({
+  return structuredClone(resultado.moveis[i]).map(({ cor, id, movel, ...el }) => ({
     ...el,
     y: (el.y || 0) + (mv.altura_do_chao_mm || 0),
     ...(PAPEL[cor] && !(cor === 'contraste' && estilo.contraste) ? { papel: PAPEL[cor] } : {}),
