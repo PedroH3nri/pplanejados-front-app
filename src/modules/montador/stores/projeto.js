@@ -1,7 +1,7 @@
 // Estado do projeto em edição no montador: seleção, desfazer/refazer e as ações de edição.
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
-import { paraMedidaTotal, pecasNoAmbiente } from '../nucleo/geometria.js'
+import { paraMedidaTotal, partesDoFundo, pecasNoAmbiente } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
@@ -22,7 +22,7 @@ import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/c
 import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
 import { separarCaixa } from '../nucleo/montarMovel.js'
 import { conferirBatidas } from '../nucleo/batidas.js'
-import { emModulos, viraModulos } from '../nucleo/modulos.js'
+import { estadoDaMontagem, juntarModulos, motivoNaoJunta, podeSeparar, separarParaOSeletor, vizinhosLadoALado } from '../nucleo/montagem.js'
 import { criarModelo, inserirModelo } from '../nucleo/modelos.js'
 import * as apiModelos from '../services/modelos.js'
 import { agrupar, desagrupar, grupoDe, idsDoGrupo, travadoEntre } from '../nucleo/grupos.js'
@@ -480,15 +480,15 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
       return true
     },
-    /** Caixa de várias colunas com interno vira um módulo por coluna (cada um com interno, portas e dobradiças). */
-    separarEmModulos(id) {
+    /** Seletor "Em módulos": a caixa vira um módulo por coluna (mesmo sem interno), com as texturas da caixa. */
+    montarEmModulos(id) {
       if (this.bloqueado([id])) return
       const el = this.projeto.elementos.find((o) => o.id === id)
-      if (!viraModulos(el)) return
+      if (!podeSeparar(el)) return
       let ids = []
       this.mudar((p) => {
         let n = Number(ed.proximoId(p).slice(1))
-        const mods = emModulos(el, () => `e${n++}`)
+        const mods = separarParaOSeletor(el, () => `e${n++}`)
         const tex = Object.entries(p.ov || {}).filter(([k]) => k.startsWith(`${id}/`))
         p.elementos = p.elementos.flatMap((o) => (o.id === id ? mods : [o]))
         p.ov = { ...(p.ov || {}) }
@@ -496,7 +496,31 @@ export const useProjetoStore = defineStore('montador-projeto', {
         ids = mods.map((m) => m.id)
       })
       this.selecao = ids
-      this.avisar(`Caixa separada em ${ids.length} módulos: clique num módulo para trocar o interno, as portas e as dobradiças. Ctrl+Z desfaz.`)
+      this.avisar(`Montado em ${ids.length} módulos, cada um com o seu fundo. Ctrl+Z desfaz.`)
+    },
+    /** Seletor "Corpo único": junta os módulos encostados numa caixa só, uma coluna por módulo. */
+    juntarEmCorpoUnico(id) {
+      const mods = vizinhosLadoALado(this.projeto.elementos, id)
+      const motivo = motivoNaoJunta(mods)
+      if (motivo) return this.avisar(motivo)
+      const ids = mods.map((o) => o.id)
+      if (this.bloqueado(ids)) return
+      const caixa = juntarModulos(mods)
+      delete caixa.comp
+      this.mudar((p) => {
+        p.elementos = p.elementos.filter((o) => o.id === caixa.id || !ids.includes(o.id)).map((o) => (o.id === caixa.id ? caixa : o))
+        p.ov = Object.fromEntries(Object.entries(p.ov || {}).filter(([k]) => !ids.slice(1).some((i) => k.startsWith(`${i}/`))))
+      })
+      this.selecao = [caixa.id]
+      const partes = partesDoFundo(caixa)
+      this.avisar(`Montado em corpo único${partes > 1 ? `, com o fundo em ${partes} partes atrás das divisórias` : ''}. Ctrl+Z desfaz.`)
+    },
+    /** Volta ao padrão pelo tamanho: corpo único se o fundo cabe numa chapa; senão, em módulos. */
+    voltarAoAutomatico(id) {
+      const est = estadoDaMontagem(this.projeto.elementos, id)
+      if (!est || est.auto) return
+      if (est.modo === 'unico') this.montarEmModulos(id)
+      else this.juntarEmCorpoUnico(id)
     },
     /** Cópias ligadas do elemento (ele incluído); vazio quando não é componente. */
     copiasDe(id) {

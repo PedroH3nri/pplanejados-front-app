@@ -308,6 +308,14 @@ export function fundoCabeNumaChapa(el) {
   return (w <= g && h <= p) || (w <= p && h <= g)
 }
 
+/** Em quantas partes o fundo da caixa sai (1 quando cabe numa chapa; senão emendado atrás das divisórias). */
+export function partesDoFundo(el) {
+  const e = el.e || 18, R = el.R || 0, D = el.D || 0
+  const c = e - Math.min(FUNDO.canal, e / 2), lv = (el.L - 2 * e - D * e) / (D + 1)
+  const meios = Array.from({ length: D }, (_, i) => e + (i + 1) * lv + i * e + e / 2)
+  return faixasDoFundo(c, el.L - c, el.A - R - 2 * c, meios).length
+}
+
 /**
  * Faixas de largura do fundo: inteiro quando cabe numa chapa; senão emendado sempre atrás de uma
  * divisória (o meio dela), na mais distante que ainda cabe. Sem divisória que sirva, corta no limite.
