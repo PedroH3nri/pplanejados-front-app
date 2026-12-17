@@ -124,6 +124,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   // chapas com veio, relevo e brilho de verdade (mapas PBR); o path tracing espera os mapas carregarem
   const pbr = criarPbr()
   const mapasProntos = pbr.aplicar(copia.grupo)
+  mapasProntos.then(() => vivo && fase === 'previa' && previa())
 
   const antes = { tone: renderer.toneMapping, exp: renderer.toneMappingExposure, sombra: renderer.shadowMap.enabled, tipo: renderer.shadowMap.type, ratio: renderer.getPixelRatio(), luz: material('luz').emissiveIntensity }
   renderer.toneMapping = THREE.ACESFilmicToneMapping

@@ -102,23 +102,29 @@ export function criarPbr(base = '/render/pbr') {
     return m
   }
 
-  /** Troca o material das chapas da cópia do render (peças com cor do catálogo, sem vidro nem metal). */
+  /**
+   * Troca o material das chapas da cópia do render (peças com cor do catálogo, sem vidro nem metal) quando
+   * os mapas chegam; até lá a prévia segue com a cor lisa (mapa sem imagem sairia preto).
+   */
   function aplicar(grupo) {
+    const trocas = []
     grupo.traverse((o) => {
       const { cor, tex } = o.userData || {}
       if (!o.isMesh || !cor || o.material?.transparent || o.material?.metalness > 0.1) return
       const qual = conjuntoDaTextura(tex)
       if (!qual) return
       const c = CONJUNTOS[qual === 'liso' ? 'fina' : qual]
-      o.geometry = uvEmMm(o.geometry, c.tam, c.grao)
-      o.material = material(cor, qual)
+      trocas.push([o, uvEmMm(o.geometry, c.tam, c.grao), material(cor, qual)])
     })
-    return Promise.all(carregando)
+    return Promise.all(carregando).then(() => {
+      for (const [o, geo, mat] of trocas) Object.assign(o, { geometry: geo, material: mat })
+    })
   }
 
   /** Libera mapas, materiais e as geometrias com UV nova (as originais são da cena do montador). */
   function liberar(grupo) {
-    grupo?.traverse((o) => { if (o.isMesh && materiais.has(`${o.userData?.cor}|${conjuntoDaTextura(o.userData?.tex)}`)) o.geometry.dispose() })
+    const nossos = new Set(materiais.values())
+    grupo?.traverse((o) => { if (o.isMesh && nossos.has(o.material)) o.geometry.dispose() })
     for (const m of materiais.values()) m.dispose()
     for (const t of mapas.values()) t.dispose()
   }

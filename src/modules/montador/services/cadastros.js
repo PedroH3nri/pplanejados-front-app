@@ -43,8 +43,8 @@ export const PERFIS_MOLDURA = [
 ]
 /** Veio da madeira no render (mapas de relevo e brilho do Poly Haven, CC0). */
 export const LAMINAS = [
-  { valor: 'fina', rotulo: 'Lâmina fina (veio reto e discreto)' },
-  { valor: 'marcada', rotulo: 'Veio marcado (catedral)' },
+  { valor: 'fina', rotulo: 'Lâmina fina' },
+  { valor: 'marcada', rotulo: 'Veio marcado' },
 ]
 
 export const TIPOS_TEXTURA = [
