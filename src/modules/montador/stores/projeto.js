@@ -1,7 +1,7 @@
 // Estado do projeto em edição no montador: seleção, desfazer/refazer e as ações de edição.
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
-import { pecasNoAmbiente } from '../nucleo/geometria.js'
+import { paraMedidaTotal, pecasNoAmbiente } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
@@ -60,6 +60,9 @@ const PAREDES = { y: 'Encostou no chão', x: 'Alinhou com a parede da esquerda (
 
 /** Copia o projeto sem proxies reativos, em qualquer nível (o projeto é JSON puro). */
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
+
+/** Projeto pronto para a tela: medidas totais em caixas antigas e cubas ligadas aos tampos. */
+const pronto = (p) => ligarCubas({ ...p, elementos: p.elementos.map(paraMedidaTotal) })
 
 /** Projeto vazio: o montador começa sem modelo (decisão do Pedro). */
 export function projetoVazio() {
@@ -227,7 +230,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Abre um projeto, limpando o histórico e a seleção. */
     abrir(projeto) {
-      this.projeto = ligarCubas(migrarCubas(copia(projeto)))
+      this.projeto = pronto(migrarCubas(copia(projeto)))
       this.passado = []
       this.futuro = []
       this.selecao = []
@@ -249,7 +252,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     aplicar(fn) {
       const novo = copia(this.projeto)
       const r = fn(novo)
-      this.projeto = ligarCubas(r && r.elementos ? r : novo)
+      this.projeto = pronto(r && r.elementos ? r : novo)
     },
     /** Volta à versão anterior do projeto. */
     desfazer() {
@@ -376,7 +379,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (!m) return null
       const r = inserirModelo(this.projeto, m, medidas)
       this.guardar()
-      this.projeto = ligarCubas(r.projeto)
+      this.projeto = pronto(r.projeto)
       this.dentroGrupo = null
       this.selecao = r.ids
       const onde = 'à direita do que existe; arraste para o lugar'
@@ -453,7 +456,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Coloca no projeto o móvel montado pela janela e deixa todas as peças dele selecionadas. */
     aplicarMontagemDoMovel(r) {
       this.guardar()
-      this.projeto = ligarCubas(texturaPadrao(r.projeto, r.ids))
+      this.projeto = pronto(texturaPadrao(r.projeto, r.ids))
       this.selecao = r.ids
       this.fecharMontarMovel()
       this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
@@ -467,7 +470,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
         return false
       }
       this.guardar()
-      this.projeto = ligarCubas(r.projeto)
+      this.projeto = pronto(r.projeto)
       this.selecao = [r.lateral]
       this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
       return true
@@ -574,7 +577,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const r = montarVao(this.projeto, el, oque, n, celulas)
       if (r.erro) return this.avisar(r.erro)
       this.guardar()
-      this.projeto = ligarCubas(herdarTexturas(this.projeto, r.projeto, el))
+      this.projeto = pronto(herdarTexturas(this.projeto, r.projeto, el))
       this.selecao = [r.ficou]
       this.avisar(r.msg)
     },
@@ -649,7 +652,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (!this.clip) return
       const r = ed.colar(this.projeto, this.clip)
       this.guardar()
-      this.projeto = ligarCubas(r.projeto)
+      this.projeto = pronto(r.projeto)
       this.clip = this.clip.map((c, i) => ({ ...c, el: { ...c.el, x: r.projeto.elementos.find((e) => e.id === r.ids[i]).x } }))
       this.selecao = r.ids
       this.avisar('Colado ao lado. Arraste para posicionar.')
@@ -659,7 +662,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (!this.selecao.length) return
       const r = ed.colar(this.projeto, ed.copiar(this.projeto, this.selecao))
       this.guardar()
-      this.projeto = ligarCubas(r.projeto)
+      this.projeto = pronto(r.projeto)
       this.selecao = r.ids
     },
     /** Entra no Ambiente: paredes, vários móveis e a conferência das conexões. */
@@ -730,7 +733,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const c = this.caixaMovel(mid)
       if (c && c.y0 + dy < 0) dy = -c.y0
       this.guardar()
-      this.projeto = ligarCubas(aplicarCorrecao(this.projeto, { movel: mid, dx, dy, dz }))
+      this.projeto = pronto(aplicarCorrecao(this.projeto, { movel: mid, dx, dy, dz }))
     },
     /** Põe o canto do móvel numa posição: x da parede esquerda, y do chão, z da parede do fundo. */
     posicionarMovel(mid, eixo, valor) {
@@ -771,7 +774,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     corrigir(conexao) {
       if (!conexao.correcao) return
       this.guardar()
-      this.projeto = ligarCubas(aplicarCorrecao(this.projeto, conexao.correcao))
+      this.projeto = pronto(aplicarCorrecao(this.projeto, conexao.correcao))
       this.avisar(`Ajustado: ${conexao.correcao.texto.toLowerCase()}`)
     },
     /** Guarda o projeto atual antes de gerar um ambiente por cima dele. */

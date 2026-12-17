@@ -2,7 +2,7 @@
 // Portas e gavetas do elemento: quantidade, giro ou correr, lado, dobradiças, folha, pistão e trilho.
 import { computed, ref } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
-import { configs, dobRecomendadas, medidasGavetas } from '../nucleo/geometria.js'
+import { configs, corpoDe, dobRecomendadas, medidasGavetas } from '../nucleo/geometria.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { modeloMoldura, MOLDURA_PADRAO, MOLDURAS_PADRAO, PUXADOR_PADRAO, PUXADORES_PADRAO, registrarMoldura } from '../nucleo/catalogo.js'
@@ -20,7 +20,7 @@ const FOLHAS = [['chapa', 'Chapa'], ['vidro', 'Vidro'], ['espelho', 'Espelho']]
 const gavInfo = computed(() => {
   if (!temGavetas.value) return null
   const e = el.value, alt = e.tipo === 'gavetas' ? e.fy1 - e.fy0 + 4 : e.A
-  const [g] = medidasGavetas(alt, e.P, e.tipo === 'gavetas' ? 0 : e.R || 0, e.G, e.trilho)
+  const [g] = medidasGavetas(alt, corpoDe(e), e.tipo === 'gavetas' ? 0 : e.R || 0, e.G, e.trilho)
   return g
 })
 

@@ -13,9 +13,9 @@ export const IMA_MM = 12
 /** Tipos que se adicionam nesta fase, com nome, descrição e valores iniciais do protótipo. */
 export const TIPOS = {
   painel: { nome: 'Chapa', desc: 'Uma chapa solta para montar o móvel peça por peça: lateral, base, prateleira, tampo, fundo ou painel', novo: { L: 600, A: 700, P: 350, e: 18, orient: 'lateral', mat: 'mdf', raio: 0, cantos: 'todos' } },
-  caixa: { nome: 'Caixa em chapa', desc: 'Laterais, base, tampo e fundo; recebe prateleiras e divisórias', novo: { L: 600, A: 700, P: 350, e: 18, D: 0, N: 1, n: 0, R: 0, fundo: true, matCaixa: 'mdf' } },
-  nicho: { nome: 'Nicho', desc: 'Caixa aberta, sem portas; pode ficar na parede', novo: { L: 600, A: 300, P: 250, y: 1300, e: 18, D: 0, N: 0, n: 0, R: 0, raio: 0, fundo: true, matCaixa: 'mdf' } },
-  gaveteiro: { nome: 'Gaveteiro', desc: 'Caixa com gavetas no padrão de mercado (3 mm entre frentes, trilho telescópico ou oculto)', novo: { L: 600, A: 880, P: 560, e: 18, D: 0, N: 0, R: 100, G: 4, trilho: 'telescopico', fundo: true, matCaixa: 'mdf', matFrentes: 'mdf', frente: 'lisa' } },
+  caixa: { nome: 'Caixa em chapa', desc: 'Laterais, base, tampo e fundo; recebe prateleiras e divisórias', novo: { L: 600, A: 700, P: 350, e: 18, D: 0, N: 1, n: 0, R: 0, fundo: true, matCaixa: 'mdf', medidaTotal: true } },
+  nicho: { nome: 'Nicho', desc: 'Caixa aberta, sem portas; pode ficar na parede', novo: { L: 600, A: 300, P: 250, y: 1300, e: 18, D: 0, N: 0, n: 0, R: 0, raio: 0, fundo: true, matCaixa: 'mdf', medidaTotal: true } },
+  gaveteiro: { nome: 'Gaveteiro', desc: 'Caixa com gavetas no padrão de mercado (3 mm entre frentes, trilho telescópico ou oculto)', novo: { L: 600, A: 880, P: 560, e: 18, D: 0, N: 0, R: 100, G: 4, trilho: 'telescopico', fundo: true, matCaixa: 'mdf', matFrentes: 'mdf', frente: 'lisa', medidaTotal: true } },
   porta: { nome: 'Porta', desc: 'Porta de giro com dobradiças de caneco, colocada na frente de um vão', novo: { L: 400, A: 700, e: 18, n: 1, R: 0 } },
   gavetas: { nome: 'Gavetas', desc: 'Gavetas com trilhos dentro de um vão de chapas, sem caixa externa', novo: { L: 564, A: 400, P: 500, G: 2, trilho: 'telescopico' } },
   barra: { nome: 'Barra de metalon', desc: 'Um tubo quadrado avulso para montar a estrutura peça por peça: pé, travessa ou montante', novo: { L: 800, tubo: 30, orient: 'horizontal' } },

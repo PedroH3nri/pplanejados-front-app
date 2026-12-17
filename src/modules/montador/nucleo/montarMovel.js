@@ -5,6 +5,7 @@ import { caixaDe, proximoId, TIPOS } from './edicao.js'
 import { montarVao, vaoDe } from './vaos.js'
 import { itemDaColuna, nomeDoItem } from './interno.js'
 import { emModulos } from './modulos.js'
+import { corpoDe } from './geometria.js'
 
 /** Copia profunda de dados JSON do projeto. */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -186,7 +187,7 @@ export function montarMovel(projeto, chapaId, pedido) {
   const hBase = pedido.hBase ?? ALTURA_BASE[pedido.base] ?? 0
   const Ac = A - hBase
   if (L < 2 * e + 50 || Ac < 2 * e + 50 || P < 60) return { erro: 'Medidas pequenas demais para montar o móvel.' }
-  if (pedido.interno?.length) return montarComInterno(projeto, chapaId, { ...pedido, P }, hBase)
+  if (pedido.interno?.length) return montarComInterno(projeto, chapaId, pedido, hBase)
   let novo = clonar(projeto)
   const chapa = novo.elementos.find((o) => o.id === chapaId && o.tipo === 'painel')
   const c0 = chapa ? caixaDe(chapa) : null
@@ -288,7 +289,7 @@ function montarComInterno(projeto, chapaId, pedido, hBase) {
     ids.push(id)
   }
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
-  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P + (caixa.n ? FRENTE : 0)} mm (total) montado em ${modulos.length} ${modulos.length > 1 ? 'módulos' : 'módulo'}${chapa ? ' (no lugar da chapa)' : ''}: clique num módulo para trocar o interno, as portas e as dobradiças` }
+  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm (total) montado em ${modulos.length} ${modulos.length > 1 ? 'módulos' : 'módulo'}${chapa ? ' (no lugar da chapa)' : ''}: clique num módulo para trocar o interno, as portas e as dobradiças` }
 }
 
 /** Campos da caixa que valem para as portas (puxador, frente lisa ou com moldura, miolo e furos). */
@@ -316,9 +317,9 @@ export function separarCaixa(projeto, caixaId) {
   if (motivo) return { erro: motivo }
   const e = cx.e || 18
   const hBase = cx.R || 0
-  const temporaria = { ...TIPOS.painel.novo, id: cx.id, tipo: 'painel', orient: 'lateral', papel: 'lateral', mat: cx.matCaixa || 'mdf', movel: cx.movel, rot: 0, x: cx.x || 0, y: (cx.y || 0) + hBase, z: cx.z || 0, A: cx.A - hBase, P: cx.P, e, L: e }
+  const temporaria = { ...TIPOS.painel.novo, id: cx.id, tipo: 'painel', orient: 'lateral', papel: 'lateral', mat: cx.matCaixa || 'mdf', movel: cx.movel, rot: 0, x: cx.x || 0, y: (cx.y || 0) + hBase, z: cx.z || 0, A: cx.A - hBase, P: corpoDe(cx), e, L: e }
   const base = { ...projeto, elementos: projeto.elementos.map((o) => (o.id === cx.id ? temporaria : o)) }
-  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, Pcorpo: cx.P, hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.interno?.length ? 0 : cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
+  const pedido = { tipo: 'balcao', L: cx.L, A: cx.A, P: cx.P, Pcorpo: corpoDe(cx), hBase, base: hBase ? 'rodape' : 'nenhuma', portas: cx.tipo === 'caixa' ? cx.n || 0 : 0, gavetas: 0, prateleiras: cx.interno?.length ? 0 : cx.N || 0, divisorias: cx.D || 0, fundo: cx.fundo ?? true }
   const r = montarMovel(base, cx.id, pedido)
   if (r.erro) return r
   const novo = r.projeto
