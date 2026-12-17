@@ -15,6 +15,7 @@ import { pecasQueAparecem, sobreposicoes } from '../nucleo/render/camadas.js'
 import { guardarFotoDaObra, guardarRender, removerRender, rendersDoMovel, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
 import { caixa as caixaDaPlanta, dentro, distanciaParede, normalizar as normalizarPlanta, paredes as paredesDaPlanta } from '../nucleo/planta.js'
 import { moveisNaPlanta } from '../nucleo/desenhoPlanta.js'
+import { caixaDasPecas } from '../nucleo/orcamento.js'
 import { chapasDoEstoque } from '@/modules/estoque/services/estoque'
 import { salvarMovelSalvo, usarMovelSalvo } from '../services/moveisSalvos.js'
 import { listarCadastro, obterValores, parametrosDaEmpresa } from '../services/cadastros.js'
@@ -704,7 +705,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     async guardarPlantaNoComodo() {
       const d = this.destino, planta = this.projeto.amb?.planta
       if (!d?.comodoId || !planta) return false
-      const corpo = { ...copia(planta), moveis: moveisNaPlanta(this.moveis, (mid) => this.caixaMovel(mid)) }
+      const corpo = { ...copia(planta), moveis: moveisNaPlanta(this.moveis, (mid) => this.medidaDoMovel(mid)) }
       await salvarPlantaDoComodo(d.orcamentoId, d.comodoId, corpo)
       this.destino = { ...d, planta: corpo }
       return true
@@ -713,6 +714,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
     renomearMovel(mid, nome) {
       if (!nome.trim()) return
       this.mudar((p) => { p.moveis = p.moveis.map((m) => (m.id === mid ? { ...m, nome: nome.trim().slice(0, 80) } : m)) })
+    },
+    /** Caixa do móvel para medida (proposta, planta): sem puxadores nem acessórios, igual ao Salvar no orçamento. */
+    medidaDoMovel(mid) {
+      return caixaDasPecas(this.pecas.filter((p) => p.movel === mid))
     },
     /** Caixa que envolve as peças do móvel no ambiente. */
     caixaMovel(mid) {
@@ -991,6 +996,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
         this.avisar(e.message)
         return false
       }
+    },
+    /** Fecha todas as portas e gavetas abertas com 2 cliques (foto, render, AR). */
+    fecharFrentes() {
+      this.abertas = {}
     },
     /** Abre o plano de montagem no primeiro passo, com tudo fechado. */
     abrirMontagem() {
