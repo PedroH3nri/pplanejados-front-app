@@ -63,3 +63,16 @@ describe('pedido do cliente no gerador', () => {
     expect(r.projeto.moveis.map((m) => m.nome)).not.toContain('Box')
   })
 })
+
+describe('itens padrão tirados (lista sem)', () => {
+  it('tira a função do motor e, sem criados, a cama vai sozinha', () => {
+    const sol = solicitacaoDoPedido('quarto_casal', SOL_QUARTO, { sem: ['tv', 'guarda_roupa', 'criados'] })
+    expect(sol.funcoes.map((f) => f.id)).toEqual(['dormir', 'trabalhar'])
+    expect(sol.funcoes[0].criados).toEqual({ quantidade: 0 })
+    expect(SOL_QUARTO.funcoes).toHaveLength(4)
+  })
+
+  it('ignora item que o motor não conhece', () => {
+    expect(solicitacaoDoPedido('quarto_casal', SOL_QUARTO, { sem: ['bicicleta'] })).toBe(SOL_QUARTO)
+  })
+})

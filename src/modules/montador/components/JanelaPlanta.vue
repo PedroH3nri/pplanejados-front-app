@@ -83,7 +83,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
       <PlantaParedes v-else-if="pl.etapa === 'paredes'" />
       <PlantaProposta v-else />
     </main>
-    <JanelaPonto v-if="pl.janelaPonto" />
+    <JanelaPonto v-if="pl.janelaPonto" :key="`${pl.janelaPonto.id}-${pl.janelaPonto.n || 0}`" />
     <JanelaItemPlanta v-else-if="pl.item" />
   </div>
 </template>

@@ -8,14 +8,14 @@ import { confirmar } from '@/components/global/feedback/confirmar'
 import { usePlantaStore } from '../stores/planta.js'
 import { COR_PONTO, PONTOS, novoId } from '../nucleo/desenhoPlanta.js'
 import { LETRAS } from '../nucleo/planta.js'
-import { arrastarPonto, conferir, distancias, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto } from '../nucleo/pontosParede.js'
+import { arrastarPonto, conferir, distancias, duplicarPonto, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto } from '../nucleo/pontosParede.js'
 import CampoMedida from './CampoMedida.vue'
 import VistaPontos from './VistaPontos.vue'
 
 const pl = usePlantaStore()
 const alvo = pl.janelaPonto
 const salvo = alvo.id ? pl.planta.pontos.find((q) => q.id === alvo.id) : null
-const r = ref(rascunhoDoPonto(pl.planta, alvo.parede, salvo))
+const r = ref(alvo.rascunho || rascunhoDoPonto(pl.planta, alvo.parede, salvo))
 const erro = ref('')
 const campoErrado = ref('')
 const novo = !salvo
@@ -77,6 +77,15 @@ function salvar() {
   pl.salvarPonto(pontoDoRascunho(r.value, r.value.id || novoId(pl.planta, 'q')))
 }
 
+/** Guarda este ponto e já abre outro igual ao lado (mesmo tipo, tamanho e altura), sem sair do modal. */
+function duplicar() {
+  if (!aplicar(conferir(pl.planta, r.value))) return
+  const ponto = pontoDoRascunho(r.value, r.value.id || novoId(pl.planta, 'q'))
+  const res = duplicarPonto(pl.planta, { ...r.value, id: ponto.id })
+  if (!aplicar(res)) return
+  pl.duplicarPonto(ponto, res.rascunho)
+}
+
 /** Tira o ponto, depois de confirmar. */
 async function tirar() {
   const ok = await confirmar({ titulo: 'Tirar este ponto?', texto: `${tipo.value.rotulo} da parede ${LETRAS[alvo.parede]} sai da planta.`, botao: 'Tirar o ponto', perigo: true })
@@ -118,6 +127,7 @@ async function tirar() {
     <template #rodape>
       <button v-if="!novo" class="btn bd jpt__tirar" type="button" @click="tirar">Tirar o ponto</button>
       <button class="btn bg" type="button" @click="pl.fecharPonto()">Cancelar</button>
+      <button class="btn bg" type="button" title="Guarda este ponto e abre outro igual ao lado" @click="duplicar">Duplicar</button>
       <button class="btn bp" type="button" @click="salvar">{{ novo ? 'Adicionar ponto' : 'Salvar' }}</button>
     </template>
   </JanelaModal>

@@ -52,15 +52,25 @@ export function respostasValidas(tipo, pedido) {
   return Object.fromEntries(ps.filter((q) => pedido && q.opcoes.some(([v]) => v === pedido[q.id])).map((q) => [q.id, pedido[q.id]]))
 }
 
+// item padrão que o cliente tirou (lista "sem" do pedido): a função do motor que some
+const FUNCAO_DO_ITEM = { cama: 'dormir', guarda_roupa: 'guardar_roupa', tv: 'ver_tv' }
+
+/** Itens padrão que o cliente tirou, só os que o motor conhece. */
+export const itensTirados = (pedido) => (Array.isArray(pedido?.sem) ? pedido.sem.filter((id) => id in FUNCAO_DO_ITEM || id === 'criados') : [])
+
 /** Solicitação do motor com as respostas do pedido (sem resposta, a padrão; nunca muda a original). */
 export function solicitacaoDoPedido(tipo, base, pedido) {
-  const r = respostasValidas(tipo, pedido), ml = Number(pedido?.mesa_largura) || 0
-  if (!Object.keys(r).length && !ml) return base
+  const r = respostasValidas(tipo, pedido), ml = Number(pedido?.mesa_largura) || 0, sem = itensTirados(pedido)
+  if (!Object.keys(r).length && !ml && !sem.length) return base
   const sol = structuredClone(base)
+  for (const id of sem) {
+    if (id === 'criados' && funcao(sol, 'dormir')) funcao(sol, 'dormir').criados = { quantidade: 0 }
+    else sol.funcoes = sol.funcoes.filter((f) => f.id !== FUNCAO_DO_ITEM[id])
+  }
   // pedido livre: a largura da mesa dita pelo cliente vira o teto da busca (e o mínimo, se for menor)
   if (ml >= 1000 && ml <= 1800 && funcao(sol, 'trabalhar')) Object.assign(funcao(sol, 'trabalhar').mesa, { largura_max: ml, largura_min: Math.min(funcao(sol, 'trabalhar').mesa.largura_min, ml) })
-  if (r.cama) funcao(sol, 'dormir').cama = { ...CAMAS[r.cama] }
-  if (r.guarda_roupa) Object.assign(funcao(sol, 'guardar_roupa'), { largura_min: GUARDA[r.guarda_roupa][0], largura_desejada: GUARDA[r.guarda_roupa][1] })
+  if (r.cama && funcao(sol, 'dormir')) funcao(sol, 'dormir').cama = { ...CAMAS[r.cama] }
+  if (r.guarda_roupa && funcao(sol, 'guardar_roupa')) Object.assign(funcao(sol, 'guardar_roupa'), { largura_min: GUARDA[r.guarda_roupa][0], largura_desejada: GUARDA[r.guarda_roupa][1] })
   if (r.mesa === false) sol.funcoes = sol.funcoes.filter((f) => f.id !== 'trabalhar')
   if (r.tv && funcao(sol, 'ver_tv')) funcao(sol, 'ver_tv').polegadas = r.tv
   if (r.lugares && funcao(sol, 'sentar')) funcao(sol, 'sentar').lugares = r.lugares

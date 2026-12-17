@@ -73,6 +73,25 @@ export function rascunhoDoPonto(planta, parede, pt = null, tipo = 'tomada') {
   return { id: base.id || null, parede: base.parede, tipo: base.tipo, x: base.x, y: base.y, obs: base.obs || '', ...tamanhoDoPonto(base) }
 }
 
+/** Os dois pontos (com a zona morta de cada um) se tocam? */
+const encosta = (a, b) => Math.abs(a.x - b.x) < (a.L + b.L) / 2 + Math.max(a.zona || 0, b.zona || 0) - 0.5
+  && Math.abs(a.y - b.y) < (a.A + b.A) / 2 + Math.max(a.zona || 0, b.zona || 0) - 0.5
+
+/**
+ * Cópia do ponto ao lado dele, na mesma altura, tipo e tamanho: o primeiro lugar livre à direita
+ * (zonas mortas encostadas), senão à esquerda. Devolve { rascunho } (sem id) ou { erro }.
+ */
+export function duplicarPonto(planta, r) {
+  const ocupados = [...(planta.pontos || []).filter((q) => q.parede === r.parede && q.id !== r.id).map((q) => rascunhoDoPonto(planta, q.parede, q)), r]
+  const passo = r.L + (r.zona || 0), { comprimento } = medidasDaParede(planta, r.parede, r.x)
+  for (const lado of [1, -1]) for (let k = 1; k * passo <= comprimento; k++) {
+    const copia = { ...r, id: null, x: r.x + lado * k * passo }
+    const res = conferir(planta, copia)
+    if (!res.erro && !ocupados.some((o) => encosta(o, copia))) return res
+  }
+  return { erro: `Não coube outro ponto igual na parede ${LETRAS[r.parede]}: não há lugar livre ao lado dele.` }
+}
+
 /** Ponto como vai para a planta (mm inteiros, só os campos do contrato). */
 export function pontoDoRascunho(r, id) {
   const p = { id, parede: r.parede, tipo: r.tipo, x: Math.round(r.x), y: Math.round(r.y), obs: r.obs || '', ocupa: { largura: Math.round(r.L), altura: Math.round(r.A) } }
