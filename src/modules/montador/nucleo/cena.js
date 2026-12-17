@@ -94,7 +94,7 @@ export function criarCena(canvas) {
       if (oculto) comModelo.add(p.el)
       const material = oculto ? matOculto : raioX ? transparente(base) : base
       const malha = new THREE.Mesh(geo, material)
-      malha.userData = { id: p.id, el: p.el, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
+      malha.userData = { id: p.id, el: p.el, tex: p.tex, cor: p.cor, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
       if (p.g !== 'dobradica' && !ehLed && !oculto) malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
       if (p.metal?.length) malha.add(new THREE.Mesh(geometriaSolida(p.metal, centro), matMetal))
       if (ehLed) acenderFita(p, material, acesa(p))

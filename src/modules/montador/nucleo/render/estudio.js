@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { DenoiseMaterial, WebGLPathTracer } from 'three-gpu-pathtracer'
+import { criarPbr } from './pbr.js'
 import { material } from '../biblioteca/materiais.js'
 import { contornoDoTeto, LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
 
@@ -120,6 +121,9 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   cena.add(sol, sol.target, hemi, teto)
   polirMateriais(copia.grupo)
   afastarFaces(copia.grupo, faces)
+  // chapas com veio, relevo e brilho de verdade (mapas PBR); o path tracing espera os mapas carregarem
+  const pbr = criarPbr()
+  const mapasProntos = pbr.aplicar(copia.grupo)
 
   const antes = { tone: renderer.toneMapping, exp: renderer.toneMappingExposure, sombra: renderer.shadowMap.enabled, tipo: renderer.shadowMap.type, ratio: renderer.getPixelRatio(), luz: material('luz').emissiveIntensity }
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -279,8 +283,10 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   /** Vista atual da câmera, para guardar. */
   const vistaAtual = () => ({ pos: camera.position.toArray().map(Math.round), alvo: orbita.target.toArray().map(Math.round) })
 
-  /** Começa o path tracing na câmera atual com as amostras da qualidade. */
-  function renderizar(qualidade = 'boa') {
+  /** Começa o path tracing na câmera atual com as amostras da qualidade (depois dos mapas PBR). */
+  async function renderizar(qualidade = 'boa') {
+    await mapasProntos
+    if (!vivo || fase === 'renderizando') return
     paredesPelaCamera()
     ceuAtual?.dispose()
     ceuAtual = ceu(LUZES[luz].ceu)
@@ -359,6 +365,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     sala.dispose()
     ceuAtual?.dispose()
     cena.remove(copia.grupo)
+    pbr.liberar(copia.grupo)
     renderer.toneMapping = antes.tone
     renderer.toneMappingExposure = antes.exp
     renderer.shadowMap.enabled = antes.sombra
