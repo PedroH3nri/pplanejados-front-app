@@ -52,15 +52,35 @@ export function respostasValidas(tipo, pedido) {
   return Object.fromEntries(ps.filter((q) => pedido && q.opcoes.some(([v]) => v === pedido[q.id])).map((q) => [q.id, pedido[q.id]]))
 }
 
+// item padrão que o cliente tirou (lista "sem" do pedido): a função do motor que some, por cômodo.
+// "criados" não tira função: a cama fica sem criado.
+const QUARTO = { cama: 'dormir', guarda_roupa: 'guardar_roupa' }
+const FUNCAO_DO_ITEM = {
+  quarto_casal: { ...QUARTO, tv: 'ver_tv' },
+  quarto_infantil: { ...QUARTO, mesa: 'estudar', estante: 'brinquedos', brincar: 'brincar' },
+}
+FUNCAO_DO_ITEM.quarto_solteiro = FUNCAO_DO_ITEM.quarto_infantil
+
+/** Itens padrão que o cliente tirou, só os que o motor deste cômodo conhece. */
+export const itensTirados = (tipo, pedido) => {
+  const f = FUNCAO_DO_ITEM[tipo] || {}
+  return Array.isArray(pedido?.sem) ? pedido.sem.filter((id) => id in f || (id === 'criados' && 'cama' in f)) : []
+}
+
 /** Solicitação do motor com as respostas do pedido (sem resposta, a padrão; nunca muda a original). */
 export function solicitacaoDoPedido(tipo, base, pedido) {
-  const r = respostasValidas(tipo, pedido), ml = Number(pedido?.mesa_largura) || 0
-  if (!Object.keys(r).length && !ml) return base
+  const r = respostasValidas(tipo, pedido), ml = Number(pedido?.mesa_largura) || 0, sem = itensTirados(tipo, pedido)
+  if (!Object.keys(r).length && !ml && !sem.length) return base
   const sol = structuredClone(base)
+  for (const id of sem) {
+    const dormir = funcao(sol, 'dormir')
+    if (id === 'criados' && dormir) Object.assign(dormir, tipo === 'quarto_casal' ? { criados: { quantidade: 0 } } : { criado: false })
+    else if (id !== 'criados') sol.funcoes = sol.funcoes.filter((f) => f.id !== FUNCAO_DO_ITEM[tipo][id])
+  }
   // pedido livre: a largura da mesa dita pelo cliente vira o teto da busca (e o mínimo, se for menor)
   if (ml >= 1000 && ml <= 1800 && funcao(sol, 'trabalhar')) Object.assign(funcao(sol, 'trabalhar').mesa, { largura_max: ml, largura_min: Math.min(funcao(sol, 'trabalhar').mesa.largura_min, ml) })
-  if (r.cama) funcao(sol, 'dormir').cama = { ...CAMAS[r.cama] }
-  if (r.guarda_roupa) Object.assign(funcao(sol, 'guardar_roupa'), { largura_min: GUARDA[r.guarda_roupa][0], largura_desejada: GUARDA[r.guarda_roupa][1] })
+  if (r.cama && funcao(sol, 'dormir')) funcao(sol, 'dormir').cama = { ...CAMAS[r.cama] }
+  if (r.guarda_roupa && funcao(sol, 'guardar_roupa')) Object.assign(funcao(sol, 'guardar_roupa'), { largura_min: GUARDA[r.guarda_roupa][0], largura_desejada: GUARDA[r.guarda_roupa][1] })
   if (r.mesa === false) sol.funcoes = sol.funcoes.filter((f) => f.id !== 'trabalhar')
   if (r.tv && funcao(sol, 'ver_tv')) funcao(sol, 'ver_tv').polegadas = r.tv
   if (r.lugares && funcao(sol, 'sentar')) funcao(sol, 'sentar').lugares = r.lugares

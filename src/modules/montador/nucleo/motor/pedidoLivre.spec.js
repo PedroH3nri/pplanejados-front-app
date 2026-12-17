@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import CASOS_IRREGULARES from './casos/irregulares.json'
 import CASOS_QUARTO from './casos/quarto.json'
 import { gerarComMotor } from './index.js'
-import { extrasDoPedido, lerPedidoLivre, pedidoDoTexto } from './pedidoLivre.js'
+import { extrasDoPedido, lerPedidoLivre, pedidoDoTexto, soAsExclusoes } from './pedidoLivre.js'
 
 describe('leitura do pedido livre', () => {
   it('tira a cama, a TV, o guarda-roupa e a mesa do texto', () => {
@@ -72,4 +72,31 @@ describe('móveis do pedido livre no quarto', () => {
     const yCortina = Math.min(...r.projeto.elementos.filter((e) => e.movel === ct.id).map((e) => e.y))
     expect(yCortina).toBeGreaterThanOrEqual(Math.max(...cab.map((e) => e.y + e.A)) - 1)
   })
+})
+
+describe('itens padrão tirados do pedido (cama, criados, guarda-roupa, TV)', () => {
+  it('"sem TV" e "não quer guarda-roupa" no texto vão para a lista sem; sem cama, saem os criados', () => {
+    expect(pedidoDoTexto('quarto_casal', 'cama king, sem tv e não quer guarda-roupa').sem.sort()).toEqual(['guarda_roupa', 'tv'])
+    expect(pedidoDoTexto('quarto_casal', 'sem cama, só a TV').sem.sort()).toEqual(['cama', 'criados'])
+  })
+
+  it('o que foi tirado na lista continua fora ao ler o texto de novo, a não ser que o texto peça', () => {
+    expect(pedidoDoTexto('quarto_casal', 'cama queen', { sem: ['tv'] }).sem).toEqual(['tv'])
+    expect(pedidoDoTexto('quarto_casal', 'cama queen e TV de 65', { sem: ['tv'] }).sem).toBeUndefined()
+  })
+
+  it('a lista sem vale mesmo quando o resto do pedido não cabe', () => {
+    expect(soAsExclusoes({ cama: 'king', sem: ['tv'] })).toEqual({ sem: ['tv'] })
+  })
+
+  it('o motor gera o quarto sem os itens tirados', () => {
+    const nomes = (sem) => gerarComMotor({ planta: CASOS_QUARTO.plantas.principal, tipo: 'quarto_casal', estilo: { id: 'claro' }, pedido: { sem, mesa: false } }).projeto.moveis.map((m) => m.nome)
+    const semTvNemGuarda = nomes(['tv', 'guarda_roupa'])
+    expect(semTvNemGuarda).toContain('Cama do casal com criados')
+    expect(semTvNemGuarda.some((n) => /TV|Guarda-roupa/.test(n))).toBe(false)
+    expect(nomes(['criados'])).toContain('Cama do casal')
+    const semCama = nomes(['cama', 'criados'])
+    expect(semCama.some((n) => n.startsWith('Cama'))).toBe(false)
+    expect(semCama).toContain('Painel da TV')
+  }, 120_000)
 })

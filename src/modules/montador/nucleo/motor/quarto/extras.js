@@ -69,7 +69,7 @@ function porUm(c, L, id) {
 function tentar(c0, L, pedidos) {
   const c = { ...c0, cama: { ...c0.cama }, extras: [] }, faltou = []
   for (const { id, peso } of [...pedidos].sort((a, b) => (a.peso === b.peso ? 0 : a.peso === 'obrigatoria' ? -1 : 1))) {
-    if (id === 'banco') { c.cama.banco = true; continue }
+    if (id === 'banco') { if (c.cama.ausente) faltou.push({ id, peso }); else c.cama.banco = true; continue }
     const it = EXTRAS[id] && porUm(c, L, id)
     if (it) c.extras.push(it)
     else if (EXTRAS[id]) faltou.push({ id, peso })

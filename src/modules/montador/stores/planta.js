@@ -307,6 +307,11 @@ export const usePlantaStore = defineStore('planta', {
       this.mudar((p) => { p.pontos = existe ? p.pontos.map((q) => (q.id === ponto.id ? ponto : q)) : [...p.pontos, ponto] })
       this.janelaPonto = null
     },
+    /** Guarda o ponto do modal e abre outro igual ao lado dele (o modal segue aberto, na cópia). */
+    duplicarPonto(ponto, copia) {
+      this.salvarPonto(ponto)
+      this.janelaPonto = { parede: ponto.parede, id: null, rascunho: copia, n: Date.now() }
+    },
     /** Tira um ponto da planta pelo id. */
     tirarPonto(id) {
       this.mudar((p) => { p.pontos = p.pontos.filter((q) => q.id !== id) })

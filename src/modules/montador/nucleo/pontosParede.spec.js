@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrastarPonto, conferir, distancias, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto, resumoDoPonto } from './pontosParede.js'
+import { arrastarPonto, conferir, distancias, duplicarPonto, mudarDistancia, mudarTamanho, pontoDoRascunho, rascunhoDoPonto, resumoDoPonto } from './pontosParede.js'
 import { problema } from './planta.js'
 
 const RET = [[0, 0], [3300, 0], [3300, 2800], [0, 2800]]
@@ -92,5 +92,27 @@ describe('arrastar o ponto na prévia', () => {
   it('não entra no vão da janela', () => {
     const p = planta([], { aberturas: [{ id: 'a1', parede: 0, tipo: 'janela', x: 800, largura: 1200, altura: 1000, peitoril: 1000 }] })
     expect(arrastarPonto(p, r, 1200, 1500).erro).toMatch(/vão/)
+  })
+})
+
+describe('duplicar o ponto no modal', () => {
+  const tomada = { id: 'q1', parede: 0, tipo: 'tomada', x: 1000, y: 300, ocupa: { largura: 100, altura: 60 }, zona: 15 }
+
+  it('põe a cópia ao lado, na mesma altura e tamanho, com as zonas mortas encostadas', () => {
+    const pl = planta([tomada]), r = rascunhoDoPonto(pl, 0, tomada)
+    const { rascunho } = duplicarPonto(pl, r)
+    expect(rascunho).toMatchObject({ id: null, tipo: 'tomada', x: 1115, y: 300, L: 100, A: 60, zona: 15 })
+  })
+
+  it('pula o lugar já ocupado por outro ponto e, no fim da parede, vai para a esquerda', () => {
+    const vizinho = { ...tomada, id: 'q2', x: 1115 }
+    expect(duplicarPonto(planta([tomada, vizinho]), rascunhoDoPonto(planta(), 0, tomada)).rascunho.x).toBe(1230)
+    const noFim = { ...tomada, x: 3300 - 50 }
+    expect(duplicarPonto(planta([noFim]), rascunhoDoPonto(planta(), 0, noFim)).rascunho.x).toBe(3135)
+  })
+
+  it('avisa quando não há lugar livre na parede', () => {
+    const largo = { ...tomada, x: 1650, ocupa: { largura: 3290, altura: 60 }, zona: 0 }
+    expect(duplicarPonto(planta([largo]), rascunhoDoPonto(planta(), 0, largo)).erro).toMatch(/Não coube outro ponto igual/)
   })
 })
