@@ -11,7 +11,9 @@ import { criarPbr } from './pbr.js'
 import { material } from '../biblioteca/materiais.js'
 import { contornoDoTeto, LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
 
-const MAX_LARGURA = 1600
+// Imagem em alta (decisão do Pedro, 17/12): 2 pixels por ponto da tela, até 3.200 px de largura.
+const ESCALA = 2
+const MAX_LARGURA = 3200
 
 /** Céu em gradiente (equiretangular) que ilumina pelas aberturas no path tracer. */
 function ceu([alto, kAlto, baixo, kBaixo]) {
@@ -219,10 +221,10 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     parar()
   }
 
-  /** Resolução do desenho: o tamanho da tela no máximo 1.600 px de largura. */
+  /** Resolução do desenho: o dobro do tamanho da tela, no máximo 3.200 px de largura. */
   function ajustar() {
     const { width, height } = canvas.getBoundingClientRect()
-    const k = Math.min(1, MAX_LARGURA / Math.max(1, width))
+    const k = Math.min(ESCALA, MAX_LARGURA / Math.max(1, width))
     renderer.setSize(Math.round(width * k), Math.round(height * k), false)
     camera.aspect = width / Math.max(1, height)
     camera.updateProjectionMatrix()
