@@ -1,12 +1,12 @@
 <script setup>
 // Grupo de botões de escolha única (rádio), usado nos painéis do montador.
-defineProps({ opcoes: { type: Array, required: true }, modelValue: { type: [String, Number, Boolean], default: null }, rotulo: { type: String, required: true } })
+defineProps({ opcoes: { type: Array, required: true }, modelValue: { type: [String, Number, Boolean], default: null }, rotulo: { type: String, required: true }, desabilitadas: { type: Array, default: () => [] } })
 const emit = defineEmits(['update:modelValue'])
 </script>
 
 <template>
   <div class="opcoes" role="radiogroup" :aria-label="rotulo">
-    <button v-for="[v, t] in opcoes" :key="String(v)" type="button" role="radio" :aria-checked="modelValue === v" class="opcoes__item" @click="emit('update:modelValue', v)">{{ t }}</button>
+    <button v-for="[v, t] in opcoes" :key="String(v)" type="button" role="radio" :aria-checked="modelValue === v" class="opcoes__item" :disabled="desabilitadas.includes(v)" @click="emit('update:modelValue', v)">{{ t }}</button>
   </div>
 </template>
 
@@ -35,7 +35,11 @@ const emit = defineEmits(['update:modelValue'])
   white-space: nowrap;
   transition: background-color var(--tempo) var(--curva), box-shadow var(--tempo) var(--curva);
 }
-.opcoes__item:hover:not([aria-checked='true']) {
+.opcoes__item:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacidade-desabilitado);
+}
+.opcoes__item:hover:not([aria-checked='true'], :disabled) {
   background: var(--montador-hover);
 }
 .opcoes__item:focus-visible {
