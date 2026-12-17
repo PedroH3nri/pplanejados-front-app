@@ -11,7 +11,7 @@ import ImpressaoPlanta from './ImpressaoPlanta.vue'
 
 const pl = usePlantaStore()
 const store = useProjetoStore()
-const comMoveis = computed(() => ({ ...pl.planta, moveis: moveisNaPlanta(store.moveis, (mid) => store.caixaMovel(mid)) }))
+const comMoveis = computed(() => ({ ...pl.planta, moveis: moveisNaPlanta(store.moveis, (mid) => store.medidaDoMovel(mid)) }))
 const subtitulo = computed(() => [store.destino?.comodoNome, store.destino?.codigo].filter(Boolean).join(' · '))
 </script>
 
