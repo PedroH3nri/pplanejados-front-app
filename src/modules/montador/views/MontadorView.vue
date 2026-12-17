@@ -784,7 +784,7 @@ onBeforeUnmount(() => {
     <div class="montador__corpo">
       <PainelRender v-if="store.render.aberto" />
       <PainelMontagem v-else-if="store.montagem.aberta" />
-      <PainelAmbiente v-else-if="store.modoAmbiente" @planta="abrirPlanta" />
+      <PainelAmbiente v-else-if="store.modoAmbiente" />
       <PainelElemento v-else />
       <BibliotecaItens v-if="store.itens.aberta && !store.montagem.aberta && !store.render.aberto" ref="bib" />
       <div id="montador-submenu" class="montador__submenu" />

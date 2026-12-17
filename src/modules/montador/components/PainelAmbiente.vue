@@ -1,10 +1,10 @@
 <script setup>
-// Menu do Ambiente: só resumos (móveis, conexões, vãos e planta); a lista e os detalhes abrem em modal.
+// Menu do Ambiente: só resumos (móveis, conexões, vãos e paredes); listas e campos abrem em modal. A planta se edita no Planta do topo.
 import { computed, ref } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { mm } from '../nucleo/conexoes.js'
-import { area, LETRAS, paredes } from '../nucleo/planta.js'
-import CampoMedida from './CampoMedida.vue'
+import { area } from '../nucleo/planta.js'
+import JanelaMedidas from './JanelaMedidas.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import EsteAmbiente from './EsteAmbiente.vue'
 import PainelGerado from './PainelGerado.vue'
@@ -15,11 +15,10 @@ import { useAmbientesStore } from '../stores/ambientes.js'
 
 const store = useProjetoStore()
 const ambientes = useAmbientesStore()
-const emit = defineEmits(['planta'])
 const aberto = ref(true)
 const janela = ref('')
-const PAREDES = [['L', 'Largura da parede do fundo'], ['P', 'Parede lateral'], ['A', 'Pé-direito']]
-const VAOS = [['vaoMin', 'Vão mínimo bancada e aéreo'], ['vaoCook', 'Vão mínimo sobre o cooktop']]
+const PAREDES = [['L', 'Largura da parede do fundo', 500], ['P', 'Parede lateral', 500], ['A', 'Pé-direito', 500]]
+const VAOS = [['vaoMin', 'Vão mínimo bancada e aéreo', 0], ['vaoCook', 'Vão mínimo sobre o cooktop', 0]]
 
 const conf = computed(() => store.conferencia)
 const planta = computed(() => store.ambiente.planta || null)
@@ -27,9 +26,11 @@ const resumoPlanta = computed(() => {
   const p = planta.value
   if (!p) return ''
   const n = p.cantos.length, m2 = (area(p.cantos) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
-  return `${n} paredes (${LETRAS[0]} a ${LETRAS[n - 1]}), ${m2} m², ${p.aberturas.length} aberturas, ${p.pontos.length} pontos`
+  const a = p.aberturas.length, q = p.pontos.length
+  return `${n} paredes, ${m2} m², ${a} ${a === 1 ? 'abertura' : 'aberturas'}, ${q} ${q === 1 ? 'ponto' : 'pontos'}`
 })
-const paredesPlanta = computed(() => (planta.value ? paredes(planta.value.cantos).map((w) => `${LETRAS[w.i]} ${mm(w.comprimento)}`).join(' · ') : ''))
+const resumoVaos = computed(() => `Bancada ${mm(store.ambiente.vaoMin)} · cooktop ${mm(store.ambiente.vaoCook)} mm`)
+const resumoParedes = computed(() => `Fundo ${mm(store.ambiente.L)} · lateral ${mm(store.ambiente.P)} · pé-direito ${mm(store.ambiente.A)} mm`)
 const movelSel = computed(() => store.moveis.find((m) => m.id === store.movelSel))
 const resumoMoveis = computed(() => {
   const n = store.moveis.length
@@ -76,24 +77,15 @@ const resumoConexoes = computed(() => {
       </section>
 
       <section class="amb__grupo">
-        <h3>Vãos deste projeto</h3>
-        <CampoMedida v-for="[k, t] in VAOS" :key="k" :rotulo="t" :model-value="store.ambiente[k]" :minimo="0" @update:model-value="store.atualizarAmbiente({ [k]: $event })" @passo="(d, p) => store.atualizarAmbiente({ [k]: Math.max(0, store.ambiente[k] + d * p) })" />
-      </section>
-
-      <section v-if="planta" class="amb__grupo">
-        <h3>Planta do cômodo</h3>
-        <p class="m-nota">{{ resumoPlanta }}. {{ paredesPlanta }} mm.</p>
-        <BotaoMontador secundario @click="emit('planta', 'baixa')">Editar no modo Planta</BotaoMontador>
-      </section>
-
-      <section v-else class="amb__grupo">
-        <h3>Paredes medidas na obra</h3>
-        <BotaoMontador @click="emit('planta', 'baixa')">Desenhar a planta do cômodo</BotaoMontador>
-        <CampoMedida v-for="[k, t] in PAREDES" :key="k" :rotulo="t" :model-value="store.ambiente[k]" :minimo="500" @update:model-value="store.atualizarAmbiente({ [k]: Math.max(500, $event) })" @passo="(d, p) => store.atualizarAmbiente({ [k]: Math.max(500, store.ambiente[k] + d * p) })" />
+        <LinhaResumo rotulo="Vãos deste projeto" :resumo="resumoVaos" @abrir="janela = 'vaos'" />
+        <LinhaResumo v-if="!planta" rotulo="Paredes medidas na obra" :resumo="resumoParedes" @abrir="janela = 'paredes'" />
+        <p v-else class="m-nota amb__planta"><b>Planta:</b> {{ resumoPlanta }}. Para mudar, use Planta no topo.</p>
       </section>
     </div>
     <JanelaMoveis v-if="janela === 'moveis'" @fechar="janela = ''" />
     <JanelaConexoes v-if="janela === 'conexoes'" @fechar="janela = ''" />
+    <JanelaMedidas v-if="janela === 'vaos'" titulo="Vãos deste projeto" subtitulo="O motor e a conferência usam estes vãos entre a bancada e os aéreos." :campos="VAOS" @fechar="janela = ''" />
+    <JanelaMedidas v-if="janela === 'paredes'" titulo="Paredes medidas na obra" subtitulo="Cômodo retangular, medido na obra." nota="Para desenhar a planta com aberturas, pontos e paredes em ângulo, use Planta no topo." :campos="PAREDES" @fechar="janela = ''" />
   </aside>
 </template>
 
@@ -144,53 +136,14 @@ const resumoConexoes = computed(() => {
   padding: 12px 16px;
   border-bottom: 1px solid var(--linha);
 }
-.amb__opcoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .amb__grupo {
   display: grid;
   gap: 8px;
   padding: 16px;
   border-bottom: 1px solid var(--linha);
 }
-.amb__grupo h3 {
-  font-size: 13px;
-  font-weight: 600;
+.amb__planta b {
   color: var(--texto);
-  margin: 0;
-}
-.amb__campo {
-  display: grid;
-  gap: 4px;
-}
-.amb__rotulo {
-  font-size: 13px;
   font-weight: 600;
-}
-.amb__opcao {
-  display: grid;
-  gap: 2px;
-  padding: 8px 12px;
-  background: transparent;
-}
-.amb__opcao:hover {
-  background: var(--montador-sutil);
-  transform: translateY(-1px);
-  box-shadow: var(--sombra-botao);
-}
-.amb__opcao:active {
-  transform: translateY(0);
-  box-shadow: none;
-}
-.amb__opcao:focus-visible {
-  outline: 2px solid var(--destaque);
-  outline-offset: -2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .amb__opcao {
-    transition: none;
-  }
 }
 </style>
