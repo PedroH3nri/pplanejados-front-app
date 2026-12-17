@@ -15,6 +15,7 @@ import {
   DESENHOS_MOLDURA,
   PERFIS_MOLDURA,
   FORMAS_PUXADOR,
+  LAMINAS,
   TIPOS_TEXTURA,
   idDoNome,
   lerEspessuras,
@@ -32,7 +33,7 @@ const emit = defineEmits(['fechar', 'salvo'])
 const avisos = useAvisosStore()
 const NOMES = { texturas: 'textura', puxadores: 'modelo de puxador', molduras: 'modelo de moldura', pedras: 'pedra' }
 const NOVOS = {
-  texturas: { nome: '', grupo: 'Unicolor', tipo: 'liso', base: '#d9d9d6', veio: '', metal: false, adicional: 10, espessuras: [15, 18], ativo: true },
+  texturas: { nome: '', grupo: 'Unicolor', tipo: 'liso', base: '#d9d9d6', veio: '', metal: false, lamina: 'fina', adicional: 10, espessuras: [15, 18], ativo: true },
   puxadores: { nome: '', forma: 'sobreposto', contorno: 'barra', C: 150, H: 12, Pj: 30, furos: 128, prof: 0, inteiro: false, onde: 'centro', recuo: 40, preco: 0, unidade: 'un', codigo: '', ativo: true },
   molduras: { nome: '', desenho: 'quadro', larg: 65, prof: 4, perfil: 'reto', cantos: 'retos', raio: 40, vao: 20, filete: 10, sentido: 'vertical', canal: 8, passo: 30, margem: 0, miolo: false, usinagem: 38, pintar: true, codigo: '', ativo: true },
   pedras: { nome: '', espessuras: [20, 30], preco_m2: 0, recorte: 120, fornecedor: 'Marmoraria parceira', ativo: true },
@@ -140,6 +141,10 @@ async function salvar() {
         <div class="campo">
           <label for="cad-tipo">Desenho no 3D</label>
           <SelectBusca id="cad-tipo" v-model="f.tipo" :opcoes="TIPOS_TEXTURA" />
+        </div>
+        <div v-if="f.tipo === 'madeira'" class="campo">
+          <label for="cad-lamina">Veio no render</label>
+          <SelectBusca id="cad-lamina" v-model="f.lamina" :opcoes="LAMINAS" />
         </div>
         <label class="campo">Cor base<input v-model="f.base" class="in cad-cor" type="color" /></label>
         <label class="campo">

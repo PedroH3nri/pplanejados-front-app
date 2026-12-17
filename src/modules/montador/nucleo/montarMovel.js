@@ -4,8 +4,8 @@
 import { caixaDe, proximoId, TIPOS } from './edicao.js'
 import { montarVao, vaoDe } from './vaos.js'
 import { itemDaColuna, nomeDoItem } from './interno.js'
-import { emModulos } from './modulos.js'
 import { corpoDe } from './geometria.js'
+import { emModulosPeloTamanho } from './modulos.js'
 
 /** Copia profunda de dados JSON do projeto. */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -280,7 +280,8 @@ function montarComInterno(projeto, chapaId, pedido, hBase) {
     x, y: pes ? y + hBase : y, z, L, A: pes ? A - hBase : A, P, e, R: pes ? 0 : hBase, D, N: pedido.prateleiras || 0,
     n: portasDoInterno(pedido.portas, L, D, e), fundo, interno: pedido.interno.slice(0, D + 1).map((it) => ({ ...it })),
   }
-  const modulos = emModulos(caixa, () => `e${prox++}`)
+  // Pelo tamanho (regra do dono): o fundo cabe numa chapa = corpo único; senão, um módulo por coluna.
+  const modulos = emModulosPeloTamanho(caixa, () => `e${prox++}`)
   novo.elementos.push(...modulos)
   const ids = modulos.map((m) => m.id)
   if (pes) {
@@ -289,7 +290,7 @@ function montarComInterno(projeto, chapaId, pedido, hBase) {
     ids.push(id)
   }
   const nome = MODELOS[pedido.tipo]?.nome || 'Móvel'
-  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm (total) montado em ${modulos.length} ${modulos.length > 1 ? 'módulos' : 'módulo'}${chapa ? ' (no lugar da chapa)' : ''}: clique num módulo para trocar o interno, as portas e as dobradiças` }
+  return { projeto: novo, ids, msg: `${nome} de ${L} × ${A} × ${P} mm (total) ${modulos.length > 1 ? `montado em ${modulos.length} módulos (o fundo não cabe numa chapa)` : `montado em corpo único com ${D + 1} ${D ? 'colunas' : 'coluna'}`}${chapa ? ' (no lugar da chapa)' : ''}` }
 }
 
 /** Campos da caixa que valem para as portas (puxador, frente lisa ou com moldura, miolo e furos). */

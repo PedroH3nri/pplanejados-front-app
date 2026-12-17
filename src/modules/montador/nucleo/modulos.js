@@ -1,7 +1,7 @@
 // Móvel em módulos: a caixa com várias colunas e interno (guarda-roupa) vira um módulo por coluna,
 // lado a lado, cada um com o seu interno, as suas portas e as suas dobradiças. Assim o móvel que vem
 // da IA, das regras ou do "Montar móvel" tem os mesmos elementos que se montaria à mão.
-import { corpoDe } from './geometria.js'
+import { corpoDe, fundoCabeNumaChapa } from './geometria.js'
 
 /** Campos da caixa que cada módulo herda (acabamento, frente, puxador, base, LED). */
 const HERDA = ['e', 'R', 'fundo', 'matCaixa', 'matPortas', 'puxModelo', 'frente', 'molModelo', 'molLarg', 'molMiolo', 'furoD', 'furoPasso', 'raio', 'cor', 'papel', 'led', 'ledCor', 'ledAcion', 'nichoEscuro', 'uso', 'medidaTotal']
@@ -50,3 +50,6 @@ export function emModulos(el, novoId = () => undefined) {
 
 /** Aplica emModulos em toda caixa da lista que pede (sem ids: quem chama numera depois). */
 export const listaEmModulos = (els) => els.flatMap((el) => emModulos(el))
+
+/** Padrão ao montar: corpo único quando o fundo cabe numa chapa; senão, um módulo por coluna. O vendedor troca depois. */
+export const emModulosPeloTamanho = (el, novoId) => (fundoCabeNumaChapa(el) ? [el] : emModulos(el, novoId))

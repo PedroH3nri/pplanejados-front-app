@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pecasNoAmbiente } from './geometria.js'
 import { interpretar, montarMovel, pedidoInicial, podeSepararCaixa, separarCaixa } from './montarMovel.js'
+import { emModulos, viraModulos } from './modulos.js'
 import { vaoDe } from './vaos.js'
 
 const caixa = { id: 'e1', tipo: 'caixa', x: 100, y: 0, z: 0, L: 1200, A: 820, P: 560, e: 18, D: 1, N: 3, n: 2, R: 100, fundo: true, matCaixa: 'mdf', movel: 'm1', rot: 0, puxModelo: 'alca-128', frente: 'moldura' }
@@ -97,14 +98,17 @@ describe('montar móvel com interno escrito', () => {
     expect(interpretar('balcão 120x82x56 com 2 portas e 3 gavetas').pedido.interno).toBeUndefined()
   })
 
-  it('monta um módulo por item de interno, e o mapa dos vãos leva o interno para dentro dos módulos', () => {
+  it('monta em corpo único, separa em um módulo por item de interno, e o mapa dos vãos leva o interno para dentro', () => {
     const pedido = { ...pedidoInicial(null, 'roupeiro'), ...interpretar('guarda-roupa 180x240x60 com cabideiro com gaveteiro, cabideiro longo').pedido }
     const r = montarMovel({ elementos: [] }, null, pedido)
-    expect(r.ids).toHaveLength(2)
-    const [m1] = r.projeto.elementos
+    expect(r.ids).toHaveLength(1)
+    const [corpo] = r.projeto.elementos
+    expect(corpo).toMatchObject({ tipo: 'caixa', D: 1, interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }, { tipo: 'cabideiro_longo' }] })
+    expect(viraModulos(corpo)).toBe(true)
+    const m1 = emModulos(corpo, () => 'm1')[0]
     expect(m1).toMatchObject({ tipo: 'caixa', interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 3 }] })
     expect(podeSepararCaixa(m1)).toBe('')
-    const s = separarCaixa(r.projeto, m1.id)
+    const s = separarCaixa({ ...r.projeto, elementos: [m1] }, m1.id)
     expect(s.erro).toBeUndefined()
     const gav = s.projeto.elementos.find((o) => o.tipo === 'gavetas' && o.interna)
     expect(gav.G).toBe(3)

@@ -293,14 +293,46 @@ function corpoCaixa({ add, solido }, el, D, N) {
     }
   }
   if (R > 0) add('rodape', e, L - e, 0, R, P - 50 - e, P - 50)
-  if (el.fundo ?? true) fundoNoCanal({ add, solido }, L, A, R, e, r)
+  const meios = Array.from({ length: D }, (_, i) => e + (i + 1) * lv + i * e + e / 2)
+  if (el.fundo ?? true) fundoNoCanal({ add, solido }, L, A, R, e, r, meios)
+}
+
+/** Área útil da chapa de HDF (2750 × 1850, padrão da marcenaria, menos o refilo de 10 mm em cada borda). */
+const HDF_UTIL = [2730, 1830]
+
+/** O fundo da caixa cabe numa chapa só? Regra do dono: móvel pequeno tem um fundo só, o grande vai em módulos. */
+export function fundoCabeNumaChapa(el) {
+  const [g, p] = HDF_UTIL
+  const c = (el.e || 18) - Math.min(FUNDO.canal, (el.e || 18) / 2)
+  const w = el.L - 2 * c, h = el.A - (el.R || 0) - 2 * c
+  return (w <= g && h <= p) || (w <= p && h <= g)
+}
+
+/**
+ * Faixas de largura do fundo: inteiro quando cabe numa chapa; senão emendado sempre atrás de uma
+ * divisória (o meio dela), na mais distante que ainda cabe. Sem divisória que sirva, corta no limite.
+ */
+export function faixasDoFundo(x0, x1, altura, meios = []) {
+  const [g, p] = HDF_UTIL
+  const cabe = (w) => (w <= g && altura <= p) || (w <= p && altura <= g)
+  if (cabe(x1 - x0) || altura > g) return [[x0, x1]]
+  const max = altura <= p ? g : p
+  const faixas = []
+  let ini = x0
+  while (x1 - ini > max) {
+    const fim = meios.filter((m) => m > ini + 1 && m - ini <= max).pop() ?? ini + max
+    faixas.push([ini, fim])
+    ini = fim
+  }
+  faixas.push([ini, x1])
+  return faixas
 }
 
 /** Fundo de 3 mm encaixado no canal das laterais, da base e do tampo, recuado da parede. */
-function fundoNoCanal({ add, solido }, L, A, R, e, r) {
+function fundoNoCanal({ add, solido }, L, A, R, e, r, meios) {
   const c = e - Math.min(FUNDO.canal, e / 2), z0 = FUNDO.recuo, z1 = FUNDO.recuo + FUNDO.e
   if (r > 0) solido('fundo', [extZ(retArred(c, L - c, R + c, A - c, Math.max(1, r - c), 6), z0, z1)])
-  else add('fundo', c, L - c, R + c, A - c, z0, z1)
+  else for (const [a, b] of faixasDoFundo(c, L - c, A - R - 2 * c, meios)) add('fundo', a, b, R + c, A - c, z0, z1)
 }
 
 /** Fita de LED 12 V em perfil: embaixo do móvel, sob as prateleiras ou nas laterais; a luz leva cor, alcance e acionamento. */
