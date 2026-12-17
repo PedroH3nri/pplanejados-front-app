@@ -274,4 +274,22 @@ describe('planta do cômodo no ambiente', () => {
     expect(tubos().every((p) => p.tex === 'aco-preto')).toBe(true)
     expect(prats().every((p) => p.tex === 'freijo')).toBe(true)
   })
+
+  it('chapa, metalon e cortina só mostram e só recebem as texturas do próprio material', () => {
+    const s = useProjetoStore()
+    s.mudar((p) => p.elementos.push(chapa, { id: 'm', tipo: 'metalon', x: 1000, y: 0, z: 0, L: 900, A: 800, P: 400, e: 18, N: 0, tubo: 30 }, { id: 'b', tipo: 'barra', orient: 'x', x: 0, y: 900, z: 0, L: 1000, A: 30, P: 30, tubo: 30 }, { id: 'c', tipo: 'aparelho', ap: 'cortina', x: 0, y: 0, z: 0, L: 1500, A: 2400, P: 100 }))
+    s.selecao = ['e1']
+    expect([...s.materiaisDaSelecao]).toEqual(['chapa'])
+    s.selecao = ['b']
+    expect([...s.materiaisDaSelecao]).toEqual(['metalon'])
+    s.selecao = ['m']
+    expect(s.materiaisDaSelecao.has('metalon')).toBe(true)
+    s.aplicarTextura('freijo')
+    expect(s.pecas.filter((p) => p.el === 'm' && p.g === 'montante').every((p) => !p.tex)).toBe(true)
+    s.selecao = ['c']
+    expect(s.materiaisDaSelecao.size).toBe(0)
+    s.aplicarTextura('freijo')
+    s.aplicarTextura('aco-preto')
+    expect(Object.keys(s.projeto.ov || {}).filter((k) => k.startsWith('c/'))).toEqual([])
+  })
 })

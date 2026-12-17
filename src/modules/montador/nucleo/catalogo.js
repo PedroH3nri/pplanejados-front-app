@@ -78,6 +78,19 @@ export const ehPintura = (tex) => !!TEXTURAS_PADRAO.find((t) => t.id === tex)?.m
 /** Peças de ferragem e acessório: não recebem textura de chapa. */
 export const SEM_TEXTURA = new Set(['dobradica', 'tubo-cabide', 'suporte-cabide', 'trilho', 'trilho-correr', 'puxador', 'recorte', 'led', 'pistao'])
 
+/** Elementos que não levam textura nenhuma (eletrodomésticos e itens da casa, como a cortina, e os pés). */
+const SEM_MATERIAL = new Set(['aparelho', 'pes'])
+
+/** Material da peça para a textura: 'metalon' (tubos), 'chapa' (MDF) ou null (item da casa, ferragem, pedra). */
+export function materialDaPeca(p, el) {
+  if (PECAS_DE_METAL.has(p.g)) return 'metalon'
+  if (!el || SEM_MATERIAL.has(el.tipo) || el.mat === 'pedra' || SEM_TEXTURA.has(p.g) || p.aparelho) return null
+  return /^(ap|rev)-/.test(p.g) || ['cuba', 'cooktop', 'queimador', 'rodabanca'].includes(p.g) ? null : 'chapa'
+}
+
+/** Material que a textura veste: pintura do metalon só no metalon, o resto só na chapa. */
+export const materialDaTextura = (t) => (t?.metal ? 'metalon' : 'chapa')
+
 /** Pedras do tampo (marmoraria parceira); preço por m² de exemplo, vem do cadastro na fase 6. */
 export const PEDRAS = [
   { id: 'sao-gabriel', nome: 'Granito preto São Gabriel', base: '#2b2c2f', m2: 650 },
