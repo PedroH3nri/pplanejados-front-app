@@ -104,7 +104,7 @@ export const PEDRAS = [
 export function aplicarCadastros({ texturas, puxadores, pedras, molduras } = {}) {
   if (molduras?.length) MOLDURAS_PADRAO.splice(0, MOLDURAS_PADRAO.length, ...molduras.map(({ tem_foto: _, ...m }) => ({ ...MD(m.id, m.nome, m.desenho), ...m })))
   if (texturas?.length) {
-    const novas = texturas.map(({ id, nome, grupo, tipo, base, veio, metal, adicional, ativo }) => ({ id, nome, grupo, tipo, base, veio, metal, adicional, ativo }))
+    const novas = texturas.map(({ id, nome, grupo, tipo, base, veio, metal, lamina, adicional, ativo }) => ({ id, nome, grupo, tipo, base, veio, metal, lamina: lamina || 'fina', adicional, ativo }))
     if (!novas.some((t) => t.id === 'padrao')) novas.unshift(TEXTURAS_PADRAO.find((t) => t.id === 'padrao'))
     TEXTURAS_PADRAO.splice(0, TEXTURAS_PADRAO.length, ...novas)
   }
