@@ -20,8 +20,34 @@ function acumulador() {
   return { lista, add, solido }
 }
 
+/** Quanto as frentes saem na frente do corpo: porta de giro ou gaveta (e), porta de correr (trilho de 2e + 14). */
+export function frenteDe(el) {
+  if (el.tipo === 'gaveteiro') return el.e ?? 18
+  if (el.tipo !== 'caixa' || !(el.n > 0)) return 0
+  return el.abertura === 'correr' ? 2 * el.e + 14 : el.e
+}
+
+/** Profundidade do corpo: com medidaTotal, o P guardado é o do móvel inteiro (corpo, fundo e frentes). */
+export const corpoDe = (el) => (el.medidaTotal ? el.P - frenteDe(el) : el.P)
+
+/** O elemento com o P do corpo, para desenhar as peças atrás das frentes. */
+const comCorpo = (el) => (el.medidaTotal && frenteDe(el) ? { ...el, P: corpoDe(el) } : el)
+
+/**
+ * Passa caixa, nicho e gaveteiro antigos (P = corpo, frentes somando na frente) para a medida total:
+ * mesmas peças no mesmo lugar, com o P do móvel inteiro. Já convertidos ficam como estão.
+ */
+export function paraMedidaTotal(el) {
+  if (!['caixa', 'nicho', 'gaveteiro'].includes(el.tipo) || el.medidaTotal) return el
+  const f = frenteDe(el), rot = el.rot || 0
+  // Girado a 180 ou 270, a pegada maior empurra as peças: o canto do elemento recua o mesmo tanto.
+  const ajuste = rot === 180 ? { z: (el.z || 0) - f } : rot === 270 ? { x: (el.x || 0) - f } : {}
+  return { ...el, ...ajuste, P: el.P + f, medidaTotal: true }
+}
+
 /** Devolve as peças do elemento sem giro. */
 export function pecasDoElemento(el, catalogo) {
+  if (el.tipo === 'caixa' || el.tipo === 'nicho' || el.tipo === 'gaveteiro') el = comCorpo(el)
   if (el.tipo === 'painel') return pecasPainel(el)
   if (el.tipo === 'caixa' || el.tipo === 'nicho') return pecasCaixa(el, el.tipo === 'nicho' ? SEM_PUX : modeloPuxador(el, catalogo))
   if (el.tipo === 'barra') return pecasBarra(el)

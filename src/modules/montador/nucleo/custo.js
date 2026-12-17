@@ -1,4 +1,4 @@
-import { configs, pecasDoElemento, recortesTampo } from './geometria.js'
+import { configs, corpoDe, pecasDoElemento, recortesTampo } from './geometria.js'
 import { trilhoInterno } from './interno.js'
 import { modeloMoldura, modeloPuxador, PEDRAS, PUXADORES_PADRAO, temMiolo, TEXTURAS_PADRAO } from './catalogo.js'
 import { ESTOQUE_EXEMPLO, listaDeCorte, nomeElemento, planoCorte } from './corte.js'
@@ -55,7 +55,7 @@ function portasGiro(el) {
 }
 
 /** Tamanho da corrediça: a maior de 250 a 550 que cabe na profundidade − 10. */
-const trilho = (el) => TRILHOS_GAVETA.filter((t) => t <= el.P - 10).pop() || 0
+const trilho = (el) => TRILHOS_GAVETA.filter((t) => t <= corpoDe(el) - 10).pop() || 0
 const correr = (el) => el.tipo === 'caixa' && el.abertura === 'correr' && el.n > 0
 
 /** Tubos cortados na medida, suportes, corrediças e parafusos das gavetas internas. */
@@ -64,7 +64,7 @@ function internoFerragens(el, fz) {
   const tubos = pecas.filter((p) => p.g === 'tubo-cabide')
   for (const t of tubos) fz(`Tubo oval cromado 30 × 15 mm, corte de ${Math.round(t.x1 - t.x0)} mm`, 1, 'un', 'barra de 3 m')
   fz('Suporte de tubo oval (flange)', 2 * tubos.length, 'un', 'um em cada ponta')
-  const g = pecas.filter((p) => p.g === 'gav-frente').length, tl = trilhoInterno(el.P, el.e)
+  const g = pecas.filter((p) => p.g === 'gav-frente').length, tl = trilhoInterno(corpoDe(el), el.e)
   if (tl) fz(`Corrediça telescópica ${tl} mm (par)`, g, 'par', 'um par por gaveta')
   fz('Parafuso 3,5 × 12 (fixar corrediça)', g * 14, 'un', '7 por corrediça')
   fz('Parafuso 3,5 × 35 (caixa da gaveta)', g * 8, 'un')
@@ -224,7 +224,7 @@ function internoCusto(add, cont, el) {
   add('Ferragens', 'Suporte de tubo oval (par)', pecas.filter((p) => p.g === 'suporte-cabide').length / 2, 'par', 3.5)
   const g = pecas.filter((p) => p.g === 'gav-frente').length
   cont.gavetas += g
-  add('Ferragens', `Par de trilhos telescópicos ${trilhoInterno(el.P, el.e)} mm`, g, 'par', 38)
+  add('Ferragens', `Par de trilhos telescópicos ${trilhoInterno(corpoDe(el), el.e)} mm`, g, 'par', 38)
 }
 
 /** Diâmetro do furo e distância entre furos do miolo (palhinha 6/10, perfurada 5/12). */

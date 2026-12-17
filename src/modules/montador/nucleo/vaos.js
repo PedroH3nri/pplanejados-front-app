@@ -2,7 +2,7 @@
 // (por cortes sucessivos de divisórias e prateleiras) e coloca divisórias, prateleiras,
 // portas, gavetas e fundo alinhados. Funções puras sobre o JSON do projeto.
 import { caixaDe, proximoId, TIPOS } from './edicao.js'
-import { dobRecomendadas } from './geometria.js'
+import { dobRecomendadas, FUNDO } from './geometria.js'
 
 /** Copia profunda de dados JSON do projeto. */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -61,6 +61,9 @@ export function vaoDe(elementos, el) {
   const terco = B.y0 + (B.y1 - B.y0) / 3
   const V = { x0: esq ? esq.x + esq.e : B.x0, x1: dir ? dir.x : B.x1, y0: base && base.y <= terco ? base.y + base.e : B.y0, y1: topo ? topo.y : B.y1, z0: fundoE ? fundoE.z + fundoE.e : B.z0, z1: B.z1 }
   if (base && base.y > terco && !topo) V.y1 = base.y
+  // Fundo no canal: o vão começa na frente dele (prateleiras e divisórias não passam do fundo).
+  const noCanal = grupo.filter((o) => o.papel === 'fundo' && o.z > B.z0 + 1)
+  if (noCanal.length) V.z0 = Math.max(V.z0, ...noCanal.map((o) => o.z + o.e))
   // Moldura das frentes: da face de baixo da base à face de cima do tampo (o rodapé fica de fora).
   const F = { ...B, y0: base && base.y <= terco ? base.y : B.y0, y1: topo ? topo.y + topo.e : B.y1 }
   if (V.x1 - V.x0 < 50 || V.y1 - V.y0 < 50 || V.z1 - V.z0 < 30) return null
@@ -98,6 +101,12 @@ export function vaoDe(elementos, el) {
     r.soltas = soltas.filter((o) => o.x + o.L / 2 > r.a && o.x + o.L / 2 < r.b && o.y > r.c - 1 && o.y + o.e < r.d + 1).map((o) => o.id)
   })
   return { grupo: grupo.map((o) => o.id), B, F, V, esq: esq?.id, divs, parciais, prats, soltas, cabides, internas, vaos, portas: frontaisEm(frontais, B, V, B), fundos: grupo.filter((o) => o.papel === 'fundo'), celulas, e, ref: esq || el }
+}
+
+/** Fundo de HDF no canal das laterais, da base e do tampo, recuado da parede (nada sai atrás da caixa). */
+function fundoNoCanal({ B, F, e }, chapa) {
+  const c = e - Math.min(FUNDO.canal, e / 2)
+  return chapa({ papel: 'fundo', orient: 'vertical', e: FUNDO.e, mat: 'hdf', x: Math.round(B.x0 + c), L: Math.round(B.x1 - B.x0 - 2 * c), y: Math.round(F.y0 + c), A: Math.round(F.y1 - F.y0 - 2 * c), z: Math.round(B.z0 + FUNDO.recuo) })
 }
 
 /** Coloca no vão da chapa: divisórias ('div'), prateleiras ('prat'), portas ('porta'), fundo ('fundo') ou o conteúdo de células ('regiao'). */
@@ -248,7 +257,7 @@ export function montarVao(projeto, el, oque, n, celI) {
     return { projeto: r.projeto, msg: `${r.msg}.`, ficou: el.id, novos: [] }
   } else if (oque === 'fundo') {
     tira = v.fundos.map((o) => o.id)
-    novos = n ? [chapa({ papel: 'fundo', orient: 'vertical', e: 3, mat: 'hdf', x: Math.round(B.x0), L: Math.round(B.x1 - B.x0), y: Math.round(B.y0), A: Math.round(B.y1 - B.y0), z: Math.round(B.z0 - 3) })] : []
+    novos = n ? [fundoNoCanal(v, chapa)] : []
     msg = n ? `Fundo em HDF 3 mm de ${mm(B.x1 - B.x0)} × ${mm(B.y1 - B.y0)} mm, sobreposto atrás` : 'Fundo retirado'
   }
   const sai = new Set(tira)

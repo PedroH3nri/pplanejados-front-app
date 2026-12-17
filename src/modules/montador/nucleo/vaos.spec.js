@@ -36,7 +36,7 @@ describe('vão das chapas', () => {
     expect(r2.msg).toContain('1 prateleira em cada vão')
   })
 
-  it('coloca 2 portas sobrepostas com dobradiças pela altura e o fundo atrás', () => {
+  it('coloca 2 portas sobrepostas com dobradiças pela altura e o fundo no canal', () => {
     const p = proj(armario())
     const r = montarVao(p, p.elementos[0], 'porta', 2)
     const portas = r.projeto.elementos.filter((o) => o.tipo === 'porta')
@@ -45,7 +45,7 @@ describe('vão das chapas', () => {
       [402, 397, 2, 696, 350, 'direita', 2],
     ])
     const f = montarVao(r.projeto, r.projeto.elementos[0], 'fundo', 1).projeto.elementos.find((o) => o.papel === 'fundo')
-    expect(f).toMatchObject({ mat: 'hdf', e: 3, orient: 'vertical', x: 0, L: 800, A: 700, z: -3 })
+    expect(f).toMatchObject({ mat: 'hdf', e: 3, orient: 'vertical', x: 10, L: 780, A: 680, z: 10 })
   })
 
   it('gavetas num vão e juntar dois vãos tira a prateleira do meio', () => {
