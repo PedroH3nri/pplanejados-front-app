@@ -1095,6 +1095,7 @@ a.btn.tracejado { text-decoration: none; }
 .col-pct { width: 120px; }
 /* Fechar venda e Pagamentos (fase 4) */
 .janela.extra { max-width: 760px; }
+.janela.tela { max-width: min(1240px, 96vw); }
 .valor-venda { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; background: var(--superficie); border-radius: var(--raio-cartao); padding: 12px 14px; }
 .valor-venda span { font-size: 14px; color: var(--texto-suave); }
 .valor-venda strong { font-size: 22px; white-space: nowrap; margin-left: auto; }

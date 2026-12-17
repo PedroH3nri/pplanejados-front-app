@@ -75,7 +75,7 @@ export const FAIXAS_APARELHOS = {
   cadeiraescritorio: { L: [550, 750], A: [950, 1300], P: [550, 750] },
   monitor: { L: [450, 900], A: [350, 600], P: [150, 250] },
   ar: { L: [700, 1200], A: [250, 350], P: [180, 300] },
-  cortina: { L: [600, 6000], A: [1500, 3200], P: [60, 200] },
+  cortina: { L: [600, 6000], A: [300, 3200], P: [60, 200] },
 }
 
 export const NOMES_APARELHOS = {

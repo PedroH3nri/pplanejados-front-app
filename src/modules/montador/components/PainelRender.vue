@@ -14,6 +14,8 @@ const estado = inject('estadoRender')
 const ativa = ref(-1)
 const minis = ref([])
 const pronto = computed(() => estado.value.fase === 'pronto')
+/** Render em andamento: vistas, luz e câmera ficam travadas; só o Parar interrompe (Pedro, 17/12). */
+const renderizando = computed(() => estado.value.fase === 'renderizando')
 
 /** Começa ou para o render na câmera atual. */
 function alternarRenderizacao() {
@@ -159,10 +161,10 @@ const notaProposta = computed(() => {
     <header class="rd__cab">
       <h2>Render</h2>
       <p class="m-nota">Imagem com cara de foto, feita no seu navegador.</p>
-      <BotaoMontador primario class="rd__bloco" :disabled="!estudio" @click="alternarRenderizacao">{{ estado.fase === 'renderizando' ? 'Parar' : estado.fase === 'pronto' ? 'Renderizar de novo' : 'Renderizar' }}</BotaoMontador>
-      <p class="m-nota" role="status">{{ estado.fase === 'renderizando' ? 'Renderizando na câmera atual. Mexer no 3D para o render.' : estado.fase === 'pronto' ? 'Render pronto. Salve a imagem abaixo.' : 'Escolha o ângulo no 3D e clique em Renderizar.' }}</p>
+      <BotaoMontador :primario="!renderizando" :perigo="renderizando" class="rd__bloco" :class="{ rd__parar: renderizando }" :disabled="!estudio" @click="alternarRenderizacao">{{ renderizando ? 'Parar' : estado.fase === 'pronto' ? 'Renderizar de novo' : 'Renderizar' }}</BotaoMontador>
+      <p class="m-nota" role="status">{{ renderizando ? 'Renderizando na câmera atual. A câmera, as vistas e a luz ficam travadas até terminar; para cancelar, use Parar.' : estado.fase === 'pronto' ? 'Render pronto. Salve a imagem abaixo.' : 'Escolha o ângulo no 3D e clique em Renderizar.' }}</p>
     </header>
-    <section class="rd__secao">
+    <fieldset class="rd__secao rd__trava" :disabled="renderizando">
       <h3 class="m-menu__titulo">Enquadramento</h3>
       <div class="rd__vistas">
         <div v-for="(v, i) in vistas" :key="i" class="rd__vista">
@@ -178,12 +180,12 @@ const notaProposta = computed(() => {
       <BotaoMontador secundario class="rd__bloco" :disabled="!estudio" @click="guardarVista">Guardar vista atual</BotaoMontador>
       <BotaoMontador secundario class="rd__bloco" :disabled="!estudio" @click="entrarNoComodo">Ver de dentro (altura dos olhos)</BotaoMontador>
       <p class="m-nota">Ande com W A S D ou as setas, gire com Q (esquerda) e E (direita), suba com Shift e desça com Ctrl. Arraste para girar, botão direito para deslizar e a roda para chegar perto.</p>
-    </section>
-    <section class="rd__secao">
+    </fieldset>
+    <fieldset class="rd__secao rd__trava" :disabled="renderizando">
       <h3 class="m-menu__titulo">Luz</h3>
       <SwitchDeslizante bloco rotulo="Luz" :opcoes="OP_LUZ" :model-value="store.render.luz" @update:model-value="trocarLuz" />
       <p class="m-nota">{{ LUZES[store.render.luz].info }}</p>
-    </section>
+    </fieldset>
     <section class="rd__secao">
       <h3 class="m-menu__titulo">Qualidade</h3>
       <SwitchDeslizante bloco rotulo="Qualidade" :opcoes="OP_QUALIDADE" :model-value="store.render.qualidade" @update:model-value="trocarQualidade" />
@@ -214,6 +216,23 @@ const notaProposta = computed(() => {
 </template>
 
 <style scoped>
+.rd__trava {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+}
+.rd__trava:disabled {
+  opacity: 0.55;
+}
+.rd .rd__parar {
+  color: var(--sobre-botao);
+  background: var(--erro);
+  border-color: var(--erro);
+}
+.rd .rd__parar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--erro) 85%, black);
+  border-color: color-mix(in srgb, var(--erro) 85%, black);
+}
 .rd {
   width: var(--montador-lateral);
   flex: none;

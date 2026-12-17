@@ -7,7 +7,7 @@ import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { cubaNoTampo, ehCuba, FURO_DA_CUBA, ligarCubas, migrarCubas } from '../nucleo/cubas.js'
-import { aplicarCadastros, corFixa, ehPintura, PECAS_DE_METAL, PINTURA_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { aplicarCadastros, corFixa, ehPintura, materialDaPeca, materialDaTextura, PECAS_DE_METAL, PINTURA_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
 import { producao } from '../nucleo/producao.js'
@@ -143,6 +143,11 @@ export const useProjetoStore = defineStore('montador-projeto', {
       return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor, ...(p.g === 'led' ? { rot: el.rot || 0 } : {}) }
     })),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
+    /** Materiais que levam textura nas peças selecionadas ('chapa', 'metalon'). */
+    materiaisDaSelecao(s) {
+      const els = new Map(s.projeto.elementos.map((el) => [el.id, el]))
+      return new Set(this.pecas.filter((p) => s.selecao.includes(p.el)).map((p) => materialDaPeca(p, els.get(p.el))).filter(Boolean))
+    },
     ativo() {
       return this.selecionados.length === 1 ? this.selecionados[0] : null
     },
@@ -599,9 +604,11 @@ export const useProjetoStore = defineStore('montador-projeto', {
     aplicarTextura(tex) {
       if (this.bloqueado()) return
       const pintura = ehPintura(tex)
-      const alvo = this.pecas.filter((p) => this.selecao.includes(p.el) && !SEM_TEXTURA.has(p.g) && (tex === 'padrao' || PECAS_DE_METAL.has(p.g) === pintura))
+      const material = materialDaTextura(TEXTURAS_PADRAO.find((t) => t.id === tex))
+      const els = new Map(this.projeto.elementos.map((el) => [el.id, el]))
+      const alvo = this.pecas.filter((p) => this.selecao.includes(p.el) && (tex === 'padrao' ? materialDaPeca(p, els.get(p.el)) === 'chapa' : materialDaPeca(p, els.get(p.el)) === material))
       if (!alvo.length) {
-        this.avisar(pintura ? 'Pintura do metalon vale só para tubos: selecione um metalon ou uma barra.' : 'Textura de chapa não pinta o metalon: use a Pintura do metalon nos tubos.')
+        this.avisar(pintura ? 'Pintura do metalon vale só para tubos: selecione um metalon ou uma barra.' : 'Textura de chapa vale só para o MDF: não pinta o metalon nem os itens da casa.')
         return
       }
       this.mudar((p) => {
@@ -612,6 +619,20 @@ export const useProjetoStore = defineStore('montador-projeto', {
         }
       })
       this.avisar(`Textura aplicada em ${alvo.length} peças`)
+    },
+    /** Modal "Texturas do móvel": aplica de uma vez as mudanças do rascunho ({ chave: textura ou null }); um só Desfazer. */
+    aplicarTexturasDasPartes(mudancas) {
+      const chaves = Object.keys(mudancas || {})
+      if (!chaves.length || this.bloqueado()) return 0
+      this.mudar((p) => {
+        p.ov = { ...(p.ov || {}) }
+        for (const k of chaves) {
+          if (mudancas[k] === null) delete p.ov[k]
+          else p.ov[k] = { ...(p.ov[k] || {}), tex: mudancas[k] }
+        }
+      })
+      this.avisar(`Texturas aplicadas em ${chaves.length} ${chaves.length === 1 ? 'peça' : 'peças'}. Ctrl+Z desfaz.`)
+      return chaves.length
     },
     /** Tecla C: abre a textura com contraste; sem seleção, pega todos os elementos de chapa à vista. */
     pedirContraste() {
