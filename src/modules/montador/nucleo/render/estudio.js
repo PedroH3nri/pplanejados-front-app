@@ -144,6 +144,8 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
     if (ev.type === 'keyup') return teclas.delete(k)
     if (ev.metaKey || (ev.ctrlKey && k !== 'control') || ev.altKey) return
     ev.preventDefault()
+    // (Pedro, 17/12) durante o render nada mexe na câmera: só o botão Parar interrompe
+    if (fase === 'renderizando') return
     if (!teclas.size) { ultimo = performance.now(); if (fase !== 'previa') parar(); aoMexer() }
     teclas.add(k)
   }
@@ -183,6 +185,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
 
   /** Câmera na altura dos olhos (1,60 m), olhando para a frente, para andar dentro do cômodo. */
   function alturaDosOlhos() {
+    if (fase === 'renderizando') return
     const frente = orbita.target.clone().sub(camera.position).setY(0)
     if (frente.lengthSq() < 1) frente.set(0, 0, -1)
     frente.normalize()
@@ -215,6 +218,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
 
   /** Muda a luz (dia, fim de tarde, noite); para o render, se estiver rodando. */
   function definirLuz(nome) {
+    if (fase === 'renderizando') return
     luz = LUZES[nome] ? nome : 'dia'
     const L = LUZES[luz]
     sol.color.set(L.sol[0])
@@ -229,6 +233,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
 
   /** Leva a câmera para a vista ({ pos, alvo }). */
   function irPara(v) {
+    if (fase === 'renderizando') return
     camera.position.set(...v.pos)
     orbita.target.set(...v.alvo)
     orbita.update()
@@ -265,6 +270,8 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
     pt.setScene(cena, camera)
     alvo = QUALIDADES[qualidade]?.n ?? QUALIDADES.boa.n
     fase = 'renderizando'
+    teclas.clear()
+    orbita.enabled = false
     inicio = performance.now()
     aoMudar({ fase, amostras: 0, alvo, ms: 0 })
   }
@@ -273,6 +280,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
   function parar() {
     const era = fase
     fase = 'previa'
+    orbita.enabled = true
     previa()
     if (era !== 'previa') aoMudar({ fase, amostras: 0, alvo, ms: 0 })
   }
@@ -289,6 +297,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
       const n = Math.floor(pt.samples), ms = performance.now() - inicio
       if (n >= alvo) {
         fase = 'pronto'
+        orbita.enabled = true
         filtro.material.map = pt.target.texture
         renderer.setRenderTarget(null)
         filtro.render(renderer)
@@ -311,7 +320,8 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
     aoMexer()
   })
   orbita.addEventListener('change', () => fase === 'previa' && previa())
-  const observador = new ResizeObserver(() => { ajustar(); if (fase === 'previa') previa(); else parar() })
+  // durante o render a imagem só estica na tela; refazer o tamanho pararia o render
+  const observador = new ResizeObserver(() => { if (fase === 'renderizando') return; ajustar(); if (fase === 'previa') previa(); else parar() })
   observador.observe(canvas)
 
   /** Fecha o estúdio e devolve o renderer como estava. */
