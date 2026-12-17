@@ -448,6 +448,9 @@ function fecharEstudio() {
   if (!estudio.value) return
   estudio.value.fechar()
   estudio.value = null
+  // no render Q e E giram a câmera; no montador são Girar e Apagar: volta sempre para Selecionar e avisa
+  if (f.ferramenta !== 'selecionar') f.escolher('selecionar')
+  store.avisar('De volta ao montador: ferramenta Selecionar')
   redesenhar()
 }
 
