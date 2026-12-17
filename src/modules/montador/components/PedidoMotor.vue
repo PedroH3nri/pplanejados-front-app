@@ -10,6 +10,7 @@ import { useProjetoStore } from '../stores/projeto.js'
 import { PADRAO_DO_MOTOR, PERGUNTAS_DO_MOTOR } from '../nucleo/motor/pedido.js'
 import { DEPENDE, ITENS_LIVRES, ITENS_PADRAO, lerPedidoLivre, pedidoDoTexto, semDependentes } from '../nucleo/motor/pedidoLivre.js'
 
+defineProps({ emModal: { type: Boolean, default: false } })
 const store = useProjetoStore()
 const tipo = computed(() => store.ambiente.tipo)
 const pedido = computed(() => store.ambiente.pedido || {})
@@ -94,8 +95,8 @@ function responder(q, v) {
 </script>
 
 <template>
-  <section v-if="comLista || perguntas.length || padrao" class="ped" aria-labelledby="ped-titulo">
-    <span id="ped-titulo" class="m-rotulo">Pedido do cliente</span>
+  <section v-if="comLista || perguntas.length || padrao" class="ped" :aria-labelledby="emModal ? undefined : 'ped-titulo'" aria-label="Pedido do cliente">
+    <span v-if="!emModal" id="ped-titulo" class="m-rotulo">Pedido do cliente</span>
 
     <template v-if="livre">
       <label class="m-nota" for="ped-texto">Escreva do jeito que o cliente falou. O que ficar de fora, o motor decide pelo padrão do estilo.</label>
