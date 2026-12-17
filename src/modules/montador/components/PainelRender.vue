@@ -112,12 +112,30 @@ const emDataUrl = (blob) => new Promise((ok, falha) => {
   r.readAsDataURL(blob)
 })
 
-/** Imagem pronta em JPEG que cabe no limite do back (baixa a qualidade se passar). */
+/** Reduz a imagem para a metade, em JPEG (a imagem em alta que não coube no limite do back). */
+async function metade(blob, q) {
+  const img = await createImageBitmap(blob)
+  const tela = document.createElement('canvas')
+  tela.width = Math.round(img.width / 2)
+  tela.height = Math.round(img.height / 2)
+  const ctx = tela.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, tela.width, tela.height)
+  img.close()
+  return new Promise((ok) => tela.toBlob(ok, 'image/jpeg', q))
+}
+
+/** Imagem pronta em JPEG que cabe no limite do back (baixa a qualidade e, se ainda passar, o tamanho). */
 async function imagemParaProposta() {
-  for (const q of [0.88, 0.75, 0.6]) {
+  for (const q of [0.88, 0.75]) {
     const blob = await estudio.value.imagem('image/jpeg', q)
     if (!blob) return null
     const url = await emDataUrl(blob)
+    if (url.length <= FOTO_MAXIMA) return url
+  }
+  const fonte = await estudio.value.imagem('image/png')
+  for (const q of [0.88, 0.75]) {
+    const url = await emDataUrl(await metade(fonte, q))
     if (url.length <= FOTO_MAXIMA) return url
   }
   return null
