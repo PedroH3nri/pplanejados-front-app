@@ -1,4 +1,4 @@
-import { pecasDoElemento } from './geometria.js'
+import { corpoDe, pecasDoElemento } from './geometria.js'
 import { TEXTURAS_PADRAO } from './catalogo.js'
 import { TIPOS } from './edicao.js'
 
@@ -87,7 +87,7 @@ function fitaDe(p, c, l) {
 
 /** Comprimento, largura e espessura da peça (o canto curvo é a chapa flexível aberta). */
 function medidas(el, p, mat) {
-  if (p.g === 'canto') return [Math.round(el.P), Math.round(Math.PI / 2 * el.raio), 10]
+  if (p.g === 'canto') return [Math.round(corpoDe(el)), Math.round(Math.PI / 2 * el.raio), 10]
   const d = [p.x1 - p.x0, p.y1 - p.y0, p.z1 - p.z0].sort((a, b) => b - a)
   return [Math.round(d[0]), Math.round(d[1]), mat === 'hdf' ? 3 : Math.round(d[2])]
 }

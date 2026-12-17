@@ -1,9 +1,10 @@
 // Móvel em módulos: a caixa com várias colunas e interno (guarda-roupa) vira um módulo por coluna,
 // lado a lado, cada um com o seu interno, as suas portas e as suas dobradiças. Assim o móvel que vem
 // da IA, das regras ou do "Montar móvel" tem os mesmos elementos que se montaria à mão.
+import { corpoDe } from './geometria.js'
 
 /** Campos da caixa que cada módulo herda (acabamento, frente, puxador, base, LED). */
-const HERDA = ['e', 'R', 'fundo', 'matCaixa', 'matPortas', 'puxModelo', 'frente', 'molModelo', 'molLarg', 'molMiolo', 'furoD', 'furoPasso', 'raio', 'cor', 'papel', 'led', 'ledCor', 'ledAcion', 'nichoEscuro', 'uso']
+const HERDA = ['e', 'R', 'fundo', 'matCaixa', 'matPortas', 'puxModelo', 'frente', 'molModelo', 'molLarg', 'molMiolo', 'furoD', 'furoPasso', 'raio', 'cor', 'papel', 'led', 'ledCor', 'ledAcion', 'nichoEscuro', 'uso', 'medidaTotal']
 
 /** A caixa deve virar módulos? Só caixa de giro com mais de uma coluna e interno. */
 export const viraModulos = (el) => el?.tipo === 'caixa' && (el.D || 0) > 0 && (el.interno?.length || 0) > 0 && el.abertura !== 'correr' && !el.rot
@@ -37,7 +38,7 @@ export function emModulos(el, novoId = () => undefined) {
     porta += n
     const mod = {
       ...base, id: i === 0 ? el.id : novoId(), tipo: 'caixa', movel: el.movel, nome: `Módulo ${i + 1}`,
-      x, y: el.y || 0, z: el.z || 0, rot: 0, L, A: el.A, P: el.P, D: 0, N: el.N || 0, n,
+      x, y: el.y || 0, z: el.z || 0, rot: 0, L, A: el.A, P: n > 0 ? el.P : corpoDe(el), D: 0, N: el.N || 0, n,
       interno: [{ ...(el.interno[i] || { tipo: 'prateleiras', n: el.N || 0 }) }],
       ...(cfgPortas?.length ? { cfgPortas } : {}),
     }
