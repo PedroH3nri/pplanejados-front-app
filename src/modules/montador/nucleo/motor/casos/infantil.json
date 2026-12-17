@@ -425,7 +425,7 @@
    "elementos": 51
   },
   "p2/claro": {
-   "hash": "0d4575695449f8b9296629d81cb88cf2814fddfb",
+   "hash": "1ca1a1e45827b86756e3aec7e819bb7f75aea9ad",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -442,7 +442,7 @@
    "elementos": 58
   },
   "p2/industrial": {
-   "hash": "3003cd79f73187a16624fbe50452ae96def5c283",
+   "hash": "5b276ec4b06ea5281ee2e2e2986563688c12b1c7",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -458,7 +458,7 @@
    "elementos": 51
   },
   "p2/americano": {
-   "hash": "4deaa8179431ec1e99e8d47b52aa711f1eac50b0",
+   "hash": "0897c4674a9f34ca7738add0dc3b4d214c800dd8",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -475,7 +475,7 @@
    "elementos": 81
   },
   "p2/japandi": {
-   "hash": "efb70b988861c0adadb836f477e910a2446c93eb",
+   "hash": "85be949314ae252f2899eddceff53e6f142bdefe",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -491,7 +491,7 @@
    "elementos": 50
   },
   "p2/organico": {
-   "hash": "5156d38ac6244a0caa4d2f7ef0aa5445b7753ba2",
+   "hash": "fd28a0261d5c5d64480e6d688f42cd8de417c4b8",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -508,7 +508,7 @@
    "elementos": 54
   },
   "p2/midcentury": {
-   "hash": "c2da330b11f52e9a56e369566f337cb5029c0a04",
+   "hash": "204597ee8567aab2945bd668168ca9f8512897c0",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -525,7 +525,7 @@
    "elementos": 57
   },
   "p2/rustico": {
-   "hash": "ed208c9021fe0c7c7d413f39a98752f79c3b2575",
+   "hash": "89756d596cea523d467cc0e64ba57e10473b46db",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",

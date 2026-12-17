@@ -214,7 +214,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 57,
-   "hash": "9d862a53d86549bfae790ba127ab987cc2ebffcf"
+   "hash": "efc651b62e40573075f264972441dcbe738a0d13"
   },
   "principal/industrial": {
    "moveis": [
@@ -226,7 +226,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 57,
-   "hash": "96a9585f054edb5621d2ea6e65bf8fe346ac24bf"
+   "hash": "ad2fe338acfcc5f89990f2a8ff9dd60923723f9e"
   },
   "principal/americano": {
    "moveis": [
@@ -238,7 +238,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 71,
-   "hash": "949812ae936d33102373c87ab67b11fb8ab4371f"
+   "hash": "cf8233f2cbef0b7e6086c7f74296c5891120e27f"
   },
   "principal/japandi": {
    "moveis": [
@@ -250,7 +250,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 51,
-   "hash": "eb8d083613e821d3d1b8d4b3fa3e243000a6fc2d"
+   "hash": "503a42a210f338c509c24e60b31cb3e122dc7131"
   },
   "principal/organico": {
    "moveis": [
@@ -262,7 +262,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 52,
-   "hash": "c5fb384cd5b010d626715108ddc00b7e4e79c292"
+   "hash": "9038b23032fdba39b6b633269e69a82331311265"
   },
   "principal/midcentury": {
    "moveis": [
@@ -274,7 +274,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 50,
-   "hash": "f80dded8add1e2493415e19e11b5e5e7c40da39b"
+   "hash": "3f57121777d90f10eae89f37f15ab867f58e92d8"
   },
   "principal/rustico": {
    "moveis": [
@@ -286,7 +286,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 58,
-   "hash": "c26c03d2941d8986ec643f863d2138e4a0ed2d6d"
+   "hash": "a9270a7f2b414b302e8e60436f2597fc38e5e18f"
   },
   "p1/claro": {
    "moveis": [
@@ -297,7 +297,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 35,
-   "hash": "6ea6c443491a6a328c3ff8d57f6e33d6613ec67f"
+   "hash": "5e6128fab6fa3b8baa573e0e4b05fdbe837ed09e"
   },
   "p1/industrial": {
    "moveis": [
@@ -308,7 +308,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 46,
-   "hash": "569edcb72634b6ec128e7ba92f39f6e95db7ff2f"
+   "hash": "e46eeaee31faff53cb2e788716283d05e88fdcd0"
   },
   "p1/americano": {
    "moveis": [
@@ -319,7 +319,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 55,
-   "hash": "6d3332f8d1958d4cabaa1f6f562d8587594217cc"
+   "hash": "e11d1e786bb67fab44eaf4b07b27d863059efc77"
   },
   "p1/japandi": {
    "moveis": [
@@ -330,7 +330,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 38,
-   "hash": "61ff80af505fbb4ef5e585e40571efe6385d90b2"
+   "hash": "9c7b8b5c919af112df420d773f329400129aed7d"
   },
   "p1/organico": {
    "moveis": [
@@ -341,7 +341,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 39,
-   "hash": "4869bee3bb9a7e5d896cbf04c1c012c9272bbd00"
+   "hash": "8ca220cd443334625f8ce8b8bb39be2987ea28a6"
   },
   "p1/midcentury": {
    "moveis": [
@@ -352,7 +352,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 38,
-   "hash": "fc2f772556c5e709bde9032a4f74a73f5e6dd17c"
+   "hash": "239fa46764ad27cb24a4e6ee54fa6179074cac27"
   },
   "p1/rustico": {
    "moveis": [
@@ -363,7 +363,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 44,
-   "hash": "0a8c7897894278f1822b12db5dc39c536628c4ac"
+   "hash": "c5c7d2d108fce98bd3b1a741c893846936c8a8d9"
   },
   "p2/claro": {
    "moveis": [
@@ -376,7 +376,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 52,
-   "hash": "091d0d2e2447c5438cbcdcc4202ed29c4feac2bc"
+   "hash": "310e8ee18a7cca9b9ea2ececd025dd2e2a62b2fe"
   },
   "p2/industrial": {
    "moveis": [
@@ -388,7 +388,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 57,
-   "hash": "d4a1953743d3ebdfa4912e68fdc33a4765dc0bfd"
+   "hash": "43959343c4a5551b0ebc30bc2991c7c445387841"
   },
   "p2/americano": {
    "moveis": [
@@ -400,7 +400,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 69,
-   "hash": "c212b9e4609e35eb879915360d80da64879a696c"
+   "hash": "10de30edac15605f947f97798fc0a95c1a5d8275"
   },
   "p2/japandi": {
    "moveis": [
@@ -412,7 +412,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 49,
-   "hash": "f2ee67a452fb3114babbe735db47e4f12c08d9b4"
+   "hash": "c19f5ea394386f11099d6094428ac1f23a080654"
   },
   "p2/organico": {
    "moveis": [
@@ -424,7 +424,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 50,
-   "hash": "44de620e80f022fd3258ded314fb6b299a0c9f4a"
+   "hash": "085c0d78a082a024c88e309bcaae02d1d6430452"
   },
   "p2/midcentury": {
    "moveis": [
@@ -436,7 +436,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 49,
-   "hash": "6e7c710d8aacc1130495a5051e5f84acba80a2dd"
+   "hash": "e9ed51aaa8489256c446bd06267451f62b48e51e"
   },
   "p2/rustico": {
    "moveis": [
@@ -448,7 +448,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 54,
-   "hash": "95020aa7c42d4b7dc2a63a4df6edeb735ad6d854"
+   "hash": "cd6cf6c7a80b5183e4de247568b35fa8d7bf3f32"
   },
   "p3/claro": {
    "moveis": [
