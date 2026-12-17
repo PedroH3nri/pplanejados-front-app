@@ -219,7 +219,10 @@ export function criarCena(canvas) {
     const { centro, abre, el, id } = malha.userData
     const c = new THREE.Vector3(...centro)
     const t = abre ? abertura.get(`${el}/${id}`)?.t ?? 0 : 0
-    if (!abre || !t) return malha.position.copy(c)
+    if (!abre || !t) {
+      malha.quaternion.identity()
+      return malha.position.copy(c)
+    }
     if (abre.tipo === 'desliza') return malha.position.copy(c.add(new THREE.Vector3(...abre.d).multiplyScalar(t)))
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...abre.eixo).normalize(), THREE.MathUtils.degToRad(abre.ang * t))
     const pivo = new THREE.Vector3(...abre.p)
@@ -246,6 +249,12 @@ export function criarCena(canvas) {
       if (falta) animar(agora)
       else animando = false
     })
+  }
+
+  /** Termina na hora as portas e gavetas que estão abrindo ou fechando (antes de uma foto ou do render). */
+  function assentar() {
+    for (const a of abertura.values()) a.t = a.alvo
+    pecasGrupo.children.forEach(posicionar)
   }
 
   /** Marca os elementos selecionados (cor de seleção dos tokens). */
@@ -488,7 +497,7 @@ export function criarCena(canvas) {
     renderer.dispose()
   }
 
-  return { canvasRect: () => canvas.getBoundingClientRect(), renderer, copiaParaRender, desenhar, definirRaioX, pegarPonto, noPlano, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
+  return { canvasRect: () => canvas.getBoundingClientRect(), renderer, copiaParaRender, desenhar, assentar, definirRaioX, pegarPonto, noPlano, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
 }
 
 /** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */

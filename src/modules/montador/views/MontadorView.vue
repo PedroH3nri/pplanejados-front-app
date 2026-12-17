@@ -407,19 +407,24 @@ function abrirPlanta(etapa = 'baixa') {
   planta.abrir(store.plantaDoAmbiente(), store.ambiente, etapa, store.modoAmbiente ? cena?.foto() || null : null)
 }
 
+/** Deixa a vista pronta para foto: sem seleção e com todas as portas e gavetas fechadas na hora. */
+function fotoLimpa() {
+  store.selecionar(null)
+  store.fecharFrentes()
+  redesenhar()
+  cena?.assentar()
+  render()
+}
+
 /** Abre a janela Salvar no orçamento com a foto da vista atual. */
 function salvarNoOrcamento() {
-  store.selecionar(null)
-  redesenhar()
-  render()
+  fotoLimpa()
   store.abrirSalvar(cena?.foto() || null)
 }
 
 /** Abre a janela AR na obra com a foto da vista atual. */
 function abrirAR() {
-  store.selecionar(null)
-  redesenhar()
-  render()
+  fotoLimpa()
   const fotoDe = (movel) => cena?.foto({ semParedes: true, movel }) || null
   store.abrirAR(fotoDe(store.moveis.length > 1 ? store.movelSel || store.moveis[0].id : null), fotoDe)
 }
@@ -429,7 +434,9 @@ const EDITAR = [['planta', 'Planta', 'Desenhar o cômodo: só a planta, sem os m
 /** Abre o estúdio do modo render sobre o que está desenhado agora (sem seleção). */
 async function abrirOEstudio() {
   if (!cena || estudio.value) return
+  store.fecharFrentes()
   redesenhar()
+  cena.assentar()
   // o path tracer só é baixado quando alguém entra no modo render
   const { abrirEstudio } = await import('../nucleo/render/estudio.js')
   if (!store.render.aberto || estudio.value || !cena) return
