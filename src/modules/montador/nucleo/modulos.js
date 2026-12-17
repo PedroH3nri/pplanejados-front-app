@@ -27,8 +27,8 @@ function larguras(L, colunas) {
  * Divide a caixa em módulos (um por coluna). novoId() dá o id de cada módulo; o primeiro mantém o id
  * da caixa. Devolve a lista de elementos que substitui a caixa.
  */
-export function emModulos(el, novoId = () => undefined) {
-  if (!viraModulos(el)) return [el]
+export function emModulos(el, novoId = () => undefined, { sempre = false } = {}) {
+  if (!(sempre ? el?.tipo === 'caixa' && (el.D || 0) > 0 : viraModulos(el))) return [el]
   const colunas = (el.D || 0) + 1
   const base = Object.fromEntries(HERDA.filter((k) => el[k] !== undefined).map((k) => [k, el[k]]))
   let x = el.x || 0, porta = 0
@@ -39,7 +39,7 @@ export function emModulos(el, novoId = () => undefined) {
     const mod = {
       ...base, id: i === 0 ? el.id : novoId(), tipo: 'caixa', movel: el.movel, nome: `Módulo ${i + 1}`,
       x, y: el.y || 0, z: el.z || 0, rot: 0, L, A: el.A, P: n > 0 ? el.P : corpoDe(el), D: 0, N: el.N || 0, n,
-      interno: [{ ...(el.interno[i] || { tipo: 'prateleiras', n: el.N || 0 }) }],
+      interno: [{ ...(el.interno?.[i] || { tipo: 'prateleiras', n: el.N || 0 }) }],
       ...(cfgPortas?.length ? { cfgPortas } : {}),
     }
     if (mod.id === undefined) delete mod.id
