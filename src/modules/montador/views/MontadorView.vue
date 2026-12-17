@@ -51,6 +51,8 @@ const soltarAqui = ref(false)
 // modo render: o estúdio usa o renderer da cena com câmera própria; enquanto ele existe, a cena do montador não desenha
 const estudio = shallowRef(null)
 const estadoRender = ref({ fase: 'previa', amostras: 0, alvo: 0, ms: 0, mexeu: 0 })
+/** Render em andamento: as ações da barra de cima ficam paradas, para nada interromper (só o botão Parar). */
+const renderizando = computed(() => store.render.aberto && estadoRender.value.fase === 'renderizando')
 provide('estudio', estudio)
 provide('estadoRender', estadoRender)
 const cam = ref(cameraInicial())
@@ -58,6 +60,9 @@ const menu = ref(null)
 const rotuloGuia = ref(null)
 const tema = useTemaStore()
 const atalhos = computed(() => store.menuAberto === 'atalhos')
+const maisAberto = computed(() => store.menuAberto === 'mais-faixa')
+/** Clique fora do "Mais" da faixa fecha o menu. */
+const fecharMaisAoClicarFora = (ev) => maisAberto.value && !ev.target.closest?.('.montador__mais') && store.alternarMenu('mais-faixa', false)
 let observador = null
 let cena = null
 let gesto = null
@@ -444,6 +449,7 @@ async function abrirOEstudio() {
   const pecas = pecasQueAparecem(store.pecas.filter((p) => f.visivel(p.el)), store.projeto.elementos)
   estudio.value = abrirEstudio(cena.renderer, canvas.value, cena.copiaParaRender(), {
     peDireito: store.ambiente.A,
+    ambiente: store.comParedes ? store.ambiente : null,
     faces: polimentoDeFaces(conflitosDeCamada(pecas)),
     aoMudar: (e) => { estadoRender.value = { ...estadoRender.value, ...e } },
     aoMexer: () => { estadoRender.value = { ...estadoRender.value, mexeu: estadoRender.value.mexeu + 1 } },
@@ -535,7 +541,8 @@ function teclaSketchup(ev) {
 /** Atalhos do teclado (ignorados quando o foco está num campo). */
 function aoTeclar(ev) {
   if (store.render.aberto) {
-    if (ev.key === 'Escape') estadoRender.value.fase === 'previa' ? store.alternarRender(false) : estudio.value?.parar()
+    // durante o render o Esc não para nada (só o botão Parar); com o render pronto, volta à prévia
+    if (ev.key === 'Escape' && estadoRender.value.fase !== 'renderizando') estadoRender.value.fase === 'previa' ? store.alternarRender(false) : estudio.value?.parar()
     return
   }
   if (planta.aberta || store.montarMovel.aberto || store.janelaModelo) return
@@ -549,6 +556,10 @@ function aoTeclar(ev) {
   }
   if (atalhos.value && ev.key === 'Escape') {
     store.alternarMenu('atalhos', false)
+    return
+  }
+  if (maisAberto.value && ev.key === 'Escape') {
+    store.alternarMenu('mais-faixa', false)
     return
   }
   if (store.itens.aberta && ev.key === 'Escape' && !ev.target.closest?.('input, select, textarea')) {
@@ -746,6 +757,7 @@ onMounted(() => {
   render()
   window.addEventListener('resize', render)
   window.addEventListener('keydown', aoTeclar)
+  window.addEventListener('pointerdown', fecharMaisAoClicarFora)
   observador = new ResizeObserver(() => render())
   observador.observe(canvas.value)
 })
@@ -755,6 +767,7 @@ watch(() => tema.tema, recriarCena)
 onBeforeUnmount(() => {
   window.removeEventListener('resize', render)
   window.removeEventListener('keydown', aoTeclar)
+  window.removeEventListener('pointerdown', fecharMaisAoClicarFora)
   observador?.disconnect()
   clearTimeout(apagaAviso)
   cena?.destruir()
@@ -764,12 +777,12 @@ onBeforeUnmount(() => {
 <template>
   <main class="montador">
     <header class="montador__topo">
-      <BotaoMontador icone invisivel :aria-label="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" :title="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" @click="sair">
+      <BotaoMontador icone invisivel :disabled="renderizando" :aria-label="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" :title="store.destino ? `Sair e voltar ao ${store.destino.codigo}` : 'Sair do montador'" @click="sair">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.06 1.06L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z" /></svg>
       </BotaoMontador>
       <nav class="montador__trilha" aria-label="Você está em">
         <template v-if="store.destino">
-          <button type="button" class="montador__elo" @click="sair">{{ store.destino.codigo }}</button>
+          <button type="button" class="montador__elo" :disabled="renderizando" @click="sair">{{ store.destino.codigo }}</button>
           <span class="montador__sep" aria-hidden="true">/</span>
           <span class="montador__meio">{{ store.destino.comodoNome }}</span>
           <span class="montador__sep" aria-hidden="true">/</span>
@@ -781,11 +794,11 @@ onBeforeUnmount(() => {
         <span class="montador__aqui">{{ store.modoAmbiente ? 'Ambiente' : store.projeto.nome }}</span>
       </nav>
       <span class="montador__espaco" />
-      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.montagem.aberta" title="Plano de corte, marcenaria e plano de montagem" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
+      <BotaoMontador :disabled="!store.projeto.elementos.length || renderizando" :aria-pressed="store.montagem.aberta" title="Plano de corte, marcenaria e plano de montagem" @click="store.montagem.aberta ? store.sairMontagem() : store.mostrarProducao()">Produção e montagem</BotaoMontador>
       <BotaoMontador :disabled="!store.projeto.elementos.length || store.render.aberto" title="Ver o móvel no local, pelo celular" @click="abrirAR">AR na obra</BotaoMontador>
-      <BotaoMontador :disabled="!store.projeto.elementos.length" :aria-pressed="store.render.aberto" title="Imagem com cara de foto para mostrar ao cliente (no seu navegador)" @click="store.alternarRender()">Render</BotaoMontador>
-      <BotaoMontador primario :disabled="!store.projeto.elementos.length" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
-      <BotaoMontador icone invisivel :aria-label="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :title="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :aria-pressed="tema.tema === 'dark'" @click="tema.alternar()">
+      <BotaoMontador :disabled="!store.projeto.elementos.length || renderizando" :aria-pressed="store.render.aberto" title="Imagem com cara de foto para mostrar ao cliente (no seu navegador)" @click="store.alternarRender()">Render</BotaoMontador>
+      <BotaoMontador primario :disabled="!store.projeto.elementos.length || renderizando" @click="salvarNoOrcamento">Salvar no orçamento</BotaoMontador>
+      <BotaoMontador icone invisivel :disabled="renderizando" :aria-label="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :title="tema.tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" :aria-pressed="tema.tema === 'dark'" @click="tema.alternar()">
         <svg v-if="tema.tema === 'dark'" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z" /></svg>
         <svg v-else viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z" /></svg>
       </BotaoMontador>
@@ -802,12 +815,12 @@ onBeforeUnmount(() => {
       <section class="montador__centro">
         <div v-if="!store.render.aberto" class="montador__faixa">
           <MenuAdicionar @adicionar="store.adicionar" @montar="store.abrirMontarMovel()" @modelo="store.abrirModelos()" />
-          <BotaoMontador :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" title="Biblioteca de itens da casa: eletrodomésticos, cubas, luminárias e decoração (B)" @click="store.alternarItens()">
+          <BotaoMontador class="faixa__biblioteca" :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" aria-label="Biblioteca" title="Biblioteca de itens da casa: eletrodomésticos, cubas, luminárias e decoração (B)" @click="store.alternarItens()">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 8h-3.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 8h-3.5A1.75 1.75 0 0 1 9 6.25v-3.5C9 1.784 9.784 1 10.75 1Zm-9 8h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 5.25 16h-3.5A1.75 1.75 0 0 1 0 14.25v-3.5C0 9.784.784 9 1.75 9Zm9 0h3.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 14.25 16h-3.5A1.75 1.75 0 0 1 9 14.25v-3.5C9 9.784 9.784 9 10.75 9ZM1.5 2.75v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm-9 8v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Zm9 0v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25Z" /></svg>
-            Biblioteca
+            <span class="faixa__rotulo">Biblioteca</span>
           </BotaoMontador>
           <MenuMoveisSalvos />
-          <div class="montador__grupo" role="group" aria-label="Histórico">
+          <div class="montador__grupo faixa__historico" role="group" aria-label="Histórico">
             <BotaoMontador icone aria-label="Desfazer" title="Desfazer (Ctrl+Z)" :disabled="!store.podeDesfazer" @click="store.desfazer()">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" /></svg>
             </BotaoMontador>
@@ -817,6 +830,7 @@ onBeforeUnmount(() => {
           </div>
           <SwitchDeslizante rotulo="O que editar" :opcoes="EDITAR" :model-value="planta.aberta ? 'planta' : store.modoAmbiente ? 'ambiente' : 'movel'" @update:model-value="escolherEdicao" />
           <span class="montador__espaco" />
+          <div class="faixa__vista">
           <div class="montador__grupo" role="group" aria-label="Zoom">
             <BotaoMontador icone aria-label="Afastar" title="Afastar" @click="zoomPasso(-1)">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 7.75A.75.75 0 0 1 2.75 7h10a.75.75 0 0 1 0 1.5h-10A.75.75 0 0 1 2 7.75Z" /></svg>
@@ -829,8 +843,34 @@ onBeforeUnmount(() => {
           <BotaoMontador icone invisivel aria-label="Enquadrar o móvel" title="Enquadrar o móvel" @click="enquadrarAgora">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 10a.75.75 0 0 1 .75.75v2.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 1 13.25v-2.5a.75.75 0 0 1 .75-.75Zm12.5 0a.75.75 0 0 1 .75.75v2.5A1.75 1.75 0 0 1 13.25 15h-2.5a.75.75 0 0 1 0-1.5h2.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 .75-.75ZM2.75 2.5a.25.25 0 0 0-.25.25v2.5a.75.75 0 0 1-1.5 0v-2.5C1 1.784 1.784 1 2.75 1h2.5a.75.75 0 0 1 0 1.5ZM10 1.75a.75.75 0 0 1 .75-.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a.75.75 0 0 1-1.5 0v-2.5a.25.25 0 0 0-.25-.25h-2.5a.75.75 0 0 1-.75-.75Z" /></svg>
           </BotaoMontador>
+          </div>
+          <div class="montador__mais faixa__mais">
+            <BotaoMontador :aria-expanded="maisAberto" aria-label="Mais opções da barra" title="Mais: zoom, enquadrar e atalhos" @click="store.alternarMenu('mais-faixa')">
+              <span class="faixa__rotulo-estreita">Mais</span>
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z" /></svg>
+            </BotaoMontador>
+            <div v-if="maisAberto" class="m-menu montador__mais-menu" role="menu" aria-label="Mais">
+              <button type="button" role="menuitem" class="m-acao faixa__no-mais-biblioteca" :aria-pressed="store.itens.aberta" :disabled="store.montagem.aberta" @click="store.alternarItens(); store.alternarMenu('mais-faixa', false)"><span class="m-acao__tx">Biblioteca de itens da casa</span><kbd class="m-tecla">B</kbd></button>
+              <div class="faixa__no-mais-historico">
+                <p class="m-menu__titulo">Histórico</p>
+                <button type="button" role="menuitem" class="m-acao" :disabled="!store.podeDesfazer" @click="store.desfazer()"><span class="m-acao__tx">Desfazer</span><kbd class="m-tecla">Ctrl+Z</kbd></button>
+                <button type="button" role="menuitem" class="m-acao" :disabled="!store.podeRefazer" @click="store.refazer()"><span class="m-acao__tx">Refazer</span><kbd class="m-tecla">Ctrl+Y</kbd></button>
+              </div>
+              <p class="m-menu__titulo">Vista</p>
+              <div class="montador__mais-zoom">
+                <span>Zoom</span>
+                <div class="montador__grupo" role="group" aria-label="Zoom">
+                  <BotaoMontador icone aria-label="Afastar" title="Afastar" @click="zoomPasso(-1)">−</BotaoMontador>
+                  <BotaoMontador class="montador__zoom" icone title="Enquadrar o móvel" @click="enquadrarAgora">{{ Math.round(cam.zoom * 100) }}%</BotaoMontador>
+                  <BotaoMontador icone aria-label="Aproximar" title="Aproximar" @click="zoomPasso(1)">+</BotaoMontador>
+                </div>
+              </div>
+              <button type="button" role="menuitem" class="m-acao" @click="enquadrarAgora(); store.alternarMenu('mais-faixa', false)"><span class="m-acao__tx">Enquadrar o móvel</span><kbd class="m-tecla">Shift+Z</kbd></button>
+              <button type="button" role="menuitem" class="m-acao" @click="store.alternarMenu('atalhos')"><span class="m-acao__tx">Atalhos do mouse e do teclado</span></button>
+            </div>
+          </div>
           <div class="montador__ajuda">
-            <BotaoMontador icone invisivel aria-label="Atalhos do mouse e do teclado" title="Atalhos do mouse e do teclado" :aria-expanded="atalhos" @click="store.alternarMenu('atalhos')">
+            <BotaoMontador class="faixa__ajuda" icone invisivel aria-label="Atalhos do mouse e do teclado" title="Atalhos do mouse e do teclado" :aria-expanded="atalhos" @click="store.alternarMenu('atalhos')">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.92 6.085a.749.749 0 1 1-1.342-.67c.169-.339.436-.701.849-.977C6.845 4.16 7.369 4 8 4a2.756 2.756 0 0 1 1.637.525c.503.377.863.965.863 1.725 0 .448-.115.83-.329 1.15-.205.307-.47.513-.692.662-.109.072-.22.138-.313.195l-.006.004a6.24 6.24 0 0 0-.26.16.952.952 0 0 0-.276.245.75.75 0 0 1-1.248-.832c.184-.264.42-.489.692-.661.103-.067.207-.132.313-.195l.007-.004c.1-.061.182-.11.258-.161a.969.969 0 0 0 .277-.245C8.96 6.514 9 6.427 9 6.25a.612.612 0 0 0-.262-.525A1.27 1.27 0 0 0 8 5.5c-.369 0-.595.09-.74.187a1.01 1.01 0 0 0-.34.398ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" /></svg>
             </BotaoMontador>
             <div v-if="atalhos" class="m-menu montador__atalhos" role="dialog" aria-label="Atalhos">
@@ -868,7 +908,7 @@ onBeforeUnmount(() => {
               <dl>
                 <dt><kbd class="m-tecla">A</kbd></dt><dd>montar móvel (a partir da chapa selecionada)</dd>
                 <dt><kbd class="m-tecla">B</kbd> <kbd class="m-tecla">/</kbd></dt><dd>biblioteca de itens da casa, busca na biblioteca</dd>
-                <dt><kbd class="m-tecla">C</kbd></dt><dd>textura com contraste (principal + pontos de contraste)</dd>
+                <dt><kbd class="m-tecla">C</kbd></dt><dd>texturas do móvel (modal com a prévia, por parte)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
                 <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>no grupo, entra nele; na porta ou gaveta, abre e fecha</dd>
@@ -1054,6 +1094,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
 }
 .montador__faixa {
+  container: faixa / inline-size;
   height: var(--montador-faixa);
   flex: none;
   display: flex;
@@ -1092,6 +1133,63 @@ onBeforeUnmount(() => {
 }
 .montador__ajuda {
   position: relative;
+}
+/* G6 (aprovado 17/12): a faixa nunca passa por baixo dos painéis. Adicionar e o switch ficam sempre;
+   o resto vira ícone e, sem espaço, vai para o "Mais". Os textos dos botões não mudam (ficam no title). */
+.faixa__vista {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.montador__mais {
+  position: relative;
+  display: none;
+}
+.montador__mais-menu {
+  top: calc(100% + 4px);
+  right: 0;
+  width: 280px;
+}
+.montador__mais-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 16px;
+}
+.faixa__no-mais-historico,
+.faixa__no-mais-biblioteca {
+  display: none;
+}
+@container faixa (max-width: 920px) {
+  .montador__faixa :deep(.faixa__rotulo) {
+    display: none;
+  }
+}
+@container faixa (max-width: 780px) {
+  .faixa__vista,
+  .faixa__ajuda {
+    display: none;
+  }
+  .montador__mais {
+    display: block;
+  }
+}
+@container faixa (max-width: 620px) {
+  .faixa__historico {
+    display: none;
+  }
+  .faixa__no-mais-historico {
+    display: block;
+  }
+}
+@container faixa (max-width: 560px) {
+  .montador__faixa :deep(.faixa__rotulo-estreita),
+  .faixa__biblioteca {
+    display: none;
+  }
+  .faixa__no-mais-biblioteca {
+    display: flex;
+  }
 }
 .montador__atalhos {
   top: calc(100% + 4px);

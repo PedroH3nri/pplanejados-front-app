@@ -31,9 +31,9 @@ function biblioteca() {
 
 <template>
   <div class="adicionar">
-    <BotaoMontador primario :aria-expanded="aberto" @click="store.alternarMenu('adicionar')">
+    <BotaoMontador primario aria-label="Adicionar" title="Adicionar" :aria-expanded="aberto" @click="store.alternarMenu('adicionar')">
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z" /></svg>
-      Adicionar
+      <span class="faixa__rotulo-estreita">Adicionar</span>
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z" /></svg>
     </BotaoMontador>
     <div v-if="aberto" class="m-menu adicionar__lista" role="menu">
