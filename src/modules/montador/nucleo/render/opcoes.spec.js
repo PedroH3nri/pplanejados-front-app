@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
+import { contornoDoTeto, LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
 
 describe('opções do modo render', () => {
   it('qualidade sobe em amostras e toda luz tem sol, céu e exposição', () => {
@@ -16,5 +16,18 @@ describe('opções do modo render', () => {
     expect(v.pos[2]).toBeGreaterThan(3000)
     expect(v.pos[0]).toBeGreaterThan(2000)
     expect(v.pos[1]).toBeGreaterThan(1100)
+  })
+})
+
+describe('teto do render', () => {
+  it('usa o contorno da planta, ou o retângulo do cômodo medido, e nada sem ambiente', () => {
+    expect(contornoDoTeto({ planta: { cantos: [[0, 0], [3000, 0], [3000, 2000], [1500, 3000], [0, 2000]] } })).toHaveLength(5)
+    expect(contornoDoTeto({ L: 4000, P: 3000, A: 2600 })).toEqual([[0, 0], [4000, 0], [4000, 3000], [0, 3000]])
+    expect(contornoDoTeto(null)).toBeNull()
+  })
+
+  it('o filtro de ruído afina conforme a qualidade sobe', () => {
+    expect(QUALIDADES.rascunho.filtro).toBeGreaterThan(QUALIDADES.boa.filtro)
+    expect(QUALIDADES.boa.filtro).toBeGreaterThan(QUALIDADES.maxima.filtro)
   })
 })

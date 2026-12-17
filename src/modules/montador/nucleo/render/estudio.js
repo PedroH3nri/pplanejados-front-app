@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { DenoiseMaterial, WebGLPathTracer } from 'three-gpu-pathtracer'
 import { material } from '../biblioteca/materiais.js'
-import { LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
+import { contornoDoTeto, LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
 
 const MAX_LARGURA = 1600
 
@@ -52,6 +52,21 @@ function polirMateriais(grupo) {
   })
 }
 
+/**
+ * Teto do cômodo, só no render (Pedro, 17/12): fecha a caixa para a luz entrar só pelas janelas e a foto de dentro
+ * não mostrar o céu. Entra com as paredes: aparece com a câmera abaixo dele e some quando ela olha de cima.
+ */
+function fecharComTeto(copia, contorno, peDireito) {
+  if (!contorno) return false
+  const forma = new THREE.Shape(contorno.map(([x, z]) => new THREE.Vector2(x, z)))
+  const geo = new THREE.ExtrudeGeometry(forma, { depth: 60, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, peDireito + 60, 0)
+  const teto = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.95 }))
+  teto.userData = { veDe: (p) => p[1] < peDireito }
+  copia.paredes.add(teto)
+  copia.grupo.updateMatrixWorld(true)
+  return true
+}
+
 const EIXO = { x: 0, y: 1, z: 2 }
 
 /** Faces no mesmo plano (camadas.js polimentoDeFaces): encolhe a peça pelo lado da face, só na cópia do render. */
@@ -76,8 +91,9 @@ function afastarFaces(grupo, faces) {
  * Abre o estúdio no canvas do montador. copia = cena.copiaParaRender(); aoMudar recebe o estado
  * ({ fase: 'previa' | 'renderizando' | 'pronto', amostras, alvo, ms }) a cada quadro de render.
  */
-export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces = new Map(), aoMudar = () => {}, aoMexer = () => {} } = {}) {
+export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambiente = null, faces = new Map(), aoMudar = () => {}, aoMexer = () => {} } = {}) {
   const cena = new THREE.Scene()
+  const fechado = fecharComTeto(copia, contornoDoTeto(ambiente), peDireito)
   cena.add(copia.grupo)
   const camera = new THREE.PerspectiveCamera(48, 1, 30, 80000)
   const orbita = new OrbitControls(camera, canvas)
@@ -120,6 +136,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
   pt.fadeDuration = 0
   pt.minSamples = 1
   pt.bounces = 6
+  pt.filterGlossyFactor = 0.5 // sem os pontinhos brilhantes (fireflies) no tecido e no vidro
   const filtro = new FullScreenQuad(new DenoiseMaterial({ sigma: 3.5, kSigma: 1, threshold: 0.05 }))
 
   let luz = 'dia', fase = 'previa', alvo = QUALIDADES.boa.n, inicio = 0, ceuAtual = null, quadro = 0, vivo = true
@@ -225,7 +242,8 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
     sol.intensity = L.sol[1]
     sol.position.copy(centro).add(new THREE.Vector3(...L.sol[2]))
     material('luz').emissiveIntensity = L.luz
-    teto.intensity = L.teto
+    // com o teto fechado a luz de dia só entra pelas janelas: a luz do teto fica acesa para o cômodo não sair escuro
+    teto.intensity = fechado ? L.fechado : L.teto
     hemi.intensity = luz === 'noite' ? 0.05 : 0.35
     renderer.toneMappingExposure = L.exp
     parar()
@@ -269,6 +287,8 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, faces 
     Object.assign(cena, { environment: ceuAtual, background: ceuAtual, environmentIntensity: 1 })
     pt.setScene(cena, camera)
     alvo = QUALIDADES[qualidade]?.n ?? QUALIDADES.boa.n
+    // filtro de ruído mais leve quanto mais amostras: com muitas, ele só borrava os detalhes do móvel
+    filtro.material.sigma = QUALIDADES[qualidade]?.filtro ?? QUALIDADES.boa.filtro
     fase = 'renderizando'
     teclas.clear()
     orbita.enabled = false

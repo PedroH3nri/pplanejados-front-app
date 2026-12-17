@@ -446,6 +446,7 @@ async function abrirOEstudio() {
   const pecas = pecasQueAparecem(store.pecas.filter((p) => f.visivel(p.el)), store.projeto.elementos)
   estudio.value = abrirEstudio(cena.renderer, canvas.value, cena.copiaParaRender(), {
     peDireito: store.ambiente.A,
+    ambiente: store.comParedes ? store.ambiente : null,
     faces: polimentoDeFaces(conflitosDeCamada(pecas)),
     aoMudar: (e) => { estadoRender.value = { ...estadoRender.value, ...e } },
     aoMexer: () => { estadoRender.value = { ...estadoRender.value, mexeu: estadoRender.value.mexeu + 1 } },
