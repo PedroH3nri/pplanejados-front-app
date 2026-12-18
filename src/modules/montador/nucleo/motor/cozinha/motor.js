@@ -1048,8 +1048,10 @@ function bracoBancada(c, f, k) {
     if (j >= 0) els.splice(j, 1, ...aereoComRegua(`${k}rg${i}${rg.lado[0]}`, els[j], rg.lado))
     els.push(testeira(`${k}rg${i}t`, rg.x, REGUA_COIFA, REGRAS.aereo.prof))
   }
-  if (fechados) els.push(...acimaDaJanela(`${k}jn`, b, linhaDosAereos, els))
-  if (ck) els.push(...coifa(`${k}cf`, ck))
+  // a coifa (e o armário sobre ela) já conta como vizinho da janela, para o nicho emendar nela
+  const daCoifa = ck ? coifa(`${k}cf`, ck) : []
+  if (fechados) els.push(...acimaDaJanela(`${k}jn`, b, linhaDosAereos, [...els, ...daCoifa]))
+  els.push(...daCoifa)
   // barra de utensílios ao lado do cooktop, do lado do preparo
   if (ck && A_.barra) {
     const lado = cuba && (cuba.s0 + cuba.s1) / 2 < ck.s0 ? -1 : 1, bx = lado < 0 ? ck.s0 - 50 - 800 : ck.s1 + 50
