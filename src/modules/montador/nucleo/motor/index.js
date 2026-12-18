@@ -57,6 +57,21 @@ export function atendeComMotor(tipo, planta) {
   return !m.hidraulica || m.hidraulica.every((k) => h?.[k])
 }
 
+const PECA_DA_PLANTA = { vaso: 'o vaso', cuba: 'a cuba', maquina: 'a máquina', tanque: 'o tanque' }
+const NOME_DO_COMODO = { banheiro: 'o banheiro', lavabo: 'o lavabo', lavanderia: 'a lavanderia' }
+
+/** O que falta marcar na planta para o motor gerar este cômodo (ex.: vaso e cuba do lavabo); null quando nada falta. */
+export function faltaNaPlanta(tipo, planta) {
+  const m = MOTORES[tipo]
+  if (!m?.hidraulica || !plantaDoMotorValida(planta)) return null
+  const h = hidraulicaDaPlanta(normalizar(planta)), falta = m.hidraulica.filter((k) => !h?.[k]).map((k) => PECA_DA_PLANTA[k])
+  if (!falta.length) return null
+  return `Marque ${falta.join(' e ')} nos pontos da parede (modo Planta, clique na parede) para gerar ${NOME_DO_COMODO[tipo]}: o motor monta em volta de onde a obra já tem a água.`
+}
+
+/** Motivo de nada caber, quando o motor diz (ex.: a bancada da cuba não cabe com a frente de 600). */
+const motivoDeNadaCaber = (r) => Object.values(r.recusas || {}).find((v) => typeof v === 'string')
+
 /** Planta no formato dos motores: pontos pela altura do centro (a planta do app guarda em y) e a hidráulica. */
 function plantaDoMotor(planta) {
   const pl = normalizar(planta), hidraulica = hidraulicaDaPlanta(pl)
@@ -143,7 +158,7 @@ export function gerarComMotor({ planta, amb, tipo, estilo, pedido: pedidoDaTela 
   // o pedido não coube nem cedendo: gera com o padrão das rodadas, sem pôr de volta o que o cliente tirou, e avisa
   const padrao = soAsExclusoes(pedido)
   if (!r.melhores.length && Object.keys(respostasValidas(tipo, pedido)).length) ({ plm, r } = rodar(padrao), (voltou = true))
-  if (!r.melhores.length) return { projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo.'], opcoes: 0 }
+  if (!r.melhores.length) return { projeto: null, motivos: [], avisos: [`Nada coube neste cômodo, nem cedendo${motivoDeNadaCaber(r) ? `: ${motivoDeNadaCaber(r)}` : ''}.`], opcoes: 0 }
   const esc = escolherComExtras(MOTORES[tipo], r, pedido, (gm) => rodar(voltou ? padrao : pedido, gm)), { c, faltou } = esc
   if (esc.plm) ({ r, plm } = esc)
   const m0 = motor.montar(c, r.L, familia), m = MOTORES[tipo].extras ? MOTORES[tipo].extras.juntarExtras(m0, c, familia) : m0
