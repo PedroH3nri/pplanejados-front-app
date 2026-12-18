@@ -758,6 +758,33 @@ function aereos(pre, a, b, vidro) {
   }), testeira(`${pre}t`, a, w, R.prof)]
 }
 
+const REGUA_COIFA = 50
+
+/**
+ * Aéreo ao lado da caixa da coifa, peça por peça: o corpo vai até a caixa e, na frente, a régua fixa de 50 (lado da coifa)
+ * e as portas no resto; a porta única abre para longe da caixa e das molduras.
+ */
+function aereoComRegua(id, cx, lado) {
+  const F = REGUA_COIFA, x0 = lado === 'dir' ? cx.x : cx.x - F, x1 = x0 + cx.L + F, { y, A, P } = cx
+  const els = [
+    { ...PAINEL, id: `${id}l0`, orient: 'lateral', x: x0, y, z: 0, L: E, A, P, e: E },
+    { ...PAINEL, id: `${id}l1`, orient: 'lateral', x: x1 - E, y, z: 0, L: E, A, P, e: E },
+    { ...PAINEL, id: `${id}ba`, orient: 'horizontal', x: x0 + E, y, z: 0, L: x1 - x0 - 2 * E, A: E, P, e: E },
+    { ...PAINEL, id: `${id}to`, orient: 'horizontal', x: x0 + E, y: y + A - E, z: 0, L: x1 - x0 - 2 * E, A: E, P, e: E },
+    { ...PAINEL, id: `${id}fu`, orient: 'vertical', x: x0 + E, y: y + E, z: 0, L: x1 - x0 - 2 * E, A: A - 2 * E, P: 6, e: 6 },
+    ...Array.from({ length: cx.N || 0 }, (_, i) => ({ ...PAINEL, id: `${id}pr${i}`, orient: 'horizontal', x: x0 + E, y: y + E + ((A - 2 * E) * (i + 1)) / ((cx.N || 0) + 1), z: 6, L: x1 - x0 - 2 * E, A: E, P: P - 30, e: E })),
+    { ...PAINEL, id: `${id}rg`, orient: 'vertical', x: lado === 'dir' ? x1 - F : x0, y, z: P, L: F, A, P: E, e: E, cor: 'frente' },
+  ]
+  const o0 = lado === 'dir' ? x0 : x0 + F, n = Math.max(1, cx.n || 1), w = cx.L / n
+  for (let i = 0; i < n; i++) {
+    const dob = n === 1 ? (lado === 'dir' ? 'esquerda' : 'direita') : i ? 'direita' : 'esquerda'
+    els.push({ molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', id: `${id}po${i}`, tipo: 'porta', x: o0 + i * w + 2, y: y + 2, z: P, L: w - 4, A: A - 4, e: E, n: 1, R: 0, matPortas: 'mdf', frente: 'lisa', puxModelo: cx.puxModelo,
+      cfgPortas: [{ lado: dob, dob: A > 900 ? 3 : 2, tipoDob: 'reta', ...(cx.cfgPortas?.[i]?.folha ? { folha: cx.cfgPortas[i].folha } : {}) }], rot: 0 })
+  }
+  if (cx.led) els.push({ ...APARELHO, id: `${id}led`, ap: 'ledbarra', x: x0 + 30, y: y - 6, z: P - 60, L: x1 - x0 - 60, A: 6, P: 30 })
+  return els
+}
+
 /** Coifa do estilo sobre o cooktop: slim sob um basculante, chaminé inox, ou escondida numa caixa de MDF. */
 function coifa(pre, k) {
   const c = (k.s0 + k.s1) / 2, L = 900, y = REGRAS.base.corpo + REGRAS.base.tampo + 650
@@ -921,12 +948,13 @@ function bracoBancada(c, f, k) {
   }
   // (Pedro, 18/12) a caixa da coifa e as molduras saem 150 a 300 mm à frente do aéreo: porta encostada nelas abre sem folga.
   // Régua de 50 mm (fechamento na linha das portas) entre a caixa e o aéreo vizinho, como no canto em L; não é vão.
+  // 14:00: a régua solta deixava um vão atrás dela; o aéreo vizinho vai até a caixa e a régua é a frente fixa dele.
+  const reguas = []
   if (ck && A_.coifa === 'caixa' && fechados) {
-    const cc = (ck.s0 + ck.s1) / 2, F = 50, Pq = REGRAS.aereo.prof, A = REGRAS.alta.topo - REGRAS.aereo.de
-    const regua = (id, x) => [{ ...PAINEL, id, orient: 'vertical', x, y: REGRAS.aereo.de, z: Pq, L: F, A, P: E, e: E, cor: 'frente' }, testeira(`${id}t`, x, F, Pq)]
-    livres = livres.map(([a2, b2], i) => {
-      if (Math.abs(b2 - (cc - meiaCoifa)) < 1 && b2 - F - a2 >= 250) { els.push(...regua(`${k}rg${i}e`, b2 - F)); b2 -= F }
-      if (Math.abs(a2 - (cc + meiaCoifa)) < 1 && b2 - F - a2 >= 250) { els.push(...regua(`${k}rg${i}d`, a2)); a2 += F }
+    const cc = (ck.s0 + ck.s1) / 2, F = REGUA_COIFA
+    livres = livres.map(([a2, b2]) => {
+      if (Math.abs(b2 - (cc - meiaCoifa)) < 1 && b2 - F - a2 >= 250) { reguas.push({ x: b2 - F, lado: 'dir' }); b2 -= F }
+      if (Math.abs(a2 - (cc + meiaCoifa)) < 1 && b2 - F - a2 >= 250) { reguas.push({ x: a2, lado: 'esq' }); a2 += F }
       return [a2, b2]
     })
   }
@@ -935,6 +963,11 @@ function bracoBancada(c, f, k) {
   const usaVidro = A_.vidro && !c.vidroUsado && longe && longe[1] - longe[0] >= 600
   if (usaVidro) c.vidroUsado = true
   livres.forEach((tr, i) => els.push(...aereos(`${k}a${i}`, tr[0], tr[1], usaVidro && tr === longe)))
+  for (const [i, rg] of reguas.entries()) {
+    const j = els.findIndex((e) => e.tipo === 'caixa' && e.y === REGRAS.aereo.de && Math.abs(rg.lado === 'dir' ? e.x + e.L - rg.x : e.x - rg.x - REGUA_COIFA) < 1)
+    if (j >= 0) els.splice(j, 1, ...aereoComRegua(`${k}rg${i}${rg.lado[0]}`, els[j], rg.lado))
+    els.push(testeira(`${k}rg${i}t`, rg.x, REGUA_COIFA, REGRAS.aereo.prof))
+  }
   if (ck) els.push(...coifa(`${k}cf`, ck))
   // barra de utensílios ao lado do cooktop, do lado do preparo
   if (ck && A_.barra) {
