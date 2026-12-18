@@ -21,6 +21,8 @@ const FUNDO_DETALHE = { viga: 150, rebaixo: 400, cano: 100 }
 const visivel = (w) => (d) => d[0] * w.n[0] + d[2] * w.n[1] < 0.05
 /** No modo render a parede só some com a câmera do lado de fora dela (as laterais ficam). */
 const deDentro = (w) => (p) => (p[0] - w.a[0]) * w.n[0] + (p[2] - w.a[1]) * w.n[1] <= 0
+/** O piso só aparece com a câmera acima dele. */
+export const vePiso = (d) => d[1] > -0.02
 const marcas = (w) => ({ ve: visivel(w), veDe: deDentro(w) })
 
 /** Base da parede: x ao longo dela, y para cima e z para dentro do cômodo, partindo da face de fora. */
@@ -97,7 +99,8 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
   const piso = new THREE.Shape(planta.cantos.map(([x, z]) => new THREE.Vector2(x, z)))
   const geoPiso = new THREE.ExtrudeGeometry(piso, { depth: PISO, bevelEnabled: false }).rotateX(Math.PI / 2)
   const malhaPiso = new THREE.Mesh(geoPiso, new THREE.MeshStandardMaterial({ color: cor('--montador-piso'), roughness: 1 }))
-  malhaPiso.userData = { ve: () => true }
+  // (Pedro, 18/12) olhando por baixo o piso some, para ver o fundo dos móveis; no render ele sempre fica
+  malhaPiso.userData = { ve: vePiso, veDe: () => true, piso: true }
   grupo.push(malhaPiso)
   const ext = externo(planta.cantos, t)
   for (const w of ps) {

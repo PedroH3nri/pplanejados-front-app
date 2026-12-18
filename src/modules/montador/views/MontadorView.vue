@@ -112,7 +112,7 @@ function render() {
 /** Projeta um ponto do ambiente na tela (para a camada de desenho). */
 const projetarNaTela = (p) => cena?.projetar(p) || { x: 0, y: 0 }
 
-/** Vai para uma vista padrão (teclas 1 a 6), com a transição curta da câmera. */
+/** Vai para uma vista padrão (teclas 1 a 7), com a transição curta da câmera. */
 function irParaVista(n) {
   const v = VISTAS[n]
   if (!v) return
@@ -496,7 +496,7 @@ function aoSoltarItem(ev) {
   store.colocarItem(itemId, varId, { ponto, tampoId })
 }
 
-/** Atalhos do SketchUp: caixa de medidas, letras das ferramentas, vistas 1 a 6, ocultar, cotas e raio-X. */
+/** Atalhos do SketchUp: caixa de medidas, letras das ferramentas, vistas 1 a 7, ocultar, cotas e raio-X. */
 function teclaSketchup(ev) {
   const ctrl = ev.ctrlKey || ev.metaKey
   const k = ev.key.toLowerCase()
@@ -885,7 +885,7 @@ onBeforeUnmount(() => {
                 <dt><kbd class="m-tecla">Shift + meio</kbd></dt><dd>arrasta a vista</dd>
                 <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom no ponto sob o cursor (no trackpad, pinça)</dd>
                 <dt><kbd class="m-tecla">Shift+Z</kbd></dt><dd>enquadra tudo</dd>
-                <dt><kbd class="m-tecla">1 a 6</kbd></dt><dd>isométrica, topo, frente, direita, trás, esquerda</dd>
+                <dt><kbd class="m-tecla">1 a 7</kbd></dt><dd>isométrica, topo, frente, direita, trás, esquerda, por baixo (o piso some olhando de baixo)</dd>
                 <dt><kbd class="m-tecla">K</kbd> <kbd class="m-tecla">X</kbd></dt><dd>cotas no 3D, raio-X</dd>
               </dl>
               <p class="m-menu__titulo">Ferramentas</p>

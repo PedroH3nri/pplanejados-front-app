@@ -2,7 +2,7 @@
 // Fica fora dos componentes Vue para poder ser trocada ou testada à parte.
 import * as THREE from 'three'
 import { direcao } from './camera.js'
-import { paredesDaPlanta } from './paredes3d.js'
+import { paredesDaPlanta, vePiso } from './paredes3d.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { definirReflexo, mapaDeReflexo } from './biblioteca/materiais.js'
 import { cooktopDoTampo, modeloNoAmbiente, trocaPeloModelo } from './biblioteca/visual.js'
@@ -408,7 +408,7 @@ export function criarCena(canvas) {
         ['esquerda', -t, 0, 0, A, 0, P, (d) => d[0] > 0, (p) => p[0] >= 0],
         ['frente', 0, L + t, 0, A, P, P + t, (d) => d[2] < 0, (p) => p[2] <= P],
         ['direita', L, L + t, 0, A, -t, P, (d) => d[0] < 0, (p) => p[0] <= L],
-        ['piso', -t, L + t, -t, 0, -t, P + t, () => true, () => true],
+        ['piso', -t, L + t, -t, 0, -t, P + t, vePiso, () => true],
       ]
       for (const [nome, x0, x1, y0, y1, z0, z1, ve, veDe] of caixas) {
         const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0)
