@@ -1,7 +1,7 @@
 // "Montar no vão": acha o conjunto de chapas que se tocam, o vão interno e as células
 // (por cortes sucessivos de divisórias e prateleiras) e coloca divisórias, prateleiras,
 // portas, gavetas e fundo alinhados. Funções puras sobre o JSON do projeto.
-import { caixaDe, proximoId, TIPOS } from './edicao.js'
+import { caixaDe, girarNoGrupo, noGiro, proximoId, TIPOS } from './edicao.js'
 import { dobRecomendadas, FUNDO } from './geometria.js'
 
 /** Copia profunda de dados JSON do projeto. */
@@ -43,8 +43,20 @@ function sobre(r, V, B, e) {
   })
 }
 
-/** Vão do conjunto da chapa: estrutura, vão interno, divisórias, prateleiras e células; ou null. */
+/**
+ * Vão do conjunto da chapa: estrutura, vão interno, divisórias, prateleiras e células; ou null.
+ * Móvel girado: o vão é lido com o móvel a 0° (largura, altura e frente do próprio móvel), em qualquer giro.
+ */
 export function vaoDe(elementos, el) {
+  const R = el?.rot || 0
+  if (!R) return vaoAZero(elementos, el)
+  const local = elementos.map((o) => girarNoGrupo(o, -R))
+  const v = vaoAZero(local, local.find((o) => o.id === el.id))
+  return v && { ...v, giro: R }
+}
+
+/** Vão do conjunto com o móvel a 0°. */
+function vaoAZero(elementos, el) {
   if (!el || el.tipo !== 'painel') return null
   const grupo = conjuntoDe(elementos, el)
   const estr = grupo.filter((o) => o.papel !== 'porta' && o.papel !== 'fundo')
@@ -111,7 +123,12 @@ function fundoNoCanal({ B, F, e }, chapa) {
 
 /** Coloca no vão da chapa: divisórias ('div'), prateleiras ('prat'), portas ('porta'), fundo ('fundo') ou o conteúdo de células ('regiao'). */
 export function montarVao(projeto, el, oque, n, celI) {
-  const v = vaoDe(projeto.elementos, el)
+  return noGiro(projeto, el?.rot, (p) => montarVaoAZero(p, p.elementos.find((o) => o.id === el.id), oque, n, celI))
+}
+
+/** "Montar no vão" com o móvel a 0°. */
+function montarVaoAZero(projeto, el, oque, n, celI) {
+  const v = vaoAZero(projeto.elementos, el)
   if (!v) return { erro: 'Esta chapa ainda não forma um vão com outras chapas' }
   const { B, V, e, ref } = v
   const novo = clonar(projeto)
@@ -273,6 +290,11 @@ export function montarVao(projeto, el, oque, n, celI) {
  * e o que está em cada coluna (prateleiras, portas, gavetas) estica junto; a espessura não muda.
  */
 export function mudarLarguras(projeto, v, larguras) {
+  return noGiro(projeto, v.giro, (p) => mudarLargurasAZero(p, v, larguras))
+}
+
+/** Muda as larguras das colunas com o móvel a 0°. */
+function mudarLargurasAZero(projeto, v, larguras) {
   const { V, divs, e } = v
   if (larguras.length !== v.vaos.length) return { erro: 'Uma largura para cada coluna' }
   if (larguras.some((w) => !(w >= 100))) return { erro: 'Cada coluna precisa de pelo menos 100 mm' }

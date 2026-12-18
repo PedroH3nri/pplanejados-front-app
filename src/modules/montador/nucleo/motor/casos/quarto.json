@@ -226,8 +226,8 @@
     "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
-   "elementos": 58,
-   "hash": "0031c21bc3c4358765ca881a4987887435eda7ab"
+   "elementos": 57,
+   "hash": "cf1bef0f93926bb920659c198d5bf75c6c1f87cf"
   },
   "principal/americano": {
    "moveis": [
@@ -310,7 +310,7 @@
     "Guarda-roupa do casal"
    ],
    "elementos": 46,
-   "hash": "ff603bfe308ee20dc8666a83bab309d4f94d0f28"
+   "hash": "09fd07e9e558e1f348a06fa3b7a59af1c2da0acb"
   },
   "p1/americano": {
    "moveis": [
@@ -390,8 +390,8 @@
     "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
-   "elementos": 58,
-   "hash": "56d5b00d2bf98b016af00e115974b4d5600b8ec9"
+   "elementos": 57,
+   "hash": "b901c19db9e2bd92a2c196aaf8e591c9c0808fdc"
   },
   "p2/americano": {
    "moveis": [

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { pecasNoAmbiente } from './geometria.js'
 import { interpretar, montarMovel, pedidoInicial, podeSepararCaixa, separarCaixa } from './montarMovel.js'
 import { emModulos, viraModulos } from './modulos.js'
-import { vaoDe } from './vaos.js'
+import { girarNoGrupo } from './edicao.js'
+import { montarVao, vaoDe } from './vaos.js'
 
 const caixa = { id: 'e1', tipo: 'caixa', x: 100, y: 0, z: 0, L: 1200, A: 820, P: 560, e: 18, D: 1, N: 3, n: 2, R: 100, fundo: true, matCaixa: 'mdf', movel: 'm1', rot: 0, puxModelo: 'alca-128', frente: 'moldura' }
 const projeto = { elementos: [caixa, { id: 'e2', tipo: 'painel', orient: 'lateral', x: 2000, y: 0, z: 0, A: 700, P: 300, e: 18, L: 18 }], ov: { 'e1/lateral-1': { tex: 'freijo' }, 'e1/porta-1': { tex: 'preto-tx' }, 'e2/painel-1': { tex: 'teca' } } }
@@ -35,10 +36,37 @@ describe('separar a caixa em chapas', () => {
     expect(new Set(r.projeto.elementos.map((o) => o.id)).size).toBe(r.projeto.elementos.length)
   })
 
-  it('caixa girada ou com cantos curvos não separa', () => {
-    expect(podeSepararCaixa({ ...caixa, rot: 90 })).toMatch(/Gire/)
+  it('caixa com cantos curvos não separa; girada separa', () => {
     expect(podeSepararCaixa({ ...caixa, raio: 50 })).toMatch(/curvos/)
-    expect(separarCaixa({ elementos: [{ ...caixa, rot: 90 }] }, 'e1').erro).toBeTruthy()
+    expect(podeSepararCaixa({ ...caixa, rot: 90 })).toBe('')
+  })
+
+  // (Pedro, 18/12) o mapa dos vãos abre em qualquer giro do móvel
+  for (const R of [90, 180, 270]) {
+    it(`caixa girada ${R}°: separa no mesmo lugar e o mapa dos vãos é o do móvel a 0°`, () => {
+      const pecas = (els) => els.flatMap((o) => pecasNoAmbiente(o)).map((p) => ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].map((k) => Math.round(p[k])).join(',')).sort()
+      const reto = separarCaixa({ elementos: [caixa], ov: {} }, 'e1')
+      const girada = separarCaixa({ elementos: [girarNoGrupo(caixa, R)], ov: {} }, 'e1')
+      expect(girada.erro).toBeUndefined()
+      expect(pecas(girada.projeto.elementos)).toEqual(pecas(reto.projeto.elementos.map((o) => girarNoGrupo(o, R))))
+      const lat = girada.projeto.elementos.find((o) => o.id === girada.lateral)
+      const v = vaoDe(girada.projeto.elementos, lat)
+      expect(v.giro).toBe(R)
+      expect(v.vaos.length).toBe(2)
+      expect(v.prats.length).toBe(6)
+      const m = montarVao(girada.projeto, lat, 'div', 2)
+      const m0 = montarVao(reto.projeto, reto.projeto.elementos.find((o) => o.id === reto.lateral), 'div', 2)
+      expect(m.erro).toBeUndefined()
+      expect(pecas(m.projeto.elementos)).toEqual(pecas(m0.projeto.elementos.map((o) => girarNoGrupo(o, R))))
+      expect(vaoDe(m.projeto.elementos, m.projeto.elementos.find((o) => o.id === girada.lateral)).vaos.length).toBe(3)
+    })
+  }
+
+  it('girar um grupo 4 vezes volta ao mesmo lugar', () => {
+    const els = separarCaixa({ elementos: [caixa], ov: {} }, 'e1').projeto.elementos
+    let g = els
+    for (let i = 0; i < 4; i++) g = g.map((o) => girarNoGrupo(o, 90, 700, 280))
+    expect(g.map((o) => [o.x, o.z, o.rot || 0])).toEqual(els.map((o) => [o.x, o.z, o.rot || 0]))
   })
 })
 
@@ -116,6 +144,20 @@ describe('montar móvel com interno escrito', () => {
     const v = vaoDe(s.projeto.elementos, s.projeto.elementos.find((o) => o.id === s.lateral))
     expect(v.celulas[0].internas).toEqual([gav.id])
     expect(v.celulas[0].fills.length).toBeGreaterThan(0)
+  })
+
+  it('guarda-roupa girado também vira módulos, lado a lado na largura dele', () => {
+    const pedido = { ...pedidoInicial(null, 'roupeiro'), ...interpretar('guarda-roupa 180x240x60 com cabideiro com gaveteiro, cabideiro longo').pedido }
+    const [corpo] = montarMovel({ elementos: [] }, null, pedido).projeto.elementos
+    const pecas = (els) => els.flatMap((o) => pecasNoAmbiente(o)).map((p) => ['x0', 'x1', 'z0', 'z1'].map((k) => Math.round(p[k])).join(',')).sort()
+    for (const R of [90, 180, 270]) {
+      const g = girarNoGrupo(corpo, R)
+      expect(viraModulos(g)).toBe(true)
+      const mods = emModulos(g, () => 'm2')
+      expect(mods).toHaveLength(2)
+      expect(mods.every((m) => m.rot === R)).toBe(true)
+      expect(pecas(mods)).toEqual(pecas(emModulos(corpo, () => 'm2').map((m) => girarNoGrupo(m, R))))
+    }
   })
 
   it('com pés, a caixa sobe e os pés ficam embaixo; colunas estreitas demais dão erro', () => {

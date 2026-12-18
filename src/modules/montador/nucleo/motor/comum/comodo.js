@@ -178,6 +178,20 @@ export function trechosLivres(x0, x1, ocupados) {
 /** Até onde as peças saem da parede (z máximo): um painel ripado tem as ripas sobre a base, além do P dele. */
 export const espessuraDe = (els) => Math.max(0, ...els.flatMap((el) => pecasNoAmbiente(el).map((q) => q.z1)))
 
+/** Corta um revestimento de parede em pedaços em volta dos vãos [s0, s1, y0, y1] (janela, porta): nunca cobre a abertura. */
+export function recortarRevestimento(rv, vaos) {
+  const dentro = vaos.filter(([a, b, y0, y1]) => a < rv.x + rv.L - 1 && b > rv.x + 1 && y0 < rv.y + rv.A - 1 && y1 > rv.y + 1)
+  if (!dentro.length) return [rv]
+  const cortes = [...new Set([rv.x, rv.x + rv.L, ...dentro.flatMap(([a, b]) => [a, b])])].filter((x) => x >= rv.x && x <= rv.x + rv.L).sort((a, b) => a - b)
+  const out = []
+  for (let k = 0; k + 1 < cortes.length; k++) {
+    const [a, b] = [cortes[k], cortes[k + 1]]
+    const tampa = dentro.filter(([s0, s1]) => s0 < b - 1 && s1 > a + 1).map(([, , y0, y1]) => [y0, y1])
+    for (const [y0, y1] of trechosLivres(rv.y, rv.y + rv.A, tampa)) if (b - a > 1) out.push({ ...rv, id: `${rv.id}${out.length || ''}`, x: a, y: y0, L: b - a, A: y1 - y0 })
+  }
+  return out
+}
+
 /** Tijolinho atrás do móvel: o que começa na altura dele e passa por trás anda para a frente até a face do revestimento. */
 export function afastarDoRevestimento(els, rv) {
   const face = rv.z + rv.P

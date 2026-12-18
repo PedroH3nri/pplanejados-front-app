@@ -2,7 +2,7 @@
 // seca e quente), escolhe a tipologia do estilo (linha, L, U, paralela, com ilha, península ou mesa),
 // põe geladeira, cuba, cooktop e colunas pelas regras de calor, fluxo e ergonomia, dá nota com cada
 // parcela à mostra e monta os móveis com as peças do montador.
-import { afastarDoRevestimento, emEsquadro, noComodo, opostaDe } from '../comum/comodo.js'
+import { afastarDoRevestimento, emEsquadro, recortarRevestimento, noComodo, opostaDe } from '../comum/comodo.js'
 import { lerPlanta } from '../quarto/motor.js'
 import { REGRAS } from './regras.js'
 import { acabamentoCozinha } from './estilos.js'
@@ -49,7 +49,7 @@ export function lerCozinha(planta) {
     let baixa = [[0, p.comprimento]], alta = [[0, p.comprimento]]
     for (const z of L.zonas.proibido) { const s = sombraNaParede(p, z, R.base.prof); if (s) baixa = subtrai(baixa, s) }
     for (const z of [...L.zonas.proibido, ...L.zonas.soBaixo]) { const s = sombraNaParede(p, z, R.alta.prof); if (s) alta = subtrai(alta, s) }
-    const jan = L.pl.aberturas.filter((o) => o.tipo === 'janela' && L.ps[o.parede] === p).map((o) => [o.x, o.x + o.largura, o.peitoril])
+    const jan = L.pl.aberturas.filter((o) => o.tipo === 'janela' && L.ps[o.parede] === p).map((o) => [o.x, o.x + o.largura, o.peitoril, o.altura])
     for (const [a, b] of jan) alta = subtrai(alta, [a, b])
     const pts = (t) => L.pontos.filter((o) => o.tipo === t && o.letra === p.letra)
     return { p, letra: p.letra, i: p.i, baixa, alta, janelas: jan, agua: pts('agua')[0], gas: pts('gas')[0] }
@@ -653,12 +653,14 @@ function preencher(a, b) {
 /** Colunas: geladeira em vão com tampões e respiro, despenseiro de porta inteira, torre quente na altura dos olhos. */
 function coluna(it, pre) {
   const R = REGRAS, A = R.alta, x = it.s0, L = it.s1 - it.s0, P = A.prof, b = baseY(), topo = A.topo
-  const tamp = (id, xx) => ({ ...PAINEL, id, orient: 'lateral', x: xx, y: 0, z: 0, L: E, A: topo, P, e: E, cor: 'frente' })
+  // (Pedro, 18/12) os tampões da geladeira vão até a frente das portas das colunas vizinhas (corpo + 18)
+  // e a porta de cima fica no mesmo plano deles: nada fica para trás ou para fora no paredão
+  const tamp = (id, xx) => ({ ...PAINEL, id, orient: 'lateral', x: xx, y: 0, z: 0, L: E, A: topo, P: P + E, e: E, cor: 'frente' })
   if (it.t === 'geladeira') {
     const G = R.geladeira, yIn = G.A + G.respiro
     const cima = A_.vinhos
-      ? [{ ...CAIXA, id: `${pre}n`, tipo: 'nicho', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P: P - 20, n: 0, N: 0 }, { ...APARELHO, id: `${pre}v`, ap: 'vinhos', x: x + E + 15, y: yIn + 15, z: 40, L: L - 2 * E - 30, A: topo - yIn - 30, P: 500 }]
-      : [{ ...CAIXA, id: `${pre}b`, tipo: 'caixa', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P: P - 20, n: 1, N: 0, cfgPortas: [{ lado: 'cima' }], puxModelo: A_.puxPorta }]
+      ? [{ ...CAIXA, id: `${pre}n`, tipo: 'nicho', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P, n: 0, N: 0 }, { ...APARELHO, id: `${pre}v`, ap: 'vinhos', x: x + E + 15, y: yIn + 15, z: 40, L: L - 2 * E - 30, A: topo - yIn - 30, P: 500 }]
+      : [{ ...CAIXA, id: `${pre}b`, tipo: 'caixa', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P, n: 1, N: 0, cfgPortas: [{ lado: 'cima' }], puxModelo: A_.puxPorta }]
     return [tamp(`${pre}t1`, x), tamp(`${pre}t2`, x + L - E), { ...APARELHO, id: `${pre}g`, ap: 'geladeira', x: x + (L - G.L) / 2, y: 0, z: 0, L: G.L, A: G.A, P: G.P - 40, escuro: A_.escuro }, ...cima]
   }
   if (it.t === 'despensa') {
@@ -838,8 +840,10 @@ function bracoBancada(c, f, k) {
   // revestimento entre a bancada e os aéreos (industrial: tijolinho)
   // (Pedro, 16/12) parede de tijolinho: 15 mm sobre a parede, acima da rodabanca; o que fica na frente dele anda 15 mm
   const rvY = REGRAS.base.corpo + REGRAS.base.tampo + 100
-  const rv = A_.parede ? { ...APARELHO, id: `${k}rv`, ap: 'parede', rev: A_.parede, juntas: MONTA.rodada >= 19, x: f.a, y: rvY, z: 0, L: f.c - f.a, A: REGRAS.pe - rvY, P: 15 } : null
-  if (rv) els.push(rv)
+  // (Pedro, 18/12) o revestimento nunca cobre a janela: em volta dela, só embaixo do peitoril e em cima
+  const rvs = A_.parede ? recortarRevestimento({ ...APARELHO, id: `${k}rv`, ap: 'parede', rev: A_.parede, juntas: MONTA.rodada >= 19, x: f.a, y: rvY, z: 0, L: f.c - f.a, A: REGRAS.pe - rvY, P: 15 },
+    b.w.janelas.map(([a2, b2, pt, al]) => [a2, b2, pt || 0, (pt || 0) + (al || REGRAS.pe)])) : []
+  els.push(...rvs)
   // aéreos: nunca na janela, nem sobre o cooktop (coifa); o canto do outro braço fica livre de 350
   let livres = [[b.cantoIni ? f.a : b.pontaIni || c.cols.some((x2) => x2.b === b && Math.abs(x2.s1 - f.a) < 1) ? f.a : f.a - REGRAS.base.prof + REGRAS.aereo.prof, b.cantoFim ? f.c : b.pontaFim || c.cols.some((x2) => x2.b === b && Math.abs(x2.s0 - f.c) < 1) ? f.c : f.c + REGRAS.base.prof - REGRAS.aereo.prof]]
   livres = livres.map(([a2, c2]) => [Math.max(0, a2), Math.min(b.p.comprimento, c2)])
@@ -906,7 +910,7 @@ function bracoBancada(c, f, k) {
       if (ok) els.push({ ...APARELHO, id: `${k}br`, ap: 'barra', x: ok[0], y: 1150, z: 0, L: ok[1], A: 220, P: 110 })
     }
   }
-  if (rv) afastarDoRevestimento(els, rv)
+  for (const rv of rvs) afastarDoRevestimento(els, rv)
   return { mv: { nome: `Bancada da parede ${b.letra}`, parede: b.letra, inicio_mm: 0, largura_mm: b.p.comprimento, altura_mm: REGRAS.pe, profundidade_mm: REGRAS.base.prof, altura_do_chao_mm: 0, intencao: 'Bancada', porque: 'Motor: lavar, preparar e cozinhar.', atende: [], papel: 'focal' }, els }
 }
 

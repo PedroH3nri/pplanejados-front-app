@@ -183,12 +183,13 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       const enc = this.encaixeEm(cena, ev, op.ids)
       let delta
       const trava = this.eixo ? { eixo: this.eixo } : !enc && travarEixo(ev.clientX - r.left - o.x, ev.clientY - r.top - o.y, cena.eixosTela())
-      if (enc) delta = enc.p.map((v, i) => v - op.origem[i])
-      else if (trava) {
+      // eixo travado vence o encaixe (como no SketchUp): o ponto encaixado só diz até onde ir naquele eixo
+      if (trava) {
         const i = EIXOS.indexOf(trava.eixo), [ax, ay] = cena.eixosTela()[i]
-        const mm = ((ev.clientX - r.left - o.x) * ax + (ev.clientY - r.top - o.y) * ay) / (ax * ax + ay * ay || 1)
+        const mm = enc ? enc.p[i] - op.origem[i] : ((ev.clientX - r.left - o.x) * ax + (ev.clientY - r.top - o.y) * ay) / (ax * ax + ay * ay || 1)
         delta = EIXOS.map((_, k) => (k === i ? mm : 0))
-      } else {
+      } else if (enc) delta = enc.p.map((v, i) => v - op.origem[i])
+      else {
         const p = cena.noPlano(ev.clientX, ev.clientY, 'y', op.origem[1])
         delta = p ? [p[0] - op.origem[0], 0, p[2] - op.origem[2]] : op.delta
       }

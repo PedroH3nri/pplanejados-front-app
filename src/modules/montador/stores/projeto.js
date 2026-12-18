@@ -567,9 +567,15 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.avisar(outro ? `${cap(BORDAS[al.eixo][al.borda])} alinhou com ${BORDAS[al.eixo][al.ponta]} de ${nomeElemento(this.projeto, outro)} (${al.t} mm)` : PAREDES[al.eixo])
       this.guia = al
     },
-    /** Gira os selecionados 90°. */
+    /** Gira os selecionados 90°: um elemento gira no lugar; vários (um móvel) giram juntos em torno do meio deles. */
     girarSelecao() {
-      this.mudar((p) => { p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.girar(el) : el)) })
+      this.mudar((p) => {
+        const sel = p.elementos.filter((el) => this.selecao.includes(el.id))
+        if (sel.length < 2) return void (p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.girar(el) : el)))
+        const cs = sel.map(ed.caixaDe), meio = (k) => Math.round((Math.min(...cs.map((c) => c[`${k}0`])) + Math.max(...cs.map((c) => c[`${k}1`]))) / 2)
+        const [cx, cz] = [meio('x'), meio('z')]
+        p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.girarNoGrupo(el, 90, cx, cz) : el))
+      })
       this.avisar('Girado 90°')
     },
     /** Deita ou levanta as chapas selecionadas. */
