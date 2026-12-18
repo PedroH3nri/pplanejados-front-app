@@ -1,7 +1,7 @@
 // "Montar móvel" (tecla A): a partir de uma chapa (ou do nada), monta o móvel inteiro peça por peça,
 // nas medidas e com a construção pedidas. Lê o pedido escrito ("balcão 120x82x56 com 2 portas e 3 gavetas")
 // e usa o mesmo "Montar no vão" do painel para fundo, divisórias, prateleiras, portas e gavetas.
-import { caixaDe, proximoId, TIPOS } from './edicao.js'
+import { caixaDe, noGiro, proximoId, TIPOS } from './edicao.js'
 import { montarVao, vaoDe } from './vaos.js'
 import { itemDaColuna, nomeDoItem } from './interno.js'
 import { corpoDe } from './geometria.js'
@@ -298,10 +298,9 @@ const CAMPOS_DA_FRENTE = ['frente', 'puxModelo', 'molLarg', 'molMiolo', 'molPerf
 /** Peça da caixa que dá a textura para cada papel de chapa. */
 const PECA_DO_PAPEL = { lateral: 'lateral-1', base: 'basetampo-1', tampo: 'basetampo-2', divisoria: 'divisoria-1', prateleira: 'prateleira-1', fundo: 'fundo-1', rodape: 'rodape-1' }
 
-/** A caixa pronta pode virar chapas soltas? (não com giro, curva nos cantos, portas de correr ou gavetas) */
+/** A caixa pronta pode virar chapas soltas? (não com curva nos cantos nem portas de correr; o giro não importa) */
 export function podeSepararCaixa(el) {
   if (!el || !['caixa', 'nicho'].includes(el.tipo)) return 'Só caixa em chapa e nicho.'
-  if (el.rot) return 'Gire a caixa de volta para 0° antes.'
   if (el.raio > 0) return 'Caixa com cantos curvos continua inteira.'
   if (el.abertura === 'correr') return 'Caixa com portas de correr continua inteira.'
   return ''
@@ -316,6 +315,12 @@ export function separarCaixa(projeto, caixaId) {
   const cx = projeto.elementos.find((o) => o.id === caixaId)
   const motivo = podeSepararCaixa(cx)
   if (motivo) return { erro: motivo }
+  return noGiro(projeto, cx.rot, (p) => separarAZero(p, caixaId))
+}
+
+/** Separa a caixa em chapas com o móvel a 0°. */
+function separarAZero(projeto, caixaId) {
+  const cx = projeto.elementos.find((o) => o.id === caixaId)
   const e = cx.e || 18
   const hBase = cx.R || 0
   const temporaria = { ...TIPOS.painel.novo, id: cx.id, tipo: 'painel', orient: 'lateral', papel: 'lateral', mat: cx.matCaixa || 'mdf', movel: cx.movel, rot: 0, x: cx.x || 0, y: (cx.y || 0) + hBase, z: cx.z || 0, A: cx.A - hBase, P: corpoDe(cx), e, L: e }

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { girarNoGrupo } from './edicao.js'
+import { pecasNoAmbiente } from './geometria.js'
 import { emModulos } from './modulos.js'
 import { estadoDaMontagem, juntarModulos, motivoNaoJunta, separarParaOSeletor, vizinhosLadoALado } from './montagem.js'
 
@@ -23,6 +25,22 @@ describe('seletor Em módulos / Corpo único', () => {
     expect(junto).toMatchObject({ id: 'e1', L: 2400, A: 2400, P: 560, D: 2, n: 6 })
     expect(junto.interno).toHaveLength(3)
   })
+
+  // (Pedro, 18/12) o móvel girado configura igual ao de 0°
+  for (const R of [90, 180, 270]) {
+    it(`girado ${R}°: separa em módulos e junta de volta no mesmo lugar`, () => {
+      const pecas = (els) => els.flatMap((o) => pecasNoAmbiente(o)).map((p) => ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].map((k) => Math.round(p[k])).join(',')).sort()
+      const el = girarNoGrupo(caixa({ x: 300, z: 50, L: 2400, A: 2400, D: 2, n: 6 }), R)
+      expect(estadoDaMontagem([el], 'e1')).toMatchObject({ modo: 'unico' })
+      const mods = separarParaOSeletor(el, ids())
+      expect(mods).toHaveLength(3)
+      expect(pecas(mods)).toEqual(pecas(separarParaOSeletor(caixa({ x: 300, z: 50, L: 2400, A: 2400, D: 2, n: 6 }), ids()).map((m) => girarNoGrupo(m, R))))
+      expect(estadoDaMontagem(mods, mods[1].id)).toMatchObject({ modo: 'modulos', motivo: '' })
+      const junto = juntarModulos(vizinhosLadoALado(mods, mods[2].id))
+      expect(junto).toMatchObject({ id: 'e1', rot: R, L: 2400, D: 2, n: 6 })
+      expect(pecas([junto])).toEqual(pecas([el]))
+    })
+  }
 
   it('módulos de um móvel pequeno juntam no automático', () => {
     const mods = emModulos(caixa({ interno: [{ tipo: 'prateleiras', n: 2 }, { tipo: 'cabideiro' }] }), ids())

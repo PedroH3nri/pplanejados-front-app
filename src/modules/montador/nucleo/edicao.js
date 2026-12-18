@@ -75,6 +75,32 @@ export function novoElemento(projeto, tipo, extra = {}) {
 /** Gira o elemento 90° em torno do eixo vertical. */
 export const girar = (el) => ({ ...el, rot: ((el.rot || 0) + 90) % 360 })
 
+/** Gira a caixa (x, z) 90° em torno de (cx, cz), no mesmo sentido do giro das peças. */
+const girarCaixa90 = (b, cx, cz) => ({ ...b, x0: cx + (b.z0 - cz), x1: cx + (b.z1 - cz), z0: cz - (b.x1 - cx), z1: cz - (b.x0 - cx) })
+
+/** O elemento girado junto com o grupo: R graus (de 90 em 90, negativo volta) em torno de (cx, cz). */
+export function girarNoGrupo(el, R, cx = 0, cz = 0) {
+  const k = (((R / 90) % 4) + 4) % 4
+  if (!k) return el
+  let b = caixaDe(el)
+  for (let i = 0; i < k; i++) b = girarCaixa90(b, cx, cz)
+  return { ...el, x: b.x0, z: b.z0, rot: ((el.rot || 0) + k * 90) % 360 }
+}
+
+/**
+ * Roda uma operação no giro do móvel: leva os elementos para o móvel a 0°, aplica e devolve no giro R.
+ * O que a operação não mudou volta como estava; o que é novo ou mudou gira R.
+ */
+export function noGiro(projeto, R, op) {
+  if (!((R || 0) % 360)) return op(projeto)
+  const local = projeto.elementos.map((o) => girarNoGrupo(o, -R))
+  const antes = new Map(local.map((o, i) => [o.id, [JSON.stringify(o), projeto.elementos[i]]]))
+  const r = op({ ...projeto, elementos: local })
+  if (!r?.projeto) return r
+  const elementos = r.projeto.elementos.map((o) => { const a = antes.get(o.id); return a && a[0] === JSON.stringify(o) ? a[1] : girarNoGrupo(o, R) })
+  return { ...r, projeto: { ...r.projeto, elementos } }
+}
+
 /** Deita a chapa em pé, ou levanta a chapa deitada; a barra passa para a próxima posição. */
 export function deitar(el) {
   if (el.tipo === 'barra') {
