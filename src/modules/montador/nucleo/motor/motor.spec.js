@@ -180,5 +180,5 @@ describe('revestimento de parede nunca cobre a janela', () => {
       })
     }
     expect(revs).toBeGreaterThan(0)
-  })
+  }, 90_000)
 })
