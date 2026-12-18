@@ -291,13 +291,13 @@
    "elementos": 59
   },
   "principal/industrial": {
-   "hash": "d6df2731329255ec80a051146e20af73727a59d2",
+   "hash": "c1770239d0a6f3f3180c188a9d72a375cc5e146a",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede A",
     "Ilha"
    ],
-   "elementos": 41
+   "elementos": 44
   },
   "principal/americano": {
    "hash": "9389658ba7fef1c197872e8ee48aa65238cc7025",
@@ -359,12 +359,12 @@
    "elementos": 43
   },
   "p1/industrial": {
-   "hash": "96be942d4d1667c39e62c9f2644377c6c5444b2c",
+   "hash": "7414d32bad6da8e851e9feab13e15a02a6efe795",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 28
+   "elementos": 31
   },
   "p1/americano": {
    "hash": "b578142d2c087a7d3cf8f6098d3ea20056c262c1",
@@ -479,13 +479,13 @@
    "elementos": 61
   },
   "p3/industrial": {
-   "hash": "29668030dc61e3a7870cf4fbbf9daa4b696875d7",
+   "hash": "83b063173da6d9f9a5c2722425f637f0c39eb5a7",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede A",
     "Ilha"
    ],
-   "elementos": 42
+   "elementos": 45
   },
   "p3/americano": {
    "hash": "6e0390cf6e14ecd6445294d6e89daeb0f47c7722",

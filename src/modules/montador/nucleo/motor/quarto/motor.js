@@ -380,8 +380,9 @@ function guardaRoupaFicha(g) {
   // casal: metade para cada um, espelhada (cabideiro longo nas pontas, gavetas + cabideiro curto
   // por dentro) e, no meio, a coluna de exposição compartilhada (sapateira embaixo, prateleiras com
   // LED), que é a que fica atrás da folha de vidro.
-  const R = REGRAS.guarda, inner = g.L - 2 * E
-  const tipos = g.L >= R.casalCom5 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : g.L >= R.casalCom3 ? ['longo', 'expositor', 'gavetas'] : ['longo', 'gavetas']
+  const R = REGRAS.guarda, inner = g.L - 2 * E, Lv = g.L + (g.recuo || 0)
+  // encolhido pelo tijolinho (15 mm) continua com as mesmas colunas
+  const tipos = Lv >= R.casalCom5 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : Lv >= R.casalCom3 ? ['longo', 'expositor', 'gavetas'] : ['longo', 'gavetas']
   const n = tipos.length, temMeio = tipos.includes('expositor')
   const wMeio = temMeio ? R.larguraExpositor : 0
   const w = Math.floor((inner - (n - 1) * E - wMeio) / (n - (temMeio ? 1 : 0)))
@@ -401,7 +402,7 @@ function guardaRoupaFicha(g) {
     versao: 2, id: 'gr-casal', tipo: 'guarda_roupa', nome: 'Guarda-roupa do casal',
     lugar: { parede: g.parede, de: g.s0, ate: g.s1 },
     envelope: { largura: g.L, altura: g.topo, profundidade: g.prof, do_chao: 0 },
-    estrutura: { chapa: { textura: 'carvalho-claro', espessura: 18 }, fundo: { textura: 'carvalho-claro', espessura: 6 }, base: { tipo: 'rodape', altura: 100, recuo: 50 }, topo: { tipo: 'tampo', folga_do_teto: REGRAS.guarda.folgaTeto, testeira: { altura: 50, recuo: 80, textura: A_.testeira || 'grafite', pontas: { ini: g.s0 > 0, fim: g.s1 < g.p.comprimento } } } },
+    estrutura: { chapa: { textura: 'carvalho-claro', espessura: 18 }, fundo: { textura: 'carvalho-claro', espessura: 6 }, base: { tipo: 'rodape', altura: 100, recuo: 50 }, topo: { tipo: 'tampo', folga_do_teto: REGRAS.guarda.folgaTeto, testeira: { altura: 50, recuo: 80, textura: A_.testeira || 'grafite', pontas: { ini: g.s0 > 0 && !g.tijolo?.ini, fim: g.s1 < g.p.comprimento && !g.tijolo?.fim } } } },
     frente: { tipo: 'correr', folhas },
     vao: { id: 'v', divide: 'colunas', separador: { tipo: 'divisoria', espessura: 18 }, filhos },
   }
@@ -653,9 +654,11 @@ function complementos(c, L) {
   const outros = (k) => [...['cama', 'tv', 'guarda', 'mesa'].filter((x) => x !== k).map((x) => c[x]), ...(c.extras || [])]
   for (const [k, A, nome] of [...(c.mesa.ausente ? [] : [['mesa', R.alturaMesa, 'Estante de nichos ao lado da mesa']]), ...(c.guarda.ausente ? [] : [['guarda', c.guarda.topo, 'Prateleiras abertas no fim do guarda-roupa']])]) {
     const it = c[k], p = it.p
-    for (const [s0, s1] of [[0, it.s0], [it.s1, p.comprimento]]) {
+    const tj = A_.paredeTv === 'tijolo' && !c.tv.ausente && c.tv.p !== p ? c.tv.p : null
+    for (let [s0, s1] of [[0, it.s0], [it.s1, p.comprimento]]) {
+      if (tj) ({ s0, s1 } = longeDoTijolinho(p, s0, s1, Math.max(it.prof, R.prof), tj))
       const w = s1 - s0
-      if (w < R.min || w > R.max) continue
+      if (w < R.min - (tj ? TIJOLINHO : 0) || w > R.max) continue
       const pe = [ret(p, s0, s1, 0, R.prof, nome)]
       // ao lado da cama o complemento é baixo (não pesa sobre o criado); senão acompanha o vizinho
       const juntoCama = c.cama.pe.some((r) => Math.max(r.x0 - pe[0].x1, pe[0].x0 - r.x1, r.z0 - pe[0].z1, pe[0].z0 - r.z1) < R.pertoCama)
@@ -729,8 +732,40 @@ export function paredeDeTijolinho(L, q, outros = []) {
   return { mv: { nome: 'Parede de tijolinho', parede: q.letra, inicio_mm: 0, largura_mm: q.comprimento, altura_mm: L.pe, profundidade_mm: TIJOLINHO, altura_do_chao_mm: 0, intencao: 'Tijolinho na parede inteira da TV', porque: 'Motor: estilo.', atende: [], papel: 'apoio' }, els }
 }
 
+/** Encurta o trecho [s0, s1] de um móvel da parede p para ele parar a 15 mm da parede de tijolinho q. */
+function longeDoTijolinho(p, s0, s1, prof, q) {
+  const fundo = (s) => Math.min(...[0, prof].map((d) => q.local(p.mundo(s, d))[1]))
+  const noCanto = (s) => { const [a, d] = q.local(p.mundo(s, 0)); return a > -TIJOLINHO && a < q.comprimento + TIJOLINHO && d > -1 && d < TIJOLINHO }
+  const ini = noCanto(s0), fim = noCanto(s1)
+  for (let i = 0; ini && i < 3 && fundo(s0) < TIJOLINHO - 0.5; i++) s0 = Math.ceil(s0 + TIJOLINHO - fundo(s0))
+  for (let i = 0; fim && i < 3 && fundo(s1) < TIJOLINHO - 0.5; i++) s1 = Math.floor(s1 - (TIJOLINHO - fundo(s1)))
+  return { s0, s1, ini, fim }
+}
+
+/**
+ * Parede inteira de tijolinho (Pedro, 18/12): o guarda-roupa e a mesa das paredes do canto saem 15 mm do canto
+ * para o tijolinho passar ao lado deles. Andam inteiros quando há folga na outra ponta; senão encolhem.
+ */
+function abrirCantoDoTijolinho(c, L) {
+  const q = c.tv.p
+  for (const k of ['guarda', 'mesa']) {
+    const it = c[k]
+    if (it.ausente || !it.p || it.p === q) continue
+    const t = longeDoTijolinho(it.p, it.s0, it.s1, it.prof, q)
+    const d0 = t.s0 - it.s0, d1 = it.s1 - t.s1
+    if (!d0 && !d1) continue
+    const frente = k === 'guarda' ? REGRAS.frente.armario : REGRAS.frente.mesa
+    const em = (s0, s1) => ({ ...it, s0, s1, L: s1 - s0, pe: [ret(it.p, s0, s1, 0, it.prof, it.pe[0].nome)], usos: [ret(it.p, s0, s1, it.prof, it.prof + frente, it.usos[0]?.nome)] })
+    const outros = [...['cama', 'tv', 'guarda', 'mesa'].filter((x) => x !== k).map((x) => c[x]), ...(c.extras || [])].filter((o) => o && !o.ausente)
+    const cabe = (n) => n.s0 >= 0 && n.s1 <= it.p.comprimento && !falhaNaPlanta(L, n) && !outros.some((o) => algum(o.pe || [], n.pe) || algum(o.usos || [], n.pe) || algum(o.pe || [], n.usos))
+    const anda = d0 && !d1 ? em(it.s0 + d0, it.s1 + d0) : d1 && !d0 ? em(it.s0 - d1, it.s1 - d1) : null
+    Object.assign(it, anda && cabe(anda) ? anda : { ...em(t.s0, t.s1), recuo: d0 + d1 }, { tijolo: { ini: t.ini, fim: t.fim } })
+  }
+}
+
 export function montar(c, L, estilo = 'claro') {
   A_ = acabamento(estilo)
+  if (A_.paredeTv === 'tijolo' && !c.tv.ausente && L) abrirCantoDoTijolinho(c, L)
   const fg = c.guarda.ausente ? null : guardaRoupaFicha(c.guarda)
   const el = L ? pontosEletricos(c, L) : null
   if (fg && el?.recortes.length) fg.estrutura.fundo.recortes = el.recortes

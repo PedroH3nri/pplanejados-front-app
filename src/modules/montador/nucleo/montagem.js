@@ -2,21 +2,31 @@
 // corpo único; não cabe = em módulos) e o vendedor troca nos dois sentidos. Não guarda nada novo no
 // projeto: o estado sai das peças (uma caixa com colunas ou módulos lado a lado).
 import { corpoDe, frenteDe, fundoCabeNumaChapa, partesDoFundo } from './geometria.js'
+import { girarNoGrupo } from './edicao.js'
 import { emModulos } from './modulos.js'
 
 const FOLGA = 1
 
-/** Caixa que pode virar módulos: de giro, sem giro no ambiente e com mais de uma coluna. */
-export const podeSeparar = (el) => el?.tipo === 'caixa' && (el.D || 0) > 0 && el.abertura !== 'correr' && !el.rot && !el.r
+/** Caixa que pode virar módulos: de giro e com mais de uma coluna (em qualquer giro no ambiente). */
+export const podeSeparar = (el) => el?.tipo === 'caixa' && (el.D || 0) > 0 && el.abertura !== 'correr' && !el.r
 
-/** Módulo candidato a juntar: caixa de uma coluna, de giro e sem giro no ambiente. */
-const ehModulo = (el) => el?.tipo === 'caixa' && !(el.D > 0) && el.abertura !== 'correr' && !el.rot && !el.r
+/** Módulo candidato a juntar: caixa de uma coluna, de giro (em qualquer giro no ambiente). */
+const ehModulo = (el) => el?.tipo === 'caixa' && !(el.D > 0) && el.abertura !== 'correr' && !el.r
 
 /** Módulos encostados lado a lado com o elemento (ele incluído), da esquerda para a direita. */
 export function vizinhosLadoALado(elementos, id) {
+  const R = elementos.find((o) => o.id === id)?.rot || 0
+  if (!R) return vizinhosAZero(elementos, id)
+  // girado: lado a lado na largura do próprio móvel; devolve os elementos como estão no ambiente
+  const local = elementos.filter((o) => (o.rot || 0) === R).map((o) => girarNoGrupo(o, -R))
+  return vizinhosAZero(local, id).map((o) => elementos.find((q) => q.id === o.id))
+}
+
+/** Módulos lado a lado com o móvel a 0°. */
+function vizinhosAZero(elementos, id) {
   const el = elementos.find((o) => o.id === id)
   if (!ehModulo(el)) return []
-  const mesmos = elementos.filter((o) => ehModulo(o) && o.movel === el.movel && Math.abs((o.y || 0) - (el.y || 0)) <= FOLGA && Math.abs((o.z || 0) - (el.z || 0)) <= FOLGA)
+  const mesmos = elementos.filter((o) => ehModulo(o) && !o.rot && o.movel === el.movel && Math.abs((o.y || 0) - (el.y || 0)) <= FOLGA && Math.abs((o.z || 0) - (el.z || 0)) <= FOLGA)
   const cadeia = [el]
   for (let a = el; (a = mesmos.find((o) => Math.abs((o.x || 0) + o.L - (cadeia[0].x || 0)) <= FOLGA)); ) cadeia.unshift(a)
   for (let b = el; (b = mesmos.find((o) => Math.abs((cadeia.at(-1).x || 0) + cadeia.at(-1).L - (o.x || 0)) <= FOLGA)); ) cadeia.push(b)
@@ -36,6 +46,13 @@ export function motivoNaoJunta(mods) {
 
 /** Junta os módulos numa caixa só, com uma coluna por módulo (o primeiro empresta id, acabamento e posição). */
 export function juntarModulos(mods) {
+  const R = mods[0]?.rot || 0
+  if (R) return girarNoGrupo(juntarAZero(mods.map((o) => girarNoGrupo(o, -R))), R)
+  return juntarAZero(mods)
+}
+
+/** Junta os módulos com o móvel a 0°. */
+function juntarAZero(mods) {
   const [m] = mods
   const interno = mods.map((o) => ({ ...(o.interno?.[0] || { tipo: 'prateleiras', n: o.N || 0 }) }))
   const temInterno = mods.some((o) => o.interno?.length)

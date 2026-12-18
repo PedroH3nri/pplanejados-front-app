@@ -160,3 +160,25 @@ describe('peças do motor no contrato', () => {
     expect(familiaDoEstilo({ id: 'meu' })).toBe('claro')
   })
 })
+
+// (Pedro, 18/12) o tijolinho da cozinha industrial cobria a janela
+describe('revestimento de parede nunca cobre a janela', () => {
+  it('cozinha industrial: tijolinho em volta da janela, nunca na frente dela', () => {
+    let revs = 0
+    for (const planta of Object.values(CASOS_COZINHA.plantas)) {
+      const pl = comAltura(planta)
+      const r = cozinha.gerar(pl, { ...SOL_COZINHA, estilo: 'industrial' }, 'industrial')
+      const m = cozinha.montar({ ...r.melhores[0] }, r.L, 'industrial')
+      m.arranjo.moveis.forEach((mv, i) => {
+        const p = r.L.ps.find((q) => q.letra === mv.parede)
+        const jans = planta.aberturas.filter((o) => o.tipo === 'janela' && r.L.ps[o.parede] === p)
+        for (const el of m.moveis[i].filter((o) => o.ap === 'parede')) {
+          revs++
+          const s0 = mv.inicio_mm + el.x, s1 = s0 + el.L
+          for (const j of jans) expect(s0 < j.x + j.largura - 1 && s1 > j.x + 1 && el.y < j.peitoril + j.altura - 1 && el.y + el.A > j.peitoril + 1, `${mv.nome} ${el.id}`).toBe(false)
+        }
+      })
+    }
+    expect(revs).toBeGreaterThan(0)
+  })
+})
