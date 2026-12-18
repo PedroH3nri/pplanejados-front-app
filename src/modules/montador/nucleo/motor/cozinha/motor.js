@@ -653,12 +653,14 @@ function preencher(a, b) {
 /** Colunas: geladeira em vão com tampões e respiro, despenseiro de porta inteira, torre quente na altura dos olhos. */
 function coluna(it, pre) {
   const R = REGRAS, A = R.alta, x = it.s0, L = it.s1 - it.s0, P = A.prof, b = baseY(), topo = A.topo
-  const tamp = (id, xx) => ({ ...PAINEL, id, orient: 'lateral', x: xx, y: 0, z: 0, L: E, A: topo, P, e: E, cor: 'frente' })
+  // (Pedro, 18/12) os tampões da geladeira vão até a frente das portas das colunas vizinhas (corpo + 18)
+  // e a porta de cima fica no mesmo plano deles: nada fica para trás ou para fora no paredão
+  const tamp = (id, xx) => ({ ...PAINEL, id, orient: 'lateral', x: xx, y: 0, z: 0, L: E, A: topo, P: P + E, e: E, cor: 'frente' })
   if (it.t === 'geladeira') {
     const G = R.geladeira, yIn = G.A + G.respiro
     const cima = A_.vinhos
-      ? [{ ...CAIXA, id: `${pre}n`, tipo: 'nicho', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P: P - 20, n: 0, N: 0 }, { ...APARELHO, id: `${pre}v`, ap: 'vinhos', x: x + E + 15, y: yIn + 15, z: 40, L: L - 2 * E - 30, A: topo - yIn - 30, P: 500 }]
-      : [{ ...CAIXA, id: `${pre}b`, tipo: 'caixa', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P: P - 20, n: 1, N: 0, cfgPortas: [{ lado: 'cima' }], puxModelo: A_.puxPorta }]
+      ? [{ ...CAIXA, id: `${pre}n`, tipo: 'nicho', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P, n: 0, N: 0 }, { ...APARELHO, id: `${pre}v`, ap: 'vinhos', x: x + E + 15, y: yIn + 15, z: 40, L: L - 2 * E - 30, A: topo - yIn - 30, P: 500 }]
+      : [{ ...CAIXA, id: `${pre}b`, tipo: 'caixa', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P, n: 1, N: 0, cfgPortas: [{ lado: 'cima' }], puxModelo: A_.puxPorta }]
     return [tamp(`${pre}t1`, x), tamp(`${pre}t2`, x + L - E), { ...APARELHO, id: `${pre}g`, ap: 'geladeira', x: x + (L - G.L) / 2, y: 0, z: 0, L: G.L, A: G.A, P: G.P - 40, escuro: A_.escuro }, ...cima]
   }
   if (it.t === 'despensa') {
