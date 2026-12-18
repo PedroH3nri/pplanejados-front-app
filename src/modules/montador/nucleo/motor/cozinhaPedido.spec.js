@@ -86,8 +86,9 @@ it('sem torre, o forno fica num nicho de 600 e a sobra do módulo vira porta-tem
 }, 60_000)
 
 // (Pedro, 18/12) janela perto do canto: o toco entre ela e o canto (curto para aéreo) entra no nicho, sem vão
+// 18:19: janela a 1.450 deixava 100 mm entre o nicho e o armário sobre a coifa (a coifa entrava depois)
 it('o nicho acima da janela emenda no vizinho, sem toco vazio na linha dos aéreos', () => {
-  for (const jx of [300, 3200, 3300]) for (const estilo of ['claro', 'midcentury']) {
+  for (const jx of [300, 1450, 3200, 3300]) for (const estilo of ['claro', 'midcentury']) {
     const pl = comAltura(structuredClone(CASOS.plantas.principal)); pl.aberturas[0].x = jx
     const r = motor.gerar(pl, { ...SOLICITACAO, estilo }, estilo)
     for (const els of motor.montar({ ...r.melhores[0] }, r.L, estilo).moveis) {
