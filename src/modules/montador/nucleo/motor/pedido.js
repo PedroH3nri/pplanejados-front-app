@@ -38,7 +38,7 @@ PERGUNTAS_DO_MOTOR.quarto_solteiro = PERGUNTAS_DO_MOTOR.quarto_infantil
 
 /** O que o motor já decide sozinho em cada cômodo (o padrão aprovado nas rodadas). */
 export const PADRAO_DO_MOTOR = {
-  cozinha: 'Linha com cuba e cooktop, torre quente, geladeira à mostra em vão com tampão, aéreos até o teto e vidro em sequência.',
+  cozinha: 'Linha com cuba e cooktop, geladeira à mostra em vão com tampão, aéreos até o teto e vidro em sequência.',
   lavanderia: 'Máquina e tanque onde estão marcados na planta, coluna de limpeza, aéreos e varal de teto.',
   banheiro: 'Gabinete com gavetas sob a cuba, espelho com luz, nicho no box e toalheiro ao alcance.',
   lavabo: 'Bancada com cuba, espelho com luz e armário no canto ao lado da porta.',
@@ -60,6 +60,14 @@ const FUNCAO_DO_ITEM = {
   quarto_infantil: { ...QUARTO, mesa: 'estudar', estante: 'brinquedos', brincar: 'brincar' },
 }
 FUNCAO_DO_ITEM.quarto_solteiro = FUNCAO_DO_ITEM.quarto_infantil
+// cozinha: torre quente e lava-louças não são funções inteiras, são um ajuste dentro de "cozinhar" e de "lavar"
+FUNCAO_DO_ITEM.cozinha = { torre: null, despensa: 'guardar', lava_loucas: null, comer: 'comer', personalidade: 'personalidade' }
+const AJUSTE_DO_ITEM = {
+  cozinha: {
+    torre: (sol) => Object.assign(funcao(sol, 'cozinhar'), { torre: false }),
+    lava_loucas: (sol) => Object.assign(funcao(sol, 'lavar'), { lava_loucas: 0 }),
+  },
+}
 
 /** Itens padrão que o cliente tirou, só os que o motor deste cômodo conhece. */
 export const itensTirados = (tipo, pedido) => {
@@ -75,6 +83,7 @@ export function solicitacaoDoPedido(tipo, base, pedido) {
   for (const id of sem) {
     const dormir = funcao(sol, 'dormir')
     if (id === 'criados' && dormir) Object.assign(dormir, tipo === 'quarto_casal' ? { criados: { quantidade: 0 } } : { criado: false })
+    else if (AJUSTE_DO_ITEM[tipo]?.[id]) AJUSTE_DO_ITEM[tipo][id](sol)
     else if (id !== 'criados') sol.funcoes = sol.funcoes.filter((f) => f.id !== FUNCAO_DO_ITEM[tipo][id])
   }
   // pedido livre: a largura da mesa dita pelo cliente vira o teto da busca (e o mínimo, se for menor)

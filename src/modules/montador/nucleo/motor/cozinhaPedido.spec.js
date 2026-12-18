@@ -1,0 +1,50 @@
+import { expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import CASOS from './casos/cozinha.json'
+import { projetoDoMotor } from './comum/projeto.js'
+import * as motor from './cozinha/motor.js'
+import { SOLICITACAO } from './cozinha/solicitacao.js'
+import { solicitacaoDoPedido } from './pedido.js'
+import { ITENS_PADRAO } from './pedidoLivre.js'
+import { useProjetoStore } from '../../stores/projeto.js'
+import { pecasQueAparecem, sobreposicoes } from '../render/camadas.js'
+
+const comAltura = (p) => ({ ...p, pontos: (p.pontos || []).map((q) => ({ ...q, altura: q.y })) })
+
+/** O que a cozinha gerada tem de cada item que o cliente pode tirar. */
+function itensDa(c, m) {
+  const rs = motor.resumo(c), els = m.moveis.flat()
+  return {
+    torre: rs.colunas.some((x) => x.o_que === 'torre'),
+    despensa: rs.colunas.some((x) => x.o_que === 'despensa'),
+    lava_loucas: els.some((e) => e.ap === 'lavalouca'),
+    comer: !!rs.meio,
+    personalidade: els.some((e) => e.ap === 'vinhos'),
+  }
+}
+
+it('a lista da cozinha tem os itens que o motor sabe tirar', () => {
+  expect(ITENS_PADRAO.cozinha.map((i) => i.id)).toEqual(['torre', 'despensa', 'lava_loucas', 'comer', 'personalidade'])
+})
+
+it('sem pedido, a solicitação da cozinha não muda (as rodadas aprovadas continuam valendo)', () => {
+  expect(motor.pedidoDaCozinha(SOLICITACAO)).toEqual({})
+})
+
+// (Pedro, 18/12) no cômodo cozinha não dava para tirar nada do que o motor monta
+for (const id of ['torre', 'despensa', 'lava_loucas', 'comer', 'personalidade']) {
+  it(`a cozinha gerada sem ${id} não tem o item e nada se sobrepõe`, () => {
+    const sol = solicitacaoDoPedido('cozinha', SOLICITACAO, { sem: [id] })
+    for (const [pid, planta] of Object.entries(CASOS.plantas)) for (const estilo of ['claro', 'americano', 'japandi']) {
+      const pl = comAltura(planta), r = motor.gerar(pl, { ...sol, estilo }, estilo)
+      expect(r.melhores.length, `${pid}/${estilo}`).toBeGreaterThan(0)
+      const m = motor.montar({ ...r.melhores[0] }, r.L, estilo)
+      expect(itensDa(r.melhores[0], m)[id], `${pid}/${estilo}`).toBe(false)
+      expect(motor.resumo(r.melhores[0]).cessoes, `${pid}/${estilo}: tirar não é cessão`).not.toContain(id)
+      setActivePinia(createPinia())
+      const s = useProjetoStore()
+      s.abrir(projetoDoMotor(m, pl))
+      expect(sobreposicoes(pecasQueAparecem(s.pecas, s.projeto.elementos)), `${pid}/${estilo}`).toEqual([])
+    }
+  }, 120_000)
+}

@@ -33,6 +33,13 @@ export const ITENS_PADRAO = {
   ],
 }
 ITENS_PADRAO.quarto_solteiro = ITENS_PADRAO.quarto_infantil
+ITENS_PADRAO.cozinha = [
+  { id: 'torre', rotulo: 'Torre quente', detalhe: 'forno e micro na altura dos olhos; sem ela, forno sob o cooktop e micro no alto', sempre: true },
+  { id: 'despensa', rotulo: 'Despenseiro', detalhe: 'coluna de 600 com porta inteira', sempre: true },
+  { id: 'lava_loucas', rotulo: 'Lava-louças', detalhe: '60 cm, ao lado da cuba', sempre: true },
+  { id: 'comer', rotulo: 'Lugar para comer', detalhe: 'ilha, península ou mesa, pelo estilo', sempre: true },
+  { id: 'personalidade', rotulo: 'Adega ou canto do café', detalhe: 'adega sobre a geladeira ou nicho do café, pelo estilo', sempre: true },
+]
 
 const POLEGADAS = [43, 50, 55, 65, 75]
 const CAMAS = { casal: 'Casal 1,38 m', queen: 'Queen 1,58 m', king: 'King 1,93 m' }
