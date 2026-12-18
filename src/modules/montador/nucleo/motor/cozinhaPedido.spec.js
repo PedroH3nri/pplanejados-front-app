@@ -84,3 +84,18 @@ it('sem torre, o forno fica num nicho de 600 e a sobra do módulo vira porta-tem
     expect(lados.reduce((s, e) => s + e.L, nicho.L), id).toBeGreaterThanOrEqual(800)
   }
 }, 60_000)
+
+// (Pedro, 18/12) janela perto do canto: o toco entre ela e o canto (curto para aéreo) entra no nicho, sem vão
+it('o nicho acima da janela emenda no vizinho, sem toco vazio na linha dos aéreos', () => {
+  for (const jx of [300, 3200, 3300]) for (const estilo of ['claro', 'midcentury']) {
+    const pl = comAltura(structuredClone(CASOS.plantas.principal)); pl.aberturas[0].x = jx
+    const r = motor.gerar(pl, { ...SOLICITACAO, estilo }, estilo)
+    for (const els of motor.montar({ ...r.melhores[0] }, r.L, estilo).moveis) {
+      if (!els.some((e) => /jn\d+$/.test(e.id))) continue
+      const linha = els.filter((e) => e.y >= 1499 && e.y < 2549 && e.A > 100).map((e) => [e.x, e.x + e.L]).sort((a, b) => a[0] - b[0])
+      for (let i = 1; i < linha.length; i++) expect(linha[i][0] - linha[i - 1][1], `${jx}/${estilo}`).toBeLessThan(5)
+      // janela a 150 da parede do fim: o nicho vai até a parede
+      if (jx === 3200) expect(Math.max(...linha.map(([, f]) => f)), estilo).toBe(4400)
+    }
+  }
+}, 120_000)
