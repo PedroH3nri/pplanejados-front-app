@@ -11,13 +11,13 @@ import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
 import { temModelo } from '../nucleo/biblioteca/visual.js'
-import { aplicarZoom, cameraInicial, deslocar, enquadrar, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
+import { aplicarZoom, cameraInicial, deslocar, enquadrar, gestoDaRoda, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
 import CamadaVista from '../components/CamadaVista.vue'
 import BarraStatus from '../components/BarraStatus.vue'
 import JanelaMontarMovel from '../components/JanelaMontarMovel.vue'
-import { arrastarComIma, caixaDe, facesDeEncosto, imaNaParede, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
+import { caixaDe, PASSO, PASSO_FINO, pontosGuia } from '../nucleo/edicao.js'
 import PainelElemento from '../components/PainelElemento.vue'
 import MenuContexto from '../components/MenuContexto.vue'
 import MenuAdicionar from '../components/MenuAdicionar.vue'
@@ -116,7 +116,12 @@ const projetarNaTela = (p) => cena?.projetar(p) || { x: 0, y: 0 }
 function irParaVista(n) {
   const v = VISTAS[n]
   if (!v) return
-  const alvo = { ...enquadrar({ ...cam.value, yaw: v.yaw, pitch: v.pitch }, pecasVista()), yaw: v.yaw, pitch: v.pitch }
+  animarPara({ ...enquadrar({ ...cam.value, yaw: v.yaw, pitch: v.pitch }, pecasVista()), yaw: v.yaw, pitch: v.pitch })
+  store.avisar(`Vista: ${v.nome}`)
+}
+
+/** Leva a câmera até o alvo com a transição curta (sem animação com movimento reduzido). */
+function animarPara(alvo) {
   const inicio = cam.value, t0 = performance.now(), dur = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 320
   const id = ++animacaoVista
   const passo = (agora) => {
@@ -127,7 +132,6 @@ function irParaVista(n) {
     if (t < 1) requestAnimationFrame(passo)
   }
   requestAnimationFrame(passo)
-  store.avisar(`Vista: ${v.nome}`)
 }
 
 /** Ponto do mouse dentro do canvas, em px. */
@@ -154,10 +158,8 @@ function redesenhar() {
 
 /** Começa a mover a seleção só no eixo da seta da guia. */
 function apertarGuia(ev, nome) {
-  const [ax, ay] = cena.eixosTela()[{ x: 0, y: 1, z: 2 }[nome]]
-  const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
-  gesto = { modo: 'mover', id: store.selecao[0], x: ev.clientX, y: ev.clientY, origem, eixo: { nome, ax, ay }, guia: nome, moveu: false }
-  store.guardar()
+  const ponto = cena.pegarPonto(ev.clientX, ev.clientY)?.ponto || meio(store.pecas.filter((p) => store.selecao.includes(p.el)))
+  gesto = { modo: 'arrastar', x: ev.clientX, y: ev.clientY, ponto, ids: [...store.selecao], guia: nome }
 }
 
 /** Duplo clique na porta ou gaveta: abre ou fecha. */
@@ -166,6 +168,8 @@ function aoDuploClique(ev) {
   if (estudio.value) return
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (!hit) return
+  // no Ambiente, duplo clique num móvel abre o modo Móvel nele (Esc volta)
+  if (store.modoAmbiente) return store.entrarNoMovel(hit.el)
   if (!store.modoAmbiente && store.grupoSel && store.selecao.includes(hit.el) && store.entrarNoGrupo(hit.el)) return
   store.alternarAbertura(hit)
 }
@@ -180,14 +184,17 @@ function aoApertar(ev) {
     ev.preventDefault()
     ev.currentTarget.setPointerCapture(ev.pointerId)
     cancelarAnimacao()
-    gesto = { modo: ev.shiftKey ? 'deslocar' : 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    // duplo clique no botão do meio: o ponto clicado vira o centro da vista
+    if (ev.timeStamp - ultimoMeio < 350 && recentrar(ev)) return void (ultimoMeio = 0)
+    ultimoMeio = ev.timeStamp
+    gesto = { modo: ev.shiftKey ? 'deslocar' : 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, pivo: ev.shiftKey ? null : pivoEm(ev) }
     return
   }
   if (ev.button !== 0) return
   ev.currentTarget.setPointerCapture(ev.pointerId)
   if (f.ferramenta === 'orbitar' || f.ferramenta === 'deslocar') {
     cancelarAnimacao()
-    gesto = { modo: f.ferramenta === 'orbitar' ? 'girar' : 'deslocar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    gesto = { modo: f.ferramenta === 'orbitar' ? 'girar' : 'deslocar', x: ev.clientX, y: ev.clientY, cam: cam.value, pivo: f.ferramenta === 'orbitar' ? pivoEm(ev) : null }
     return
   }
   if (f.ferramenta !== 'selecionar' && !store.montagem.aberta) {
@@ -212,45 +219,35 @@ function aoApertar(ev) {
       janela.value = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }
       return
     }
-    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, pivo: pivoEm(ev) }
     return
   }
   const jaSelecionada = store.modoAmbiente ? store.movelSel === hit.movel : store.selecao.includes(hit.el)
   if (!jaSelecionada && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
-    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, clique: hit }
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, clique: hit, pivo: pivoEm(ev) }
     return
   }
   if (store.modoAmbiente) store.selecionarMovel(hit.movel)
   else if (ev.shiftKey || ev.ctrlKey || ev.metaKey) store.selecionar(hit.el, true)
   else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
-  const origem = Object.fromEntries(store.selecionados.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
-  const caixa = store.comParedes ? caixaDasPecas(store.pecas.filter((p) => origem[p.el] && !SEM_ENCOSTO.includes(p.g))) : null
-  const faces = caixa ? facesDeEncosto(store.projeto.amb?.planta, store.ambiente) : null
-  gesto = { modo: 'mover', id: hit.el, x: ev.clientX, y: ev.clientY, origem, eixo: null, fundo: ev.shiftKey, caixa, faces }
+  // arrastar o que está selecionado move direto no piso, como no SketchUp (para ao encostar; Alt atravessa)
+  const ponto = cena.pegarPonto(ev.clientX, ev.clientY)?.ponto || cena.noPlano(ev.clientX, ev.clientY, 'y', 0)
+  gesto = { modo: 'arrastar', x: ev.clientX, y: ev.clientY, ponto, ids: [...store.selecao] }
 }
 
-const SEM_ENCOSTO = ['cooktop', 'queimador', 'cuba', 'rodabanca']
+let ultimoMeio = 0
 
-/** Caixa que envolve as peças que vão se mover (null sem peças). */
-function caixaDasPecas(ps) {
-  if (!ps.length) return null
-  const r = (k, f) => f(...ps.map((p) => p[k]))
-  return { x0: r('x0', Math.min), x1: r('x1', Math.max), z0: r('z0', Math.min), z1: r('z1', Math.max) }
+/** Ponto do giro da vista: o que está sob o cursor; senão o meio da seleção; senão o meio da tela. */
+function pivoEm(ev) {
+  return cena?.pegarPonto(ev.clientX, ev.clientY)?.ponto || pivoDoGiro()
 }
 
-/** Eixo do ambiente mais próximo do movimento do mouse na tela (com Shift, inclui a profundidade). */
-function eixoDoMovimento(dx, dy, comZ) {
-  const telas = cena.eixosTela()
-  const nomes = comZ ? ['x', 'y', 'z'] : ['x', 'y']
-  let melhor = null
-  for (const [i, nome] of ['x', 'y', 'z'].entries()) {
-    if (!nomes.includes(nome)) continue
-    const [ax, ay] = telas[i]
-    const tam = Math.hypot(ax, ay) || 1
-    const proj = Math.abs((dx * ax + dy * ay) / tam)
-    if (!melhor || proj > melhor.proj) melhor = { nome, ax, ay, proj }
-  }
-  return melhor
+/** Leva o centro da vista para o ponto clicado (false se não há nada sob o cursor). */
+function recentrar(ev) {
+  const p = cena?.pegarPonto(ev.clientX, ev.clientY)?.ponto
+  if (!p) return false
+  animarPara({ ...cam.value, centro: p })
+  return true
 }
 
 /** Gira a vista ou move a peça no eixo mais próximo, com ímã nas bordas. */
@@ -280,6 +277,14 @@ function aoMover(ev) {
     return
   }
   const dx = ev.clientX - gesto.x, dy = ev.clientY - gesto.y
+  if (gesto.modo === 'arrastar') {
+    if (!f.op && Math.hypot(dx, dy) < 4) return
+    if (!f.op) f.iniciarArraste(gesto.ponto, gesto.ids, { eixo: gesto.guia, tela: noCanvas({ clientX: gesto.x, clientY: gesto.y }) })
+    gesto.moveu = true
+    f.moverMover(cena, ev)
+    f.tick++
+    return
+  }
   if (gesto.modo === 'girar') {
     if (gesto.clique && !gesto.moveu && Math.hypot(dx, dy) < 4) return
     gesto.moveu = true
@@ -288,29 +293,13 @@ function aoMover(ev) {
     render()
     return
   }
-  if (!gesto.eixo) {
-    if (Math.hypot(dx, dy) < 4) return
-    gesto.eixo = eixoDoMovimento(dx, dy, gesto.fundo || ev.shiftKey)
-    store.guardar()
-  }
-  gesto.moveu ||= Math.hypot(dx, dy) >= 4
-  const { nome, ax, ay } = gesto.eixo
-  const mm = (dx * ax + dy * ay) / (ax * ax + ay * ay)
-  const base = gesto.origem[gesto.id][nome]
-  let alvo = arrastarComIma(store.projeto.elementos, gesto.id, nome, base + mm)
-  const encosto = gesto.caixa && imaNaParede(gesto.caixa, nome, alvo - base, gesto.faces)
-  if (encosto) alvo = base + encosto.delta
-  const delta = alvo - base
-  store.aplicar((p) => {
-    for (const el of p.elementos) if (gesto.origem[el.id]) el[nome] = Math.max(nome === 'y' ? 0 : -50000, gesto.origem[el.id][nome] + delta)
-  })
-  store.avisar(encosto ? 'Encostado na parede' : `${{ x: 'Da esquerda', y: 'Do chão', z: 'Da parede' }[nome]}: ${alvo} mm`)
 }
 
 /** Termina o gesto; um clique na seta da guia (sem arrastar) faz as setas do teclado andarem naquele eixo. */
 function aoSoltar() {
   if (estudio.value) return
   f.soltar()
+  if (gesto?.modo === 'arrastar' && f.op?.arrasto) f.terminarMover()
   if (gesto?.modo === 'janela') {
     const j = janela.value
     if (Math.hypot(j.x1 - j.x0, j.y1 - j.y0) > 4) f.selecionarJanela(cena, j, gesto.somar)
@@ -321,7 +310,6 @@ function aoSoltar() {
     else store.selecionar(gesto.clique.el)
   }
   if (gesto?.guia && !gesto.moveu) {
-    store.passado.pop()
     store.escolherEixo(store.eixoTeclado === gesto.guia ? null : gesto.guia)
   }
   gesto = null
@@ -337,8 +325,10 @@ function aoRolar(ev) {
   if (estudio.value) return
   ev.preventDefault()
   cancelarAnimacao()
-  const p = noCanvas(ev)
-  cam.value = zoomNoCursor(cam.value, -ev.deltaY / 120, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)
+  const p = noCanvas(ev), g = gestoDaRoda(ev, f.trackpad)
+  if (g.tipo === 'zoom') cam.value = zoomNoCursor(cam.value, g.cliques, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)
+  else if (g.tipo === 'deslocar') cam.value = deslocar(cam.value, g.dx, g.dy, p.w, p.h)
+  else cam.value = girarEmTorno(cam.value, g.dx, g.dy, pivoDoGiro())
   render()
 }
 
@@ -881,11 +871,19 @@ onBeforeUnmount(() => {
                 </span>
                 <button type="button" role="switch" class="m-chave" aria-labelledby="nav-sketchup" :aria-checked="f.navSketchup" @click="f.definirNavegacao(!f.navSketchup)" />
               </div>
+              <div class="montador__nav">
+                <span id="nav-trackpad">
+                  <strong>Uso trackpad</strong>
+                  <small>Dois dedos arrastam a vista, pinça aproxima, Shift + dois dedos orbita. Desligado, a roda do mouse aproxima.</small>
+                </span>
+                <button type="button" role="switch" class="m-chave" aria-labelledby="nav-trackpad" :aria-checked="f.trackpad" @click="f.definirTrackpad(!f.trackpad)" />
+              </div>
               <p class="m-menu__titulo">Vista</p>
               <dl>
-                <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita (arrastar com o esquerdo no fundo ou numa peça não selecionada também; peça selecionada se move)</dd>
+                <dt><kbd class="m-tecla">Botão do meio</kbd></dt><dd>orbita em volta do ponto sob o cursor (arrastar com o esquerdo no fundo ou numa peça não selecionada também)</dd>
+                <dt><kbd class="m-tecla">2 cliques no meio</kbd></dt><dd>centraliza a vista no ponto clicado</dd>
                 <dt><kbd class="m-tecla">Shift + meio</kbd></dt><dd>arrasta a vista</dd>
-                <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom no meio do ambiente (o mesmo eixo do giro)</dd>
+                <dt><kbd class="m-tecla">Roda</kbd></dt><dd>zoom no ponto sob o cursor (no trackpad, pinça)</dd>
                 <dt><kbd class="m-tecla">Shift+Z</kbd></dt><dd>enquadra tudo</dd>
                 <dt><kbd class="m-tecla">1 a 6</kbd></dt><dd>isométrica, topo, frente, direita, trás, esquerda</dd>
                 <dt><kbd class="m-tecla">K</kbd> <kbd class="m-tecla">X</kbd></dt><dd>cotas no 3D, raio-X</dd>
@@ -894,9 +892,10 @@ onBeforeUnmount(() => {
               <dl>
                 <dt><kbd class="m-tecla">Espaço</kbd></dt><dd>selecionar</dd>
                 <dt><kbd class="m-tecla">Shift/Ctrl + clique</kbd></dt><dd>soma ou tira peças da seleção</dd>
+                <dt><kbd class="m-tecla">Arrastar o selecionado</kbd></dt><dd>move no piso e para ao encostar no vizinho ou na parede; Alt atravessa, ↑ sobe</dd>
                 <dt><kbd class="m-tecla">Ctrl + arrastar</kbd></dt><dd>no fundo, seleciona por janela (para a esquerda, cruzando)</dd>
                 <dt><kbd class="m-tecla">M</kbd></dt><dd>mover; Ctrl no 1º clique copia</dd>
-                <dt><kbd class="m-tecla">Q</kbd></dt><dd>girar 90°</dd>
+                <dt><kbd class="m-tecla">Q</kbd></dt><dd>girar 90° em volta do canto clicado (o canto fica parado)</dd>
                 <dt><kbd class="m-tecla">P</kbd></dt><dd>empurrar/puxar uma face</dd>
                 <dt><kbd class="m-tecla">T</kbd></dt><dd>trena</dd>
                 <dt><kbd class="m-tecla">E</kbd></dt><dd>apagar</dd>
@@ -911,9 +910,9 @@ onBeforeUnmount(() => {
                 <dt><kbd class="m-tecla">C</kbd></dt><dd>texturas do móvel (modal com a prévia, por parte)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
-                <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>no grupo, entra nele; na porta ou gaveta, abre e fecha</dd>
+                <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>no Ambiente, abre o móvel; no grupo, entra nele; na porta ou gaveta, abre e fecha</dd>
                 <dt><kbd class="m-tecla">Botão direito</kbd></dt><dd>ações do elemento</dd>
-                <dt><kbd class="m-tecla">Esc</kbd></dt><dd>cancela a operação; dentro do grupo, volta ao grupo; depois, limpa a seleção</dd>
+                <dt><kbd class="m-tecla">Esc</kbd></dt><dd>cancela a operação; dentro do grupo, volta ao grupo; no móvel aberto pelo Ambiente, volta ao Ambiente; depois, limpa a seleção</dd>
               </dl>
             </div>
           </div>

@@ -1,10 +1,11 @@
 // Câmera do montador: órbita em torno do centro do projeto, zoom e enquadramento.
 // Funções puras (sem three.js), para testar com vitest; a cena só aplica o resultado.
 
-export const ZOOM_MIN = 0.5
-export const ZOOM_MAX = 8
+// (Pedro, 18/12) de 10% a 4.000%: afastar até ver o cômodo inteiro e chegar perto de uma dobradiça
+export const ZOOM_MIN = 0.1
+export const ZOOM_MAX = 40
 export const PASSO_ZOOM = 1.15
-export const PITCH_MAX = 70
+export const PITCH_MAX = 89.9
 
 /** Limita um valor ao intervalo [min, max]. */
 const limitar = (v, min, max) => Math.min(max, Math.max(min, v))
@@ -14,7 +15,7 @@ export function cameraInicial() {
   return { yaw: 24, pitch: 14, zoom: 1, centro: [400, 350, 175], raio: 600 }
 }
 
-/** Aplica um clique da roda do mouse: ~15% por clique, entre 50% e 800%. */
+/** Aplica um clique da roda do mouse: ~15% por clique, entre 10% e 4.000%. */
 export function aplicarZoom(cam, cliques) {
   return { ...cam, zoom: limitar(cam.zoom * PASSO_ZOOM ** cliques, ZOOM_MIN, ZOOM_MAX) }
 }
@@ -22,7 +23,7 @@ export function aplicarZoom(cam, cliques) {
 /** Gira a vista pelo arraste do mouse (graus por pixel do protótipo). */
 export function girar(cam, dx, dy) {
   const yaw = ((cam.yaw - dx * 0.45 + 540) % 360) - 180
-  return { ...cam, yaw, pitch: limitar(cam.pitch + dy * 0.35, 0, Math.max(PITCH_MAX, Math.min(89.9, cam.pitch))) }
+  return { ...cam, yaw, pitch: limitar(cam.pitch + dy * 0.35, 0, PITCH_MAX) }
 }
 
 const escalar = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -98,6 +99,17 @@ export function mmPorPixel(cam, larg, alt) {
 export function deslocar(cam, dx, dy, larg, alt) {
   const s = mmPorPixel(cam, larg, alt), { dir, cima } = eixosCamera(cam)
   return { ...cam, centro: cam.centro.map((c, i) => c - dir[i] * dx * s + cima[i] * dy * s) }
+}
+
+/**
+ * O que a roda (ou o trackpad) faz: pinça (Ctrl) sempre aproxima; no trackpad, dois dedos arrastam a vista
+ * e com Shift giram; no mouse, a roda aproxima. Devolve { tipo: 'zoom' | 'deslocar' | 'girar', ... }.
+ */
+export function gestoDaRoda(ev, trackpad) {
+  if (ev.ctrlKey) return { tipo: 'zoom', cliques: -ev.deltaY / 40 }
+  if (!trackpad) return { tipo: 'zoom', cliques: -ev.deltaY / 120 }
+  if (ev.shiftKey) return { tipo: 'girar', dx: -ev.deltaX || -ev.deltaY, dy: ev.deltaX ? -ev.deltaY : 0 }
+  return { tipo: 'deslocar', dx: -ev.deltaX, dy: -ev.deltaY }
 }
 
 /** Zoom no cursor: o ponto sob o mouse (ox, oy a partir do meio da tela, em px) fica parado. */
