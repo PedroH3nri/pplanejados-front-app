@@ -8,12 +8,19 @@ import { campoDoEixo, empurrarPuxar } from './inferencia.js'
 const FAIXA = 50
 const TOL = 1
 
-/** Elementos do mesmo móvel do elemento id (sem móvel, todos contam como m1). */
+/** Armários prontos (caixa, gaveteiro, nicho): esticam sozinhos, sem levar o resto do móvel. */
+const UNIDADES = new Set(['caixa', 'gaveteiro', 'nicho'])
+
+/**
+ * Peças que esticam junto com o elemento id: o móvel inteiro quando ele é feito de chapas.
+ * Móvel com armários prontos (a cozinha gerada é um móvel por parede) devolve só o elemento.
+ */
 export function pecasDoMovel(elementos, id) {
   const ref = elementos.find((o) => o.id === id)
   if (!ref) return []
   const mid = ref.movel || 'm1'
-  return elementos.filter((o) => (o.movel || 'm1') === mid)
+  const pecas = elementos.filter((o) => (o.movel || 'm1') === mid)
+  return pecas.some((o) => UNIDADES.has(o.tipo)) ? [ref] : pecas
 }
 
 /**

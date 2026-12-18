@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { caixaDe } from './edicao.js'
-import { esticarMovel } from './esticar.js'
+import { esticarMovel, pecasDoMovel } from './esticar.js'
 import { interpretar, montarMovel, pedidoInicial } from './montarMovel.js'
 
 /** Aéreo de 1000 × 400 × 350 com 2 portas montado peça por peça. */
@@ -78,5 +78,18 @@ describe('portas ao esticar', () => {
     const [p1] = novos.filter((o) => o.tipo === 'porta').sort((a, b) => a.x - b.x)
     expect(p1.L).toBe(portas0[0].L)
     expect(novos.find((o) => o.id === 'dv').x).toBe(491)
+  })
+})
+
+// (Pedro, 18/12 18:19) na cozinha gerada (um móvel por parede, de armários prontos) o P esticava a parede toda
+describe('móvel de armários prontos', () => {
+  it('o P estica só o armário clicado', () => {
+    const els = [
+      { id: 'a1', tipo: 'caixa', x: 0, y: 1500, z: 0, L: 800, A: 1050, P: 350, movel: 'm1' },
+      { id: 'a2', tipo: 'caixa', x: 800, y: 1500, z: 0, L: 800, A: 1050, P: 350, movel: 'm1' },
+      { id: 't', tipo: 'painel', orient: 'vertical', x: 0, y: 2550, z: 332, L: 1600, A: 150, e: 18, movel: 'm1' },
+    ]
+    expect(pecasDoMovel(els, 'a1').map((o) => o.id)).toEqual(['a1'])
+    expect(pecasDoMovel(els, 't').map((o) => o.id)).toEqual(['t'])
   })
 })
