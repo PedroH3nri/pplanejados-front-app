@@ -23,7 +23,7 @@ export function aplicarZoom(cam, cliques) {
 /** Gira a vista pelo arraste do mouse (graus por pixel do protótipo). */
 export function girar(cam, dx, dy) {
   const yaw = ((cam.yaw - dx * 0.45 + 540) % 360) - 180
-  return { ...cam, yaw, pitch: limitar(cam.pitch + dy * 0.35, 0, PITCH_MAX) }
+  return { ...cam, yaw, pitch: limitar(cam.pitch + dy * 0.35, -PITCH_MAX, PITCH_MAX) }
 }
 
 const escalar = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -121,7 +121,7 @@ export function zoomNoCursor(cam, cliques, ox, oy, larg, alt) {
   return { ...novo, centro: cam.centro.map((c, i) => c + (dir[i] * ox - cima[i] * oy) * s * k) }
 }
 
-/** Vistas padrão (teclas 1 a 6, como as Vistas padrão do SketchUp). */
+/** Vistas padrão (teclas 1 a 7, como as Vistas padrão do SketchUp). */
 export const VISTAS = {
   1: { nome: 'Isométrica', yaw: 35, pitch: 30 },
   2: { nome: 'Topo', yaw: 0, pitch: 89.9 },
@@ -129,6 +129,7 @@ export const VISTAS = {
   4: { nome: 'Direita', yaw: 90, pitch: 0 },
   5: { nome: 'Trás', yaw: 180, pitch: 0 },
   6: { nome: 'Esquerda', yaw: -90, pitch: 0 },
+  7: { nome: 'Baixo', yaw: 0, pitch: -89.9 },
 }
 
 /** Meio do caminho entre duas câmeras (t de 0 a 1), girando pelo lado mais curto. */

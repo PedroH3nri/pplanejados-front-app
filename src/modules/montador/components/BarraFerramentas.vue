@@ -1,6 +1,6 @@
 <script setup>
 // Ferramentas do SketchUp numa coluna presa à esquerda do 3D: um botão por ferramenta (com a letra),
-// e os botões de exibir (cotas e raio-X). Vistas padrão ficam só no teclado (1 a 6).
+// e os botões de exibir (cotas e raio-X). Vistas padrão ficam só no teclado (1 a 7).
 import { FERRAMENTAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BotaoMontador from './BotaoMontador.vue'
 

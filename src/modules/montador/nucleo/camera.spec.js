@@ -9,10 +9,12 @@ describe('câmera do montador', () => {
     expect(aplicarZoom(c, -100).zoom).toBe(0.1)
   })
 
-  it('arrastar gira e o pitch vai de 0 até a vista de cima', () => {
+  it('arrastar gira e o pitch vai da vista de baixo até a de cima', () => {
     const c = girar(cameraInicial(), 100, 1000)
     expect(c.yaw).toBeCloseTo(-21)
     expect(c.pitch).toBe(89.9)
+    // (Pedro, 18/12) dá para olhar o fundo do móvel por baixo
+    expect(girar(cameraInicial(), 0, -1000).pitch).toBe(-89.9)
   })
 
   it('roda: pinça aproxima; no trackpad dois dedos arrastam e com Shift giram; no mouse a roda aproxima', async () => {
