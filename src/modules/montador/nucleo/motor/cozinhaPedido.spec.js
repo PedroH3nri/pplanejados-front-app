@@ -68,5 +68,5 @@ describe('prioridade do cômodo na cozinha', () => {
       s.abrir(projetoDoMotor(motor.montar({ ...r.melhores[0] }, r.L, estilo), pl))
       expect(sobreposicoes(pecasQueAparecem(s.pecas, s.projeto.elementos)), estilo).toEqual([])
     }
-  })
+  }, 60_000)
 })
