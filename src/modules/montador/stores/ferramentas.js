@@ -326,7 +326,11 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       op.delta = mm
       const base = Object.fromEntries(op.movel.map((o) => [o.id, o]))
       projeto.aplicar((p) => {
-        for (const el of p.elementos) if (base[el.id]) Object.assign(el, JSON.parse(JSON.stringify(base[el.id])), r.patches[el.id] || {})
+        for (const el of p.elementos) {
+          if (!base[el.id]) continue
+          const novo = { ...base[el.id], ...(r.patches[el.id] || {}) }
+          for (const k of Object.keys(novo)) el[k] = typeof novo[k] === 'object' && novo[k] ? JSON.parse(JSON.stringify(novo[k])) : novo[k]
+        }
       })
       projeto.avisar(`Móvel ${mm >= 0 ? 'esticado' : 'encolhido'} ${Math.abs(mm)} mm (Alt estica só a peça)`)
     },
