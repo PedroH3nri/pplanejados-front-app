@@ -783,11 +783,16 @@ const testeira = (id, x, L, P) => ({ ...PAINEL, id, orient: 'vertical', x, y: RE
  * basculante (puxador ao alcance da escada, exceção pedida por ele); comodidade = nicho aberto; minimalismo = livre.
  * Emenda os aéreos dos dois lados (a folga de 50 em volta da janela) e para no topo deles, com a testeira.
  */
-function acimaDaJanela(pre, b, [l0, l1]) {
+function acimaDaJanela(pre, b, [l0, l1], els) {
   if (MONTA.prioridade === 'minimalismo') return []
   const R = REGRAS.aereo, out = []
+  // (Pedro, 18/12) o que já está na linha dos aéreos (armários, canto em L, coifa): o toco que sobrou entre
+  // ele e a janela (curto demais para um aéreo) entra no nicho/basculante, para não ficar vão
+  const linha = els.filter((e) => e.y >= R.de - 1 && e.y < REGRAS.alta.topo - 1 && e.A > 100).map((e) => [e.x, e.x + e.L])
   for (const [i, [a2, b2, pt, al]] of b.w.janelas.entries()) {
-    const x0 = Math.max(l0, a2 - 50), x1 = Math.min(l1, b2 + 50), y = (pt || 0) + (al || REGRAS.pe) + 50, A = REGRAS.alta.topo - y
+    const esq = Math.max(l0, ...linha.map(([, f]) => f).filter((f) => f <= a2 - 49)), dir = Math.min(l1, ...linha.map(([s]) => s).filter((s) => s >= b2 + 49))
+    const x0 = Math.max(l0, a2 - 50 - esq < 250 ? esq : a2 - 50), x1 = Math.min(l1, dir - (b2 + 50) < 250 ? dir : b2 + 50)
+    const y = (pt || 0) + (al || REGRAS.pe) + 50, A = REGRAS.alta.topo - y
     if (x1 - x0 < 250 || A < 250 || y < R.de) continue
     const id = `${pre}${i}`, L = x1 - x0
     // basculante de até 1.000 de largura: janela larga leva dois, lado a lado
@@ -1043,7 +1048,7 @@ function bracoBancada(c, f, k) {
     if (j >= 0) els.splice(j, 1, ...aereoComRegua(`${k}rg${i}${rg.lado[0]}`, els[j], rg.lado))
     els.push(testeira(`${k}rg${i}t`, rg.x, REGUA_COIFA, REGRAS.aereo.prof))
   }
-  if (fechados) els.push(...acimaDaJanela(`${k}jn`, b, linhaDosAereos))
+  if (fechados) els.push(...acimaDaJanela(`${k}jn`, b, linhaDosAereos, els))
   if (ck) els.push(...coifa(`${k}cf`, ck))
   // barra de utensílios ao lado do cooktop, do lado do preparo
   if (ck && A_.barra) {
