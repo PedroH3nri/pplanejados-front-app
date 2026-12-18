@@ -102,12 +102,26 @@ export function deslocar(cam, dx, dy, larg, alt) {
 }
 
 /**
+ * (Pedro, 18/12) mouse no Mac com a chave "Uso trackpad" ligada: a roda tem que dar zoom. A roda do
+ * mouse anda em linhas (deltaMode 1) ou em dentes de 120 (wheelDeltaY), só na vertical; o trackpad
+ * manda passos pequenos e soltos, com deltaX junto.
+ */
+export function ehRodaDoMouse(ev) {
+  if (ev.deltaMode === 1 || ev.deltaMode === 2) return true
+  const w = ev.wheelDeltaY
+  return !ev.deltaX && Number.isFinite(w) && w !== 0 && Math.abs(w) % 120 === 0
+}
+
+/**
  * O que a roda (ou o trackpad) faz: pinça (Ctrl) sempre aproxima; no trackpad, dois dedos arrastam a vista
  * e com Shift giram; no mouse, a roda aproxima. Devolve { tipo: 'zoom' | 'deslocar' | 'girar', ... }.
  */
 export function gestoDaRoda(ev, trackpad) {
   if (ev.ctrlKey) return { tipo: 'zoom', cliques: -ev.deltaY / 40 }
-  if (!trackpad) return { tipo: 'zoom', cliques: -ev.deltaY / 120 }
+  if (!trackpad || ehRodaDoMouse(ev)) {
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 40 : ev.deltaMode === 2 ? ev.deltaY * 800 : ev.deltaY
+    return { tipo: 'zoom', cliques: Math.max(-3, Math.min(3, -dy / 120)) }
+  }
   if (ev.shiftKey) return { tipo: 'girar', dx: -ev.deltaX || -ev.deltaY, dy: ev.deltaX ? -ev.deltaY : 0 }
   return { tipo: 'deslocar', dx: -ev.deltaX, dy: -ev.deltaY }
 }

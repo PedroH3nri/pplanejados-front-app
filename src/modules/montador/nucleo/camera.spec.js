@@ -25,6 +25,15 @@ describe('câmera do montador', () => {
     expect(gestoDaRoda({ shiftKey: true, deltaY: 6, deltaX: 0 }, true).tipo).toBe('girar')
   })
 
+  // (Pedro, 18/12) mouse no Mac com "Uso trackpad" ligado: a roda dá zoom, o trackpad segue arrastando
+  it('reconhece a roda do mouse mesmo com a chave do trackpad ligada', async () => {
+    const { gestoDaRoda } = await import('./camera.js')
+    expect(gestoDaRoda({ deltaY: 100, deltaX: 0, wheelDeltaY: -120, deltaMode: 0 }, true).tipo).toBe('zoom')
+    expect(gestoDaRoda({ deltaY: 3, deltaX: 0, deltaMode: 1 }, true).tipo).toBe('zoom')
+    expect(gestoDaRoda({ deltaY: 4, deltaX: 0, wheelDeltaY: -12, deltaMode: 0 }, true).tipo).toBe('deslocar')
+    expect(gestoDaRoda({ deltaY: 40, deltaX: 2, wheelDeltaY: -120, deltaMode: 0 }, true).tipo).toBe('deslocar')
+  })
+
   it('enquadrar centraliza nas peças e volta o zoom a 100%', () => {
     const pecas = [{ x0: 0, x1: 1000, y0: 0, y1: 2000, z0: 0, z1: 600 }]
     const c = enquadrar({ ...cameraInicial(), zoom: 3 }, pecas)

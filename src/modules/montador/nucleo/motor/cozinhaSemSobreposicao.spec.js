@@ -37,7 +37,7 @@ it('a caixa da coifa tem régua de 50 mm até a porta do aéreo vizinho', () => 
     const laterais = els.filter((e) => /rg\d[de]l[01]$/.test(e.id))
     for (const g of reguas) expect(laterais.some((l) => Math.abs(l.x - g.x) < 1 || Math.abs(l.x + l.L - (g.x + g.L)) < 1), id).toBe(true)
   }
-})
+}, 120_000) // gera as 4 plantas: passa dos 5 s padrão no CI
 
 // (Pedro, 18/12) paredão longe do canto deixava o canto vazio: ou as colunas encostam no canto, ou a bancada vira L até elas
 it('nenhuma cozinha deixa vazio o canto entre a bancada e as colunas', () => {
@@ -63,4 +63,4 @@ it('a adega da cozinha tem colmeia de MDF com uma garrafa por casa', () => {
   expect([v.x, v.y, v.L, v.A]).toEqual([n.x + 18, n.y + 18, n.L - 36, n.A - 36])
   expect((v.L - 18 * (v.cols - 1)) / v.cols).toBeGreaterThanOrEqual(90)
   expect((v.A - 18 * (v.rows - 1)) / v.rows).toBeGreaterThanOrEqual(90)
-})
+}, 60_000)

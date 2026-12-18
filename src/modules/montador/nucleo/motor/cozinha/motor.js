@@ -576,6 +576,8 @@ export function pedidoDaCozinha(sol) {
     semLava: !funcaoDe(sol, 'lavar')?.lava_loucas,
     semMeio: !funcaoDe(sol, 'comer'),
     semPersonalidade: !funcaoDe(sol, 'personalidade'),
+    // (Pedro, 18/12) prioridade do cômodo: muda o que vai acima da janela (comodidade é o padrão)
+    prioridade: ['armazenamento', 'minimalismo'].includes(sol.prioridade) ? sol.prioridade : null,
   }
   return Object.fromEntries(Object.entries(ped).filter(([, v]) => v))
 }
@@ -769,6 +771,27 @@ function coluna(it, pre) {
 /** Testeira de contraste sobre colunas e aéreos: até 150, recuada 80. */
 const testeira = (id, x, L, P) => ({ ...PAINEL, id, orient: 'vertical', x, y: REGRAS.alta.topo, z: P - REGRAS.aereo.recuoTesteira - E, L, A: REGRAS.pe - REGRAS.alta.topo, P: E, e: E, cor: 'contraste' })
 
+/**
+ * (Pedro, 18/12) o espaço acima da janela, pela prioridade do cômodo: armazenamento = armário com porta
+ * basculante (puxador ao alcance da escada, exceção pedida por ele); comodidade = nicho aberto; minimalismo = livre.
+ * Emenda os aéreos dos dois lados (a folga de 50 em volta da janela) e para no topo deles, com a testeira.
+ */
+function acimaDaJanela(pre, b, [l0, l1]) {
+  if (MONTA.prioridade === 'minimalismo') return []
+  const R = REGRAS.aereo, out = []
+  for (const [i, [a2, b2, pt, al]] of b.w.janelas.entries()) {
+    const x0 = Math.max(l0, a2 - 50), x1 = Math.min(l1, b2 + 50), y = (pt || 0) + (al || REGRAS.pe) + 50, A = REGRAS.alta.topo - y
+    if (x1 - x0 < 250 || A < 250 || y < R.de) continue
+    const id = `${pre}${i}`, L = x1 - x0
+    // basculante de até 1.000 de largura: janela larga leva dois, lado a lado
+    const nb = Math.ceil(L / 1000)
+    if (MONTA.prioridade === 'armazenamento') for (let j = 0; j < nb; j++) out.push({ ...CAIXA, id: `${id}b${j}`, tipo: 'caixa', x: x0 + (j * L) / nb, y, z: 0, L: L / nb, A, P: R.prof, n: 1, N: 0, cfgPortas: [{ lado: 'cima' }], puxModelo: A_.puxPorta })
+    else out.push({ ...CAIXA, id, tipo: 'nicho', x: x0, y, z: 0, L, A, P: R.prof, n: 0, N: A >= 500 ? 1 : 0 })
+    out.push(testeira(`${id}t`, x0, L, R.prof))
+  }
+  return out
+}
+
 /** Aéreos de um trecho [a, b]: fechados (com o bloco de vidro), prateleiras de metalon, tábuas ou nada. */
 function aereos(pre, a, b, vidro) {
   const R = REGRAS.aereo, y = R.de, A = REGRAS.alta.topo - y, w = b - a
@@ -948,6 +971,7 @@ function bracoBancada(c, f, k) {
   // aéreos: nunca na janela, nem sobre o cooktop (coifa); o canto do outro braço fica livre de 350
   let livres = [[b.cantoIni ? f.a : b.pontaIni || c.cols.some((x2) => x2.b === b && Math.abs(x2.s1 - f.a) < 1) ? f.a : f.a - REGRAS.base.prof + REGRAS.aereo.prof, b.cantoFim ? f.c : b.pontaFim || c.cols.some((x2) => x2.b === b && Math.abs(x2.s0 - f.c) < 1) ? f.c : f.c + REGRAS.base.prof - REGRAS.aereo.prof]]
   livres = livres.map(([a2, c2]) => [Math.max(0, a2), Math.min(b.p.comprimento, c2)])
+  const linhaDosAereos = [...livres[0]]
   // canto em L dos aéreos fechados: o dono do canto não põe porta atrás do aéreo do outro braço.
   // O trecho de 350 + 100 vira canto cego (painel fixo na frente, mesmo acabamento), encostado nos dois.
   const fechados = !['metalon', 'prateleira', 'abertos'].includes(A_.aereos)
@@ -1012,6 +1036,7 @@ function bracoBancada(c, f, k) {
     if (j >= 0) els.splice(j, 1, ...aereoComRegua(`${k}rg${i}${rg.lado[0]}`, els[j], rg.lado))
     els.push(testeira(`${k}rg${i}t`, rg.x, REGUA_COIFA, REGRAS.aereo.prof))
   }
+  if (fechados) els.push(...acimaDaJanela(`${k}jn`, b, linhaDosAereos))
   if (ck) els.push(...coifa(`${k}cf`, ck))
   // barra de utensílios ao lado do cooktop, do lado do preparo
   if (ck && A_.barra) {
@@ -1145,7 +1170,7 @@ function ocupacao(c) {
 /** Combinação → arranjo e elementos no formato do montador. */
 export function montar(c, L, estilo, rodada = Infinity) {
   A_ = acabamentoCozinha(estilo, rodada)
-  MONTA = { semTorre: !!(c.opc?.semTorre || c.ped?.semTorre), rodada }
+  MONTA = { semTorre: !!(c.opc?.semTorre || c.ped?.semTorre), prioridade: c.ped?.prioridade || 'comodidade', rodada }
   // sem o canto com personalidade no pedido: nem adega sobre a geladeira, nem nicho do café no despenseiro
   if (c.ped?.semPersonalidade) A_ = { ...A_, vinhos: false, cafe: false }
   c.vidroUsado = false

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import CASOS from './casos/cozinha.json'
 import { projetoDoMotor } from './comum/projeto.js'
@@ -48,3 +48,25 @@ for (const id of ['torre', 'despensa', 'lava_loucas', 'comer', 'personalidade'])
     }
   }, 120_000)
 }
+
+// (Pedro, 18/12) prioridade do cômodo decide o que vai acima da janela
+describe('prioridade do cômodo na cozinha', () => {
+  const PRI = { armazenamento: /jn\d+b\d+$/, comodidade: /jn\d+$/, minimalismo: null }
+  for (const [pri, ids] of Object.entries(PRI)) it(`${pri}: acima da janela ${ids ? 'tem móvel' : 'fica livre'}, sem sobreposição`, () => {
+    const sol = solicitacaoDoPedido('cozinha', SOLICITACAO, { prioridade: pri })
+    for (const estilo of ['claro', 'americano']) {
+      setActivePinia(createPinia())
+      const s = useProjetoStore(), pl = comAltura(CASOS.plantas.principal)
+      const r = motor.gerar(pl, { ...sol, estilo }, estilo)
+      const els = motor.montar({ ...r.melhores[0] }, r.L, estilo).moveis.flat()
+      const acima = els.filter((e) => /jn\d+(b\d+)?$/.test(e.id))
+      if (!ids) expect(acima, estilo).toEqual([])
+      else {
+        expect(acima.length, estilo).toBeGreaterThan(0)
+        expect(acima.every((e) => ids.test(e.id) && e.y >= 2100 && e.y + e.A <= 2550), estilo).toBe(true)
+      }
+      s.abrir(projetoDoMotor(motor.montar({ ...r.melhores[0] }, r.L, estilo), pl))
+      expect(sobreposicoes(pecasQueAparecem(s.pecas, s.projeto.elementos)), estilo).toEqual([])
+    }
+  }, 60_000)
+})

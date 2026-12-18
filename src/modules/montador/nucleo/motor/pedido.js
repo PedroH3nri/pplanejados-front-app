@@ -9,6 +9,9 @@ const TV = { id: 'tv', rotulo: 'TV', opcoes: [[43, '43"'], [50, '50"'], [55, '55
 
 /** Perguntas por tipo de cômodo: id, rótulo, opções [valor, rótulo] e o valor padrão das rodadas. */
 export const PERGUNTAS_DO_MOTOR = {
+  cozinha: [
+    { id: 'prioridade', rotulo: 'Prioridade do cômodo', opcoes: [['armazenamento', 'Armazenamento'], ['comodidade', 'Comodidade'], ['minimalismo', 'Minimalismo']], padrao: 'comodidade', dica: 'Armazenamento aproveita até acima da janela com armário. Comodidade usa nichos abertos. Minimalismo deixa a parede livre.' },
+  ],
   quarto_casal: [
     { id: 'cama', rotulo: 'Cama', opcoes: [['casal', 'Casal 1,38'], ['queen', 'Queen 1,58'], ['king', 'King 1,93']], padrao: 'queen' },
     { id: 'guarda_roupa', rotulo: 'Guarda-roupa', opcoes: [['compacto', 'Compacto'], ['medio', 'Médio'], ['grande', 'Grande']], padrao: 'medio', dica: 'Compacto a partir de 1,8 m, médio de 2,4 m, grande de 3,0 m.' },
@@ -95,6 +98,7 @@ export function solicitacaoDoPedido(tipo, base, pedido) {
   if (r.lugares && funcao(sol, 'sentar')) funcao(sol, 'sentar').lugares = r.lugares
   if (r.leitura === false) sol.funcoes = sol.funcoes.filter((f) => f.id !== 'ler')
   if (r.pessoas && tipo === 'banheiro') funcao(sol, 'guardar_toalhas').volume_l = TOALHAS[r.pessoas]
+  if (r.prioridade) sol.prioridade = r.prioridade
   return sol
 }
 
