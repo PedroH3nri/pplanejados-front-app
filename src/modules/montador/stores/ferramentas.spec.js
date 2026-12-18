@@ -94,3 +94,36 @@ describe('Duplo clique no Ambiente', () => {
     expect(projeto.movelSel).toBe('m2')
   })
 })
+
+describe('Empurrar/Puxar no móvel', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  /** Balcão de 2 laterais, tampo e porta no mesmo móvel. */
+  const balcao = () => [
+    { id: 'e1', tipo: 'painel', orient: 'lateral', x: 0, y: 0, z: 0, e: 18, A: 800, P: 500, movel: 'm1' },
+    { id: 'e2', tipo: 'painel', orient: 'lateral', x: 582, y: 0, z: 0, e: 18, A: 800, P: 500, movel: 'm1' },
+    { id: 'e3', tipo: 'painel', orient: 'horizontal', x: 18, y: 782, z: 0, e: 18, L: 564, P: 500, movel: 'm1' },
+  ]
+
+  // (Pedro, 18/12) o P na lateral de um móvel alonga o móvel inteiro; com Alt estica só a peça
+  it('puxar a lateral alonga o móvel; Alt estica só a peça', () => {
+    const projeto = useProjetoStore(), f = useFerramentasStore()
+    projeto.mudar((p) => { p.elementos = balcao() })
+    f.face = { id: 'e2', eixo: 'x', lado: 1 }
+    f.apertarEmpurrar(cena, { clientX: 0, clientY: 0 })
+    f.aplicarEmpurrar(300)
+    f.terminarEmpurrar()
+    const el = (id) => projeto.projeto.elementos.find((o) => o.id === id)
+    expect(el('e2').x).toBe(882)
+    expect(el('e3').L).toBe(864)
+    expect(el('e1').x).toBe(0)
+
+    projeto.mudar((p) => { p.elementos = balcao() })
+    f.face = { id: 'e2', eixo: 'x', lado: 1 }
+    f.apertarEmpurrar(cena, { clientX: 0, clientY: 0, altKey: true })
+    f.aplicarEmpurrar(300)
+    f.terminarEmpurrar()
+    expect(el('e2')).toMatchObject({ x: 582, e: 318 })
+    expect(el('e3').L).toBe(564)
+  })
+})
