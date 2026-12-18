@@ -38,3 +38,29 @@ it('a caixa da coifa tem régua de 50 mm até a porta do aéreo vizinho', () => 
     for (const g of reguas) expect(laterais.some((l) => Math.abs(l.x - g.x) < 1 || Math.abs(l.x + l.L - (g.x + g.L)) < 1), id).toBe(true)
   }
 })
+
+// (Pedro, 18/12) paredão longe do canto deixava o canto vazio: ou as colunas encostam no canto, ou a bancada vira L até elas
+it('nenhuma cozinha deixa vazio o canto entre a bancada e as colunas', () => {
+  for (const [id, planta] of Object.entries(CASOS.plantas)) for (const estilo of ESTILOS) {
+    const r = motor.gerar(comAltura(planta), { ...sol, estilo }, estilo)
+    for (const c of r.melhores) {
+      const col = c.ws.find((b) => b.papel === 'colunas')
+      if (col?.cantoIni) expect(c.cols.some((x) => x.b === col && Math.abs(x.s0 - col.s0) < 1), `${id}/${estilo}`).toBe(true)
+      if (col?.cantoFim) expect(c.cols.some((x) => x.b === col && Math.abs(x.s1 - col.s1) < 1), `${id}/${estilo}`).toBe(true)
+      const ponta = c.ws.find((b) => b.colunasNaPonta)
+      if (ponta) expect(c.cols.every((x) => x.b === ponta), `${id}/${estilo}`).toBe(true)
+    }
+  }
+}, 300_000)
+
+// (Pedro, 18/12) garrafas voando no nicho: a adega é uma colmeia de MDF e cada garrafa deita numa casa
+it('a adega da cozinha tem colmeia de MDF com uma garrafa por casa', () => {
+  const r = motor.gerar(comAltura(CASOS.plantas.principal), { ...sol, estilo: 'claro' }, 'claro')
+  const els = motor.montar({ ...r.melhores[0] }, r.L, 'claro').moveis.flat()
+  const v = els.find((e) => e.ap === 'vinhos'), n = els.find((e) => e.tipo === 'nicho' && e.id === v.id.replace(/v$/, 'n'))
+  expect(v.colmeia).toBe(false)
+  expect([n.D, n.N]).toEqual([v.cols - 1, v.rows - 1])
+  expect([v.x, v.y, v.L, v.A]).toEqual([n.x + 18, n.y + 18, n.L - 36, n.A - 36])
+  expect((v.L - 18 * (v.cols - 1)) / v.cols).toBeGreaterThanOrEqual(90)
+  expect((v.A - 18 * (v.rows - 1)) / v.rows).toBeGreaterThanOrEqual(90)
+})
