@@ -816,7 +816,7 @@ function estanteMovel(id, L, A, P, opc = {}) {
     const i = Math.floor(n / 2), x = E / 2 + i * w + E / 2, ww = w - E
     els.push({ ...PAINEL, id: `${id}bf`, orient: 'vertical', x, y: base, z: 0, L: ww, A: 2 * vao, P: 6, e: 6, cor: 'destaque' })
     const cols = Math.max(2, Math.floor((ww - 40) / 110))
-    els.push({ ...APARELHO, id: `${id}bv`, ap: 'vinhos', x: x + (ww - cols * 110) / 2, y: base + E + 5, z: 10, L: cols * 110, A: vao - E - 20, P: P - 30, cols, rows: 3 })
+    els.push({ ...APARELHO, id: `${id}bv`, ap: 'vinhos', x: x + (ww - cols * 110) / 2, y: base + E, z: 10, L: cols * 110, A: vao - E - 20, P: P - 30, cols, rows: 3 })
   }
   if (opc.fundo) els.push({ ...PAINEL, id: `${id}f`, orient: 'vertical', x: E, y: base, z: 0, L: L - 2 * E, A: A - base - E, P: 6, e: 6, cor: opc.fundo })
   if (opc.coroa) els.push({ ...PAINEL, id: `${id}co`, orient: 'horizontal', x: -10, y: A, z: 0, L: L + 20, A: 40, P: P + 20, e: 40, cor })
@@ -865,7 +865,7 @@ function estanteComposta(id, L, A, P, opc = {}) {
       else if (t === 'dest' || t === 'bar') {
         els.push(caixa('nicho', hh, { led: 'prateleiras' }))
         els.push({ ...PAINEL, id: `${id}c${k}f${j}`, orient: 'vertical', x: x + E, y: y + E, z: E, L: w - 2 * E, A: hh - 2 * E, P: 6, e: 6, cor: 'destaque' })
-        if (t === 'bar') { const cols = Math.max(2, Math.floor((w - 60) / 110)); els.push({ ...APARELHO, id: `${id}c${k}v`, ap: 'vinhos', x: x + (w - cols * 110) / 2, y: y + E + 5, z: 30, L: cols * 110, A: Math.min(414, hh - 2 * E - 10), P: P - 40, cols, rows: 3 }) }
+        if (t === 'bar') { const cols = Math.max(2, Math.floor((w - 60) / 110)); els.push({ ...APARELHO, id: `${id}c${k}v`, ap: 'vinhos', x: x + (w - cols * 110) / 2, y: y + E, z: 30, L: cols * 110, A: Math.min(414, hh - 2 * E - 10), P: P - 40, cols, rows: 3 }) }
       } else if (t === 'arco') els.push(caixa('nicho', hh, { raio: RODADA >= 8 ? 140 : Math.floor(w / 2) - 10, led: 'prateleiras' }))
       else els.push(caixa('nicho', hh))
       y += hh
@@ -889,8 +889,8 @@ function estanteMetalonMovel(id, L, A, P, faixa, bar = false, variacao = 0) {
   const est = { ...METALON, id, x: 0, y: 0, z: 0, L, A, P, N }
   const t = est.tubo, vidro = RODADA >= 6 && variacao % 2 === 1
   const out = [est, vidro ? { ...CAIXA, id: `${id}g`, tipo: 'caixa', x: t, y: faixa.y, z: t, L: L - 2 * t, A: faixa.A + 300, P: P - t + 2, R: 0, N: 1, n: L > 700 ? 2 : 1, cfgPortas: [{ folha: 'vidro' }, { folha: 'vidro' }], led: 'prateleiras', puxModelo: A_.pux, cor: 'madeira' } : { ...CAIXA, ...GAV, id: `${id}g`, tipo: 'gaveteiro', x: t, y: faixa.y, z: t, L: L - 2 * t, A: faixa.A, P: P - t + 2, R: 0, G: 1, puxModelo: A_.pux, cor: 'frente' }]
-  // r4: bar na estante de metalon: adega deitada no vão logo acima do módulo de madeira
-  if (bar) { const cols = Math.max(2, Math.floor((L - 2 * t - 40) / 110)); out.push({ ...APARELHO, id: `${id}bv`, ap: 'vinhos', x: (L - cols * 110) / 2, y: faixa.y + faixa.A + 40, z: t, L: cols * 110, A: 330, P: P - 2 * t, cols, rows: 3 }) }
+  // r4: bar na estante de metalon: adega deitada no vão logo acima do módulo de madeira (apoiada nele, Pedro 18/12)
+  if (bar) { const cols = Math.max(2, Math.floor((L - 2 * t - 40) / 110)); out.push({ ...APARELHO, id: `${id}bv`, ap: 'vinhos', x: (L - cols * 110) / 2, y: faixa.y + faixa.A + (vidro ? 300 : 0), z: t, L: cols * 110, A: 330, P: P - 2 * t, cols, rows: 3 }) }
   return out
 }
 
@@ -1158,7 +1158,7 @@ function pecaMovel(x, i) {
       if (A_.mesaCentro === 'pes') els.push(pesPalito('bcp', 0, 0, x.L, x.P, 200))
       for (const [k, y] of [1500, 1850].entries()) els.push({ ...PAINEL, id: `bp${k}`, orient: 'horizontal', x: 0, y, z: 0, L: x.L, A: 30, P: 250, e: 30, cor: 'madeira' })
     }
-    els.push({ ...APARELHO, id: 'vin', ap: 'vinhos', x: (x.L - 564) / 2, y: B.A + 10, z: 0, L: 564, A: 414, P: Math.min(400, x.P), cols: 5, rows: 3 })
+    els.push({ ...APARELHO, id: 'vin', ap: 'vinhos', x: (x.L - 564) / 2, y: B.A, z: 0, L: 564, A: 414, P: Math.min(400, x.P), cols: 5, rows: 3 })
   } else if (x.tipo === 'balcao') {
     if (x.Pb) {
       els.push({ ...CAIXA, id: 'blc', tipo: 'caixa', x: 0, y: 0, z: x.d0, L: x.L, A: 960, P: x.Pb - 50, R: 60, N: 1, n: Math.max(2, Math.round(x.L / 700)), puxModelo: A_.puxPorta, cor: A_.caixa })

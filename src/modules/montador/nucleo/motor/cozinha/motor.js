@@ -68,6 +68,8 @@ function bracos(tip, i) {
   const out = []
   if (tip === 'linha+ilha' || tip === 'linha') out.push([B(i, 'bancada')])
   if (tip === 'colunas+ilha') for (const s of [1, 3]) out.push([B(i, 'bancada'), B(ad(i, s), 'colunas')])
+  // (Pedro, 18/12) paredão longe do canto deixava o canto vazio: a bancada vira L e segue até encostar nas colunas
+  if (tip === 'colunas+ilha') for (const s of [1, 3]) out.push([B(i, 'bancada'), { ...B(ad(i, s), 'bancada'), colunasNaPonta: true }])
   if (tip === 'L' || tip.startsWith('L+')) for (const s of [1, 3]) out.push([B(i, 'bancada'), B(ad(i, s), 'bancada')])
   if (tip === 'U+mesa') out.push([B(ad(i, 3), 'bancada'), B(i, 'bancada'), B(ad(i, 1), 'bancada')])
   if (tip === 'paralela') out.push([B(i, 'bancada'), B(ad(i, 2), 'colunas')])
@@ -114,6 +116,19 @@ function trechos(L, bs) {
     b.p = p
     b.letra = p.letra
   }
+  // (Pedro, 18/12) canto que o paredão não alcança (porta ou janela no caminho) não fica vazio: a bancada vai até a parede
+  for (const b of ws.filter((o) => o.papel === 'bancada')) {
+    const ini = ws.find((o) => o.i === ad(b.i, 3)), fim = ws.find((o) => o.i === ad(b.i, 1))
+    const livres = b.w.baixa
+    if (ini?.papel === 'colunas' && !ini.cantoFim) {
+      const tr = livres.find(([a, c]) => a <= b.s0 + 1 && c >= b.s0 - 1)
+      if (tr && tr[0] < b.s0 - 1) { b.s0 = tr[0]; b.pontaIni = true; b.cantoDeBancadaIni = false }
+    }
+    if (fim?.papel === 'colunas' && !fim.cantoIni) {
+      const tr = livres.find(([a, c]) => a <= b.s1 + 1 && c >= b.s1 - 1)
+      if (tr && tr[1] > b.s1 + 1) { b.s1 = tr[1]; b.pontaFim = true; b.cantoDeBancadaFim = false }
+    }
+  }
   return ws
 }
 
@@ -144,12 +159,31 @@ function arranjosDeColunas(ws) {
     const W = larg(ALT)
     for (const ordem of ords) {
       for (let s = col.s0; s + W <= col.s1; s += REGRAS.passo) {
-        // só alinhado a um canto/ponta ou centrado no braço (paredão não fica solto no meio)
-        const enc = Math.abs(s - col.s0) < 1 || Math.abs(s + W - col.s1) < 1
+        // alinhado ao canto da bancada (paredão não fica solto no meio nem deixa o canto vazio);
+        // longe do canto é a variante em L (colunasNaPonta). Sem canto (porta ou janela), numa das pontas.
+        const noIni = Math.abs(s - col.s0) < 1, noFim = Math.abs(s + W - col.s1) < 1
+        const enc = col.cantoIni || col.cantoFim ? (col.cantoIni && noIni) || (col.cantoFim && noFim) : noIni || noFim
         if (!enc) continue
         let x = s
         out.push(ordem.map((t) => { const it = { t, b: col, s0: x, s1: x + R[t] }; x += R[t]; return it }))
       }
+    }
+    return out
+  }
+  // bancada em L até as colunas: o bloco inteiro na ponta solta do braço, geladeira na ponta de fora
+  const naPonta = ws.find((b) => b.colunasNaPonta)
+  if (naPonta) {
+    const lado = naPonta.pontaFim ? 'fim' : naPonta.pontaIni ? 'ini' : null
+    if (!lado) return out
+    const W = larg(ALT)
+    for (const ordem of ords) {
+      const seq = lado === 'fim' ? ordem : [...ordem].reverse()
+      if (seq[lado === 'fim' ? seq.length - 1 : 0] !== 'geladeira' && ALT.includes('geladeira')) continue
+      if (ALT.length === 2 && !ALT.includes('despensa')) return out
+      let x = lado === 'ini' ? naPonta.s0 : naPonta.s1 - W
+      if (x < naPonta.s0 - 1) return out
+      out.push(seq.map((t) => { const it = { t, b: naPonta, s0: x, s1: x + R[t] }; x += R[t]; return it }))
+      break
     }
     return out
   }
@@ -675,6 +709,16 @@ function preencher(a, b) {
   return out
 }
 
+/**
+ * Adega em colmeia (Pedro, 18/12: as garrafas voavam no nicho): divisórias e prateleiras de MDF no
+ * nicho, casas de pelo menos 90 mm, e cada garrafa deitada numa casa, apoiada na prateleira.
+ */
+function adega(pre, x, y, L, A, P) {
+  const casa = 90, cols = Math.max(1, Math.floor((L - E) / (casa + E))), rows = Math.max(1, Math.floor((A - E) / (casa + E)))
+  return [{ ...CAIXA, id: `${pre}n`, tipo: 'nicho', x, y, z: 0, L, A, P, n: 0, D: cols - 1, N: rows - 1 },
+    { ...APARELHO, id: `${pre}v`, ap: 'vinhos', x: x + E, y: y + E, z: 40, L: L - 2 * E, A: A - 2 * E, P: 500, cols, rows, div: E, colmeia: false }]
+}
+
 /** Colunas: geladeira em vão com tampões e respiro, despenseiro de porta inteira, torre quente na altura dos olhos. */
 function coluna(it, pre) {
   const R = REGRAS, A = R.alta, x = it.s0, L = it.s1 - it.s0, P = A.prof, b = baseY(), topo = A.topo
@@ -684,7 +728,7 @@ function coluna(it, pre) {
   if (it.t === 'geladeira') {
     const G = R.geladeira, yIn = G.A + G.respiro
     const cima = A_.vinhos
-      ? [{ ...CAIXA, id: `${pre}n`, tipo: 'nicho', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P, n: 0, N: 0 }, { ...APARELHO, id: `${pre}v`, ap: 'vinhos', x: x + E + 15, y: yIn + 15, z: 40, L: L - 2 * E - 30, A: topo - yIn - 30, P: 500 }]
+      ? adega(pre, x + E, yIn, L - 2 * E, topo - yIn, P)
       : [{ ...CAIXA, id: `${pre}b`, tipo: 'caixa', x: x + E, y: yIn, z: 0, L: L - 2 * E, A: topo - yIn, P, n: 1, N: 0, cfgPortas: [{ lado: 'cima' }], puxModelo: A_.puxPorta }]
     return [tamp(`${pre}t1`, x), tamp(`${pre}t2`, x + L - E), { ...APARELHO, id: `${pre}g`, ap: 'geladeira', x: x + (L - G.L) / 2, y: 0, z: 0, L: G.L, A: G.A, P: G.P - 40, escuro: A_.escuro }, ...cima]
   }

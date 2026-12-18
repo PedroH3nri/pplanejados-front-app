@@ -312,15 +312,25 @@ function vinhos(el, b) {
   const { L, A, P } = el, cols = el.cols || 5, rows = el.rows || 3, dv = el.div ?? 18
   const cw = (L - dv * (cols - 1)) / cols, rh = (A - dv * (rows - 1)) / rows
   const r = Math.min(37, cw / 2 - 4, rh / 2 - 4), vazias = new Set(el.vazias || [])
+  // (Pedro, 18/12) nada voando: sem colmeia do móvel (colmeia: false), a adega traz as próprias divisórias
+  if (el.colmeia !== false) for (const [x0, x1, y0, y1] of gradeDaColmeia(L, A, cols, rows, cw, rh, dv)) b('ap-madeira', x0, x1, y0, y1, 0, P)
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < cols; j++) {
       if (vazias.has(i * cols + j)) continue
-      const cx = j * (cw + dv) + cw / 2, cy = i * (rh + dv) + r + 2
+      const cx = j * (cw + dv) + cw / 2, cy = i * (rh + dv) + r
       for (const [g, f, z0, z1] of [['ap-garrafa', 1, 10, P - 120], ['ap-garrafa', 0.65, P - 120, P - 85], ['ap-garrafa', 0.38, P - 85, P - 30], ['ap-lacre', 0.42, P - 30, P]]) {
         b(g, cx - r * f, cx + r * f, cy - r * f, cy + r * f, z0, z1)
       }
     }
   }
+}
+
+/** Prateleiras entre as linhas e divisórias entre as colunas da colmeia: [x0, x1, y0, y1]. */
+export function gradeDaColmeia(L, A, cols, rows, cw, rh, dv) {
+  const out = []
+  for (let i = 1; i < rows; i++) out.push([0, L, i * (rh + dv) - dv, i * (rh + dv)])
+  for (let j = 1; j < cols; j++) out.push([j * (cw + dv) - dv, j * (cw + dv), 0, A])
+  return out
 }
 
 /** Barra de utensílios na parede: tubo inox, ganchos, porta-rolo e cestinho. */
