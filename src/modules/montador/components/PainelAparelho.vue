@@ -3,7 +3,7 @@
 import { computed, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { FAIXAS_APARELHOS, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
-import { PEDRAS } from '../nucleo/catalogo.js'
+import { PEDRAS, TONS_TIJOLO, TOM_TIJOLO_PADRAO } from '../nucleo/catalogo.js'
 import { recortesTampo } from '../nucleo/geometria.js'
 import { ehCuba, FURO_DA_CUBA, tampoDaCuba } from '../nucleo/cubas.js'
 import { nomeElemento } from '../stores/projeto.js'
@@ -93,6 +93,10 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
     <template v-if="el.ap === 'sofa'">
       <OpcoesBotoes rotulo="Forma" :opcoes="[['nenhuma', 'Reto'], ['esquerda', 'L, chaise à esquerda'], ['direita', 'L, chaise à direita']]" :model-value="el.chaise || 'nenhuma'" @update:model-value="mudar($event === 'nenhuma' ? { chaise: $event, P: Math.min(el.P, 950) } : { chaise: $event, P: Math.max(el.P, 1600) })" />
       <OpcoesBotoes rotulo="Revestimento" :opcoes="[[false, 'Tecido'], [true, 'Couro']]" :model-value="!!el.couro" @update:model-value="mudar({ couro: $event })" />
+    </template>
+    <template v-if="el.ap === 'parede' && el.rev !== 'cimento'">
+      <span class="aparelho__rotulo">Cor do tijolinho</span>
+      <OpcoesBotoes rotulo="Cor do tijolinho" :opcoes="Object.entries(TONS_TIJOLO).map(([id, t]) => [id, t.nome])" :model-value="el.tom || TOM_TIJOLO_PADRAO" @update:model-value="mudar({ tom: $event })" />
     </template>
     <OpcoesBotoes v-if="el.ap === 'parede' && !(doCatalogo?.item.variantes.length > 1)" rotulo="Revestimento" :opcoes="[['tijolo', 'Tijolinho'], ['cimento', 'Cimento queimado']]" :model-value="el.rev || 'tijolo'" @update:model-value="mudar({ rev: $event })" />
     <div v-if="el.ap === 'vinhos'" class="aparelho__campos">
