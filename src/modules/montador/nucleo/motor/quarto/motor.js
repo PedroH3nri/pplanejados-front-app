@@ -509,7 +509,7 @@ function tvMovel(t) {
         ]
   // japandi: sem painel; um rack longo e baixo flutuando na parede, quase da largura do painel
   const longo = A_.rackLongo ? [1, 2].map((k) => ({ ...CAIXA, ...GAV, id: `rk${k}`, tipo: 'gaveteiro', x: k === 1 ? 100 : t.L / 2, y: 300, z: 30, L: t.L / 2 - 100, A: 320, P: Pr, R: 0, G: 1, puxModelo: A_.puxGav || A_.pux, cor: corRk })) : null
-  const fundo = A_.tvSemPainel ? [] : A_.paredeTv ? [{ ...APARELHO, id: 'pn', ap: 'parede', rev: A_.paredeTv, x: 0, y: 0, z: 0, L: t.L, A: R.topo, P: 30 }]
+  const fundo = A_.tvSemPainel ? [] : A_.paredeTv ? [{ ...APARELHO, id: 'pn', ap: 'parede', rev: A_.paredeTv, ...(A_.paredeTv === 'tijolo' ? { juntas: true } : {}), x: 0, y: 0, z: 0, L: t.L, A: R.topo, P: 30 }]
     : painelParede('pn', A_.painelTv || A_.cab || 'ripado', t.L, R.topo, 0, (A_.corTv === 'interno' ? undefined : A_.corTv ?? tinta('painelTv', A_.painel)), A_.tvRaio || 0)
   // rack e TV saem do painel (o ripado tem 40) ou, sem painel, da própria parede; montados a 30, vão para lá
   const fz = espessuraDe(fundo), naFrente = (e) => ({ ...e, z: e.z - 30 + fz })

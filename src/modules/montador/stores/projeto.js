@@ -39,6 +39,9 @@ function lerContraste() {
 }
 
 const CHAVE_RECENTES = 'montador.itensRecentes'
+/** As variantes do item têm todas as mesmas medidas (a troca entre elas não muda o tamanho)? */
+const mesmoTamanho = (it) => new Set(it.variantes.map((v) => { const e = elDaVariante(it, v.id); return `${e.L}|${e.A}|${e.P}` })).size === 1
+
 /** Itens da biblioteca usados por último neste navegador ([item, variante], até 6). */
 function lerRecentes() {
   try {
@@ -1004,6 +1007,8 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (!velho || !it || it.apoio === 'tampo' || this.bloqueado([id])) return
       const antes = itemDoElemento(velho)?.item
       const el = elDaVariante(it, varId, it.acabamentos && velho.acab ? velho.acab : undefined)
+      // Trocar entre variantes do mesmo tamanho (tijolinho e cimento, por exemplo) mantém as medidas que já estavam.
+      if (antes?.id === it.id && mesmoTamanho(it)) for (const k of ['L', 'A', 'P']) if (velho[k] !== undefined) el[k] = velho[k]
       const pos = { x: Math.round(velho.x + (velho.L - el.L) / 2), y: velho.y, z: Math.round(velho.z + (velho.P - el.P) / 2) }
       if (antes?.apoio !== it.apoio) pos.y = posicaoNoApoio(it, el, { peDireito: this.ambiente.A }).y
       const fica = Object.fromEntries(['id', 'tipo', 'rot', 'movel', 'grupo', 'comp', 'nome'].filter((k) => velho[k] !== undefined).map((k) => [k, velho[k]]))

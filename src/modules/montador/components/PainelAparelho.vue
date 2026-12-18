@@ -94,7 +94,7 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
       <OpcoesBotoes rotulo="Forma" :opcoes="[['nenhuma', 'Reto'], ['esquerda', 'L, chaise à esquerda'], ['direita', 'L, chaise à direita']]" :model-value="el.chaise || 'nenhuma'" @update:model-value="mudar($event === 'nenhuma' ? { chaise: $event, P: Math.min(el.P, 950) } : { chaise: $event, P: Math.max(el.P, 1600) })" />
       <OpcoesBotoes rotulo="Revestimento" :opcoes="[[false, 'Tecido'], [true, 'Couro']]" :model-value="!!el.couro" @update:model-value="mudar({ couro: $event })" />
     </template>
-    <OpcoesBotoes v-if="el.ap === 'parede'" rotulo="Revestimento" :opcoes="[['tijolo', 'Tijolinho'], ['cimento', 'Cimento queimado']]" :model-value="el.rev || 'tijolo'" @update:model-value="mudar({ rev: $event })" />
+    <OpcoesBotoes v-if="el.ap === 'parede' && !(doCatalogo?.item.variantes.length > 1)" rotulo="Revestimento" :opcoes="[['tijolo', 'Tijolinho'], ['cimento', 'Cimento queimado']]" :model-value="el.rev || 'tijolo'" @update:model-value="mudar({ rev: $event })" />
     <div v-if="el.ap === 'vinhos'" class="aparelho__campos">
       <CampoMedida rotulo="Colunas" :model-value="el.cols || 5" :minimo="1" @update:model-value="mudar({ cols: Math.min(20, $event) })" @passo="(d) => mudar({ cols: Math.max(1, Math.min(20, (el.cols || 5) + d)) })" />
       <CampoMedida rotulo="Linhas" :model-value="el.rows || 3" :minimo="1" @update:model-value="mudar({ rows: Math.min(20, $event) })" @passo="(d) => mudar({ rows: Math.max(1, Math.min(20, (el.rows || 3) + d)) })" />
