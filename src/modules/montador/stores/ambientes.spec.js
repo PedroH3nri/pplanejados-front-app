@@ -53,6 +53,22 @@ describe('ambientes do montador', () => {
     expect(a.gerado).toBeNull()
   })
 
+  // (Pedro, 18/12) o lavabo sem vaso e cuba marcados caía no gerador antigo, que respondia "Escolha o tipo do cômodo"
+  it('lavabo sem vaso e cuba marcados na planta diz o que marcar', async () => {
+    const { p, a } = preparar({ nome: 'Lavabo', tipo: 'lavabo' })
+    await a.gerar()
+    expect(p.aviso).toContain('Marque o vaso e a cuba')
+    expect(gerarEmSegundoPlano).not.toHaveBeenCalled()
+  })
+
+  it('quando nada cabe, mostra o motivo do motor e não o do gerador antigo', async () => {
+    const { p, a } = preparar({ nome: 'Lavabo', tipo: 'lavabo' })
+    p.projeto.amb.planta.hidraulica = { cuba: { parede: 2, x: 2000 }, vaso: { parede: 3, x: 1000 } }
+    gerarEmSegundoPlano.mockResolvedValue({ projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo: nenhuma bancada cabe com a frente de 600.'], opcoes: 0 })
+    await a.gerar()
+    expect(p.aviso).toContain('nenhuma bancada cabe')
+  })
+
   it('salva a versão 1 e depois salva por cima; copiar guarda para colar', async () => {
     const { p, a } = preparar({ estilo: 'industrial' })
     await a.gerar()

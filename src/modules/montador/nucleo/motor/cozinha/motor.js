@@ -894,6 +894,17 @@ function bracoBancada(c, f, k) {
     }
     livres = livres.filter(([a2, b2]) => b2 - a2 >= 250)
   }
+  // (Pedro, 18/12) a caixa da coifa e as molduras saem 150 a 300 mm à frente do aéreo: porta encostada nelas abre sem folga.
+  // Régua de 50 mm (fechamento na linha das portas) entre a caixa e o aéreo vizinho, como no canto em L; não é vão.
+  if (ck && A_.coifa === 'caixa' && fechados) {
+    const cc = (ck.s0 + ck.s1) / 2, F = 50, Pq = REGRAS.aereo.prof, A = REGRAS.alta.topo - REGRAS.aereo.de
+    const regua = (id, x) => [{ ...PAINEL, id, orient: 'vertical', x, y: REGRAS.aereo.de, z: Pq, L: F, A, P: E, e: E, cor: 'frente' }, testeira(`${id}t`, x, F, Pq)]
+    livres = livres.map(([a2, b2], i) => {
+      if (Math.abs(b2 - (cc - meiaCoifa)) < 1 && b2 - F - a2 >= 250) { els.push(...regua(`${k}rg${i}e`, b2 - F)); b2 -= F }
+      if (Math.abs(a2 - (cc + meiaCoifa)) < 1 && b2 - F - a2 >= 250) { els.push(...regua(`${k}rg${i}d`, a2)); a2 += F }
+      return [a2, b2]
+    })
+  }
   // vidro: um bloco só, no trecho mais longe do cooktop (nunca sobre ele)
   const longe = ck ? [...livres].sort((p, q) => Math.abs((q[0] + q[1]) / 2 - (ck.s0 + ck.s1) / 2) - Math.abs((p[0] + p[1]) / 2 - (ck.s0 + ck.s1) / 2))[0] : livres[0]
   const usaVidro = A_.vidro && !c.vidroUsado && longe && longe[1] - longe[0] >= 600

@@ -21,3 +21,17 @@ it('nenhuma cozinha gerada tem peças ocupando o mesmo espaço (o render abre)',
   }
   expect(Object.fromEntries(Object.entries(out).filter(([, v]) => v.length))).toEqual({})
 }, 300_000)
+
+// (Pedro, 18/12) porta do aéreo encostada na caixa da coifa abria sem folga na caixa e nas molduras (que saem à frente)
+it('a caixa da coifa tem régua de 50 mm até a porta do aéreo vizinho', () => {
+  for (const [id, planta] of Object.entries(CASOS.plantas)) {
+    const pl = comAltura(planta), r = motor.gerar(pl, { ...sol, estilo: 'americano' }, 'americano')
+    const els = motor.montar({ ...r.melhores[0] }, r.L, 'americano').moveis.flat()
+    const caixa = els.find((e) => /cfa$/.test(e.id)), lados = [caixa.x, caixa.x + caixa.L]
+    const aereos = els.filter((e) => e.tipo === 'caixa' && e.y === 1500 && Math.abs(e.z) < 1)
+    for (const a of aereos) for (const x of lados) expect(Math.abs(a.x + a.L - x) < 1 || Math.abs(a.x - x) < 1, `${id}: aéreo encostado na caixa`).toBe(false)
+    const reguas = els.filter((e) => /rg\d[ed]$/.test(e.id))
+    expect(reguas.length, id).toBeGreaterThan(0)
+    for (const g of reguas) expect([g.x, g.x + g.L].some((x) => lados.some((l) => Math.abs(x - l) < 1)), id).toBe(true)
+  }
+})
