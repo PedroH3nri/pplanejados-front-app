@@ -300,7 +300,7 @@
    "elementos": 44
   },
   "principal/americano": {
-   "hash": "3f7044855a307474d413d889a1113edf22047399",
+   "hash": "6435353afc28b8bd47108c3d4529e89dc90e6396",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -308,7 +308,7 @@
     "Colunas da parede B",
     "Ilha"
    ],
-   "elementos": 85
+   "elementos": 89
   },
   "principal/japandi": {
    "hash": "85d183d9c991af3292a4943450f72ead37dadfee",
@@ -367,12 +367,12 @@
    "elementos": 31
   },
   "p1/americano": {
-   "hash": "ef587f9c37def2de890957887aebb075d3dd1e57",
+   "hash": "f257bec1319d758ac0ce5b62b97bf7293b0795b8",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 42
+   "elementos": 46
   },
   "p1/japandi": {
    "hash": "afc66ecf88fc26cf46338f4c61754ea58137e185",
@@ -425,13 +425,13 @@
    "elementos": 35
   },
   "p2/americano": {
-   "hash": "ad775a17ac0b692bbb7fd6b81bcfd48642812625",
+   "hash": "996f29d764ee30ee1971f992db5a2bbb88425f5b",
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 48
+   "elementos": 52
   },
   "p2/japandi": {
    "hash": "73aed4d0069125fc40bd0fc00c182496304bc0ab",
@@ -488,7 +488,7 @@
    "elementos": 45
   },
   "p3/americano": {
-   "hash": "8927ec2a1928bbec771d914a5f06245dbbc2e530",
+   "hash": "d2f91ab850c1c5188aab249d2ac562785fd5199f",
    "moveis": [
     "Bancada da parede A",
     "Bancada da parede B",
@@ -496,7 +496,7 @@
     "Colunas da parede B",
     "Ilha"
    ],
-   "elementos": 89
+   "elementos": 93
   },
   "p3/japandi": {
    "hash": "3afd7f728901d397c9fb74f96027bd09bcc07fff",

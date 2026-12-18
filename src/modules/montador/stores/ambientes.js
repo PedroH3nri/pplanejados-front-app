@@ -3,14 +3,14 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { useProjetoStore } from './projeto.js'
 import { ESTILOS_PADRAO, gerarAmbiente, NOME_TIPO } from '../nucleo/gerador/index.js'
-import { atendeComMotor } from '../nucleo/motor/index.js'
+import { atendeComMotor, faltaNaPlanta } from '../nucleo/motor/index.js'
 import { gerarEmSegundoPlano, pararMotor } from '../nucleo/motor/segundoPlano.js'
 import { retangular } from '../nucleo/planta.js'
 import { abrirAmbiente, ambienteCopiado, atualizarAmbiente, copiarAmbiente, listarEstilos, salvarAmbiente } from '../services/ambientes.js'
 
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 export const useAmbientesStore = defineStore('montador-ambientes', {
-  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, motor: { gerando: false, rodada: 0 } }),
+  state: () => ({ estilos: ESTILOS_PADRAO, salvo: null, gerado: null, salvando: false, copiado: null, motor: { gerando: false, rodada: 0, aviso: null } }),
   getters: {
     /** Estilo escolhido no ambiente (ou o primeiro). */
     estilo() {
@@ -48,11 +48,15 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       const p = useProjetoStore(), amb = p.ambiente
       if (!amb.tipo) return p.avisar('Escolha o tipo do cômodo antes de gerar.')
       const planta = p.plantaDoAmbiente()
-      if (atendeComMotor(amb.tipo, planta || retangular(amb.L, amb.P, amb.A)) && (await this.gerarComMotor(planta, amb))) return
+      const pl = planta || retangular(amb.L, amb.P, amb.A), falta = faltaNaPlanta(amb.tipo, pl)
+      if (falta) return p.avisar(falta)
+      this.motor.aviso = null
+      if (atendeComMotor(amb.tipo, pl) && (await this.gerarComMotor(planta, amb))) return
       const r = gerarAmbiente({ planta, amb, tipo: amb.tipo, estilo: this.estilo, variante, precisa })
       if (!r.projeto) {
         this.gerado = { ...r, variante }
-        return p.avisar(r.avisos[0] || 'Não coube nenhum móvel neste cômodo.')
+        // o motor do cômodo diz por que nada coube; o gerador antigo nem conhece alguns tipos (lavabo)
+        return p.avisar(this.motor.aviso || r.avisos[0] || 'Não coube nenhum móvel neste cômodo.')
       }
       this.aplicar(r, { variante, origem: 'regras', precisa })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado no estilo ${this.estilo.nome}. Use “Usar este” ou “Desfazer”.`)
@@ -71,6 +75,7 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
         if (rodada === this.motor.rodada) this.motor.gerando = false
       }
       if (rodada !== this.motor.rodada) return true
+      this.motor.aviso = r?.projeto ? null : r?.avisos?.[0] || null
       if (!r?.projeto) return false
       this.aplicar(r, { variante: 0, origem: 'motor' })
       p.avisar(`${NOME_TIPO[amb.tipo]} gerado no estilo ${this.estilo.nome}. Use “Usar este” ou “Desfazer”.`)
