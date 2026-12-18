@@ -121,6 +121,8 @@ function trechos(L, bs) {
 const ALTAS = ['geladeira', 'despensa', 'torre']
 /** Cessões em vigor na geração atual (a escada de cessões liga uma de cada vez). */
 let OPC = {}
+/** O que o cliente tirou no pedido (torre, despensa, lava-louças, lugar de comer, adega/café): fica fora sem contar como cessão. */
+let PED = {}
 let RODADA = Infinity
 /** Ordens das colunas num bloco: geladeira nunca encosta na torre quente (despenseiro no meio). */
 const ORDENS = [['geladeira', 'despensa', 'torre'], ['torre', 'despensa', 'geladeira']]
@@ -130,9 +132,15 @@ function arranjosDeColunas(ws) {
   const R = REGRAS.alta, out = []
   const col = ws.find((b) => b.papel === 'colunas')
   const larg = (lista) => lista.reduce((s, t) => s + R[t], 0)
-  const ALT = OPC.semTorre ? ['geladeira', 'despensa'] : ALTAS
-  const ords = OPC.semTorre ? [['geladeira', 'despensa'], ['despensa', 'geladeira']] : ORDENS
+  const ALT = ALTAS.filter((t) => !(t === 'torre' && (OPC.semTorre || PED.semTorre)) && !(t === 'despensa' && PED.semDespensa))
+  const ords = ORDENS.map((o) => o.filter((t) => ALT.includes(t)))
   if (col) {
+    // sem despenseiro, a geladeira e a torre quente não encostam: uma em cada ponta do braço de colunas
+    if (ALT.length === 2 && !ALT.includes('despensa')) {
+      if (larg(ALT) + REGRAS.passo > col.s1 - col.s0) return out
+      for (const [a, b] of ords) out.push([{ t: a, b: col, s0: col.s0, s1: col.s0 + R[a] }, { t: b, b: col, s0: col.s1 - R[b], s1: col.s1 }])
+      return out
+    }
     const W = larg(ALT)
     for (const ordem of ords) {
       for (let s = col.s0; s + W <= col.s1; s += REGRAS.passo) {
@@ -221,17 +229,18 @@ function bancadas(L, ws, cols, est) {
   const wc = M.cuba[est.cuba], wk = M.cooktop[5]
   const out = []
   const posicoes = (f, w) => { const ps = []; for (let s = f.livre0; s + w <= f.livre1 + 1; s += R.passo) ps.push(s); return ps }
-  for (const fc of fx) for (const sc of posicoes(fc, wc)) for (const lado of [-1, 1]) {
-    const l0 = lado < 0 ? sc - M.lava : sc + wc
-    if (l0 < fc.livre0 - 1 || l0 + M.lava > fc.livre1 + 1) continue
-    const blocoCuba = [Math.min(sc, l0), Math.max(sc + wc, l0 + M.lava)]
+  const wl = PED.semLava ? 0 : M.lava
+  for (const fc of fx) for (const sc of posicoes(fc, wc)) for (const lado of PED.semLava ? [1] : [-1, 1]) {
+    const l0 = lado < 0 ? sc - wl : sc + wc
+    if (l0 < fc.livre0 - 1 || l0 + wl > fc.livre1 + 1) continue
+    const blocoCuba = [Math.min(sc, l0), Math.max(sc + wc, l0 + wl)]
     for (const fk of fx) for (const sk of posicoes(fk, wk)) for (const lt of [-1, 1]) {
       const t0 = lt < 0 ? sk - M.temperos : sk + wk
       if (t0 < fk.livre0 - 1 || t0 + M.temperos > fk.livre1 + 1) continue
       const blocoK = [Math.min(sk, t0), Math.max(sk + wk, t0 + M.temperos)]
       if (fk === fc && !(blocoK[0] >= blocoCuba[1] - 1 || blocoK[1] <= blocoCuba[0] + 1)) continue
       const mods = [
-        { t: 'cuba', f: fc, s0: sc, s1: sc + wc }, { t: 'lava', f: fc, s0: l0, s1: l0 + M.lava },
+        { t: 'cuba', f: fc, s0: sc, s1: sc + wc }, ...(wl ? [{ t: 'lava', f: fc, s0: l0, s1: l0 + wl }] : []),
         { t: 'cooktop', f: fk, s0: sk, s1: sk + wk }, { t: 'temperos', f: fk, s0: t0, s1: t0 + M.temperos },
       ]
       const falha = falhaBancada(L, fx, mods, cols)
@@ -522,11 +531,27 @@ const CESSOES = [
 ]
 const OUTRAS = ['L+mesa', 'paralela', 'linha+ilha', 'L', 'linha']
 
+const funcaoDe = (sol, id) => sol?.funcoes?.find((f) => f.id === id)
+
+/** O que a solicitação tirou da cozinha (o pedido do cliente); a solicitação padrão tem tudo. */
+export function pedidoDaCozinha(sol) {
+  if (!sol?.funcoes) return {}
+  const ped = {
+    semTorre: funcaoDe(sol, 'cozinhar')?.torre === false,
+    semDespensa: !funcaoDe(sol, 'guardar'),
+    semLava: !funcaoDe(sol, 'lavar')?.lava_loucas,
+    semMeio: !funcaoDe(sol, 'comer'),
+    semPersonalidade: !funcaoDe(sol, 'personalidade'),
+  }
+  return Object.fromEntries(Object.entries(ped).filter(([, v]) => v))
+}
+
 /** Gera a cozinha no estilo; se nada couber, desce a escada de cessões. */
 export { aberturas, falhaAbertura }
 export function gerar(planta, sol, estilo, rodada = Infinity) {
   const est = acabamentoCozinha(estilo, rodada)
   OPC = {}
+  PED = pedidoDaCozinha(sol)
   RODADA = rodada
   let r = gerarUma(planta, est)
   if (r.melhores.length) return { ...r, cessoes: [] }
@@ -571,9 +596,9 @@ function gerarUma(planta, est) {
     for (const c of combos.slice(0, 400)) {
       const chave = c.ws.map((b) => b.letra).join('') + c.cols.map((x) => x.t[0] + x.b.letra).join('')
       if (vistos.has(chave)) continue
-      const meios = !tipoMeio ? [] : tipoMeio === 'mesa' ? mesas(L, c.ws, c.cols, c.principal).sort((a, b) => b.folga - a.folga) : ilhas(L, c.ws, c.cols, c.principal, tipoMeio).sort((a, b) => b.lugares - a.lugares || (est.corredor ? Math.abs(a.corredor - est.corredor) - Math.abs(b.corredor - est.corredor) : 0) || b.L - a.L || Math.abs(a.corredor - 1100) - Math.abs(b.corredor - 1100) || centro(a, c) - centro(b, c))
+      const meios = !tipoMeio || PED.semMeio ? [] : tipoMeio === 'mesa' ? mesas(L, c.ws, c.cols, c.principal).sort((a, b) => b.folga - a.folga) : ilhas(L, c.ws, c.cols, c.principal, tipoMeio).sort((a, b) => b.lugares - a.lugares || (est.corredor ? Math.abs(a.corredor - est.corredor) - Math.abs(b.corredor - est.corredor) : 0) || b.L - a.L || Math.abs(a.corredor - 1100) - Math.abs(b.corredor - 1100) || centro(a, c) - centro(b, c))
       // sem meio: só quando a tipologia não tem (L, linha) ou na última cessão
-      const opcoes = [...(RODADA < 6 ? meios : meios.filter((mm) => { const f = falhaAbertura(L, c, mm); if (f) conta(`${tip}: ${f}`); return !f })).slice(0, 60), ...(!tipoMeio || OPC.semMeio ? [null] : [])]
+      const opcoes = [...(RODADA < 6 ? meios : meios.filter((mm) => { const f = falhaAbertura(L, c, mm); if (f) conta(`${tip}: ${f}`); return !f })).slice(0, 60), ...(!tipoMeio || OPC.semMeio || PED.semMeio ? [null] : [])]
       if (!opcoes.length) { conta(`${tip}: ${tipoMeio} não cabe`); continue }
       let achou = false
       for (const meio of opcoes) {
@@ -585,7 +610,7 @@ function gerarUma(planta, est) {
         const ac = acessivel(L, obst, alvos)
         if (!ac.ok) { conta(`${tip}: sem caminho até ${ac.falta.join(', ')}`); continue }
         const fx2 = RODADA < 6 ? c.fx : fxComMeio(c, meio)
-        const n2 = { ...c, fx: fx2, mods: c.mods.map((x) => ({ ...x, f: fx2[c.fx.indexOf(x.f)] })), meio, opc: { ...OPC } }
+        const n2 = { ...c, fx: fx2, mods: c.mods.map((x) => ({ ...x, f: fx2[c.fx.indexOf(x.f)] })), meio, opc: { ...OPC }, ped: { ...PED } }
         n2.nota = nota(L, n2, est)
         melhores.push(n2); vistos.add(chave); achou = true
         break
@@ -1020,7 +1045,7 @@ export function pontosDaCozinha(c, L) {
   pede('gas', 'cooktop', k.f.b, (k.s0 + k.s1) / 2, 500)
   pede('tomada', 'acendimento do cooktop', k.f.b, (k.s0 + k.s1) / 2 + 200, 600)
   pede('tomada', 'coifa', k.f.b, (k.s0 + k.s1) / 2, 2200)
-  pede('tomada', 'lava-louças', lv.f.b, (lv.s0 + lv.s1) / 2, 300)
+  if (lv) pede('tomada', 'lava-louças', lv.f.b, (lv.s0 + lv.s1) / 2, 300)
   for (const x of c.cols) {
     if (x.t === 'geladeira') pede('tomada', 'geladeira', x.b, (x.s0 + x.s1) / 2, 2000)
     if (x.t === 'torre') { pede('tomada', 'forno (20 A)', x.b, (x.s0 + x.s1) / 2, 2000); pede('tomada', 'micro-ondas', x.b, (x.s0 + x.s1) / 2 + 150, 2000) }
@@ -1043,7 +1068,9 @@ function ocupacao(c) {
 /** Combinação → arranjo e elementos no formato do montador. */
 export function montar(c, L, estilo, rodada = Infinity) {
   A_ = acabamentoCozinha(estilo, rodada)
-  MONTA = { semTorre: !!c.opc?.semTorre, rodada }
+  MONTA = { semTorre: !!(c.opc?.semTorre || c.ped?.semTorre), rodada }
+  // sem o canto com personalidade no pedido: nem adega sobre a geladeira, nem nicho do café no despenseiro
+  if (c.ped?.semPersonalidade) A_ = { ...A_, vinhos: false, cafe: false }
   c.vidroUsado = false
   // colunas antes das bancadas: o micro prefere o despenseiro ao aéreo
   const partes = [], colunas = []
