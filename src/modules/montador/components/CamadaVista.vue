@@ -2,7 +2,7 @@
 // Desenho por cima do 3D (SVG, sem pegar o mouse): encaixe, linhas dos eixos, face do Empurrar/Puxar,
 // trena, janela de seleção, cotas e o contorno das outras cópias de um componente.
 import { computed } from 'vue'
-import { useProjetoStore } from '../stores/projeto.js'
+import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { useFerramentasStore } from '../stores/ferramentas.js'
 import { caixaDe } from '../nucleo/edicao.js'
 import { arestas, distancia, faceDaCaixa, NOMES_EIXO, TIPOS_ENCAIXE } from '../nucleo/inferencia.js'
@@ -57,6 +57,15 @@ const desenho = computed(() => {
     d.linhas.push({ a: tela(op.origem), b: tela(fim), cor: eixo ? COR_EIXO[eixo] : 'var(--texto)', tracejada: !eixo, grossa: true })
     d.pontos.push({ ...tela(op.origem), tipo: 'origem' })
     if (eixo && !f.encaixe) d.rotulos.push({ ...tela(fim), texto: NOMES_EIXO[eixo], dy: 22 })
+    const andou = Math.hypot(...op.delta)
+    if (andou >= 1) {
+      const a = tela(op.origem), b = tela(fim)
+      d.rotulos.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, texto: `${Math.round(andou)} mm`, medida: true })
+    }
+    folgasDoArrasto(d, op)
+  }
+  if (f.ferramenta === 'girar' && f.sobre && f.encaixe && projeto.selecao.includes(f.encaixe.id)) {
+    d.rotulos.push({ ...tela(f.encaixe.p), texto: 'Gira em volta daqui', dy: 18, dica: true })
   }
   if (op?.tipo === 'trena') d.linhas.push({ a: tela(op.a), b: tela(op.b), cor: op.eixo ? COR_EIXO[op.eixo] : 'var(--texto)', tracejada: true, grossa: true })
   for (const m of [...f.medicoes, ...(op?.tipo === 'trena' ? [op] : [])]) {
@@ -69,12 +78,33 @@ const desenho = computed(() => {
   if (f.encaixe) {
     const p = tela(f.encaixe.p)
     d.pontos.push({ ...p, tipo: f.encaixe.tipo })
-    d.rotulos.push({ ...p, texto: TIPOS_ENCAIXE[f.encaixe.tipo].nome, dy: -16, dica: true })
+    const dono = op?.tipo === 'mover' && f.encaixe.id && projeto.projeto.elementos.find((o) => o.id === f.encaixe.id)
+    const nome = TIPOS_ENCAIXE[f.encaixe.tipo].nome
+    d.rotulos.push({ ...p, texto: dono ? `${nome} de ${nomeElemento(projeto.projeto, dono)}` : nome, dy: -16, dica: true })
   }
 
   if (f.cotas) cotas(d)
   return d
 })
+
+/** No arrasto: quanto falta até o vizinho ou a parede no sentido do movimento, e em quem encostou. */
+function folgasDoArrasto(d, op) {
+  const c = op.movida
+  if (!c) return
+  const meio = (k) => (c[`${k}0`] + c[`${k}1`]) / 2
+  for (const g of op.folgas || []) {
+    if (g.mm <= 0 || g.mm > 4000) continue
+    const k = g.eixo, face = g.sentido > 0 ? c[`${k}1`] : c[`${k}0`]
+    const a = [meio('x'), c.y0 + 1, meio('z')], b = [...a]
+    a[k === 'x' ? 0 : 2] = face
+    b[k === 'x' ? 0 : 2] = face + g.sentido * g.mm
+    const [ta, tb] = [tela(a), tela(b)]
+    d.linhas.push({ a: ta, b: tb, cor: COR_EIXO[k], tracejada: true, fina: true })
+    d.rotulos.push({ x: (ta.x + tb.x) / 2, y: (ta.y + tb.y) / 2, texto: `${g.mm} mm até ${g.nome}`, dica: true })
+  }
+  const enc = op.encostos?.[0]
+  if (enc) d.rotulos.push({ ...tela([meio('x'), c.y1, meio('z')]), texto: `Encostado em ${enc.nome}`, dy: -18, dica: true })
+}
 
 /** Cotas de largura, altura e profundidade da seleção (ou de tudo o que está visível). */
 function cotas(d) {

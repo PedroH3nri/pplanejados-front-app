@@ -134,7 +134,7 @@ function texturaPadrao(projeto, ids) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, render: { aberto: false, luz: 'dia', qualidade: 'boa', naProposta: [] }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, voltaAmbiente: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, render: { aberto: false, luz: 'dia', qualidade: 'boa', naProposta: [] }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
   getters: {
     /** A lista de móveis salvos está aberta. */
     bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
@@ -317,6 +317,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Esc: de dentro do grupo volta ao grupo inteiro; senão tira a seleção. */
     subirNivel() {
+      if (!this.dentroGrupo && this.voltaAmbiente && !this.modoAmbiente) return this.voltarAoAmbiente()
       if (this.dentroGrupo) {
         const gid = this.dentroGrupo
         this.dentroGrupo = null
@@ -568,12 +569,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.guia = al
     },
     /** Gira os selecionados 90°: um elemento gira no lugar; vários (um móvel) giram juntos em torno do meio deles. */
-    girarSelecao() {
+    girarSelecao(pivo = null) {
+      if (!Array.isArray(pivo)) pivo = null
       this.mudar((p) => {
         const sel = p.elementos.filter((el) => this.selecao.includes(el.id))
-        if (sel.length < 2) return void (p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.girar(el) : el)))
+        if (!pivo && sel.length < 2) return void (p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.girar(el) : el)))
         const cs = sel.map(ed.caixaDe), meio = (k) => Math.round((Math.min(...cs.map((c) => c[`${k}0`])) + Math.max(...cs.map((c) => c[`${k}1`]))) / 2)
-        const [cx, cz] = [meio('x'), meio('z')]
+        // pivô = ponto clicado (canto que fica parado), senão o meio do grupo
+        const [cx, cz] = pivo ? [Math.round(pivo[0]), Math.round(pivo[2])] : [meio('x'), meio('z')]
         p.elementos = p.elementos.map((el) => (this.selecao.includes(el.id) ? ed.girarNoGrupo(el, 90, cx, cz) : el))
       })
       this.avisar('Girado 90°')
@@ -732,9 +735,29 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.modoAmbiente = true
       this.selecao = []
       this.movelSel = null
+      this.voltaAmbiente = null
+    },
+    /** Duplo clique num móvel do Ambiente: abre o modo Móvel com o elemento clicado; Esc volta. */
+    entrarNoMovel(id) {
+      const el = this.projeto.elementos.find((e) => e.id === id)
+      if (!el) return
+      const mid = el.movel || 'm1'
+      this.modoAmbiente = false
+      this.movelSel = null
+      this.voltaAmbiente = mid
+      this.selecao = [id]
+      const nome = this.projeto.moveis?.find((m) => m.id === mid)?.nome || 'móvel'
+      this.avisar(`Dentro de ${nome}: arraste para mover, Esc volta ao Ambiente`)
+    },
+    /** Esc no móvel aberto pelo duplo clique: volta ao Ambiente com o móvel selecionado. */
+    voltarAoAmbiente() {
+      const mid = this.voltaAmbiente
+      this.entrarAmbiente()
+      if (this.projeto.elementos.some((e) => (e.movel || 'm1') === mid)) this.selecionarMovel(mid)
     },
     /** Volta ao montador do elemento. */
     sairAmbiente() {
+      this.voltaAmbiente = null
       this.modoAmbiente = false
       this.movelSel = null
       this.selecao = []

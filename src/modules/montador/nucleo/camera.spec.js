@@ -2,17 +2,25 @@ import { describe, expect, it } from 'vitest'
 import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from './camera.js'
 
 describe('câmera do montador', () => {
-  it('zoom anda ~15% por clique e fica entre 50% e 800%', () => {
+  it('zoom anda ~15% por clique e fica entre 10% e 4.000%', () => {
     const c = cameraInicial()
     expect(aplicarZoom(c, 1).zoom).toBeCloseTo(1.15)
-    expect(aplicarZoom(c, 100).zoom).toBe(8)
-    expect(aplicarZoom(c, -100).zoom).toBe(0.5)
+    expect(aplicarZoom(c, 100).zoom).toBe(40)
+    expect(aplicarZoom(c, -100).zoom).toBe(0.1)
   })
 
-  it('arrastar gira e o pitch fica entre 0 e 70 graus', () => {
+  it('arrastar gira e o pitch vai de 0 até a vista de cima', () => {
     const c = girar(cameraInicial(), 100, 1000)
     expect(c.yaw).toBeCloseTo(-21)
-    expect(c.pitch).toBe(70)
+    expect(c.pitch).toBe(89.9)
+  })
+
+  it('roda: pinça aproxima; no trackpad dois dedos arrastam e com Shift giram; no mouse a roda aproxima', async () => {
+    const { gestoDaRoda } = await import('./camera.js')
+    expect(gestoDaRoda({ ctrlKey: true, deltaY: -20, deltaX: 0 }, true)).toEqual({ tipo: 'zoom', cliques: 0.5 })
+    expect(gestoDaRoda({ deltaY: -120, deltaX: 0 }, false)).toEqual({ tipo: 'zoom', cliques: 1 })
+    expect(gestoDaRoda({ deltaY: 10, deltaX: -4 }, true)).toEqual({ tipo: 'deslocar', dx: 4, dy: -10 })
+    expect(gestoDaRoda({ shiftKey: true, deltaY: 6, deltaX: 0 }, true).tipo).toBe('girar')
   })
 
   it('enquadrar centraliza nas peças e volta o zoom a 100%', () => {
