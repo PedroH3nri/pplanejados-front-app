@@ -2,7 +2,7 @@
 // combina, dá nota e monta os móveis com as peças do montador. Veio das rodadas aprovadas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
-import { caixaDoComodo, celulaDaPorta, espessuraDe, mascaraDoComodo, noComodo } from '../comum/comodo.js'
+import { caixaDoComodo, celulaDaPorta, espessuraDe, mascaraDoComodo, noComodo, trechosLivres } from '../comum/comodo.js'
 import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 import { acabamento } from '../comum/estilos.js'
@@ -509,7 +509,8 @@ function tvMovel(t) {
         ]
   // japandi: sem painel; um rack longo e baixo flutuando na parede, quase da largura do painel
   const longo = A_.rackLongo ? [1, 2].map((k) => ({ ...CAIXA, ...GAV, id: `rk${k}`, tipo: 'gaveteiro', x: k === 1 ? 100 : t.L / 2, y: 300, z: 30, L: t.L / 2 - 100, A: 320, P: Pr, R: 0, G: 1, puxModelo: A_.puxGav || A_.pux, cor: corRk })) : null
-  const fundo = A_.tvSemPainel ? [] : A_.paredeTv ? [{ ...APARELHO, id: 'pn', ap: 'parede', rev: A_.paredeTv, ...(A_.paredeTv === 'tijolo' ? { juntas: true } : {}), x: 0, y: 0, z: 0, L: t.L, A: R.topo, P: 30 }]
+  // tijolinho cobre a parede inteira (paredeDeTijolinho); aqui só o painel de cimento ou o da marcenaria
+  const fundo = A_.tvSemPainel || A_.paredeTv === 'tijolo' ? [] : A_.paredeTv ? [{ ...APARELHO, id: 'pn', ap: 'parede', rev: A_.paredeTv, x: 0, y: 0, z: 0, L: t.L, A: R.topo, P: 30 }]
     : painelParede('pn', A_.painelTv || A_.cab || 'ripado', t.L, R.topo, 0, (A_.corTv === 'interno' ? undefined : A_.corTv ?? tinta('painelTv', A_.painel)), A_.tvRaio || 0)
   // rack e TV saem do painel (o ripado tem 40) ou, sem painel, da própria parede; montados a 30, vão para lá
   const fz = espessuraDe(fundo), naFrente = (e) => ({ ...e, z: e.z - 30 + fz })
@@ -695,6 +696,39 @@ function complementos(c, L) {
 }
 
 /** Combinação → arranjo e elementos no formato do montador. */
+/** Espessura da plaqueta de tijolinho; os móveis da parede ficam 15 mm à frente dela (regra do Pedro, 16/12). */
+const TIJOLINHO = 15
+
+/**
+ * Tijolinho na parede inteira da TV (regra do Pedro, 18/12: o tijolinho pega a parede toda), do chão ao teto.
+ * Contorna portas e janelas (embaixo do peitoril e em cima da janela também leva) e para onde um móvel de
+ * outra parede encosta nesta (atrás dele não aparece; acima dele continua).
+ */
+export function paredeDeTijolinho(L, q, outros = []) {
+  const vaos = L.pl.aberturas.filter((o) => L.ps[o.parede]?.letra === q.letra)
+    .map((o) => ({ s0: o.x, s1: o.x + o.largura, y0: o.peitoril || 0, y1: (o.peitoril || 0) + o.altura }))
+  for (const mv of outros) {
+    const p = L.ps.find((x) => x.letra === mv.parede)
+    if (!p || p === q) continue
+    const r = ret(p, mv.inicio_mm, mv.inicio_mm + mv.largura_mm, 0, mv.profundidade_mm)
+    const loc = [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]].map(q.local)
+    if (Math.min(...loc.map((v) => v[1])) >= TIJOLINHO) continue
+    // móvel que chega a 100 mm do teto leva tampão até lá (regra do teto): o tijolinho para no teto também
+    const y0 = mv.altura_do_chao_mm || 0, y1 = y0 + mv.altura_mm >= L.pe - 100 ? L.pe : y0 + mv.altura_mm
+    vaos.push({ s0: Math.min(...loc.map((v) => v[0])), s1: Math.max(...loc.map((v) => v[0])), y0, y1 })
+  }
+  const cortes = [...new Set([0, q.comprimento, ...vaos.flatMap((v) => [v.s0, v.s1])])].filter((x) => x >= 0 && x <= q.comprimento).sort((a, b) => a - b)
+  const pedacos = []
+  for (let k = 0; k + 1 < cortes.length; k++) {
+    const [a, b] = [cortes[k], cortes[k + 1]]
+    const tampa = vaos.filter((v) => v.s0 < b - 1 && v.s1 > a + 1).map((v) => [Math.max(0, v.y0), Math.min(L.pe, v.y1)])
+    for (const [y0, y1] of trechosLivres(0, L.pe, tampa)) pedacos.push([a, b, y0, y1])
+  }
+  const tom = A_.tomTijolo ? { tom: A_.tomTijolo } : {}
+  const els = pedacos.filter(([a, b, y0, y1]) => b - a > 1 && y1 - y0 > 1).map(([a, b, y0, y1], i) => ({ ...APARELHO, id: `tj${i + 1}`, ap: 'parede', rev: 'tijolo', juntas: true, ...tom, x: a, y: y0, z: 0, L: b - a, A: y1 - y0, P: TIJOLINHO }))
+  return { mv: { nome: 'Parede de tijolinho', parede: q.letra, inicio_mm: 0, largura_mm: q.comprimento, altura_mm: L.pe, profundidade_mm: TIJOLINHO, altura_do_chao_mm: 0, intencao: 'Tijolinho na parede inteira da TV', porque: 'Motor: estilo.', atende: [], papel: 'apoio' }, els }
+}
+
 export function montar(c, L, estilo = 'claro') {
   A_ = acabamento(estilo)
   const fg = c.guarda.ausente ? null : guardaRoupaFicha(c.guarda)
@@ -713,6 +747,13 @@ export function montar(c, L, estilo = 'claro') {
   if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis[0]) if (e.abertura === 'correr') Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })
   // moldura do estilo em todas as frentes de caixa e gaveteiro (o guarda-roupa vem da ficha)
   if (A_.mol) for (const p of partes) for (const e of p.els) if (e.tipo === 'caixa' || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
+  // tijolinho na parede inteira da TV: o que está nessa parede anda 15 mm para a frente dele
+  if (A_.paredeTv === 'tijolo' && !c.tv.ausente && L) {
+    const letra = c.tv.p.letra, frente = (els) => { for (const e of els) e.z = (e.z || 0) + TIJOLINHO }
+    for (const p of partes) if (p.mv.parede === letra) frente(p.els)
+    if (fg && m.arranjo.moveis[0]?.parede === letra) frente(m.moveis[0])
+    partes.push(paredeDeTijolinho(L, c.tv.p, [...partes.map((p) => p.mv), ...m.arranjo.moveis.slice(0, 1)]))
+  }
   return {
     cores: { id: estilo, ...A_.cores, ...(A_.mioloGuarda ? { miolo: A_.mioloGuarda } : {}), ...(A_.testeira ? { contraste: A_.testeira } : {}), ...(A_.tecidos ? { tecidos: A_.tecidos } : {}) },
     ...(fg ? { ficha_guarda_roupa: fg } : {}),
