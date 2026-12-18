@@ -5,6 +5,7 @@ import { caixaDe } from '../nucleo/edicao.js'
 import * as ed from '../nucleo/edicao.js'
 import { distancia, empurrarPuxar, encaixar, lerMedida, NOMES_EIXO, selecaoPorJanela, travarEixo } from '../nucleo/inferencia.js'
 import { nomeElemento, useProjetoStore } from './projeto.js'
+import { esticarMovel, pecasDoMovel } from '../nucleo/esticar.js'
 import { folgasNoSentido, obstaculosDoArrasto, pararAoEncostar, uniao } from '../nucleo/encosto.js'
 
 const CHAVE_NAV = 'montador.navegacaoSketchup'
@@ -18,7 +19,7 @@ export const FERRAMENTAS = {
   selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona; arrastar o selecionado move no piso e para ao encostar (Alt atravessa, ↑ sobe). Arrastar no fundo gira a vista.' },
   mover: { nome: 'Mover', tecla: 'M', dica: 'Clique num ponto do elemento, depois no destino. Digite a distância e Enter. Com Ctrl no 1º clique, move uma cópia.', medida: 'Distância' },
   girar: { nome: 'Girar', tecla: 'Q', dica: 'Clique no canto (ou no meio de uma aresta) que fica parado: o elemento gira 90° em volta dele. Digite 90, 180 ou 270 e Enter.', medida: 'Ângulo' },
-  empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Digite a medida e Enter.', medida: 'Distância' },
+  empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Na face de um móvel estica o móvel inteiro; com Alt, só a peça. Digite a medida e Enter.', medida: 'Distância' },
   trena: { nome: 'Trena', tecla: 'T', dica: 'Clique no 1º ponto e no 2º para medir. Esc limpa as medidas.', medida: 'Comprimento' },
   apagar: { nome: 'Apagar', tecla: 'E', dica: 'Clique num elemento para apagar, ou arraste por cima de vários.' },
   orbitar: { nome: 'Orbitar', tecla: 'O', dica: 'Arraste para girar a vista. Botão do meio também orbita, de qualquer ferramenta.' },
@@ -273,9 +274,12 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       const el = projeto.projeto.elementos.find((o) => o.id === this.face.id)
       projeto.guardar()
       const copias = projeto.copiasDe(el.id)
+      // Alt (ou peça solta) estica só a peça; senão o móvel inteiro estica pela face clicada.
+      const movel = ev.altKey ? [] : pecasDoMovel(projeto.projeto.elementos, el.id)
       this.op = {
         tipo: 'empurrar', ...this.face, inicio: JSON.parse(JSON.stringify(el)), guardou: true, delta: 0,
         x0: ev.clientX, y0: ev.clientY, copias: Object.fromEntries(copias.map((c) => [c.id, JSON.parse(JSON.stringify(c))])),
+        movel: movel.length > 1 ? JSON.parse(JSON.stringify(movel)) : null,
       }
       return true
     },
@@ -289,7 +293,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       if (this.digitado) return
       const i = EIXOS.indexOf(op.eixo), [ax, ay] = cena.eixosTela()[i]
       let mm = ((ev.clientX - op.x0) * ax + (ev.clientY - op.y0) * ay) / (ax * ax + ay * ay || 1) * op.lado
-      const enc = this.encaixeEm(cena, ev, [op.id])
+      const enc = this.encaixeEm(cena, ev, op.movel ? op.movel.map((o) => o.id) : [op.id])
       if (enc) {
         const c = caixaDe(op.inicio), face = op.lado > 0 ? c[`${op.eixo}1`] : c[`${op.eixo}0`]
         mm = (enc.p[i] - face) * op.lado
@@ -299,6 +303,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
     },
     aplicarEmpurrar(mm) {
       const projeto = useProjetoStore(), op = this.op
+      if (op.movel) return this.aplicarEsticar(mm)
       const r = empurrarPuxar(op.inicio, op.eixo, op.lado, mm)
       if (r.erro) return projeto.avisar(r.erro)
       op.delta = mm
@@ -313,11 +318,28 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       const n = Object.keys(op.copias).length
       projeto.avisar(`${mm >= 0 ? 'Puxou' : 'Empurrou'} ${Math.abs(mm)} mm${n > 1 ? ` · muda nas ${n} cópias do componente` : ''}`)
     },
+    /** Empurrar/Puxar na face de um móvel: estica o móvel inteiro a partir das peças do início. */
+    aplicarEsticar(mm) {
+      const projeto = useProjetoStore(), op = this.op
+      const r = esticarMovel(op.movel, op.id, op.eixo, op.lado, mm)
+      if (r.erro) return projeto.avisar(r.erro)
+      op.delta = mm
+      const base = Object.fromEntries(op.movel.map((o) => [o.id, o]))
+      projeto.aplicar((p) => {
+        for (const el of p.elementos) if (base[el.id]) Object.assign(el, JSON.parse(JSON.stringify(base[el.id])), r.patches[el.id] || {})
+      })
+      projeto.avisar(`Móvel ${mm >= 0 ? 'esticado' : 'encolhido'} ${Math.abs(mm)} mm (Alt estica só a peça)`)
+    },
     terminarEmpurrar() {
       const projeto = useProjetoStore(), op = this.op
       this.op = null
       this.digitado = ''
       this.encaixe = null
+      if (op.movel) {
+        const ids = new Set(op.movel.map((o) => o.id)), cs = projeto.projeto.elementos.filter((o) => ids.has(o.id)).map(caixaDe)
+        const t = (k) => Math.round(Math.max(...cs.map((c) => c[`${k}1`])) - Math.min(...cs.map((c) => c[`${k}0`])))
+        return projeto.avisar(`Móvel: ${t('x')} × ${t('y')} × ${t('z')} mm`)
+      }
       const el = projeto.projeto.elementos.find((o) => o.id === op.id)
       if (el) projeto.avisar(`${nomeElemento(projeto.projeto, el)}: ${el.L} × ${el.A} × ${el.P ?? el.e} mm`)
     },
