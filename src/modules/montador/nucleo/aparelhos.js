@@ -437,10 +437,10 @@ function sofa(el, b) {
   }
 }
 
-/** Revestimento de parede em cimento queimado ou tijolinho; com juntas, tijolos de 230 × 60, junta de 10, fiadas desencontradas. */
+/** Revestimento de parede em cimento queimado ou tijolinho; com juntas, tijolos de 230 × 60, junta de 8 rasa (2 mm), fiadas desencontradas. */
 function parede(el, b) {
   if (el.rev === 'cimento' || !el.juntas) return b(el.rev === 'cimento' ? 'rev-cimento' : 'rev-tijolo', 0, el.L, 0, el.A, 0, el.P)
-  const T = 230, H = 60, J = 10, zr = Math.max(1, el.P - 5)
+  const T = 230, H = 60, J = 8, zr = Math.max(1, el.P - 2)
   b('rev-junta', 0, el.L, 0, el.A, 0, zr)
   for (let y = J / 2, k = 0; y < el.A - 1; y += H + J, k++) {
     for (let x = k % 2 ? -(T + J) / 2 : 0; x < el.L; x += T + J) {

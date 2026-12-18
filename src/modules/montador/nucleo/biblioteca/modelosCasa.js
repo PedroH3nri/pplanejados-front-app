@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { anel, caixa, cilindro, circulo, elipsoide, esfera, grupo, malhaDe, prismaX, prismaY, prismaZ, retPts, torno, tubo } from './formas.js'
 import { contornoCuba, contornoEspelho, CUBAS_BANHO } from '../aparelhos.js'
+import { TONS_TIJOLO, TOM_TIJOLO_PADRAO } from '../catalogo.js'
 
 const corpoDe = (el, padrao = 'inox') => el.acab || (el.escuro ? 'inox-preto' : padrao)
 const metalDe = (el) => (el.metal === 'preto' ? 'preto-fosco' : 'inox')
@@ -539,12 +540,13 @@ export function cortina(el) {
 export function parede(el) {
   const g = grupo()
   if (el.rev === 'cimento') return grupo(caixa('cimento', 0, el.L, 0, el.A, 0, el.P, 1))
-  if (!el.juntas) return grupo(caixa('tijolo', 0, el.L, 0, el.A, 0, el.P, 1))
-  const T = 230, H = 60, J = 10, zr = Math.max(1, el.P - 5)
-  g.add(caixa('junta', 0, el.L, 0, el.A, 0, zr))
+  const tom = TONS_TIJOLO[el.tom] ? el.tom : TOM_TIJOLO_PADRAO
+  if (!el.juntas) return grupo(caixa(`tijolo-${tom}`, 0, el.L, 0, el.A, 0, el.P, 1))
+  const T = 230, H = 60, J = 8, zr = Math.max(1, el.P - 2)
+  g.add(caixa(`junta-${tom}`, 0, el.L, 0, el.A, 0, zr))
   for (let y = J / 2, k = 0; y < el.A - 1; y += H + J, k++) for (let x = k % 2 ? -(T + J) / 2 : 0; x < el.L; x += T + J) {
     const x0 = Math.max(0, x + J / 2), x1 = Math.min(el.L, x + J / 2 + T)
-    if (x1 - x0 > 5) g.add(caixa('tijolo', x0, x1, y, Math.min(el.A, y + H), zr, el.P, 2))
+    if (x1 - x0 > 5) g.add(caixa(`tijolo-${tom}`, x0, x1, y, Math.min(el.A, y + H), zr, el.P, 2))
   }
   return g
 }

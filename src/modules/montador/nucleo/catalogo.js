@@ -129,12 +129,23 @@ export const CORES_APARELHO = {
   'ap-garrafa': '#2e4535', 'ap-lacre': '#7d2230', 'ap-papel': '#f3f1ec', 'ap-couro': '#9a6238', 'ap-tapete': '#4a4744', 'ap-tapete2': '#5b5753', 'ap-louca': '#f4f4f1', 'ap-concreto': '#a29d94', 'ap-cristal': '#dfe9ee', 'ap-espelho': '#cfd9df', 'ap-cortina': '#d8d0c2', 'ap-cesto': '#cdbfa6', 'ap-cesto2': '#b8a98e', 'rev-tijolo': '#9a5a40', 'rev-junta': '#cfc6b8', 'rev-cimento': '#8e8c88',
 }
 
+/** Tons do tijolinho (plaqueta): tijolo e junta próximos, como na parede de verdade (a junta não salta). */
+export const TONS_TIJOLO = {
+  claro: { nome: 'Claro (gesso)', tijolo: '#e6e1d8', junta: '#d3cdc2' },
+  marrom: { nome: 'Marrom', tijolo: '#9a5a40', junta: '#86604e' },
+  escuro: { nome: 'Escuro', tijolo: '#4a4441', junta: '#3a3533' },
+}
+export const TOM_TIJOLO_PADRAO = 'marrom'
+const tomDoTijolo = (el) => TONS_TIJOLO[el?.tom] || TONS_TIJOLO[TOM_TIJOLO_PADRAO]
+
 /** Aparelho em acabamento escuro (inox preto): corpo, porta e inox escurecidos. */
 export const CORES_APARELHO_ESCURO = { 'ap-corpo': '#2e3035', 'ap-porta': '#35383d', 'ap-inox': '#45484e', 'ap-pe': '#141416' }
 
 /** Cor de uma peça que não usa textura: parte de aparelho ou pedra do tampo. */
 export function corFixa(p, el) {
   if (el.escuro && CORES_APARELHO_ESCURO[p.g]) return CORES_APARELHO_ESCURO[p.g]
+  if (p.g === 'rev-tijolo') return tomDoTijolo(el).tijolo
+  if (p.g === 'rev-junta') return tomDoTijolo(el).junta
   if (CORES_APARELHO[p.g]) return CORES_APARELHO[p.g]
   const pedra = p.g === 'rodabanca' || p.g === 'saia' || (p.g === 'painel' && el.mat === 'pedra')
   return pedra ? (PEDRAS.find((x) => x.id === el.pedra) || PEDRAS[3]).base : undefined
