@@ -537,7 +537,7 @@ function montarBancada(L, c) {
   for (const [k, cs] of L.cuba.centros.entries()) {
     els.push({ ...APARELHO, id: `cu${k}`, ap: RODADA >= 8 ? 'cubamodelo' : 'cubabanho', modelo: c.modo === 'embutir' ? 'retangular' : A_.cubaModelo, modo: c.modo, redonda: !!A_.cubaRedonda, metal: A_.metal, torneiraParede: !!A_.torneiraParede, pedraP: P, x: cs - b.s0 - R.cuba.L / 2, y: topo, z: 0, L: R.cuba.L, A: 300, P: Pc })
   }
-  if (A_.parede) els.push({ ...APARELHO, id: 'rv', ap: 'parede', rev: A_.parede, x: 0, y: topo, z: -9, L: b.L, A: L.pe - topo, P: 9 })
+  if (A_.parede) els.push({ ...APARELHO, id: 'rv', ap: 'parede', rev: A_.parede, ...(A_.parede === 'tijolo' ? { juntas: true } : {}), x: 0, y: topo, z: -9, L: b.L, A: L.pe - topo, P: 9 })
   return { mv: mv('Bancada com gabinete', b.p.letra, b.s0, b.L, topo, P, 'Lavar e guardar a higiene'), els }
 }
 
