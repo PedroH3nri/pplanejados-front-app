@@ -739,19 +739,20 @@ function coifa(pre, k) {
   if (A_.coifa === 'chamine') return [{ ...APARELHO, id: pre, ap: 'coifa', chamine: true, x: c - L / 2, y, z: 0, L, A: REGRAS.pe - y, P: 480, escuro: A_.escuro }]
   if (A_.coifa === 'caixa') {
     // americano: a coifa some numa caixa pintada com moldura em cima (o "hood" da cozinha clássica)
-    const W = L + 100, y1 = y + 100, P = A_.coifaFunda ? 620 : 500
+    const W = L + 100, y1 = y + 100, P = A_.coifaFunda ? 620 : 500, topo = REGRAS.alta.topo - (A_.coifaFunda ? 60 : 0)
+    // (Pedro, 18/12) as molduras terminam rente às laterais da caixa: passando para o lado, travavam a porta do aéreo vizinho
     // r13 (Pedro): a caixa não pode ser só enfeite; vira armário de 2 portas, com o duto da coifa passando no fundo
     if (MONTA.rodada >= 13) return [{ ...APARELHO, id: pre, ap: 'coifa', x: c - L / 2, y, z: 0, L, A: 100, P: 480, escuro: A_.escuro },
-      { ...CAIXA, id: `${pre}a`, tipo: 'caixa', x: c - W / 2, y: y1, z: 0, L: W, A: REGRAS.alta.topo - y1, P, n: 2, N: 1, puxModelo: A_.puxPorta, cfgPortas: [{ lado: 'esquerda' }, { lado: 'direita' }] },
-      { ...PAINEL, id: `${pre}co`, orient: 'horizontal', x: c - W / 2 - 30, y: y1 - 40, z: 0, L: W + 60, A: 40, P: P + 30, e: 40, cor: 'frente' },
-      ...(A_.coifaFunda ? [{ ...PAINEL, id: `${pre}cr`, orient: 'horizontal', x: c - W / 2 - 40, y: REGRAS.alta.topo - 60, z: 0, L: W + 80, A: 60, P: P + 40, e: 60, cor: 'frente' }] : []),
+      { ...CAIXA, id: `${pre}a`, tipo: 'caixa', x: c - W / 2, y: y1, z: 0, L: W, A: topo - y1, P, n: 2, N: 1, puxModelo: A_.puxPorta, cfgPortas: [{ lado: 'esquerda' }, { lado: 'direita' }] },
+      { ...PAINEL, id: `${pre}co`, orient: 'horizontal', x: c - W / 2, y: y1 - 40, z: 0, L: W, A: 40, P: P + 30, e: 40, cor: 'frente' },
+      ...(A_.coifaFunda ? [{ ...PAINEL, id: `${pre}cr`, orient: 'horizontal', x: c - W / 2, y: REGRAS.alta.topo - 60, z: 0, L: W, A: 60, P: P + 40, e: 60, cor: 'frente' }] : []),
       testeira(`${pre}t`, c - W / 2, W, P)]
     return [{ ...APARELHO, id: pre, ap: 'coifa', x: c - L / 2, y, z: 0, L, A: 100, P: 480, escuro: A_.escuro },
-      { ...PAINEL, id: `${pre}f`, orient: 'vertical', x: c - W / 2, y: y1, z: P - E, L: W, A: REGRAS.alta.topo - y1, P: E, e: E, cor: 'frente' },
-      { ...PAINEL, id: `${pre}l1`, orient: 'lateral', x: c - W / 2, y: y1, z: 0, L: E, A: REGRAS.alta.topo - y1, P: P - E, e: E, cor: 'frente' },
-      { ...PAINEL, id: `${pre}l2`, orient: 'lateral', x: c + W / 2 - E, y: y1, z: 0, L: E, A: REGRAS.alta.topo - y1, P: P - E, e: E, cor: 'frente' },
-      { ...PAINEL, id: `${pre}co`, orient: 'horizontal', x: c - W / 2 - 30, y: y1 - 40, z: 0, L: W + 60, A: 40, P: P + 30, e: 40, cor: 'frente' },
-      ...(A_.coifaFunda ? [{ ...PAINEL, id: `${pre}cr`, orient: 'horizontal', x: c - W / 2 - 40, y: REGRAS.alta.topo - 60, z: 0, L: W + 80, A: 60, P: P + 40, e: 60, cor: 'frente' }] : []),
+      { ...PAINEL, id: `${pre}f`, orient: 'vertical', x: c - W / 2, y: y1, z: P - E, L: W, A: topo - y1, P: E, e: E, cor: 'frente' },
+      { ...PAINEL, id: `${pre}l1`, orient: 'lateral', x: c - W / 2, y: y1, z: 0, L: E, A: topo - y1, P: P - E, e: E, cor: 'frente' },
+      { ...PAINEL, id: `${pre}l2`, orient: 'lateral', x: c + W / 2 - E, y: y1, z: 0, L: E, A: topo - y1, P: P - E, e: E, cor: 'frente' },
+      { ...PAINEL, id: `${pre}co`, orient: 'horizontal', x: c - W / 2, y: y1 - 40, z: 0, L: W, A: 40, P: P + 30, e: 40, cor: 'frente' },
+      ...(A_.coifaFunda ? [{ ...PAINEL, id: `${pre}cr`, orient: 'horizontal', x: c - W / 2, y: REGRAS.alta.topo - 60, z: 0, L: W, A: 60, P: P + 40, e: 60, cor: 'frente' }] : []),
       testeira(`${pre}t`, c - W / 2, W, P)]
   }
   if (A_.coifa === 'painel') {
@@ -780,15 +781,19 @@ function armarioL(id, ini, x0, x1, f0, f1, y, A, P, R, nPrat, perna = null) {
   els.push({ ...PAINEL, id: `${id}la`, orient: 'lateral', x: lat, y, z: 0, L: E, A, P, e: E })
   if (pecaL) els.push({ ...PAINEL, id: `${id}ba`, orient: 'horizontal', x: x0, y: y + R, z: 0, L: x1 - x0, A: E, P, e: E, ...L_(P) })
   if (pecaL) els.push({ ...PAINEL, id: `${id}to`, orient: 'horizontal', x: x0, y: y + A - E, z: 0, L: x1 - x0, A: E, P, e: E, ...L_(P) })
-  els.push({ ...PAINEL, id: `${id}fu`, orient: 'vertical', x: x0, y: y + R, z: 0, L: x1 - x0, A: A - R, P: 6, e: 6 })
+  // (Pedro, 18/12: o render barrava) fundo e rodapé vão entre as laterais, sem entrar nelas
+  const [d0, d1] = ini ? [x0, x1 - E] : [x0 + E, x1]
+  els.push({ ...PAINEL, id: `${id}fu`, orient: 'vertical', x: d0, y: y + R, z: 0, L: d1 - d0, A: A - R, P: 6, e: 6 })
   if (pecaL) for (let i = 1; i <= nPrat; i++) els.push({ ...L_(P - 24, 6), ...PAINEL, id: `${id}pr${i}`, orient: 'horizontal', x: ini ? x0 : x0 + E, y: y + R + ((A - R) * i) / (nPrat + 1), z: 6, L: (ini ? x1 - E : x1) - (ini ? x0 : x0 + E), A: E, P: P - 30, e: E })
-  if (R > 0) els.push({ ...PAINEL, id: `${id}ro`, orient: 'vertical', x: x0, y, z: P - 60, L: x1 - x0, A: R, P: E, e: E })
+  if (R > 0) els.push({ ...PAINEL, id: `${id}ro`, orient: 'vertical', x: d0, y, z: P - 60, L: d1 - d0, A: R, P: E, e: E })
   // montante da quina (encosta no montante do outro braço) e a porta, dobradiça longe do canto
   // r17 (Pedro): sem montante na quina; o L fica limpo, só as laterais das pontas, e as portas vão até o canto
   const sem = MONTA.rodada >= 17
   const [m0, m1, p0, p1] = sem ? [0, 0, f0, f1] : ini ? [f0, f0 + F, f0 + F, f1] : [f1 - F, f1, f0, f1 - F]
   if (!sem) els.push({ ...PAINEL, id: `${id}mo`, orient: 'vertical', x: m0, y: y + R, z: P, L: m1 - m0, A: A - R, P: E, e: E, cor: 'frente' })
-  els.push({ molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', id: `${id}po`, tipo: 'porta', x: p0 + 2, y: y + R + 2, z: P, L: p1 - p0 - 4, A: A - R - 4, e: E, n: 1, R: 0, matPortas: 'mdf', frente: 'lisa', puxModelo: A_.puxPorta,
+  // (Pedro, 18/12: o render barrava) no aéreo em L a porta do braço que não é dono para na frente da porta do dono
+  const q = perna?.quina && !perna.dono ? E : 0
+  els.push({ molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', id: `${id}po`, tipo: 'porta', x: p0 + 2 + (ini ? q : 0), y: y + R + 2, z: P, L: p1 - p0 - 4 - q, A: A - R - 4, e: E, n: 1, R: 0, matPortas: 'mdf', frente: 'lisa', puxModelo: A_.puxPorta,
     cfgPortas: [{ lado: ini ? 'direita' : 'esquerda', dob: A - R > 1600 ? 4 : A - R > 900 ? 3 : 2, tipoDob: 'reta' }], rot: 0 })
   return els
 }
@@ -817,7 +822,7 @@ function bracoBancada(c, f, k) {
     if (m.t === 'portaL' && MONTA.rodada >= 16) {
       // r16: armário em L com miolo contínuo; o dono leva o quadrado do canto no corpo (sem caixa cega)
       const bb = baseY(), P = REGRAS.base.prof - 20, ini = m.lado === 'direita', dono = ini ? b.cantoIni : b.cantoFim
-      const x0 = ini ? (dono ? f.a : f.a - 20) : m.s0 - 50, x1 = ini ? m.s1 : (dono ? f.c : f.c + 20)
+      const x0 = ini ? (dono ? f.a : f.a - 20) : m.s0 - (MONTA.rodada >= 17 ? 0 : 50), x1 = ini ? m.s1 : (dono ? f.c : f.c + 20)
       if (A_.base === 'pes') els.push(pes(`${k}b${i}p`, x0, 0, x1 - x0, P))
       els.push(...armarioL(`${k}b${i}`, ini, x0, x1, ini ? m.s0 - 50 : m.s0, ini ? m.s1 : m.s1 + 50, bb.y, bb.A, P, bb.R, 1, MONTA.rodada >= 18 ? { dono, p: REGRAS.base.prof + 500 - E } : null)); return
     }
@@ -870,7 +875,7 @@ function bracoBancada(c, f, k) {
     const ini = b.cantoIni ? f.a : b.cantoDeBancadaIni ? f.a - REGRAS.base.prof + Pq : null
     if (ini != null && Math.abs(livres[0][0] - Math.max(0, ini)) < 1 && livres[0][1] - livres[0][0] >= (b.cantoIni ? Pq : 0) + F + W) {
       const x0 = livres[0][0], q = b.cantoIni ? Pq : 0
-      if (MONTA.rodada >= 16) els.push(...armarioL(`${k}lL0`, true, x0, x0 + q + F + W, x0 + q, x0 + q + F + W, Ra.de, A, Pq, 0, 2, MONTA.rodada >= 18 ? { dono: q > 0, p: Pq + F + W - E } : null), testeira(`${k}lt0`, x0, q + F + W, Pq))
+      if (MONTA.rodada >= 16) els.push(...armarioL(`${k}lL0`, true, x0, x0 + q + F + W, x0 + q, x0 + q + F + W, Ra.de, A, Pq, 0, 2, MONTA.rodada >= 18 ? { dono: q > 0, p: Pq + F + W - E, quina: true } : null), testeira(`${k}lt0`, x0, q + F + W, Pq))
       else {
       if (q) els.push({ ...CAIXA, id: `${k}lq0`, tipo: 'caixa', x: x0, y: Ra.de, z: 0, L: q, A, P: Pq, n: 0, N: 2 })
       els.push(fecha(`${k}lf0`, x0 + q), porta(`${k}lp0`, x0 + q + F, 'direita'), testeira(`${k}lt0`, x0, q + F + W, Pq))
@@ -880,7 +885,7 @@ function bracoBancada(c, f, k) {
     const L1 = livres[livres.length - 1], fim = b.cantoFim ? f.c : b.cantoDeBancadaFim ? f.c + REGRAS.base.prof - Pq : null
     if (fim != null && Math.abs(L1[1] - Math.min(b.p.comprimento, fim)) < 1 && L1[1] - L1[0] >= (b.cantoFim ? Pq : 0) + F + W) {
       const x1 = L1[1], q = b.cantoFim ? Pq : 0
-      if (MONTA.rodada >= 16) els.push(...armarioL(`${k}lL1`, false, x1 - q - F - W, x1, x1 - q - F - W, x1 - q, Ra.de, A, Pq, 0, 2, MONTA.rodada >= 18 ? { dono: q > 0, p: Pq + F + W - E } : null), testeira(`${k}lt1`, x1 - q - F - W, q + F + W, Pq))
+      if (MONTA.rodada >= 16) els.push(...armarioL(`${k}lL1`, false, x1 - q - F - W, x1, x1 - q - F - W, x1 - q, Ra.de, A, Pq, 0, 2, MONTA.rodada >= 18 ? { dono: q > 0, p: Pq + F + W - E, quina: true } : null), testeira(`${k}lt1`, x1 - q - F - W, q + F + W, Pq))
       else {
       if (q) els.push({ ...CAIXA, id: `${k}lq1`, tipo: 'caixa', x: x1 - q, y: Ra.de, z: 0, L: q, A, P: Pq, n: 0, N: 2 })
       els.push(fecha(`${k}lf1`, x1 - q - F), porta(`${k}lp1`, x1 - q - F - W, 'esquerda'), testeira(`${k}lt1`, x1 - q - F - W, q + F + W, Pq))
