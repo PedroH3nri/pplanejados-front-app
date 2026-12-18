@@ -356,56 +356,56 @@
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 43,
-   "hash": "86fc9a79d2d89afdb0b01de27f2e2bbcd2734cfa"
+   "elementos": 45,
+   "hash": "ac22efd3fe392a3f800e4106f9a5cf86a526bad5"
   },
   "p1/industrial": {
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 31,
-   "hash": "685bd8c3e501ff0db0732587ab9f19ae1c6e17e8"
+   "elementos": 33,
+   "hash": "886f7f888a61d02ac00e1e362567e2eaec6c7484"
   },
   "p1/americano": {
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 62,
-   "hash": "8798cd4baf43e00501aa860993ef009ad0e76989"
+   "elementos": 64,
+   "hash": "69627791d6cfc642f1ad9ab521c6141a9288c9a7"
   },
   "p1/japandi": {
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 28,
-   "hash": "afc66ecf88fc26cf46338f4c61754ea58137e185"
+   "elementos": 30,
+   "hash": "d523faf0bf7cfa7bf137c23df4b1108dbcabd400"
   },
   "p1/organico": {
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 36,
-   "hash": "eac1f35ab873616f4cb810c112edbaa7c7932063"
+   "elementos": 38,
+   "hash": "8d849dee4471e5d9d36180ff88e46a8305340832"
   },
   "p1/midcentury": {
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 43,
-   "hash": "45993bde80da3424626a75eec1b47e6975032eb7"
+   "elementos": 45,
+   "hash": "5c640d40b8580303c2fb4faebbbaef0c4a3dd490"
   },
   "p1/rustico": {
    "moveis": [
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 31,
-   "hash": "63986a29c09044c4392c838e51c55b2b536bb18a"
+   "elementos": 33,
+   "hash": "ab74cbc3926bd1ba9bb1ad6d443241ed548da7b5"
   },
   "p2/claro": {
    "moveis": [
@@ -413,8 +413,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 52,
-   "hash": "a2999bf1e7963a5b331d7b468e7a0056ab9746a7"
+   "elementos": 54,
+   "hash": "df41bea81bb99fef1aef554c2cba11269f8f22b9"
   },
   "p2/industrial": {
    "moveis": [
@@ -422,8 +422,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 35,
-   "hash": "5e27262ca416358592071f9ca40ec5c4dde64bd8"
+   "elementos": 37,
+   "hash": "b0716c8c39b2ea363c49ba312d179f5dd5f42b2b"
   },
   "p2/americano": {
    "moveis": [
@@ -431,8 +431,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 69,
-   "hash": "cda63708f5e543ed9e45917053c42a88fcacf64d"
+   "elementos": 71,
+   "hash": "bc9228fcb7d7a2ddb586fc0a58ddc06ac65fee73"
   },
   "p2/japandi": {
    "moveis": [
@@ -449,8 +449,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 44,
-   "hash": "c32039e53f023ba2e3f55bc532bbb4d69b9cdd5b"
+   "elementos": 46,
+   "hash": "7243cec743f13c474c65eec1cbe98197f92d7bc1"
   },
   "p2/midcentury": {
    "moveis": [
@@ -458,8 +458,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 53,
-   "hash": "588951a11bb7c07a51921ba90bfcd842a7d0db95"
+   "elementos": 55,
+   "hash": "c1b2593d2e2e994e79536330970e3ffbf810c99d"
   },
   "p2/rustico": {
    "moveis": [
@@ -467,8 +467,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 42,
-   "hash": "7037cffc8214491181f12edb88ff5050bec4c6b9"
+   "elementos": 44,
+   "hash": "23fab736055d9dac78947bde49b4c8da54711a04"
   },
   "p3/claro": {
    "moveis": [

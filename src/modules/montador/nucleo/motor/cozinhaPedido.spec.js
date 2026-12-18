@@ -70,3 +70,17 @@ describe('prioridade do cômodo na cozinha', () => {
     }
   }, 60_000)
 })
+
+// (Pedro, 18/12) forno sob o cooktop sobrava num nicho de 900: o nicho tem a medida de embutir e o resto vira porta-temperos
+it('sem torre, o forno fica num nicho de 600 e a sobra do módulo vira porta-temperos', () => {
+  const sol = solicitacaoDoPedido('cozinha', SOLICITACAO, { sem: ['torre'] })
+  for (const [id, planta] of Object.entries(CASOS.plantas)) {
+    const r = motor.gerar(comAltura(planta), { ...sol, estilo: 'claro' }, 'claro')
+    const els = motor.montar({ ...r.melhores[0] }, r.L, 'claro').moveis.flat()
+    const forno = els.find((e) => e.ap === 'forno'), nicho = els.find((e) => e.id === forno.id.replace(/f$/, 'n'))
+    expect(nicho.L, id).toBe(600)
+    expect(nicho.L - 2 * nicho.e - forno.L, id).toBeLessThanOrEqual(10)
+    const lados = els.filter((e) => e.id.startsWith(forno.id.replace(/f$/, 't')))
+    expect(lados.reduce((s, e) => s + e.L, nicho.L), id).toBeGreaterThanOrEqual(800)
+  }
+}, 60_000)

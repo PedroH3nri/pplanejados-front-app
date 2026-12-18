@@ -693,9 +693,16 @@ function baixo(id, t, x, L, z = 0, rot = 0, cor = undefined) {
   // sem torre quente: o forno vai no nicho embaixo do cooktop, com uma gaveta rasa embaixo dele
   if (t === 'cooktop' && MONTA.semTorre) {
     const yf = REGRAS.base.corpo - 40 - 580
+    // (Pedro, 18/12) nicho do forno na medida de embutir (600, vão de 564 para o forno de 560): a sobra do
+    // módulo vira porta-temperos de cada lado (ou de um lado só, se não der 150 nos dois), nada de vão vazio
+    const W = 600, sobra = L - W, lados = sobra >= 2 * REGRAS.modulo.minimo ? [sobra / 2, sobra / 2] : sobra >= REGRAS.modulo.minimo ? [0, sobra] : null
+    const [e0, e1] = lados || [0, 0], wn = lados ? W : L, xn = x + e0, Ae = REGRAS.base.corpo - yf
+    const tempero = (sufixo, xx, ww) => ({ ...CAIXA, ...comum, id: `${id}${sufixo}`, tipo: 'caixa', x: xx, y: yf, L: ww, A: Ae, R: 0, n: 1, N: 3, puxModelo: A_.puxPorta })
     return [...els, { ...CAIXA, ...GAV, ...comum, id: `${id}g`, tipo: 'gaveteiro', A: yf - b.y, G: 1, puxModelo: A_.pux },
-      { ...CAIXA, ...comum, id: `${id}n`, tipo: 'nicho', y: yf, A: REGRAS.base.corpo - yf, R: 0, n: 0, N: 0, nichoEscuro: true },
-      { ...APARELHO, id: `${id}f`, ap: 'forno', x: x + (L - 560) / 2, y: yf + E, z: z + 20, L: 560, A: 580, P: 540, rot, escuro: A_.escuro }]
+      ...(e0 ? [tempero('t0', x, e0)] : []),
+      { ...CAIXA, ...comum, id: `${id}n`, tipo: 'nicho', x: xn, y: yf, L: wn, A: Ae, R: 0, n: 0, N: 0, nichoEscuro: true },
+      ...(e1 ? [tempero('t1', xn + wn, e1)] : []),
+      { ...APARELHO, id: `${id}f`, ap: 'forno', x: xn + (wn - 560) / 2, y: yf + E, z: z + 20, L: 560, A: 580, P: 540, rot, escuro: A_.escuro }]
   }
   // gavetas no lugar de portas: gavetões embaixo do cooktop, 3 gavetas no resto
   return [...els, { ...CAIXA, ...GAV, ...comum, tipo: 'gaveteiro', G: t === 'cooktop' ? 2 : 3, puxModelo: A_.pux }]
