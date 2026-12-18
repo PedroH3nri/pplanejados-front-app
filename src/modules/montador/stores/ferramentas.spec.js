@@ -21,4 +21,76 @@ describe('Mover do montador', () => {
     f.moverMover(cena, { clientX: 880, clientY: -2000 })
     expect(projeto.projeto.elementos[0]).toMatchObject({ x: 900, y: 2100, z: 300 })
   })
+  // (Pedro, 18/12) arrastar o selecionado move no piso e para na face do vizinho
+  it('arrastar no piso para ao encostar no vizinho; Alt atravessa', () => {
+    const projeto = useProjetoStore(), f = useFerramentasStore()
+    projeto.mudar((p) => {
+      p.elementos = [
+        { id: 'e1', tipo: 'caixa', x: 0, y: 0, z: 0, L: 600, A: 800, P: 500 },
+        { id: 'e2', tipo: 'caixa', x: 1000, y: 0, z: 0, L: 600, A: 800, P: 500 },
+      ]
+    })
+    projeto.selecao = ['e1']
+    const piso = { ...cena, noPlano: (x) => [x, 0, 100] }
+    f.encaixeEm = () => null
+    f.iniciarArraste([100, 0, 100], ['e1'])
+    f.moverMover(piso, { clientX: 900, clientY: 0 })
+    expect(projeto.projeto.elementos[0]).toMatchObject({ x: 400, y: 0, z: 0 })
+    expect(f.op.encostos[0].eixo).toBe('x')
+    f.moverMover(piso, { clientX: 900, clientY: 0, altKey: true })
+    expect(projeto.projeto.elementos[0].x).toBe(800)
+    f.terminarMover()
+    expect(f.op).toBe(null)
+  })
+
+  it('arrastar não sobe sozinho com o encaixe (só com a seta para cima)', () => {
+    const projeto = useProjetoStore(), f = useFerramentasStore()
+    projeto.mudar((p) => { p.elementos = [{ id: 'e1', tipo: 'caixa', x: 0, y: 0, z: 0, L: 600, A: 800, P: 500 }] })
+    f.encaixeEm = () => ({ p: [300, 2100, 0], id: 'e9', tipo: 'extremidade' })
+    f.iniciarArraste([0, 0, 0], ['e1'])
+    f.moverMover(cena, { clientX: 300, clientY: 0 })
+    expect(projeto.projeto.elementos[0]).toMatchObject({ x: 300, y: 0 })
+  })
+})
+
+describe('Girar no canto', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('o canto clicado fica parado', () => {
+    const projeto = useProjetoStore()
+    projeto.mudar((p) => { p.elementos = [{ id: 'e1', tipo: 'caixa', x: 0, y: 0, z: 0, L: 600, A: 800, P: 400 }] })
+    projeto.selecao = ['e1']
+    projeto.girarSelecao([600, 0, 0])
+    const el = projeto.projeto.elementos[0]
+    expect(el.rot).toBe(90)
+    const xs = [el.x, el.x + (el.rot % 180 ? el.P : el.L)], zs = [el.z, el.z + (el.rot % 180 ? el.L : el.P)]
+    expect(xs.includes(600) && zs.includes(0)).toBe(true)
+  })
+
+  it('sem ponto (botão do painel), gira no lugar', () => {
+    const projeto = useProjetoStore()
+    projeto.mudar((p) => { p.elementos = [{ id: 'e1', tipo: 'caixa', x: 100, y: 0, z: 50, L: 600, A: 800, P: 400 }] })
+    projeto.selecao = ['e1']
+    projeto.girarSelecao({ type: 'click' })
+    expect(projeto.projeto.elementos[0]).toMatchObject({ x: 100, z: 50, rot: 90 })
+  })
+})
+
+describe('Duplo clique no Ambiente', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('abre o móvel no modo Móvel e o Esc volta ao Ambiente com o móvel selecionado', () => {
+    const projeto = useProjetoStore()
+    projeto.mudar((p) => {
+      p.moveis = [{ id: 'm1', nome: 'Balcão' }, { id: 'm2', nome: 'Aéreo' }]
+      p.elementos = [{ id: 'e1', tipo: 'caixa', movel: 'm2', x: 0, y: 0, z: 0, L: 600, A: 800, P: 400 }]
+    })
+    projeto.entrarAmbiente()
+    projeto.entrarNoMovel('e1')
+    expect(projeto.modoAmbiente).toBe(false)
+    expect(projeto.selecao).toEqual(['e1'])
+    projeto.subirNivel()
+    expect(projeto.modoAmbiente).toBe(true)
+    expect(projeto.movelSel).toBe('m2')
+  })
 })

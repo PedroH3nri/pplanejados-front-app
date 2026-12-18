@@ -5,15 +5,19 @@ import { caixaDe } from '../nucleo/edicao.js'
 import * as ed from '../nucleo/edicao.js'
 import { distancia, empurrarPuxar, encaixar, lerMedida, NOMES_EIXO, selecaoPorJanela, travarEixo } from '../nucleo/inferencia.js'
 import { nomeElemento, useProjetoStore } from './projeto.js'
+import { folgasNoSentido, obstaculosDoArrasto, pararAoEncostar, uniao } from '../nucleo/encosto.js'
 
 const CHAVE_NAV = 'montador.navegacaoSketchup'
+const CHAVE_TRACKPAD = 'montador.trackpad'
+/** Mac costuma ser trackpad: dois dedos arrastam a vista e a pinça aproxima (dá para trocar nos atalhos). */
+const trackpadPadrao = () => (localStorage.getItem(CHAVE_TRACKPAD) ?? (/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? 'sim' : 'nao')) === 'sim'
 const EIXOS = ['x', 'y', 'z']
 
 /** Ferramentas com a letra do SketchUp e a dica da barra de status. */
 export const FERRAMENTAS = {
-  selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona; Shift ou Ctrl + clique soma. Arrastar no fundo gira a vista; Ctrl + arrastar no fundo seleciona por janela.' },
+  selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona; arrastar o selecionado move no piso e para ao encostar (Alt atravessa, ↑ sobe). Arrastar no fundo gira a vista.' },
   mover: { nome: 'Mover', tecla: 'M', dica: 'Clique num ponto do elemento, depois no destino. Digite a distância e Enter. Com Ctrl no 1º clique, move uma cópia.', medida: 'Distância' },
-  girar: { nome: 'Girar', tecla: 'Q', dica: 'Clique no elemento para girar 90°. Com elementos selecionados, digite 90, 180 ou 270 e Enter.', medida: 'Ângulo' },
+  girar: { nome: 'Girar', tecla: 'Q', dica: 'Clique no canto (ou no meio de uma aresta) que fica parado: o elemento gira 90° em volta dele. Digite 90, 180 ou 270 e Enter.', medida: 'Ângulo' },
   empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Digite a medida e Enter.', medida: 'Distância' },
   trena: { nome: 'Trena', tecla: 'T', dica: 'Clique no 1º ponto e no 2º para medir. Esc limpa as medidas.', medida: 'Comprimento' },
   apagar: { nome: 'Apagar', tecla: 'E', dica: 'Clique num elemento para apagar, ou arraste por cima de vários.' },
@@ -34,6 +38,8 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
   state: () => ({
     ferramenta: 'selecionar',
     navSketchup: localStorage.getItem(CHAVE_NAV) !== 'nao',
+    trackpad: trackpadPadrao(),
+    pivoGiro: null,
     cotas: false,
     raioX: false,
     ocultos: [],
@@ -70,11 +76,17 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       this.face = null
       this.sobre = null
       this.encaixe = null
+      this.pivoGiro = null
     },
     /** Liga ou desliga a navegação do SketchUp (fica guardada neste navegador). */
     definirNavegacao(ligada) {
       this.navSketchup = ligada
       localStorage.setItem(CHAVE_NAV, ligada ? 'sim' : 'nao')
+    },
+    /** Trackpad (dois dedos arrastam a vista, pinça aproxima) ou mouse (a roda aproxima); fica neste navegador. */
+    definirTrackpad(ligado) {
+      this.trackpad = ligado
+      localStorage.setItem(CHAVE_TRACKPAD, ligado ? 'sim' : 'nao')
     },
     /** Cancela a operação em andamento e volta o projeto como estava (Esc). */
     cancelar() {
@@ -116,7 +128,10 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
         const hit = cena.pegar(ev.clientX, ev.clientY)
         if (!hit) return true
         if (!projeto.selecao.includes(hit.el)) projeto.selecionar(hit.el)
-        projeto.girarSelecao()
+        // o canto (ou meio de aresta) clicado fica parado; sem encaixe, gira no lugar
+        const enc = this.encaixeEm(cena, ev)
+        this.pivoGiro = enc && projeto.selecao.includes(enc.id) ? enc.p : null
+        projeto.girarSelecao(this.pivoGiro)
         return true
       }
       return false
@@ -130,6 +145,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       if (f === 'apagar' || f === 'girar') {
         const hit = cena.pegar(ev.clientX, ev.clientY)
         this.sobre = hit ? hit.el : null
+        if (f === 'girar') this.encaixe = hit ? this.encaixeEm(cena, ev) : null
         if (this.op?.tipo === 'apagar' && hit && !this.op.ids.includes(hit.el)) this.op.ids.push(hit.el)
       }
     },
@@ -168,9 +184,25 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
         ids = novo.ids
         projeto.selecao = ids
       }
-      const base = Object.fromEntries(projeto.projeto.elementos.filter((el) => ids.includes(el.id)).map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
-      this.op = { tipo: 'mover', origem: enc?.p || hit.ponto, ids, base, delta: [0, 0, 0], guardou: true, copia: ids !== antes, antes }
+      this.op = { tipo: 'mover', origem: enc?.p || hit.ponto, ids, delta: [0, 0, 0], guardou: true, copia: ids !== antes, antes, ...this.dadosDoArrasto(ids) }
       return true
+    },
+    /** Posições de partida, caixa do que se move, vizinhos e paredes que barram (parar ao encostar). */
+    dadosDoArrasto(ids) {
+      const projeto = useProjetoStore(), els = projeto.projeto.elementos
+      const movidos = els.filter((el) => ids.includes(el.id))
+      const base = Object.fromEntries(movidos.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
+      const caixa = movidos.length ? uniao(movidos.map(caixaDe)) : null
+      const obst = caixa ? obstaculosDoArrasto(els, ids, caixa, (o) => nomeElemento(projeto.projeto, o)) : []
+      const faces = projeto.comParedes ? ed.facesDeEncosto(projeto.projeto.amb?.planta, projeto.ambiente) : []
+      return { base, caixa, obst, faces, encostos: [], folgas: [] }
+    },
+    /** Arrastar o selecionado no Selecionar: um Mover que começa no ponto tocado e termina ao soltar. */
+    iniciarArraste(ponto, ids, { eixo = null, tela = null } = {}) {
+      const projeto = useProjetoStore()
+      projeto.guardar()
+      this.eixo = eixo
+      this.op = { tipo: 'mover', origem: ponto, ids, delta: [0, 0, 0], guardou: true, copia: false, antes: ids, arrasto: true, tela, ...this.dadosDoArrasto(ids) }
     },
     moverMover(cena, ev) {
       const op = this.op
@@ -179,22 +211,36 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
         return
       }
       if (this.digitado) return
-      const r = cena.canvasRect(), o = cena.projetar(op.origem)
+      const r = cena.canvasRect(), o = op.tela || cena.projetar(op.origem)
       const enc = this.encaixeEm(cena, ev, op.ids)
       let delta
-      const trava = this.eixo ? { eixo: this.eixo } : !enc && travarEixo(ev.clientX - r.left - o.x, ev.clientY - r.top - o.y, cena.eixosTela())
+      // no arrasto a trava automática é só no piso (vermelho e verde); para subir, seta para cima
+      const telas = op.arrasto ? cena.eixosTela().map((v, i) => (i === 1 ? [0, 0] : v)) : cena.eixosTela()
+      const trava = this.eixo ? { eixo: this.eixo } : !enc && travarEixo(ev.clientX - r.left - o.x, ev.clientY - r.top - o.y, telas)
       // eixo travado vence o encaixe (como no SketchUp): o ponto encaixado só diz até onde ir naquele eixo
       if (trava) {
         const i = EIXOS.indexOf(trava.eixo), [ax, ay] = cena.eixosTela()[i]
         const mm = enc ? enc.p[i] - op.origem[i] : ((ev.clientX - r.left - o.x) * ax + (ev.clientY - r.top - o.y) * ay) / (ax * ax + ay * ay || 1)
         delta = EIXOS.map((_, k) => (k === i ? mm : 0))
-      } else if (enc) delta = enc.p.map((v, i) => v - op.origem[i])
+      } else if (enc) delta = enc.p.map((v, i) => (op.arrasto && i === 1 ? 0 : v - op.origem[i]))
       else {
         const p = cena.noPlano(ev.clientX, ev.clientY, 'y', op.origem[1])
         delta = p ? [p[0] - op.origem[0], 0, p[2] - op.origem[2]] : op.delta
       }
       this.encaixe = enc
-      this.aplicarMover(delta.map(arred), trava?.eixo || null)
+      delta = delta.map(arred)
+      // (Pedro, 18/12) para na face do vizinho ou da parede; Alt atravessa
+      if (op.caixa && !ev.altKey) {
+        const r2 = pararAoEncostar(op.caixa, delta, op.obst, op.faces)
+        delta = r2.delta
+        op.encostos = r2.encostos
+      } else op.encostos = []
+      this.aplicarMover(delta, trava?.eixo || null)
+      if (op.caixa) {
+        const c = op.caixa, movida = { ...c, x0: c.x0 + delta[0], x1: c.x1 + delta[0], y0: c.y0 + delta[1], y1: c.y1 + delta[1], z0: c.z0 + delta[2], z1: c.z1 + delta[2] }
+        op.movida = movida
+        op.folgas = folgasNoSentido(movida, delta, op.obst, op.faces)
+      }
     },
     aplicarMover(delta, eixo) {
       const projeto = useProjetoStore(), op = this.op
@@ -212,7 +258,8 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       this.digitado = ''
       this.eixo = null
       this.encaixe = null
-      projeto.avisar(`${op.copia ? 'Cópia movida' : 'Movido'} ${arred(Math.hypot(...op.delta))} mm`)
+      const enc = op.encostos?.[0]
+      projeto.avisar(`${op.copia ? 'Cópia movida' : 'Movido'} ${arred(Math.hypot(...op.delta))} mm${enc ? `, encostado em ${enc.nome}` : ''}`)
     },
 
     // ---------- Empurrar/Puxar (P) ----------
@@ -336,7 +383,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       if (this.ferramenta === 'girar' && !op) {
         if (v % 90) return projeto.avisar('No montador o giro é de 90 em 90 graus')
         const vezes = ((v / 90) % 4 + 4) % 4
-        for (let k = 0; k < vezes; k++) projeto.girarSelecao()
+        for (let k = 0; k < vezes; k++) projeto.girarSelecao(this.pivoGiro)
         return projeto.avisar(`Girado ${v}°`)
       }
       if (op?.tipo === 'mover') {
