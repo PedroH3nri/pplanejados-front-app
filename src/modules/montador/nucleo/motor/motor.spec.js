@@ -29,6 +29,8 @@ import { SOLICITACAO } from './quarto/solicitacao.js'
 
 const ESTILOS = ['claro', 'industrial', 'americano', 'japandi', 'organico', 'midcentury', 'rustico']
 const hash = (x) => createHash('sha1').update(JSON.stringify(x)).digest('hex')
+/** Projeto sem o campo bloco das chapas, para comparar só o desenho com as rodadas aprovadas. */
+const semBloco = (p) => ({ ...p, elementos: p.elementos.map(({ bloco: _, ...o }) => o) })
 const comAltura = (p) => ({ ...p, pontos: (p.pontos || []).map((q) => ({ ...q, altura: q.y })) })
 
 const COMODOS = [
@@ -59,7 +61,9 @@ for (const [nome, casos, motor, sol, so] of COMODOS) {
           const p = projetoDoMotor(motor.montar(c, r.L, estilo), pl), esperado = casos.esperado[`${id}/${estilo}`]
           expect(p.moveis.map((m) => m.nome), `${id}/${estilo}`).toEqual(esperado.moveis)
           expect(p.elementos.length, `${id}/${estilo}`).toBe(esperado.elementos)
-          expect(hash(p), `${id}/${estilo}`).toBe(esperado.hash)
+          // O bloco (grupo das chapas no "Montar no vão") não muda o desenho: fica fora do hash e tem conferência própria.
+          expect(p.elementos.filter((o) => o.tipo === 'painel' && !o.bloco).map((o) => o.id), `${id}/${estilo}`).toEqual([])
+          expect(hash(semBloco(p)), `${id}/${estilo}`).toBe(esperado.hash)
         }
       }, 90_000)
     }

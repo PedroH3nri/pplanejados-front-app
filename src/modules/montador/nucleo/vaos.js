@@ -71,10 +71,14 @@ export function vaoDe(elementos, el) {
   return v && { ...v, giro: R }
 }
 
+/** O conjunto da chapa é um armário de canto em L (base, tampo ou prateleira em L): o mapa ainda não vale para ele. */
+export const ehArmarioEmL = (elementos, el) => el?.tipo === 'painel' && conjuntoDe(elementos, el).some((o) => o.formaL)
+
 /** Vão do conjunto com o móvel a 0°. */
 function vaoAZero(elementos, el) {
   if (!el || el.tipo !== 'painel') return null
   const grupo = conjuntoDe(elementos, el)
+  if (grupo.some((o) => o.formaL)) return null
   const estr = grupo.filter((o) => o.papel !== 'porta' && o.papel !== 'fundo')
   if (grupo.length < 2 || estr.length < 2) return null
   const B = uniao(estr.map(caixaDe))
@@ -83,6 +87,8 @@ function vaoAZero(elementos, el) {
   const hor = estr.filter((o) => o.orient === 'horizontal' && !o.solta).sort((a, b) => a.y - b.y)
   const soltas = estr.filter((o) => o.orient === 'horizontal' && o.solta)
   const fr = estr.filter((o) => o.orient === 'vertical').sort((a, b) => a.z - b.z)
+  // Sem base, tampo ou prateleira não há vão (ex.: braço do armário em L, que usa a base do outro braço).
+  if (!hor.length) return null
   const esq = lat.find((o) => o.x <= B.x0 + 1)
   const dir = [...lat].reverse().find((o) => o.x + o.e >= B.x1 - 1 && o !== esq)
   const base = hor[0], topo = hor.length > 1 ? hor[hor.length - 1] : null, fundoE = fr.find((o) => o.z <= B.z0 + 1)

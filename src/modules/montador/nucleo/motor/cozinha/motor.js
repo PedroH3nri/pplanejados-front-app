@@ -8,7 +8,8 @@ import { REGRAS } from './regras.js'
 import { acabamentoCozinha } from './estilos.js'
 
 const E = 18
-const PAINEL = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
+const PAINEL_SOLTO = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
+const PAINEL = PAINEL_SOLTO
 const CAIXA = { frente: 'lisa', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', matCaixa: 'mdf', e: E, D: 0, N: 0, fundo: true, raio: 0, ledCor: 'quente', ledAcion: 'interruptor', rot: 0 }
 const APARELHO = { tipo: 'aparelho', escuro: false, chamine: false, domo: false, cols: 5, rows: 3, vazias: [], chaise: 'nenhuma', couro: false, rev: 'tijolo', rot: 0 }
 const METALON = { tipo: 'metalon', e: 18, tubo: 30, matPrat: 'mdf', fundoMet: false, portasMet: 0, rot: 0 }
@@ -845,6 +846,7 @@ const REGUA_COIFA = 50
  */
 function aereoComRegua(id, cx, lado) {
   const F = REGUA_COIFA, x0 = lado === 'dir' ? cx.x : cx.x - F, x1 = x0 + cx.L + F, { y, A, P } = cx
+  const PAINEL = { ...PAINEL_SOLTO, bloco: `b${id}` }
   const els = [
     { ...PAINEL, id: `${id}l0`, orient: 'lateral', x: x0, y, z: 0, L: E, A, P, e: E },
     { ...PAINEL, id: `${id}l1`, orient: 'lateral', x: x1 - E, y, z: 0, L: E, A, P, e: E },
@@ -906,6 +908,8 @@ function coifa(pre, k) {
 function armarioL(id, ini, x0, x1, f0, f1, y, A, P, R, nPrat, perna = null) {
   // r18 (Pedro): chapa em L. O dono do canto leva base, tampo e prateleiras numa peça só em L (perna = { p: até onde vai
   // o outro braço, medido da parede do dono }); o outro braço não leva essas peças, só lateral, fundo, rodapé e porta.
+  // As chapas do armário formam um bloco só delas: o "Montar no vão" não junta com os vizinhos.
+  const PAINEL = { ...PAINEL_SOLTO, bloco: `b${id}` }
   const F = 50, els = [], L_ = perna && perna.dono ? (w, dz = 0) => ({ formaL: { lado: ini ? 'ini' : 'fim', w, p: perna.p - dz } }) : () => ({})
   const pecaL = !(perna && !perna.dono)
   const lat = ini ? x1 - E : x0
