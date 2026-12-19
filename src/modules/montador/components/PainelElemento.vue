@@ -6,14 +6,14 @@ import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { ORIENTACOES, TIPOS } from '../nucleo/edicao.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { ehTampo, vaoDe } from '../nucleo/vaos.js'
-import { podeSepararCaixa } from '../nucleo/montarMovel.js'
+import { podeSepararCaixa, previaDoVao } from '../nucleo/montarMovel.js'
 import { viraModulos } from '../nucleo/modulos.js'
 import { estadoDaMontagem } from '../nucleo/montagem.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { itemDaColuna, nomeDoItem } from '../nucleo/interno.js'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
-import GrupoPainel, { abertos } from './GrupoPainel.vue'
+import GrupoPainel from './GrupoPainel.vue'
 import PainelVao from './PainelVao.vue'
 import PainelSelecao from './PainelSelecao.vue'
 import PainelInterno from './PainelInterno.vue'
@@ -62,6 +62,8 @@ const ATE_5 = [1, 2, 3, 4, 5].map((n) => [n, String(n)])
 const DE_0_A_5 = [0, 1, 2, 3, 4, 5].map((n) => [n, n ? String(n) : 'Sem'])
 const resumoColunas = computed(() => (temColunas.value ? `${(el.value.D || 0) + 1} col. · ${el.value.N || 0} prat.` : ''))
 const motivoSeparar = computed(() => podeSepararCaixa(el.value))
+// Caixa que pode virar chapas mostra direto o mapa dos vãos, igual ao do móvel de chapas.
+const previaVao = computed(() => (temColunas.value && !motivoSeparar.value && !viraModulos(el.value) ? previaDoVao(store.projeto, el.value.id) : null))
 const MODOS_DE_MONTAR = [['unico', 'Corpo único'], ['modulos', 'Em módulos']]
 const montagem = computed(() => (el.value?.tipo === 'caixa' ? estadoDaMontagem(store.projeto.elementos, el.value.id) : null))
 
@@ -79,10 +81,6 @@ async function trocarMontagem(modo) {
   if (ok) store.juntarEmCorpoUnico(el.value.id)
 }
 
-/** Separa a caixa em chapas e abre o mapa do vão para configurar cada coluna e módulo. */
-function configurarPorModulo() {
-  if (store.separarCaixa(el.value.id)) abertos().vao = true
-}
 const temAparelho = computed(() => el.value?.tipo === 'aparelho' || ehTampo(store.projeto.elementos, el.value))
 const resumoMedidas = computed(() => (el.value ? medidas.value.map(([k]) => el.value[k]).join(' × ') + ' mm' : ''))
 const resumoPosicao = computed(() => (el.value ? `x ${el.value.x} · y ${el.value.y} · z ${el.value.z}` : ''))
@@ -160,7 +158,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
           </div>
         </GrupoPainel>
 
-        <GrupoPainel v-if="temColunas" chave="colunas" titulo="Colunas e módulos" :resumo="resumoColunas" aberto>
+        <GrupoPainel v-if="temColunas" chave="colunas" :titulo="previaVao ? 'Vãos (Montar no vão)' : 'Colunas e módulos'" :resumo="previaVao ? 'divisórias, prateleiras, portas' : resumoColunas" aberto>
           <div v-if="montagem" class="painel__montagem">
             <p class="m-rotulo">Como montar</p>
             <OpcoesBotoes rotulo="Como montar" :opcoes="MODOS_DE_MONTAR" :desabilitadas="montagem.motivo ? ['unico'] : []" :model-value="montagem.modo" @update:model-value="trocarMontagem" />
@@ -174,20 +172,19 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
               <BotaoMontador secundario @click="store.voltarAoAutomatico(el.id)">Voltar ao automático</BotaoMontador>
             </template>
           </div>
+          <PainelVao v-if="previaVao" :previa="previaVao" />
+          <template v-else>
           <p class="m-rotulo">Colunas</p>
           <OpcoesBotoes rotulo="Colunas" :opcoes="ATE_5" :model-value="(el.D || 0) + 1" @update:model-value="store.atualizar(el.id, { D: $event - 1 })" />
           <template v-if="!el.interno?.length">
           <p class="m-rotulo">Prateleiras em cada coluna</p>
           <OpcoesBotoes rotulo="Prateleiras em cada coluna" :opcoes="DE_0_A_5" :model-value="el.N || 0" @update:model-value="store.atualizar(el.id, { N: $event })" />
           </template>
+          </template>
           <template v-if="viraModulos(el)">
             <p class="m-nota">Esta caixa tem {{ (el.D || 0) + 1 }} colunas com interno. Em módulos, cada coluna vira um elemento, com o seu interno, as suas portas e as suas dobradiças.</p>
           </template>
-          <template v-else>
-            <p class="m-nota">Para configurar cada módulo (juntar, dividir, frente, prateleiras, cabideiro, gavetas internas), abra o mapa dos vãos. A caixa vira chapas no mesmo lugar; medidas, portas, dobradiças, texturas e o interno continuam iguais.</p>
-            <BotaoMontador :disabled="!!motivoSeparar" :title="motivoSeparar" @click="configurarPorModulo">Abrir o mapa dos vãos</BotaoMontador>
-            <p v-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
-          </template>
+          <p v-else-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
         </GrupoPainel>
 
         <GrupoPainel v-if="el.tipo === 'caixa' && (motivoSeparar || viraModulos(el))" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
