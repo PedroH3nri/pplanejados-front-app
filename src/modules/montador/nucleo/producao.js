@@ -2,6 +2,7 @@ import { configs, FUNDO, pecasDoElemento, recortesTampo } from './geometria.js'
 import { modeloMoldura, PEDRAS, TEXTURAS_PADRAO } from './catalogo.js'
 import { nomeElemento } from './corte.js'
 import { NOME_MATERIAL } from './custo.js'
+import { fundoGaveta } from './interno.js'
 
 // Saída para a produção: ordem de produção, etiquetas, pedido da marmoraria e plano de montagem.
 // Espelho de app/modules/montador/services/producao.py; os dois lados passam por casos/producao.json.
@@ -100,8 +101,19 @@ const CANAL_DO_FUNDO = ` · canal do fundo de ${FUNDO.canal} mm a ${FUNDO.recuo}
 /** A caixa leva fundo no canal. */
 const temFundo = (el) => CAIXA_BASE.has(el.tipo) && (el.fundo ?? true)
 
+/** Canal da base da gaveta nas laterais, traseira e frente interna, ou como a base entra. */
+function canalDaGaveta(el, p) {
+  const f = fundoGaveta(el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? el.fundoGav : 'hdf3')
+  if (p.g === 'gav-fundo') return f.canal ? 'entra no canal das laterais' : 'parafusada entre as laterais'
+  if (!f.canal) return 'base da gaveta parafusada entre as laterais'
+  return `canal da base de ${f.esp} × ${f.canal} mm a ${f.base} mm da borda de baixo`
+}
+
+const PECAS_DA_GAVETA = new Set(['gav-lateral', 'gav-traseira', 'gav-fundo'])
+
 /** Usinagem das peças de corpo, fundo, canto e tampo. */
 function usinagemSimples(el, p) {
+  if (PECAS_DA_GAVETA.has(p.g)) return canalDaGaveta(el, p)
   const raio = CAIXA_BASE.has(el.tipo) || el.tipo === 'painel' ? el.raio || 0 : 0
   if (p.g === 'lateral') return 'furação sistema 32 para prateleiras' + (el.tipo === 'caixa' && (el.n || 0) > 0 && !correr(el) ? ' · calços das dobradiças' : '') + (temFundo(el) ? CANAL_DO_FUNDO : '')
   if (p.g === 'canto') return `MDF flexível: colar no gabarito do raio ${raio} mm`
