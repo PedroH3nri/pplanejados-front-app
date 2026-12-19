@@ -1,5 +1,5 @@
 <script setup>
-// "Montar no vão": colunas e fundo do móvel, o mapa dos módulos e, para os módulos marcados,
+// "Montar no vão": largura das colunas e fundo do móvel, o mapa dos módulos e, para os módulos marcados,
 // juntar ou dividir, a frente (porta, gavetas...) e o que vai dentro (prateleiras, cabideiro),
 // cada item com as suas medidas. Cada clique já aplica; Ctrl+Z desfaz.
 import { computed, ref, watch } from 'vue'
@@ -12,7 +12,6 @@ import CampoMedida from './CampoMedida.vue'
 const store = useProjetoStore()
 const v = computed(() => vaoDe(store.projeto.elementos, store.ativo))
 const marcadas = ref([])
-const COLUNAS = [1, 2, 3, 4, 5].map((n) => [n, String(n)])
 const FRENTES = [['aberto', 'Sem frente'], ['porta', 'Porta'], ['p2', '2 portas'], ['pc', 'Basculante'], ['gav', 'Gavetas']]
 const LARGURA_MAPA = 220
 const ALTURA_MAPA = 300
@@ -138,8 +137,6 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
 <template>
   <section v-if="v" class="vao">
     <div class="vao__bloco">
-      <span class="vao__rotulo">Colunas</span>
-      <OpcoesBotoes rotulo="Colunas" :opcoes="COLUNAS" :model-value="v.divs.length + 1" @update:model-value="store.montarNoVao('div', $event - 1)" />
       <div v-if="v.vaos.length > 1" class="vao__larguras">
         <CampoMedida v-for="(w, k) in larguras" :key="k" :rotulo="`Largura da coluna ${k + 1}`" :model-value="w" :minimo="100" @update:model-value="mudarLargura(k, $event)" @passo="(dir, p) => mudarLargura(k, w + dir * p)" />
       </div>
