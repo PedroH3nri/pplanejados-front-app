@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { conjuntoDe, ehTampo, montarVao, vaoDe } from './vaos.js'
-import { montarMovel, MODELOS } from './montarMovel.js'
+import { montarMovel, MODELOS, previaDoVao, separarCaixa } from './montarMovel.js'
 import { juntarMovel } from './edicao.js'
 
 const ch = (id, orient, x, y, z, L, A, P, extra = {}) => ({ id, tipo: 'painel', orient, x, y, z, rot: 0, L, A, P, e: 18, mat: 'mdf', ...extra })
@@ -111,5 +111,24 @@ describe('móveis de chapas vizinhos e o módulo dividido', () => {
     const p = montarMovel(vazio, null, { ...MODELOS.balcao, tipo: 'balcao', L: 1200, gavetas: 3, portas: 2, prateleiras: 1 }).projeto
     const blocos = new Set(p.elementos.filter((o) => o.tipo === 'painel').map((o) => o.bloco))
     expect([...blocos]).toEqual(['be1'])
+  })
+})
+
+describe('mapa dos vãos direto na caixa', () => {
+  it('a prévia da caixa é o mesmo mapa que ela tem depois de virar chapas, e o projeto não muda', () => {
+    const cx = { id: 'e1', tipo: 'caixa', x: 0, y: 0, z: 0, L: 1000, A: 840, P: 560, e: 18, D: 1, N: 1, n: 2, R: 100, rot: 0, fundo: true, matCaixa: 'mdf' }
+    const projeto = { elementos: [cx], ov: {} }
+    const antes = JSON.stringify(projeto)
+    const pv = previaDoVao(projeto, 'e1')
+    expect(JSON.stringify(projeto)).toBe(antes)
+    const sep = separarCaixa(projeto, 'e1')
+    const v = vaoDe(sep.projeto.elementos, sep.projeto.elementos.find((o) => o.id === sep.lateral))
+    expect(pv.v.celulas.map((r) => [r.a, r.b, r.c, r.d])).toEqual(v.celulas.map((r) => [r.a, r.b, r.c, r.d]))
+    expect(pv.v.vaos.length).toBe(2)
+  })
+
+  it('caixa com portas de correr não tem prévia (continua com as opções da caixa)', () => {
+    const cx = { id: 'e1', tipo: 'caixa', x: 0, y: 0, z: 0, L: 1000, A: 840, P: 560, e: 18, abertura: 'correr' }
+    expect(previaDoVao({ elementos: [cx], ov: {} }, 'e1')).toBeNull()
   })
 })

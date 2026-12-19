@@ -318,6 +318,18 @@ export function separarCaixa(projeto, caixaId) {
   return noGiro(projeto, cx.rot, (p) => separarAZero(p, caixaId))
 }
 
+/**
+ * Prévia do mapa dos vãos da caixa: a caixa separada em chapas só na memória (o projeto não muda).
+ * Devolve { projeto, el, v } ou null quando a caixa não pode virar chapas.
+ */
+export function previaDoVao(projeto, caixaId) {
+  const r = separarCaixa(projeto, caixaId)
+  if (r.erro) return null
+  const el = r.projeto.elementos.find((o) => o.id === r.lateral)
+  const v = el && vaoDe(r.projeto.elementos, el)
+  return v ? { projeto: r.projeto, el, v } : null
+}
+
 /** Separa a caixa em chapas com o móvel a 0°. */
 function separarAZero(projeto, caixaId) {
   const cx = projeto.elementos.find((o) => o.id === caixaId)
