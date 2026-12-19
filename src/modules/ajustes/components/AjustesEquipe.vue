@@ -1,10 +1,13 @@
 <script setup>
 // Ajustes da equipe (protótipo aprovado): unidade de medida, lembrete padrão da agenda e meta de vendas do mês.
+// Canal da base da gaveta (Pedro, 19/12): fundo e altura que as gavetas novas do montador recebem.
 // A tela só mostra estes cartões para quem tem editar_ajustes (gerente); cada um salva na hora.
 import { computed, ref, watch } from 'vue'
 import CampoDinheiro from '@/components/global/forms/CampoDinheiro.vue'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { LEMBRETES } from '@/modules/agenda/services/agenda'
+import CampoMedida from '@/modules/montador/components/CampoMedida.vue'
+import { canalNoLimite } from '@/modules/montador/nucleo/interno.js'
 import { useAjustesStore } from '@/stores/ajustes'
 import { useAvisosStore } from '@/stores/avisos'
 
@@ -34,6 +37,16 @@ async function salvar(mudanca, aviso) {
 }
 
 const trocarUnidade = (u) => u !== ajustes.dados.unidade_medida && salvar({ unidade_medida: u }, `Medidas agora em ${u === 'cm' ? 'centímetros' : 'milímetros'}.`)
+const CANAL = { prof: 'canal_gaveta_prof', alt: 'canal_gaveta_alt' }
+const PADRAO_CANAL = { prof: 8, alt: 10 }
+const canal = (k) => ajustes.dados[CANAL[k]] ?? PADRAO_CANAL[k]
+
+/** Salva o fundo (prof) ou a altura (alt) do canal, em mm inteiro dentro da faixa. */
+function mudarCanal(k, v) {
+  const n = canalNoLimite(k === 'prof' ? 'canalProf' : 'canalAlt', v)
+  if (n !== canal(k)) salvar({ [CANAL[k]]: n }, 'Canal da gaveta salvo. Vale para as gavetas novas.')
+}
+
 const salvarMeta = () => salvar({ meta_mensal: meta.value > 0 ? meta.value.toFixed(2) : null }, meta.value > 0 ? 'Meta do mês salva.' : 'Meta retirada.')
 </script>
 
@@ -62,6 +75,18 @@ const salvarMeta = () => salvar({ meta_mensal: meta.value > 0 ? meta.value.toFix
 
   <div class="card cartao-ajuste">
     <div>
+      <h2>Canal da base da gaveta</h2>
+      <p class="nota">Rasgo nas laterais, na traseira e na frente da gaveta onde a base de HDF 3 mm ou MDF 6 mm encaixa, sem prego. Vale para as gavetas novas do montador; cada gaveta ainda pode mudar no painel dela.</p>
+    </div>
+    <div class="linha-canal">
+      <CampoMedida rotulo="Fundo do canal" :model-value="canal('prof')" :minimo="1" @update:model-value="mudarCanal('prof', $event)" @passo="(d) => mudarCanal('prof', canal('prof') + d)" />
+      <CampoMedida rotulo="Altura do canal" :model-value="canal('alt')" :minimo="1" @update:model-value="mudarCanal('alt', $event)" @passo="(d) => mudarCanal('alt', canal('alt') + d)" />
+    </div>
+    <p class="nota">Fundo de 4 a 10 mm (padrão 8); altura contada da borda de baixo, de 5 a 30 mm (padrão 10). A base de MDF 15 mm não usa canal.</p>
+  </div>
+
+  <div class="card cartao-ajuste">
+    <div>
       <h2>Meta de vendas do mês</h2>
       <p class="nota">Aparece no relatório Previsão de fechamento, com quanto já foi fechado e quanto falta. Deixe em branco para não usar meta.</p>
     </div>
@@ -81,6 +106,11 @@ const salvarMeta = () => salvar({ meta_mensal: meta.value > 0 ? meta.value.toFix
 }
 .campo-curto {
   max-width: 280px;
+}
+.linha-canal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 180px));
+  gap: 12px;
 }
 .linha-meta {
   display: flex;
