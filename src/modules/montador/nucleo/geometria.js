@@ -1,5 +1,5 @@
 import { alturaPuxador, cantoCurvo, puxadorDeitado, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
-import { itemDaColuna, pecasDoInterno } from './interno.js'
+import { fundoDaGaveta, itemDaColuna, pecasDoInterno } from './interno.js'
 import { modeloPuxador, temMiolo } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
 import { dimsBarra } from './edicao.js'
@@ -623,10 +623,10 @@ function gavetas({ add, solido }, el, L, A, e, R, pux) {
       add('gav-lateral', a - t, a, yb, y1, z0, zn + t, sai)
       add('gav-lateral', b, b + t, yb, y1, z0, zn + t, sai)
       add('gav-traseira', a, b, yb, y1, zn, zn + t, sai)
-      add('gav-fundo', xb0 + t, a - t, yb, yb + 6, z0 + t, zf - t, sai)
-      add('gav-fundo', b + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, sai)
-      add('gav-fundo', a - t, b + t, yb, yb + 6, zn + t, zf - t, sai)
-    } else add('gav-fundo', xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, sai)
+      fundoDaGaveta(add, el.fundoGav, xb0 + t, a - t, z0 + t, zf - t, yb, sai, [1, 0, 1, 1])
+      fundoDaGaveta(add, el.fundoGav, b + t, xb1 - t, z0 + t, zf - t, yb, sai, [0, 1, 1, 1])
+      fundoDaGaveta(add, el.fundoGav, a - t, b + t, zn + t, zf - t, yb, sai, [0, 0, 1, 1])
+    } else fundoDaGaveta(add, el.fundoGav, xb0 + t, xb1 - t, z0 + t, zf - t, yb, sai)
     if (trilho === 'oculto') for (const x of [xb0 + 4, xb1 - 30]) add('trilho', x, x + 26, yb - 10, yb, z0, zf, { gaveta: gv.k })
     else for (const [a0, a1] of [[e, e + gv.folga], [L - e - gv.folga, L - e]]) add('trilho', a0, a1, gv.trilhoY - 22.5, gv.trilhoY + 22.5, z0, zf, { gaveta: gv.k })
   }
