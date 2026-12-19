@@ -94,10 +94,10 @@ async function tirar() {
 </script>
 
 <template>
-  <JanelaModal :titulo="novo ? `Novo ponto na parede ${LETRAS[alvo.parede]}` : `${tipo.rotulo} da parede ${LETRAS[alvo.parede]}`" subtitulo="Meça da borda do ponto até cada parede, o chão e o teto." extra-larga sobre-tela-cheia @fechar="pl.fecharPonto()">
+  <JanelaModal :titulo="novo ? `Novo ponto na parede ${LETRAS[alvo.parede]}` : `${tipo.rotulo} da parede ${LETRAS[alvo.parede]}`" subtitulo="Meça da borda do ponto até cada parede, o chão e o teto." tela sobre-tela-cheia @fechar="pl.fecharPonto()">
     <div class="jpt">
       <div class="jpt__previa">
-        <VistaPontos :planta="pl.planta" :parede="alvo.parede" :rascunho="r" arrastavel :guias="guias" :cotas="cotas" @arrastar="arrastar" @soltar="soltar" />
+        <VistaPontos :planta="pl.planta" :parede="alvo.parede" :rascunho="r" arrastavel grande :guias="guias" :cotas="cotas" @arrastar="arrastar" @soltar="soltar" />
         <p class="jpt__nota">Arraste o ponto na parede: ele encaixa no alinhamento dos outros pontos, dos vãos e das alturas de costume, e no mesmo espaçamento dos vizinhos (Shift solta o encaixe). As setas movem 10 mm.</p>
         <p class="jpt__tam">Tamanho: <b>{{ fmt(r.L) }} × {{ fmt(r.A) }} mm</b>, sai {{ fmt(r.sai) }} mm da parede{{ r.zona ? `, zona morta de ${fmt(r.zona)} mm em volta` : '' }}.</p>
         <p class="jpt__regra">{{ tipo.regra }}</p>
@@ -134,7 +134,7 @@ async function tirar() {
 </template>
 
 <style scoped>
-.jpt { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.jpt { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); gap: 20px; align-items: start; }
 .jpt__previa { display: grid; gap: 8px; position: sticky; top: 0; }
 .jpt__tam, .jpt__regra, .jpt__nota { margin: 0; font-size: 13px; color: var(--texto-suave); }
 .jpt__tam b { color: var(--texto); font-weight: 600; }
