@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { ORIENTACOES, TIPOS } from '../nucleo/edicao.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
-import { vaoDe } from '../nucleo/vaos.js'
+import { ehTampo, vaoDe } from '../nucleo/vaos.js'
 import { podeSepararCaixa } from '../nucleo/montarMovel.js'
 import { viraModulos } from '../nucleo/modulos.js'
 import { estadoDaMontagem } from '../nucleo/montagem.js'
@@ -83,7 +83,7 @@ async function trocarMontagem(modo) {
 function configurarPorModulo() {
   if (store.separarCaixa(el.value.id)) abertos().vao = true
 }
-const temAparelho = computed(() => el.value?.tipo === 'aparelho' || (el.value?.tipo === 'painel' && el.value.orient === 'horizontal'))
+const temAparelho = computed(() => el.value?.tipo === 'aparelho' || ehTampo(store.projeto.elementos, el.value))
 const resumoMedidas = computed(() => (el.value ? medidas.value.map(([k]) => el.value[k]).join(' × ') + ' mm' : ''))
 const resumoPosicao = computed(() => (el.value ? `x ${el.value.x} · y ${el.value.y} · z ${el.value.z}` : ''))
 const resumoAcabamento = computed(() => {
