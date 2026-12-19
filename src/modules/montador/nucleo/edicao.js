@@ -202,6 +202,15 @@ function novoGrupo(projeto, gid) {
   return id
 }
 
+/**
+ * Troca os blocos de um móvel que entra no projeto por blocos novos (b + id do primeiro elemento),
+ * para o "Montar no vão" não juntar a cópia com o original nem com outro móvel de mesmo bloco.
+ */
+export function blocoNovo() {
+  const blocos = new Map()
+  return (velho, id) => blocos.get(velho) || blocos.set(velho, `b${id}`).get(velho)
+}
+
 /** Cola os itens copiados ao lado (à direita), com ids novos; devolve o projeto e os ids colados. */
 export function colar(projeto, itens) {
   if (!itens?.length) return { projeto, ids: [] }
@@ -209,12 +218,11 @@ export function colar(projeto, itens) {
   const x1 = Math.max(...itens.map((c) => c.el.x + dimsEl(c.el)[0]))
   const novo = clonar(projeto)
   const ids = []
-  const blocos = new Map(), grupos = new Map()
+  const bloco = blocoNovo(), grupos = new Map()
   for (const c of itens) {
     const id = proximoId(novo)
     const el = { ...clonar(c.el), id, x: c.el.x + (x1 - x0) }
-    // A cópia de um móvel de chapas vira um bloco novo (o "Montar no vão" não junta com o original).
-    if (el.bloco) el.bloco = blocos.get(el.bloco) || blocos.set(el.bloco, `b${id}`).get(el.bloco)
+    if (el.bloco) el.bloco = bloco(el.bloco, id)
     // A cópia de um grupo é um grupo novo e independente, com o mesmo nome e o mesmo cadeado.
     if (el.grupo) el.grupo = grupos.get(el.grupo) || grupos.set(el.grupo, novoGrupo(novo, el.grupo)).get(el.grupo)
     novo.elementos.push(el)
@@ -255,10 +263,11 @@ export function juntarMovel(projeto, salvo) {
   const x0 = Math.min(...els.map((el) => el.x || 0))
   const novo = clonar(projeto)
   novo.ov = novo.ov || {}
-  const ids = []
+  const ids = [], bloco = blocoNovo()
   for (const el of els) {
     const id = proximoId(novo)
     const { movel: _, ...resto } = clonar(el)
+    if (resto.bloco) resto.bloco = bloco(resto.bloco, id)
     novo.elementos.push({ ...resto, id, x: (el.x || 0) - x0 + (projeto.elementos.length ? x1 : 0) })
     for (const [k, v] of Object.entries(salvo.ov || {})) if (k.startsWith(`${el.id}/`)) novo.ov[id + k.slice(el.id.length)] = clonar(v)
     ids.push(id)

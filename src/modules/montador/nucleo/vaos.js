@@ -11,13 +11,29 @@ const mm = (v) => Math.round(v).toLocaleString('pt-BR')
 /** As duas caixas se tocam (ou se cruzam), com 1 mm de tolerância. */
 const tocam = (a, b) => ['x', 'y', 'z'].every((k) => a[`${k}0`] <= b[`${k}1`] + 1 && b[`${k}0`] <= a[`${k}1`] + 1)
 
+/** Eixo da espessura da chapa (lateral em x, deitada em y, de frente em z). */
+const EIXO_DA_ESPESSURA = { lateral: 'x', horizontal: 'y', vertical: 'z' }
+
+/**
+ * Duas chapas na mesma posição encostadas face com face (lateral com lateral, base sobre tampo):
+ * são móveis vizinhos, não o mesmo móvel.
+ */
+function faceComFace(a, ca, b, cb) {
+  const k = a.orient === b.orient && EIXO_DA_ESPESSURA[a.orient]
+  return !!k && (Math.abs(ca[`${k}1`] - cb[`${k}0`]) <= 1 || Math.abs(cb[`${k}1`] - ca[`${k}0`]) <= 1)
+}
+
 /** Chapas ligadas à chapa dada por contato, direto ou em cadeia (só as do mesmo bloco, quando o móvel tem bloco). */
 export function conjuntoDe(elementos, el) {
   const chapas = elementos.filter((o) => o.tipo === 'painel' && o.bloco === el.bloco)
   const grupo = [el], fila = [el]
   while (fila.length) {
-    const ca = caixaDe(fila.shift())
-    for (const o of chapas) if (!grupo.includes(o) && tocam(ca, caixaDe(o))) { grupo.push(o); fila.push(o) }
+    const atual = fila.shift(), ca = caixaDe(atual)
+    for (const o of chapas) {
+      if (grupo.includes(o)) continue
+      const co = caixaDe(o)
+      if (tocam(ca, co) && !faceComFace(atual, ca, o, co)) { grupo.push(o); fila.push(o) }
+    }
   }
   return grupo
 }
@@ -115,6 +131,26 @@ function vaoAZero(elementos, el) {
   return { grupo: grupo.map((o) => o.id), B, F, V, esq: esq?.id, divs, parciais, prats, soltas, cabides, internas, vaos, portas: frontaisEm(frontais, B, V, B), fundos: grupo.filter((o) => o.papel === 'fundo'), celulas, e, ref: esq || el }
 }
 
+/**
+ * Frente das chapas deitadas em cima e embaixo do módulo: a divisória nova para nela,
+ * sem sair à frente de uma prateleira recuada (nem deixar o degrau entre as duas).
+ */
+function frenteDasChapasDoModulo(elementos, { grupo, V }, r) {
+  const bordas = elementos.filter((o) => grupo.includes(o.id) && o.tipo === 'painel' && o.orient === 'horizontal' && !o.solta && o.x < r.b - 1 && o.x + o.L > r.a + 1 && (Math.abs(o.y + o.e - r.c) < 2 || Math.abs(o.y - r.d) < 2))
+  return Math.min(V.z1, ...bordas.map((o) => caixaDe(o).z1))
+}
+
+/**
+ * Chapa deitada que pode levar cooktop e cuba: solta, ou a de cima do móvel. Base e prateleiras
+ * de dentro não (a que já tem cooktop ou cuba continua mostrando as opções, para tirar).
+ */
+export function ehTampo(elementos, el) {
+  if (el?.tipo !== 'painel' || el.orient !== 'horizontal') return false
+  if (el.cooktop || (el.cuba && el.cuba !== 'nenhum')) return true
+  const v = vaoDe(elementos, el)
+  return !v || el.y + el.e >= v.B.y1 - 1
+}
+
 /** Fundo de HDF no canal das laterais, da base e do tampo, recuado da parede (nada sai atrás da caixa). */
 function fundoNoCanal({ B, F, e }, chapa) {
   const c = e - Math.min(FUNDO.canal, e / 2)
@@ -185,8 +221,8 @@ function montarVaoAZero(projeto, el, oque, n, celI) {
       if (estreito) return { erro: `Não cabem ${N + 1} partes nesse módulo de ${mm(estreito.b - estreito.a)} mm de largura` }
       tira = cels.flatMap((r) => [...r.soltas, ...r.cabides, ...r.internas, ...r.fills])
       for (const r of cels) {
-        const sp = (r.b - r.a - N * e) / (N + 1)
-        for (let j = 0; j < N; j++) novos.push(chapa({ papel: 'divisoria', orient: 'lateral', e, x: Math.round(r.a + sp * (j + 1) + e * j), y: Math.round(r.c), A: Math.round(r.d - r.c), z: Math.round(V.z0), P: Math.round(V.z1 - V.z0) }))
+        const sp = (r.b - r.a - N * e) / (N + 1), frente = frenteDasChapasDoModulo(projeto.elementos, v, r)
+        for (let j = 0; j < N; j++) novos.push(chapa({ papel: 'divisoria', orient: 'lateral', e, x: Math.round(r.a + sp * (j + 1) + e * j), y: Math.round(r.c), A: Math.round(r.d - r.c), z: Math.round(V.z0), P: Math.round(frente - V.z0) }))
       }
       msg = `${cels.length > 1 ? `Cada um dos ${cels.length} módulos foi dividido` : 'Módulo dividido'} na largura em ${N + 1} de ${mm((cels[0].b - cels[0].a - N * e) / (N + 1))} mm`
     } else tira = cels.flatMap((r) => r.fills)

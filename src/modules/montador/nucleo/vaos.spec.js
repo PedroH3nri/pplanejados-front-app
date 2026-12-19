@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { conjuntoDe, montarVao, vaoDe } from './vaos.js'
+import { conjuntoDe, ehTampo, montarVao, vaoDe } from './vaos.js'
+import { montarMovel, MODELOS } from './montarMovel.js'
+import { juntarMovel } from './edicao.js'
 
 const ch = (id, orient, x, y, z, L, A, P, extra = {}) => ({ id, tipo: 'painel', orient, x, y, z, rot: 0, L, A, P, e: 18, mat: 'mdf', ...extra })
 /** Armário de 800 × 700 × 350 montado chapa por chapa: 2 laterais, base e tampo. */
@@ -65,5 +67,49 @@ describe('vão das chapas', () => {
     p = montarVao(p, p.elementos[0], 'div', 1).projeto
     p = montarVao(p, p.elementos[0], 'prat', 1).projeto
     expect(montarVao(p, p.elementos[0], 'regiao', { modo: 'pe', juntar: true }, [0, 3]).erro).toContain('retângulo')
+  })
+})
+
+describe('móveis de chapas vizinhos e o módulo dividido', () => {
+  const vazio = { elementos: [], ov: {} }
+  const grande = () => montarMovel(vazio, null, { ...MODELOS.roupeiro, tipo: 'roupeiro', L: 2000 }).projeto
+  const pequeno = () => montarMovel(vazio, null, { ...MODELOS.estante, tipo: 'estante', L: 300, A: 2400 }).projeto
+  const prateleiraDe = (p, x0, x1) => p.elementos.find((o) => o.tipo === 'painel' && o.papel === 'prateleira' && o.x > x0 && o.x < x1)
+
+  it('móvel salvo que entra ao lado ganha um bloco novo e tem o seu próprio mapa', () => {
+    const p = juntarMovel(grande(), pequeno()).projeto
+    expect(new Set(p.elementos.map((o) => o.bloco).filter(Boolean)).size).toBe(2)
+    const v = vaoDe(p.elementos, prateleiraDe(p, 2000, 2400))
+    expect(v.vaos.map(([a, b]) => b - a)).toEqual([264])
+  })
+
+  it('projeto antigo com o mesmo bloco: lateral encostada em lateral separa os móveis', () => {
+    const g = grande(), q = pequeno()
+    const p = { ...g, elementos: [...g.elementos, ...q.elementos.map((o, i) => ({ ...o, id: `q${i}`, x: o.x + 2000 }))] }
+    const v = vaoDe(p.elementos, prateleiraDe(p, 2000, 2400))
+    expect(v.vaos.map(([a, b]) => b - a)).toEqual([264])
+    expect(conjuntoDe(p.elementos, prateleiraDe(p, 0, 2000)).every((o) => o.x < 2000)).toBe(true)
+  })
+
+  it('divisória do módulo para na frente da prateleira recuada', () => {
+    const p = pequeno(), sh = prateleiraDe(p, 0, 400)
+    const v = vaoDe(p.elementos, sh)
+    const i = v.celulas.findIndex((r) => Math.abs(r.c - (sh.y + sh.e)) < 2)
+    const r = montarVao(p, sh, 'regiao', { modo: 'col', N: 2 }, i).projeto
+    const div = r.elementos.find((o) => o.papel === 'divisoria')
+    expect(div.z + div.P).toBe(sh.z + sh.P)
+  })
+
+  it('cooktop e cuba só na chapa de cima do móvel, nunca numa prateleira', () => {
+    const p = pequeno()
+    expect(ehTampo(p.elementos, prateleiraDe(p, 0, 400))).toBe(false)
+    expect(ehTampo(p.elementos, p.elementos.find((o) => o.papel === 'tampo'))).toBe(true)
+    expect(ehTampo([{ id: 'e1', tipo: 'painel', orient: 'horizontal', x: 0, y: 800, z: 0, L: 1000, P: 600, e: 18 }], { id: 'e1', tipo: 'painel', orient: 'horizontal', x: 0, y: 800, z: 0, L: 1000, P: 600, e: 18 })).toBe(true)
+  })
+
+  it('prateleiras ao lado das gavetas ficam no bloco do móvel', () => {
+    const p = montarMovel(vazio, null, { ...MODELOS.balcao, tipo: 'balcao', L: 1200, gavetas: 3, portas: 2, prateleiras: 1 }).projeto
+    const blocos = new Set(p.elementos.filter((o) => o.tipo === 'painel').map((o) => o.bloco))
+    expect([...blocos]).toEqual(['be1'])
   })
 })

@@ -1,7 +1,7 @@
 // Modelos (templates) de móvel: guardam as regras, não as medidas fixas. Ao inserir com outra largura
 // ou altura, cada elemento se reescala: espessuras, rodapé e pés ficam iguais, prateleiras seguem o
 // passo do modelo e as dobradiças voltam ao recomendado pela altura nova.
-import { caixaDe, proximoId } from './edicao.js'
+import { blocoNovo, caixaDe, proximoId } from './edicao.js'
 
 const clonar = (o) => JSON.parse(JSON.stringify(o))
 const MINIMO_COLUNA = 250, MAXIMO_COLUNA = 1000
@@ -74,11 +74,11 @@ export function inserirModelo(projeto, modelo, { L = modelo.L, A = modelo.A } = 
   const nm = novo.moveis.reduce((m, o) => Math.max(m, Number(/^m(\d+)$/.exec(o.id)?.[1] || 0)), 0) + 1
   const movel = `m${nm}`
   novo.moveis.push({ id: movel, nome: modelo.nome })
-  const ids = [], mapa = {}
+  const ids = [], mapa = {}, bloco = blocoNovo()
   for (const el of modelo.elementos.map((o) => reescalar(o, fx, fy, hb))) {
     const id = proximoId(novo)
     mapa[el.id] = id
-    novo.elementos.push({ ...el, id, movel, x: el.x + x0 })
+    novo.elementos.push({ ...el, id, movel, x: el.x + x0, ...(el.bloco ? { bloco: bloco(el.bloco, id) } : {}) })
     ids.push(id)
   }
   novo.ov = { ...(novo.ov || {}) }
