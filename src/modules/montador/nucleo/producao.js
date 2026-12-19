@@ -2,7 +2,7 @@ import { configs, FUNDO, pecasDoElemento, recortesTampo } from './geometria.js'
 import { modeloMoldura, PEDRAS, TEXTURAS_PADRAO } from './catalogo.js'
 import { nomeElemento } from './corte.js'
 import { NOME_MATERIAL } from './custo.js'
-import { fundoGaveta } from './interno.js'
+import { fundoDoElemento } from './interno.js'
 
 // Saída para a produção: ordem de produção, etiquetas, pedido da marmoraria e plano de montagem.
 // Espelho de app/modules/montador/services/producao.py; os dois lados passam por casos/producao.json.
@@ -103,7 +103,7 @@ const temFundo = (el) => CAIXA_BASE.has(el.tipo) && (el.fundo ?? true)
 
 /** Canal da base da gaveta nas laterais, traseira e frente interna, ou como a base entra. */
 function canalDaGaveta(el, p) {
-  const f = fundoGaveta(el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? el.fundoGav : 'hdf3')
+  const f = fundoDoElemento(el)
   if (p.g === 'gav-fundo') return f.canal ? 'entra no canal das laterais' : 'parafusada entre as laterais'
   if (!f.canal) return 'base da gaveta parafusada entre as laterais'
   return `canal da base de ${f.esp} × ${f.canal} mm a ${f.base} mm da borda de baixo`

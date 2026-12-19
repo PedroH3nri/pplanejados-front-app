@@ -24,6 +24,8 @@ import { separarCaixa } from '../nucleo/montarMovel.js'
 import { conferirBatidas } from '../nucleo/batidas.js'
 import { estadoDaMontagem, juntarModulos, motivoNaoJunta, podeSeparar, separarParaOSeletor, vizinhosLadoALado } from '../nucleo/montagem.js'
 import { criarModelo, inserirModelo } from '../nucleo/modelos.js'
+import { comCanalDaEmpresa } from '../nucleo/interno.js'
+import { useAjustesStore } from '@/stores/ajustes'
 import * as apiModelos from '../services/modelos.js'
 import { agrupar, desagrupar, grupoDe, idsDoGrupo, travadoEntre } from '../nucleo/grupos.js'
 import { elDaVariante, itemDoElemento, ITENS, posicaoNoApoio, varianteDe } from '../nucleo/biblioteca/catalogo.js'
@@ -421,9 +423,14 @@ export const useProjetoStore = defineStore('montador-projeto', {
       })
       this.avisar(`Móvel "${this.moveis.find((m) => m.id === mid)?.nome}" criado com ${ids.length} ${ids.length > 1 ? 'elementos' : 'elemento'}`)
     },
+    /** Gaveta nova com o canal da base dos Ajustes da empresa. */
+    comCanalDaEmpresa(el) {
+      const a = useAjustesStore().dados
+      return comCanalDaEmpresa(el, a.canal_gaveta_prof ?? 8, a.canal_gaveta_alt ?? 10)
+    },
     /** Adiciona um elemento novo e o seleciona; no Ambiente ele vira um móvel novo. */
     adicionar(tipo, extra = {}) {
-      const el = ed.novoElemento(this.projeto, tipo, extra)
+      const el = this.comCanalDaEmpresa(ed.novoElemento(this.projeto, tipo, extra))
       const naPia = ehCuba(el) ? cubaNoTampo(this.projeto.elementos, el.ap, this.ativo) : null
       if (naPia) Object.assign(el, naPia)
       this.mudar((p) => {
