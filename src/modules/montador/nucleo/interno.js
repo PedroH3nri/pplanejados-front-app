@@ -58,8 +58,28 @@ function cabideNoTopo(add, c, topo, livre, e) {
   return h - livre
 }
 
-/** Gavetas internas com frente lisa 20 mm atrás da porta e calço de 22 mm nas laterais. */
-function gavetasInternas(add, c, G, e, k0) {
+/**
+ * Fundo da gaveta pelo peso (Pedro, 19/12): HDF 3 mm para coisa leve (roupa íntima, talheres), MDF 6 mm
+ * para panelas (padrão) e MDF 15 mm para gavetão muito pesado. O de 3 e o de 6 entram num canal de 8 mm
+ * feito a 10 mm da base nas laterais, na traseira e na contrafrente (nada de prego); o de 15 vai entre
+ * as laterais, rente à base, parafusado.
+ */
+export const FUNDOS_GAVETA = { hdf3: { esp: 3, canal: 8, base: 10 }, mdf6: { esp: 6, canal: 8, base: 10 }, mdf15: { esp: 15, canal: 0, base: 0 } }
+
+/** Medidas do fundo da gaveta escolhido (mdf6 quando não diz). */
+export const fundoGaveta = (tipo) => FUNDOS_GAVETA[tipo] || FUNDOS_GAVETA.mdf6
+
+/**
+ * Fundo da gaveta entre as faces internas [x0, x1] × [z0, z1], com a base da caixa em yb.
+ * lados diz em quais bordas há parede com canal: [esquerda, direita, trás, frente].
+ */
+export function fundoDaGaveta(add, tipo, x0, x1, z0, z1, yb, sai, lados = [1, 1, 1, 1]) {
+  const f = fundoGaveta(tipo), [e, d, t, fr] = lados.map((l) => (l ? f.canal : 0))
+  add('gav-fundo', x0 - e, x1 + d, yb + f.base, yb + f.base + f.esp, z0 - t, z1 + fr, sai)
+}
+
+/** Gavetas internas com frente lisa 20 mm atrás da porta e calço de 22 mm nas laterais (fundo de HDF 3 mm: roupa). */
+function gavetasInternas(add, c, G, e, k0, fundo = 'hdf3') {
   const x0 = c.x0 + CALCO, x1 = c.x1 - CALCO, zf = c.P - RECUO
   const tl = trilhoInterno(c.P, e)
   const topo = c.y0 + G * ALTURA_GAVETA + (G - 1) * 3
@@ -75,7 +95,7 @@ function gavetasInternas(add, c, G, e, k0) {
     add('gav-lateral', xb0, xb0 + t, yb, ya, z0, zf - e, sai)
     add('gav-lateral', xb1 - t, xb1, yb, ya, z0, zf - e, sai)
     add('gav-traseira', xb0 + t, xb1 - t, yb, ya, z0, z0 + t, sai)
-    add('gav-fundo', xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - e, sai)
+    fundoDaGaveta(add, fundo, xb0 + t, xb1 - t, z0 + t, zf - e, yb, sai)
     for (const [a0, a1] of [[x0, xb0], [xb1, x1]]) add('trilho', a0, a1, y0 + 37 - 22.5, y0 + 37 + 22.5, z0, zf - e, { gaveta: k0 + k + 1 })
   }
   add('prateleira', c.x0 + 1, c.x1 - 1, topo + 3, topo + 3 + e, c.z0 || 0, c.P - RECUO)
