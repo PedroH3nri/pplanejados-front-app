@@ -1,8 +1,6 @@
 // Interno de cada coluna da caixa (guarda-roupa): cabideiros, gaveteiro interno, prateleiras e
 // sapateira. Funções puras: recebem o vão da coluna e devolvem as peças, em mm, no sistema da caixa.
 
-import { extZ } from './solidos.js'
-
 export const TIPOS_INTERNO = [
   ['cabideiro_longo', 'Cabideiro longo'],
   ['cabideiro_curto', 'Cabideiro curto'],
@@ -92,19 +90,34 @@ export function fundoGaveta(tipo, canal, altura) {
 /** Fundo da gaveta do gaveteiro ou das gavetas no vão (o interno do roupeiro usa HDF 3). */
 export const fundoDoElemento = (el) => (el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? fundoGaveta(el.fundoGav, el.canalProf, el.canalAlt) : fundoGaveta('hdf3'))
 
-/** Caixa (x0..z1) como sólido de faces. */
-const caixaSolida = (x0, x1, y0, y1, z0, z1) => extZ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1)
+/**
+ * Chapa da gaveta como uma peça só com o rasgo usinado: perfil (u = espessura, y) com o canal
+ * no lado alto de u, extrudado de w0 a w1. As tampas saem em 3 faces convexas, cada leque começando num canto que
+ * não fica na linha dos outros (sem triângulo achatado, que desenharia uma emenda).
+ */
+function chapaComRasgo(u0, u1, y0, y1, w0, w1, c0, c1, k) {
+  const r = u1 - k
+  const perfil = [[u0, y0], [u1, y0], [u1, c0], [r, c0], [r, c1], [u1, c1], [u1, y1], [u0, y1]]
+  const tampas = [[[u0, y0], [u1, y0], [u1, c0], [r, c0], [u0, c0]], [[u0, c0], [r, c0], [r, c1], [u0, c1]], [[u1, y1], [u0, y1], [u0, c1], [r, c1], [u1, c1]]]
+  const faces = perfil.map((q, i) => {
+    const n = perfil[(i + 1) % perfil.length]
+    return [[q[0], q[1], w0], [n[0], n[1], w0], [n[0], n[1], w1], [q[0], q[1], w1]]
+  })
+  for (const w of [w0, w1]) for (const t of tampas) faces.push(t.map((q) => [q[0], q[1], w]))
+  return faces
+}
 
 /**
  * Lateral, traseira ou contrafrente da gaveta com o rasgo do canal da base na face de dentro
- * ('+x', '-x', '+z' ou '-z'), desenhado em sólidos só na prévia; a caixa da peça não muda.
+ * ('+x', '-x', '+z' ou '-z'), desenhado em sólido só na prévia; a caixa da peça não muda.
  */
 export function ladoDaGaveta(add, g, [x0, x1, y0, y1, z0, z1], dentro, f, yb, sai) {
   if (!f.canal || !dentro) return add(g, x0, x1, y0, y1, z0, z1, sai)
-  const c0 = yb + f.base, c1 = c0 + f.esp, k = f.canal
-  const m = { '+x': [x0, x1 - k, z0, z1], '-x': [x0 + k, x1, z0, z1], '+z': [x0, x1, z0, z1 - k], '-z': [x0, x1, z0 + k, z1] }[dentro]
-  const solidos = [caixaSolida(x0, x1, y0, c0, z0, z1), caixaSolida(m[0], m[1], c0, c1, m[2], m[3]), caixaSolida(x0, x1, c1, y1, z0, z1)]
-  add(g, x0, x1, y0, y1, z0, z1, { ...sai, solidos })
+  const c0 = yb + f.base, c1 = c0 + f.esp, emX = dentro[1] === 'x', alto = dentro[0] === '+'
+  const [u0, u1, w0, w1] = emX ? [x0, x1, z0, z1] : [z0, z1, x0, x1]
+  const espelho = (u) => (alto ? u : u0 + u1 - u)
+  const faces = chapaComRasgo(u0, u1, y0, y1, w0, w1, c0, c1, f.canal).map((fc) => fc.map(([u, y, w]) => (emX ? [espelho(u), y, w] : [w, y, espelho(u)])))
+  add(g, x0, x1, y0, y1, z0, z1, { ...sai, solidos: [faces] })
 }
 
 /**
