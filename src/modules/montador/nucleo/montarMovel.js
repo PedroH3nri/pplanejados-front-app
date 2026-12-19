@@ -170,7 +170,7 @@ function prateleirasNasPortas(projeto, ref, n, ate) {
   let prox = Number(proximoId(novo).slice(1))
   for (const [a, b] of v.vaos.slice(0, ate)) {
     const sp = (v.V.y1 - v.V.y0 - n * v.e) / (n + 1)
-    for (let j = 0; j < n; j++) novo.elementos.push({ ...TIPOS.painel.novo, tipo: 'painel', papel: 'prateleira', orient: 'horizontal', mat: ref.mat || 'mdf', raio: 0, movel: ref.movel, rot: 0, id: `e${prox++}`, e: v.e, x: Math.round(a + 1), L: Math.round(b - a - 2), y: Math.round(v.V.y0 + sp * (j + 1) + v.e * j), z: Math.round(v.V.z0), P: Math.round(v.V.z1 - v.V.z0 - 20) })
+    for (let j = 0; j < n; j++) novo.elementos.push({ ...TIPOS.painel.novo, tipo: 'painel', papel: 'prateleira', orient: 'horizontal', mat: ref.mat || 'mdf', raio: 0, movel: ref.movel, rot: 0, ...(ref.bloco ? { bloco: ref.bloco } : {}), id: `e${prox++}`, e: v.e, x: Math.round(a + 1), L: Math.round(b - a - 2), y: Math.round(v.V.y0 + sp * (j + 1) + v.e * j), z: Math.round(v.V.z0), P: Math.round(v.V.z1 - v.V.z0 - 20) })
   }
   return novo
 }
