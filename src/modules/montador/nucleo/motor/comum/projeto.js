@@ -96,6 +96,15 @@ function locaisDoMovel(resultado, i, estilo) {
 const SOLTOS = { Ilha: 'ilha', 'Mesa de refeição': 'chao', Conversa: 'chao', 'Conversa e TV': 'chao', 'Área de brincar': 'chao', 'Varal de teto': 'teto' }
 
 /**
+ * Bloco da chapa gerada: as de um armário feito peça por peça já vêm com o bloco dele; as outras ficam
+ * no bloco do móvel, para o "Montar no vão" não juntar chapas de móveis vizinhos.
+ */
+function blocoDoMotor(el, movel) {
+  if (el.tipo !== 'painel') return {}
+  return { bloco: el.bloco ? `b${el.bloco}` : `b${movel}` }
+}
+
+/**
  * Projeto do montador ({ moveis, elementos, ov, cores }) a partir do resultado de um motor
  * ({ arranjo, moveis, cores }) na planta do cômodo.
  */
@@ -104,7 +113,9 @@ export function projetoDoMotor(resultado, planta) {
   const els = [], moveis = []
   resultado.arranjo.moveis.forEach((mv, i) => {
     const p = ps.find((x) => x.letra === mv.parede)
-    for (const el of levarAoMundo(p, mv.inicio_mm, locaisDoMovel(resultado, i, estilo)).elementos) els.push({ ...el, id: `e${els.length + 1}`, movel: `m${i + 1}` })
+    for (const el of levarAoMundo(p, mv.inicio_mm, locaisDoMovel(resultado, i, estilo)).elementos) {
+      els.push({ ...el, id: `e${els.length + 1}`, movel: `m${i + 1}`, ...blocoDoMotor(el, `m${i + 1}`) })
+    }
     moveis.push({ id: `m${i + 1}`, nome: mv.nome.slice(0, 80), ...(SOLTOS[mv.nome] ? { solto: SOLTOS[mv.nome] } : {}) })
   })
   const ov = pintar(els, estilo)

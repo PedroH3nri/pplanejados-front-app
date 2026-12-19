@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { conjuntoDe, ehTampo, montarVao, vaoDe } from './vaos.js'
+import { conjuntoDe, ehArmarioEmL, ehTampo, montarVao, vaoDe } from './vaos.js'
+import CASOS from './motor/casos/cozinha.json'
+import { projetoDoMotor } from './motor/comum/projeto.js'
+import * as motor from './motor/cozinha/motor.js'
+import { SOLICITACAO } from './motor/cozinha/solicitacao.js'
+
+/** Elementos da cozinha gerada na planta principal dos casos, estilo claro. */
+function motorCozinha() {
+  const planta = CASOS.plantas.principal
+  const pl = { ...planta, pontos: (planta.pontos || []).map((q) => ({ ...q, altura: q.y })) }
+  const r = motor.gerar(pl, { ...SOLICITACAO, estilo: 'claro' }, 'claro')
+  return projetoDoMotor(motor.montar({ ...r.melhores[0] }, r.L, 'claro'), pl).elementos
+}
 import { montarMovel, MODELOS, previaDoVao, separarCaixa } from './montarMovel.js'
 import { juntarMovel } from './edicao.js'
 
@@ -130,5 +142,27 @@ describe('mapa dos vãos direto na caixa', () => {
   it('caixa com portas de correr não tem prévia (continua com as opções da caixa)', () => {
     const cx = { id: 'e1', tipo: 'caixa', x: 0, y: 0, z: 0, L: 1000, A: 840, P: 560, e: 18, abertura: 'correr' }
     expect(previaDoVao({ elementos: [cx], ov: {} }, 'e1')).toBeNull()
+  })
+})
+
+describe('cozinha gerada: cada armário de chapas tem o seu mapa', () => {
+  it('as chapas do armário em L ficam num bloco só delas e o mapa fica desligado (peça em L)', () => {
+    const els = motorCozinha()
+    const pecaL = els.find((o) => o.formaL)
+    const grupo = conjuntoDe(els, pecaL)
+    expect(new Set(grupo.map((o) => o.bloco)).size).toBe(1)
+    expect(grupo.length).toBeLessThan(10)
+    expect(vaoDe(els, pecaL)).toBeNull()
+    expect(ehArmarioEmL(els, pecaL)).toBe(true)
+  })
+
+  it('nenhuma chapa gerada abre um mapa com coluna estreita demais ou maior que o próprio móvel', () => {
+    const els = motorCozinha()
+    for (const o of els.filter((q) => q.tipo === 'painel')) {
+      const v = vaoDe(els, o)
+      if (!v) continue
+      for (const [a, b] of v.vaos) expect(b - a, o.id).toBeGreaterThan(50)
+      expect(v.B.x1 - v.B.x0, o.id).toBeLessThan(3000)
+    }
   })
 })
