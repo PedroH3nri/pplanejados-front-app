@@ -158,9 +158,18 @@ const DICA_FUNDO = {
   </section>
   <section v-else-if="temGavetas" class="frentes">
     <h3>Gavetas</h3>
-    <OpcoesBotoes rotulo="Quantas gavetas" :opcoes="[1, 2, 3, 4, 5].map((n) => [n, String(n)])" :model-value="el.G" @update:model-value="store.atualizar(el.id, { G: $event })" />
-    <OpcoesBotoes rotulo="Trilho" :opcoes="[['telescopico', 'Telescópico'], ['oculto', 'Oculto']]" :model-value="el.trilho || 'telescopico'" @update:model-value="store.atualizar(el.id, { trilho: $event })" />
-    <OpcoesBotoes rotulo="Fundo da gaveta" :opcoes="[['hdf3', 'HDF 3 mm'], ['mdf6', 'MDF 6 mm'], ['mdf15', 'MDF 15 mm']]" :model-value="el.fundoGav || 'mdf6'" @update:model-value="store.atualizar(el.id, { fundoGav: $event })" />
+    <div class="frentes__campo">
+      <span class="frentes__rotulo">Quantas gavetas</span>
+      <OpcoesBotoes rotulo="Quantas gavetas" :opcoes="[1, 2, 3, 4, 5].map((n) => [n, String(n)])" :model-value="el.G" @update:model-value="store.atualizar(el.id, { G: $event })" />
+    </div>
+    <div class="frentes__campo">
+      <span class="frentes__rotulo">Trilho</span>
+      <OpcoesBotoes rotulo="Trilho" :opcoes="[['telescopico', 'Telescópico'], ['oculto', 'Oculto']]" :model-value="el.trilho || 'telescopico'" @update:model-value="store.atualizar(el.id, { trilho: $event })" />
+    </div>
+    <div class="frentes__campo">
+      <span class="frentes__rotulo">Base da gaveta</span>
+      <OpcoesBotoes rotulo="Base da gaveta" :opcoes="[['hdf3', 'HDF 3 mm'], ['mdf6', 'MDF 6 mm'], ['mdf15', 'MDF 15 mm']]" :model-value="el.fundoGav || 'mdf6'" @update:model-value="store.atualizar(el.id, { fundoGav: $event })" />
+    </div>
     <p class="frentes__info">{{ DICA_FUNDO[el.fundoGav || 'mdf6'] }}</p>
     <div v-if="fundo?.canal" class="frentes__canal">
       <CampoMedida rotulo="Fundo do canal" :model-value="fundo.canal" :minimo="1" @update:model-value="mudarCanal('canalProf', $event)" @passo="(d) => mudarCanal('canalProf', fundo.canal + d)" />
