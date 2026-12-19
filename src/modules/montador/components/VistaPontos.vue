@@ -13,6 +13,7 @@ const props = defineProps({
   rascunho: { type: Object, default: null },
   clicavel: { type: Boolean, default: false },
   arrastavel: { type: Boolean, default: false },
+  grande: { type: Boolean, default: false },
   destaque: { type: String, default: null },
   guias: { type: Array, default: () => [] },
   cotas: { type: Array, default: () => [] },
@@ -96,7 +97,7 @@ const mmTxt = (v) => Math.round(v).toLocaleString('pt-BR')
 </script>
 
 <template>
-  <svg ref="svg" class="vp" :class="{ 'vp--arrastavel': arrastavel }" :viewBox="vb" preserveAspectRatio="xMidYMid meet" role="img" :aria-label="`Parede ${LETRAS[parede]} vista de frente, com ${pontos.length} ${pontos.length === 1 ? 'ponto' : 'pontos'}`">
+  <svg ref="svg" class="vp" :class="{ 'vp--arrastavel': arrastavel, 'vp--grande': grande }" :viewBox="vb" preserveAspectRatio="xMidYMid meet" role="img" :aria-label="`Parede ${LETRAS[parede]} vista de frente, com ${pontos.length} ${pontos.length === 1 ? 'ponto' : 'pontos'}`">
     <polygon class="vp__parede" :points="contorno" />
     <rect v-for="o in aberturas" :key="o.id" class="vp__vao" :class="{ 'vp__vao--destaque': o.id === destaque }" :x="o.x" :y="o.y" :width="o.w" :height="o.h"><title>{{ o.rotulo }}</title></rect>
     <g v-for="q in pontos" :key="q.id || 'novo'" class="vp__ponto" :class="{ 'vp__ponto--atual': q.atual, 'vp__ponto--apagado': apagar && !q.atual, 'vp__ponto--clicavel': clicavel, 'vp__ponto--a-medir': !q.medido, 'vp__ponto--arrasta': arrastavel && q.atual, 'vp__ponto--pego': arraste && q.atual }" :tabindex="clicavel || (arrastavel && q.atual) ? 0 : undefined" :role="clicavel ? 'button' : arrastavel && q.atual ? 'slider' : undefined" :aria-label="clicavel ? `${q.rot}: abrir os dados` : arrastavel && q.atual ? `${q.rot}: arraste ou use as setas para mover` : undefined" @click="abrir(q)" @keydown.enter.prevent="abrir(q)" @keydown.space.prevent="abrir(q)" @keydown="seta($event, q)" @pointerdown="pegar($event, q)" @pointermove="mover" @pointerup="soltar" @pointercancel="soltar">
@@ -119,6 +120,9 @@ const mmTxt = (v) => Math.round(v).toLocaleString('pt-BR')
 
 <style scoped>
 .vp { display: block; width: 100%; height: auto; max-height: 220px; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio-pequeno); }
+/* na janela do ponto a prévia ocupa a maior parte da janela */
+.vp--grande { max-height: min(62vh, 560px); min-height: 420px; }
+@media (max-width: 800px) { .vp--grande { min-height: 260px; } }
 .vp__parede { fill: var(--cartao); stroke: var(--texto-suave); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .vp__vao { fill: var(--superficie); stroke: var(--linha); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .vp__vao--destaque { fill: var(--destaque-suave); stroke: var(--destaque); stroke-width: 2.5; }
