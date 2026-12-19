@@ -39,12 +39,15 @@ describe('canal da base da gaveta', () => {
     expect(f.x0).toBe(lats[0].x1 - 6)
     expect(f.y0).toBe(lats[0].y0 + 14)
     for (const p of [...lats, ...pecas.filter((q) => q.g === 'gav-traseira')]) {
-      expect(p.solidos).toHaveLength(3)
+      expect(p.solidos).toHaveLength(1)
       expect(envolvente(p.solidos)).toEqual([p.x0, p.x1, p.y0, p.y1, p.z0, p.z1])
     }
-    const meio = envolvente([lats[0].solidos[1]])
-    expect(meio[1]).toBe(lats[0].x1 - 6)
-    expect([meio[2], meio[3]]).toEqual([f.y0, f.y1])
+    // uma peça só: 8 faces do perfil (o rasgo é o recuo de 6 mm na face de dentro) e 3 faces em cada ponta
+    const [faces] = lats[0].solidos
+    expect(faces).toHaveLength(14)
+    const fundoDoRasgo = faces.find((fc) => fc.every((q) => q[0] === lats[0].x1 - 6))
+    expect(Math.min(...fundoDoRasgo.map((q) => q[1]))).toBe(f.y0)
+    expect(Math.max(...fundoDoRasgo.map((q) => q[1]))).toBe(f.y1)
     expect(usinagem({ ...base, canalProf: 6, canalAlt: 14 }, { g: 'gav-lateral' })).toBe('canal da base de 3 × 6 mm a 14 mm da borda de baixo')
   })
   it('MDF 15 não tem rasgo', () => {
