@@ -8,7 +8,7 @@ import { ESTOQUE_EXEMPLO, listaDeCorte, nomeElemento, planoCorte } from './corte
 // Preço de venda = custo / (1 − margem); a indicação sai do lucro.
 
 const AREA_CHAPA_PADRAO = 2750 * 1850
-const PRECO_CHAPA = { mdf: { 18: 289, 15: 249, 25: 389 }, mdp: { 18: 219, 15: 189, 25: 279 }, compensado: { 18: 320, 15: 280, 25: 410 }, hdf: { 3: 79 }, flexivel: { 10: 260 } }
+const PRECO_CHAPA = { mdf: { 18: 289, 15: 249, 25: 389, 6: 159 }, mdp: { 18: 219, 15: 189, 25: 279 }, compensado: { 18: 320, 15: 280, 25: 410 }, hdf: { 3: 79 }, flexivel: { 10: 260 } }
 export const NOME_MATERIAL = { mdf: 'MDF', mdp: 'MDP', compensado: 'Compensado', hdf: 'HDF', flexivel: 'MDF flexível' }
 const MIOLOS = { palhinha: ['Palhinha', 190], vidro: ['Vidro 4 mm', 180], perfurado: ['Chapa perfurada', 140] }
 const TRILHOS_GAVETA = [250, 300, 350, 400, 450, 500, 550]
