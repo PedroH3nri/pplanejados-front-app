@@ -85,6 +85,13 @@ const vazado = computed(() => {
 
 /** Altura (ou largura no basculante) que define as dobradiças recomendadas. */
 const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.value.length) : el.value.A)
+
+/** Para que serve cada fundo de gaveta (pelo peso). */
+const DICA_FUNDO = {
+  hdf3: 'Coisa leve (roupa íntima, talheres, papéis), encaixado no canal das laterais.',
+  mdf6: 'Panelas e uso do dia a dia, encaixado no canal das laterais.',
+  mdf15: 'Gavetão muito pesado: vai entre as laterais, parafusado.',
+}
 </script>
 
 <template>
@@ -146,6 +153,8 @@ const medidaPorta = (c) => (c.lado === 'cima' ? el.value.L / Math.max(1, cfgs.va
     <h3>Gavetas</h3>
     <OpcoesBotoes rotulo="Quantas gavetas" :opcoes="[1, 2, 3, 4, 5].map((n) => [n, String(n)])" :model-value="el.G" @update:model-value="store.atualizar(el.id, { G: $event })" />
     <OpcoesBotoes rotulo="Trilho" :opcoes="[['telescopico', 'Telescópico'], ['oculto', 'Oculto']]" :model-value="el.trilho || 'telescopico'" @update:model-value="store.atualizar(el.id, { trilho: $event })" />
+    <OpcoesBotoes rotulo="Fundo da gaveta" :opcoes="[['hdf3', 'HDF 3 mm'], ['mdf6', 'MDF 6 mm'], ['mdf15', 'MDF 15 mm']]" :model-value="el.fundoGav || 'mdf6'" @update:model-value="store.atualizar(el.id, { fundoGav: $event })" />
+    <p class="frentes__info">{{ DICA_FUNDO[el.fundoGav || 'mdf6'] }}</p>
     <p v-if="gavInfo" class="frentes__info">
       Frente de {{ Math.round(gavInfo.hf) }} mm · trilho de {{ gavInfo.tl || 'nenhum (pouca profundidade)' }}{{ gavInfo.tl ? ' mm' : '' }} · folga de {{ gavInfo.folga }} mm por lado
     </p>

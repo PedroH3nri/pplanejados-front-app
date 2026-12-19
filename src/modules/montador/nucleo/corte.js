@@ -50,7 +50,9 @@ export function materialDaPeca(el, p) {
 
 /** Material das peças em chapa conforme o grupo e os campos do elemento. */
 function materialChapa(el, p) {
-  if (p.g === 'fundo' || p.g === 'gav-fundo') return 'hdf'
+  if (p.g === 'fundo') return 'hdf'
+  // fundo da gaveta pelo peso: HDF 3 ou MDF 6/15 (a gaveta interna do roupeiro é de HDF)
+  if (p.g === 'gav-fundo') return el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? ((el.fundoGav || 'mdf6') === 'hdf3' ? 'hdf' : 'mdf') : 'hdf'
   if ((p.g === 'frente' || p.g === 'quadro-frente') && (el.tipo === 'gaveteiro' || el.tipo === 'gavetas')) return el.matFrentes || 'mdf'
   if ((p.g === 'porta' || p.g === 'quadro-porta') && (el.tipo === 'caixa' || el.tipo === 'porta')) return el.matPortas || 'mdf'
   if (p.g === 'prat-met' && el.tipo === 'metalon') return el.matPrat || 'mdf'
