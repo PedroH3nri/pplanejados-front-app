@@ -1,5 +1,5 @@
 import { alturaPuxador, cantoCurvo, puxadorDeitado, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
-import { fundoDaGaveta, itemDaColuna, pecasDoInterno } from './interno.js'
+import { fundoDaGaveta, fundoDoElemento, itemDaColuna, ladoDaGaveta, pecasDoInterno } from './interno.js'
 import { modeloPuxador, temMiolo } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
 import { dimsBarra } from './edicao.js'
@@ -612,21 +612,22 @@ function gavetas({ add, solido }, el, L, A, e, R, pux) {
     // gaveta em U (sifao): a gaveta de cima passa abaixo da bacia (170 livres) e abre um recorte atrás, no meio, para o sifão
     const emU = el.sifao && gv.k === G
     if (emU) y1 = Math.max(yb + 80, Math.min(y1, A - e - 170))
-    add('gav-lateral', xb0, xb0 + t, yb, y1, z0, zf, sai)
-    add('gav-lateral', xb1 - t, xb1, yb, y1, z0, zf, sai)
-    if (!emU) add('gav-traseira', xb0 + t, xb1 - t, yb, y1, z0, z0 + t, sai)
-    add('gav-traseira', xb0 + t, xb1 - t, yb, y1, zf - t, zf, sai)
+    const f = fundoDoElemento(el), lado = (g, caixa, dentro) => ladoDaGaveta(add, g, caixa, dentro, f, yb, sai)
+    lado('gav-lateral', [xb0, xb0 + t, yb, y1, z0, zf], '+x')
+    lado('gav-lateral', [xb1 - t, xb1, yb, y1, z0, zf], '-x')
+    if (!emU) lado('gav-traseira', [xb0 + t, xb1 - t, yb, y1, z0, z0 + t], '+z')
+    lado('gav-traseira', [xb0 + t, xb1 - t, yb, y1, zf - t, zf], '-z')
     if (emU) {
       const cx = (xb0 + xb1) / 2, wn = Math.min(220, (xb1 - xb0) / 3), dn = Math.min(220, (zf - z0) / 2), a = cx - wn / 2, b = cx + wn / 2, zn = z0 + dn
-      add('gav-traseira', xb0 + t, a - t, yb, y1, z0, z0 + t, sai)
-      add('gav-traseira', b + t, xb1 - t, yb, y1, z0, z0 + t, sai)
-      add('gav-lateral', a - t, a, yb, y1, z0, zn + t, sai)
-      add('gav-lateral', b, b + t, yb, y1, z0, zn + t, sai)
-      add('gav-traseira', a, b, yb, y1, zn, zn + t, sai)
-      fundoDaGaveta(add, el.fundoGav, xb0 + t, a - t, z0 + t, zf - t, yb, sai, [1, 0, 1, 1])
-      fundoDaGaveta(add, el.fundoGav, b + t, xb1 - t, z0 + t, zf - t, yb, sai, [0, 1, 1, 1])
-      fundoDaGaveta(add, el.fundoGav, a - t, b + t, zn + t, zf - t, yb, sai, [0, 0, 1, 1])
-    } else fundoDaGaveta(add, el.fundoGav, xb0 + t, xb1 - t, z0 + t, zf - t, yb, sai)
+      lado('gav-traseira', [xb0 + t, a - t, yb, y1, z0, z0 + t], '+z')
+      lado('gav-traseira', [b + t, xb1 - t, yb, y1, z0, z0 + t], '+z')
+      lado('gav-lateral', [a - t, a, yb, y1, z0, zn + t], null)
+      lado('gav-lateral', [b, b + t, yb, y1, z0, zn + t], null)
+      lado('gav-traseira', [a, b, yb, y1, zn, zn + t], '+z')
+      fundoDaGaveta(add, f, xb0 + t, a - t, z0 + t, zf - t, yb, sai, [1, 0, 1, 1])
+      fundoDaGaveta(add, f, b + t, xb1 - t, z0 + t, zf - t, yb, sai, [0, 1, 1, 1])
+      fundoDaGaveta(add, f, a - t, b + t, zn + t, zf - t, yb, sai, [0, 0, 1, 1])
+    } else fundoDaGaveta(add, f, xb0 + t, xb1 - t, z0 + t, zf - t, yb, sai)
     if (trilho === 'oculto') for (const x of [xb0 + 4, xb1 - 30]) add('trilho', x, x + 26, yb - 10, yb, z0, zf, { gaveta: gv.k })
     else for (const [a0, a1] of [[e, e + gv.folga], [L - e - gv.folga, L - e]]) add('trilho', a0, a1, gv.trilhoY - 22.5, gv.trilhoY + 22.5, z0, zf, { gaveta: gv.k })
   }

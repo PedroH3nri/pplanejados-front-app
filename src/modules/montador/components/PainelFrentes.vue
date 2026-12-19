@@ -4,6 +4,8 @@ import { computed, ref } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { configs, corpoDe, dobRecomendadas, medidasGavetas } from '../nucleo/geometria.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
+import CampoMedida from './CampoMedida.vue'
+import { canalNoLimite, fundoDoElemento } from '../nucleo/interno.js'
 import SelectBusca from '@/components/global/forms/SelectBusca.vue'
 import { modeloMoldura, MOLDURA_PADRAO, MOLDURAS_PADRAO, PUXADOR_PADRAO, PUXADORES_PADRAO, registrarMoldura } from '../nucleo/catalogo.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
@@ -23,6 +25,11 @@ const gavInfo = computed(() => {
   const [g] = medidasGavetas(alt, corpoDe(e), e.tipo === 'gavetas' ? 0 : e.R || 0, e.G, e.trilho)
   return g
 })
+
+const fundo = computed(() => (temGavetas.value ? fundoDoElemento(el.value) : null))
+
+/** Fundo (canalProf) ou altura (canalAlt) do canal da base, em mm inteiro dentro da faixa. */
+const mudarCanal = (campo, v) => store.atualizar(el.value.id, { [campo]: canalNoLimite(campo, v) })
 
 /** Muda a quantidade de portas; porta de correr fica entre 2 e 4. */
 function mudarPortas(n) {
@@ -155,6 +162,11 @@ const DICA_FUNDO = {
     <OpcoesBotoes rotulo="Trilho" :opcoes="[['telescopico', 'Telescópico'], ['oculto', 'Oculto']]" :model-value="el.trilho || 'telescopico'" @update:model-value="store.atualizar(el.id, { trilho: $event })" />
     <OpcoesBotoes rotulo="Fundo da gaveta" :opcoes="[['hdf3', 'HDF 3 mm'], ['mdf6', 'MDF 6 mm'], ['mdf15', 'MDF 15 mm']]" :model-value="el.fundoGav || 'mdf6'" @update:model-value="store.atualizar(el.id, { fundoGav: $event })" />
     <p class="frentes__info">{{ DICA_FUNDO[el.fundoGav || 'mdf6'] }}</p>
+    <div v-if="fundo?.canal" class="frentes__canal">
+      <CampoMedida rotulo="Fundo do canal" :model-value="fundo.canal" :minimo="1" @update:model-value="mudarCanal('canalProf', $event)" @passo="(d) => mudarCanal('canalProf', fundo.canal + d)" />
+      <CampoMedida rotulo="Altura do canal" :model-value="fundo.base" :minimo="1" @update:model-value="mudarCanal('canalAlt', $event)" @passo="(d) => mudarCanal('canalAlt', fundo.base + d)" />
+    </div>
+    <p v-if="fundo?.canal" class="frentes__info">Canal de {{ fundo.esp }} mm de largura nas laterais, na traseira e na frente da gaveta. Altura contada da borda de baixo. Fundo de 4 a 10 mm; altura de 5 a 30 mm.</p>
     <p v-if="gavInfo" class="frentes__info">
       Frente de {{ Math.round(gavInfo.hf) }} mm · trilho de {{ gavInfo.tl || 'nenhum (pouca profundidade)' }}{{ gavInfo.tl ? ' mm' : '' }} · folga de {{ gavInfo.folga }} mm por lado
     </p>
@@ -162,6 +174,11 @@ const DICA_FUNDO = {
 </template>
 
 <style scoped>
+.frentes__canal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
 .frentes__moldura {
   display: flex;
   gap: 12px;

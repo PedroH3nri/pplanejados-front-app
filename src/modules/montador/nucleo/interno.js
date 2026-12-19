@@ -1,6 +1,8 @@
 // Interno de cada coluna da caixa (guarda-roupa): cabideiros, gaveteiro interno, prateleiras e
 // sapateira. Funções puras: recebem o vão da coluna e devolvem as peças, em mm, no sistema da caixa.
 
+import { extZ } from './solidos.js'
+
 export const TIPOS_INTERNO = [
   ['cabideiro_longo', 'Cabideiro longo'],
   ['cabideiro_curto', 'Cabideiro curto'],
@@ -62,24 +64,61 @@ function cabideNoTopo(add, c, topo, livre, e) {
  * Fundo da gaveta pelo peso (Pedro, 19/12): HDF 3 mm para coisa leve (roupa íntima, talheres), MDF 6 mm
  * para panelas (padrão) e MDF 15 mm para gavetão muito pesado. O de 3 e o de 6 entram num canal de 8 mm
  * feito a 10 mm da base nas laterais, na traseira e na contrafrente (nada de prego); o de 15 vai entre
- * as laterais, rente à base, parafusado.
+ * as laterais, rente à base, parafusado. Fundo e altura do canal vêm da gaveta (canalProf, canalAlt),
+ * com o padrão dos Ajustes da empresa quando ela é criada.
  */
 export const FUNDOS_GAVETA = { hdf3: { esp: 3, canal: 8, base: 10 }, mdf6: { esp: 6, canal: 8, base: 10 }, mdf15: { esp: 15, canal: 0, base: 0 } }
 
-/** Medidas do fundo da gaveta escolhido (mdf6 quando não diz). */
-export const fundoGaveta = (tipo) => FUNDOS_GAVETA[tipo] || FUNDOS_GAVETA.mdf6
+export const CANAL_LIMITES = { canalProf: [4, 10], canalAlt: [5, 30] }
+
+/** Medida do canal em mm inteiro, dentro da faixa aceita (fundo 4 a 10, altura 5 a 30). */
+export function canalNoLimite(campo, v) {
+  const [a, b] = CANAL_LIMITES[campo]
+  return Math.min(b, Math.max(a, Math.round(Number(v) || a)))
+}
+
+/** Gaveta nova com o canal dos Ajustes da empresa, quando ele não é o padrão (8 mm a 10 mm). */
+export function comCanalDaEmpresa(el, prof = 8, alt = 10) {
+  if ((el.tipo !== 'gaveteiro' && el.tipo !== 'gavetas') || (prof === 8 && alt === 10)) return el
+  return { ...el, canalProf: el.canalProf ?? canalNoLimite('canalProf', prof), canalAlt: el.canalAlt ?? canalNoLimite('canalAlt', alt) }
+}
+
+/** Medidas do fundo da gaveta escolhido (mdf6 quando não diz), com o canal da gaveta. */
+export function fundoGaveta(tipo, canal, altura) {
+  const f = FUNDOS_GAVETA[tipo] || FUNDOS_GAVETA.mdf6
+  return f.canal ? { ...f, canal: canal || f.canal, base: altura || f.base } : f
+}
+
+/** Fundo da gaveta do gaveteiro ou das gavetas no vão (o interno do roupeiro usa HDF 3). */
+export const fundoDoElemento = (el) => (el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? fundoGaveta(el.fundoGav, el.canalProf, el.canalAlt) : fundoGaveta('hdf3'))
+
+/** Caixa (x0..z1) como sólido de faces. */
+const caixaSolida = (x0, x1, y0, y1, z0, z1) => extZ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1)
+
+/**
+ * Lateral, traseira ou contrafrente da gaveta com o rasgo do canal da base na face de dentro
+ * ('+x', '-x', '+z' ou '-z'), desenhado em sólidos só na prévia; a caixa da peça não muda.
+ */
+export function ladoDaGaveta(add, g, [x0, x1, y0, y1, z0, z1], dentro, f, yb, sai) {
+  if (!f.canal || !dentro) return add(g, x0, x1, y0, y1, z0, z1, sai)
+  const c0 = yb + f.base, c1 = c0 + f.esp, k = f.canal
+  const m = { '+x': [x0, x1 - k, z0, z1], '-x': [x0 + k, x1, z0, z1], '+z': [x0, x1, z0, z1 - k], '-z': [x0, x1, z0 + k, z1] }[dentro]
+  const solidos = [caixaSolida(x0, x1, y0, c0, z0, z1), caixaSolida(m[0], m[1], c0, c1, m[2], m[3]), caixaSolida(x0, x1, c1, y1, z0, z1)]
+  add(g, x0, x1, y0, y1, z0, z1, { ...sai, solidos })
+}
 
 /**
  * Fundo da gaveta entre as faces internas [x0, x1] × [z0, z1], com a base da caixa em yb.
  * lados diz em quais bordas há parede com canal: [esquerda, direita, trás, frente].
  */
-export function fundoDaGaveta(add, tipo, x0, x1, z0, z1, yb, sai, lados = [1, 1, 1, 1]) {
-  const f = fundoGaveta(tipo), [e, d, t, fr] = lados.map((l) => (l ? f.canal : 0))
+export function fundoDaGaveta(add, f, x0, x1, z0, z1, yb, sai, lados = [1, 1, 1, 1]) {
+  const [e, d, t, fr] = lados.map((l) => (l ? f.canal : 0))
   add('gav-fundo', x0 - e, x1 + d, yb + f.base, yb + f.base + f.esp, z0 - t, z1 + fr, sai)
 }
 
 /** Gavetas internas com frente lisa 20 mm atrás da porta e calço de 22 mm nas laterais (fundo de HDF 3 mm: roupa). */
-function gavetasInternas(add, c, G, e, k0, fundo = 'hdf3') {
+function gavetasInternas(add, c, G, e, k0) {
+  const f = fundoGaveta('hdf3')
   const x0 = c.x0 + CALCO, x1 = c.x1 - CALCO, zf = c.P - RECUO
   const tl = trilhoInterno(c.P, e)
   const topo = c.y0 + G * ALTURA_GAVETA + (G - 1) * 3
@@ -88,14 +127,14 @@ function gavetasInternas(add, c, G, e, k0, fundo = 'hdf3') {
   for (let k = 0; k < G; k++) {
     const y0 = c.y0 + k * (ALTURA_GAVETA + 3), y1 = y0 + ALTURA_GAVETA
     const sai = { gaveta: k0 + k + 1, interna: true, abre: { tipo: 'desliza', d: [0, 0, Math.max(0, tl - 30)] } }
-    add('gav-frente', x0 + 2, x1 - 2, y0, y1, zf - e, zf, sai)
+    ladoDaGaveta(add, 'gav-frente', [x0 + 2, x1 - 2, y0, y1, zf - e, zf], tl ? '-z' : null, f, y0 + 12, sai)
     add('recorte', (x0 + x1) / 2 - 60, (x0 + x1) / 2 + 60, y1 - 30, y1, zf - 1, zf + 0.5, sai)
     if (!tl) continue
     const xb0 = x0 + 12.5, xb1 = x1 - 12.5, yb = y0 + 12, ya = yb + ALTURA_GAVETA - 40, z0 = zf - e - tl, t = 15
-    add('gav-lateral', xb0, xb0 + t, yb, ya, z0, zf - e, sai)
-    add('gav-lateral', xb1 - t, xb1, yb, ya, z0, zf - e, sai)
-    add('gav-traseira', xb0 + t, xb1 - t, yb, ya, z0, z0 + t, sai)
-    fundoDaGaveta(add, fundo, xb0 + t, xb1 - t, z0 + t, zf - e, yb, sai)
+    ladoDaGaveta(add, 'gav-lateral', [xb0, xb0 + t, yb, ya, z0, zf - e], '+x', f, yb, sai)
+    ladoDaGaveta(add, 'gav-lateral', [xb1 - t, xb1, yb, ya, z0, zf - e], '-x', f, yb, sai)
+    ladoDaGaveta(add, 'gav-traseira', [xb0 + t, xb1 - t, yb, ya, z0, z0 + t], '+z', f, yb, sai)
+    fundoDaGaveta(add, f, xb0 + t, xb1 - t, z0 + t, zf - e, yb, sai)
     for (const [a0, a1] of [[x0, xb0], [xb1, x1]]) add('trilho', a0, a1, y0 + 37 - 22.5, y0 + 37 + 22.5, z0, zf - e, { gaveta: k0 + k + 1 })
   }
   add('prateleira', c.x0 + 1, c.x1 - 1, topo + 3, topo + 3 + e, c.z0 || 0, c.P - RECUO)
