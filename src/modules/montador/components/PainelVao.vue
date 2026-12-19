@@ -8,10 +8,20 @@ import { dentroDe, vaoDe } from '../nucleo/vaos.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import CampoMedida from './CampoMedida.vue'
+import { marcadasDoVao } from './marcadasDoVao.js'
+import { abertos } from './GrupoPainel.vue'
 
+const props = defineProps({
+  /** Prévia da caixa ainda inteira ({ projeto, el, v }): o primeiro clique separa a caixa em chapas e aplica. */
+  previa: { type: Object, default: null },
+})
 const store = useProjetoStore()
-const v = computed(() => vaoDe(store.projeto.elementos, store.ativo))
-const marcadas = ref([])
+// Depois do primeiro clique a caixa já virou chapas: o mapa passa a ler o projeto de verdade.
+const naPrevia = computed(() => !!props.previa && store.ativo?.tipo !== 'painel')
+const projeto = computed(() => (naPrevia.value ? props.previa.projeto : store.projeto))
+const v = computed(() => (naPrevia.value ? props.previa.v : vaoDe(store.projeto.elementos, store.ativo)))
+// Fica fora da instância: a caixa que vira chapas troca de painel, mas os módulos marcados seguem.
+const marcadas = marcadasDoVao
 const FRENTES = [['aberto', 'Sem frente'], ['porta', 'Porta'], ['p2', '2 portas'], ['pc', 'Basculante'], ['gav', 'Gavetas']]
 const LARGURA_MAPA = 220
 const ALTURA_MAPA = 300
@@ -32,7 +42,7 @@ function estiloCelula(r) {
   return { left: `${(r.a - V.x0) * s}px`, bottom: `${(r.c - V.y0) * s}px`, width: `${(r.b - r.a) * s - 2}px`, height: `${(r.d - r.c) * s - 2}px` }
 }
 
-const elementosDe = (ids) => ids.map((id) => store.projeto.elementos.find((o) => o.id === id)).filter(Boolean)
+const elementosDe = (ids) => ids.map((id) => projeto.value.elementos.find((o) => o.id === id)).filter(Boolean)
 
 /** Frente atual do módulo: aberto, porta (com o lado), p2, pc ou gav (com a quantidade). */
 function frenteDe(r) {
@@ -79,13 +89,22 @@ const estiloLinha = (l) => ({ bottom: `${(l.c - v.value.V.y0) * escala.value}px`
 /** Larguras internas das colunas, em mm. */
 const larguras = computed(() => (v.value ? v.value.vaos.map(([a, b]) => Math.round(b - a)) : []))
 
+/** Aplica no vão; com a caixa ainda inteira, separa em chapas antes (o mapa é o mesmo da prévia). */
+function montar(oque, n, celulas) {
+  if (naPrevia.value) {
+    if (!store.separarCaixa(props.previa.el.id)) return
+    abertos().vao = true
+  }
+  store.montarNoVao(oque, n, celulas)
+}
+
 /** Muda a largura de uma coluna; a última (ou a anterior, se for a última) compensa. */
 function mudarLargura(k, w) {
   const ws = [...larguras.value]
   const outra = k === ws.length - 1 ? k - 1 : ws.length - 1
   ws[outra] += ws[k] - w
   ws[k] = w
-  store.montarNoVao('larguras', ws)
+  montar('larguras', ws)
 }
 
 /** Faz a mudança e mantém marcados os módulos que ficaram no lugar dos que estavam marcados. */
@@ -106,29 +125,29 @@ const titulo = computed(() => {
   return `Módulo da coluna ${r.coluna + 1} · ${mm(r.b - r.a)} × ${mm(r.d - r.c)} mm`
 })
 const frente = computed(() => (um.value ? frenteDe(um.value) : { modo: 'aberto' }))
-const dentro = computed(() => (um.value ? dentroDe(store.projeto, v.value, um.value) : null))
+const dentro = computed(() => (um.value ? dentroDe(projeto.value, v.value, um.value) : null))
 const mostrarPrat = ref(false)
 watch(() => marcadas.value.join(), () => (mostrarPrat.value = false))
 
 /** Junta os módulos marcados num só (precisam formar um retângulo). */
-const juntar = () => mantendo(() => store.montarNoVao('regiao', { modo: 'aberto', juntar: true }, marcadas.value))
+const juntar = () => mantendo(() => montar('regiao', { modo: 'aberto', juntar: true }, marcadas.value))
 
 /** Divide cada módulo marcado em n módulos na altura. */
-const dividir = (n) => mantendo(() => store.montarNoVao('regiao', { modo: 'mod', N: n }, marcadas.value))
+const dividir = (n) => mantendo(() => montar('regiao', { modo: 'mod', N: n }, marcadas.value))
 
 /** Põe divisórias no módulo marcado: vira n módulos lado a lado. */
-const dividirLargura = (n) => mantendo(() => store.montarNoVao('regiao', { modo: 'col', N: n }, marcadas.value))
+const dividirLargura = (n) => mantendo(() => montar('regiao', { modo: 'col', N: n }, marcadas.value))
 
 /** Troca a frente dos módulos marcados (cada um com a sua). */
 function mudarFrente(modo, extra = {}) {
   const lado = extra.lado || frente.value.lado || 'esquerda'
   const m = modo === 'porta' ? (lado === 'direita' ? 'pd' : 'pe') : modo
   const G = extra.G || frente.value.G || 3
-  mantendo(() => store.montarNoVao('regiao', { modo: m, G, juntar: false }, marcadas.value))
+  mantendo(() => montar('regiao', { modo: m, G, juntar: false }, marcadas.value))
 }
 
 /** Muda o que vai dentro dos módulos marcados (prateleiras e cabideiro). */
-const mudarDentro = (patch) => mantendo(() => store.montarNoVao('dentro', patch, marcadas.value))
+const mudarDentro = (patch) => mantendo(() => montar('dentro', patch, marcadas.value))
 
 /** Altura padrão do cabideiro: sobra lugar para um maleiro em cima quando o módulo é alto. */
 const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
@@ -140,7 +159,7 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
       <div v-if="v.vaos.length > 1" class="vao__larguras">
         <CampoMedida v-for="(w, k) in larguras" :key="k" :rotulo="`Largura da coluna ${k + 1}`" :model-value="w" :minimo="100" @update:model-value="mudarLargura(k, $event)" @passo="(dir, p) => mudarLargura(k, w + dir * p)" />
       </div>
-      <OpcoesBotoes rotulo="Fundo" :opcoes="[[0, 'Sem fundo'], [1, 'Fundo HDF 3 mm']]" :model-value="v.fundos.length ? 1 : 0" @update:model-value="store.montarNoVao('fundo', $event)" />
+      <OpcoesBotoes rotulo="Fundo" :opcoes="[[0, 'Sem fundo'], [1, 'Fundo HDF 3 mm']]" :model-value="v.fundos.length ? 1 : 0" @update:model-value="montar('fundo', $event)" />
     </div>
 
     <span class="vao__rotulo">Módulos</span>
