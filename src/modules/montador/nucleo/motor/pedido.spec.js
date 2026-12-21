@@ -90,8 +90,8 @@ describe('quarto infantil sem os itens que o cliente tirou', () => {
   })
 
   it('sem criado, a cama vai sozinha; sem cama, saem cama e painel', () => {
-    const els = (r) => r.projeto.elementos.length
-    expect(els(gerar(['criados']))).toBeLessThan(els(gerar([])))
+    const els = (sem) => gerarComMotor({ planta: CASOS_INFANTIL.plantas.p1, tipo: 'quarto_infantil', estilo: { id: 'claro' }, pedido: { sem } }).projeto.elementos.length
+    expect(els(['criados'])).toBeLessThan(els([]))
     const semCama = nomes(gerar(['cama', 'criados']))
     expect(semCama.some((n) => /^Cama|ao longo da cama/.test(n))).toBe(false)
     expect(semCama).toContain('Guarda-roupa de correr')

@@ -1,6 +1,6 @@
 // Motor de definição do quarto de solteiro/infantil (sem IA, das rodadas aprovadas): lê a planta (porta, janela, cortina e o
 // degrau da janela), põe a cama de solteiro no canto com a bicama na frente, a mesa de estudo perpendicular à janela,
-// o guarda-roupa de correr e a estante de brinquedos, fecha a parede da mesa e o alto sobre o criado até o teto,
+// o guarda-roupa de correr e a estante de brinquedos, fecha a parede da mesa e o alto sobre a bicama até o teto,
 // contorna os altos com testeira, procura a área de brincar, testa a circulação e aponta as falhas.
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
@@ -125,14 +125,14 @@ export function camas(L, bicama, occ = []) {
     const fz = bicama ? R.bicama : R.lado
     const z0 = lado === 'ini' ? s1 : s0 - fz, Z = ret(q, z0, z0 + fz, R.painel, C, bicama ? 'bicama (900)' : 'lado da cama')
     if (bicama ? falhaNoPiso(L, Z, 'baixo', occ, ['cortina']) : !usoLivre(L, Z, occ)) continue
-    // criado no lado livre da cabeceira: suspenso sobre a bicama (a auxiliar passa por baixo); sem bicama vai ao chão,
-    // com gavetas embaixo do nicho, e nada de aéreo em cima (Pedro, 14/12)
+    // criado de chão no lado livre da cabeceira, com gavetas embaixo do nicho e nada de aéreo em cima (Pedro, 14/12);
+    // com bicama não tem criado: quem deita na bicama aberta bateria a cabeça nele (Pedro, 21/12)
     const c0 = lado === 'ini' ? s1 : s0 - REGRAS.criado.L, CR = ret(q, c0, c0 + REGRAS.criado.L, 0, REGRAS.criado.P, 'criado')
-    const criado = !falhaNoPiso(L, CR, bicama ? 'suspenso' : 'baixo', occ) && !janelaNa(L, q, c0, c0 + REGRAS.criado.L, 700)
+    const criado = !bicama && !falhaNoPiso(L, CR, 'baixo', occ) && !janelaNa(L, q, c0, c0 + REGRAS.criado.L, 700)
     // parede do lado (p): trecho encostado na cama
     const pS0 = lado === 'ini' ? p.comprimento - C : 0
     const base = { q, p, lado, s0, s1, F, Z, bicama, pS0, pS1: pS0 + C }
-    if (criado) out.push({ ...base, criado: { s0: c0, s1: c0 + REGRAS.criado.L, r: CR, chao: !bicama }, nota: notaCama(L, q, s0, s1, C, true, bicama) })
+    if (criado) out.push({ ...base, criado: { s0: c0, s1: c0 + REGRAS.criado.L, r: CR, chao: true }, nota: notaCama(L, q, s0, s1, C, true, bicama) })
     // sem criado (quando o criado tira a parede do guarda-roupa): a cabeceira ganha um nicho no lugar dele
     out.push({ ...base, criado: null, nota: notaCama(L, q, s0, s1, C, false, bicama) })
   }
@@ -272,7 +272,7 @@ function encostar(L, x, occ, max) {
   }
 }
 
-// ---------- 5. a parede da mesa e o alto sobre o criado ----------
+// ---------- 5. a parede da mesa e o alto sobre a bicama ----------
 /** Divide um trecho em colunas de até 900 (no máximo 2 portas por coluna); menos de 250 vira painel de fechamento. */
 function colunas(s0, s1) {
   const w = s1 - s0, R = REGRAS.coluna
@@ -295,7 +295,7 @@ function paredeDaMesa(L, m, occ) {
   const sobre = { p, s0: m.s0, s1: m.s1, P: R.sobre.P, y0: R.sobre.y0, y1: yTopo(L), tipo: 'sobre', desenho: A_.sobre }
   return { cols, sobre }
 }
-/** Armário aéreo de 1.900 ao teto na parede da cabeceira, sobre o criado e a bicama (nunca sobre a cama). */
+/** Armário aéreo de 1.900 ao teto na parede da cabeceira, sobre a bicama (nunca sobre a cama). */
 function aereoDaCama(L, cama, occ, cols) {
   const R = REGRAS.aereo, q = cama.q, st = REGRAS.passo
   if (!cama.bicama) return null
@@ -458,7 +458,7 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
   return { L, melhores: [{ ...completar(L, b, cessoes, recusas), quer }], cessoes, recusas, total: 1 }
 }
 
-/** Fecha a combinação: encosta as peças, fecha a parede da mesa e o alto sobre o criado, testeiras e frentes. */
+/** Fecha a combinação: encosta as peças, fecha a parede da mesa e o alto sobre a bicama, testeiras e frentes. */
 function completar(L, b, cessoes, recusas) {
   const R = REGRAS, m = b.mesa ? { ...b.mesa } : null, g = b.guarda ? { ...b.guarda, tipo: 'guarda', y0: 0, y1: yTopo(L) } : null, e = b.estante ? { ...b.estante, tipo: 'estante', y0: 0, y1: yTopo(L) } : null
   const occ = []
@@ -602,7 +602,7 @@ function camaComBicama(k, c, bx, bw, z0) {
   return els
 }
 
-/** Cama de solteiro com bicama (ou sem), cabeceira, criado suspenso com luminária e o tapete ao lado. */
+/** Cama de solteiro com bicama (ou sem), cabeceira e, sem bicama, o criado de chão com luminária. */
 function montarCama(L, c, k) {
   const R = REGRAS.cama, RC = REGRAS.criado, P0 = Math.max(R.painel, espessuraPainel(A_.cab)), cor = A_.corCab || 'frente'
   const x0 = Math.min(c.s0, c.criado ? c.criado.s0 : c.s0), x1 = Math.max(c.s1, c.criado ? c.criado.s1 : c.s1), x = (s) => s - x0
@@ -616,13 +616,11 @@ function montarCama(L, c, k) {
   if (c.bicama) els.push(...camaComBicama(k, c, bx, bw, P0))
   else els.push({ ...APARELHO, id: `cm${k}`, ap: 'cama', x: bx + 10, y: 0, z: P0 + 10, L: bw - 20, A: R.topo, P: R.C - 20 })
   if (c.criado) {
+    // criado de chão: duas gavetas embaixo e o nicho aberto em cima, topo a 650
     const cx = x(c.criado.s0)
-    if (c.criado.chao) {
-      // criado de chão: duas gavetas embaixo e o nicho aberto em cima, topo a 650
-      els.push({ ...CAIXA, ...GAV, ...frente(), id: `cr${k}`, tipo: 'gaveteiro', x: cx, y: 0, z: P0, L: RC.L, A: RC.chao.gav, P: RC.P - P0, R: 80, G: 2, puxModelo: A_.pux, cor: corPorta() })
-      els.push({ ...CAIXA, id: `crn${k}`, tipo: 'caixa', x: cx, y: RC.chao.gav, z: P0, L: RC.L, A: RC.chao.topo - RC.chao.gav, P: RC.P - P0, R: 0, n: 0, N: 0 })
-    } else els.push({ ...CAIXA, ...GAV, ...frente(), id: `cr${k}`, tipo: 'gaveteiro', x: cx, y: RC.base, z: P0, L: RC.L, A: RC.A, P: RC.P - P0, R: 0, G: 1, puxModelo: A_.pux, cor: corPorta() })
-    const yl = c.criado.chao ? RC.chao.topo : RC.base + RC.A
+    els.push({ ...CAIXA, ...GAV, ...frente(), id: `cr${k}`, tipo: 'gaveteiro', x: cx, y: 0, z: P0, L: RC.L, A: RC.chao.gav, P: RC.P - P0, R: 80, G: 2, puxModelo: A_.pux, cor: corPorta() })
+    els.push({ ...CAIXA, id: `crn${k}`, tipo: 'caixa', x: cx, y: RC.chao.gav, z: P0, L: RC.L, A: RC.chao.topo - RC.chao.gav, P: RC.P - P0, R: 0, n: 0, N: 0 })
+    const yl = RC.chao.topo
     els.push({ ...APARELHO, id: `lu${k}`, ap: 'abajur', x: cx + (RC.L - 260) / 2, y: yl, z: P0 + 20, L: 260, A: 420, P: 260 })
   }
   return { mv: mv(c.bicama ? 'Cama com bicama' : 'Cama de solteiro', c.q.letra, x0, x1 - x0, R.cabeceira, R.C, c.bicama ? 'Dormir e receber um amigo: a auxiliar puxa pela frente' : 'Dormir', 'focal'), els }
@@ -787,7 +785,7 @@ function montarAereos(L, c) {
   return c.aereos.map((a, k) => {
     const w = a.s1 - a.s0, n = Math.ceil(w / REGRAS.coluna.max), els = []
     for (let i = 0; i < n; i++) els.push({ ...CAIXA, ...frente(), id: `aa${k}${i}`, tipo: 'caixa', x: (i * w) / n, y: a.y0, z: 0, L: w / n, A: a.y1 - a.y0, P: a.P, R: 0, n: portas(w / n), N: 0, puxModelo: A_.puxPorta, cor: corPorta() })
-    return { mv: mv('Armário sobre o criado', a.p.letra, a.s0, w, L.pe, a.P, 'Aproveitar até o teto sobre o criado e a bicama (nunca sobre a cama)'), els }
+    return { mv: mv('Armário sobre a bicama', a.p.letra, a.s0, w, L.pe, a.P, 'Aproveitar até o teto sobre a bicama (nunca sobre a cama)'), els }
   })
 }
 function montarTesteiras(L, c) {
@@ -900,8 +898,8 @@ export function falhas(c, L, m) {
     for (const n of zonaHit(cm.Z, cm.bicama ? ['cortina'] : ['cortina', 'degrau', 'batente'])) out.push(`${cm.bicama ? 'bicama' : 'lado da cama'} em ${n}`)
     const fixos = [...(me ? [me.F] : []), ...(c.guarda ? [c.guarda.F] : []), ...(c.estante ? [c.estante.F] : []), ...c.cols.map((x) => ret(x.p, x.s0, x.s1, 0, x.P, 'x')), ...c.camas.filter((o) => o !== cm).map((o) => o.F)]
     if (fixos.some((r) => cruza(r, cm.Z))) out.push(`${cm.bicama ? 'a bicama não abre: móvel fixo nos 900 da frente' : 'móvel no lado de arrumar a cama'}`)
-    if (cm.criado && cm.bicama && R.criado.base < 450) out.push('criado baixo: a auxiliar não passa por baixo')
-    if (!cm.criado && c.quer?.criado !== false) limites.push('cama sem criado (o lado da cabeceira não comporta)')
+    if (cm.criado && cm.bicama) out.push('criado sobre a bicama: quem deita nela bate a cabeça')
+    if (!cm.criado && !cm.bicama && c.quer?.criado !== false) limites.push('cama sem criado (o lado da cabeceira não comporta)')
   }
   // sobre a cama: só prateleira rasa a partir de 1.400
   for (const [k, els] of m.moveis.entries()) {
