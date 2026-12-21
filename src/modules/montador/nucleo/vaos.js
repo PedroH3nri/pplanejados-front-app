@@ -71,6 +71,9 @@ export function vaoDe(elementos, el) {
   return v && { ...v, giro: R }
 }
 
+/** A chapa é peça fechada (cama, bicama, criado atrás da cabeceira): o mapa dos vãos não monta nela. */
+export const ehPecaFechada = (elementos, el) => el?.tipo === 'painel' && (!!el.semVao || conjuntoDe(elementos, el).some((o) => o.semVao))
+
 /** O conjunto da chapa é um armário de canto em L (base, tampo ou prateleira em L): o mapa ainda não vale para ele. */
 export const ehArmarioEmL = (elementos, el) => el?.tipo === 'painel' && conjuntoDe(elementos, el).some((o) => o.formaL)
 
@@ -78,7 +81,7 @@ export const ehArmarioEmL = (elementos, el) => el?.tipo === 'painel' && conjunto
 function vaoAZero(elementos, el) {
   if (!el || el.tipo !== 'painel') return null
   const grupo = conjuntoDe(elementos, el)
-  if (grupo.some((o) => o.formaL)) return null
+  if (grupo.some((o) => o.formaL || o.semVao)) return null
   const estr = grupo.filter((o) => o.papel !== 'porta' && o.papel !== 'fundo')
   if (grupo.length < 2 || estr.length < 2) return null
   const B = uniao(estr.map(caixaDe))

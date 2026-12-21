@@ -138,6 +138,19 @@ const dividir = (n) => mantendo(() => montar('regiao', { modo: 'mod', N: n }, ma
 /** Põe divisórias no módulo marcado: vira n módulos lado a lado. */
 const dividirLargura = (n) => mantendo(() => montar('regiao', { modo: 'col', N: n }, marcadas.value))
 
+/** Menor módulo que o mapa deixa criar ao dividir (largura ou altura útil, em mm). */
+const MODULO_MIN = 150
+
+/** Dividir os marcados em n deixa todo módulo com pelo menos MODULO_MIN? (eixo 'altura' ou 'largura') */
+function cabeDividir(n, eixo) {
+  const e = v.value?.e || 18
+  return marcadas.value.every((i) => {
+    const r = v.value.celulas[i]
+    const t = eixo === 'altura' ? r.d - r.c : r.b - r.a
+    return !r || (t - (n - 1) * e) / n >= MODULO_MIN
+  })
+}
+
 /** Troca a frente dos módulos marcados (cada um com a sua). */
 function mudarFrente(modo, extra = {}) {
   const lado = extra.lado || frente.value.lado || 'esquerda'
@@ -189,11 +202,11 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
       </div>
       <div class="vao__linha">
         <span class="vao__mini vao__mini--fixo">Dividir na altura em</span>
-        <BotaoMontador v-for="n in [2, 3, 4]" :key="n" pequeno @click="dividir(n)">{{ n }}</BotaoMontador>
+        <BotaoMontador v-for="n in [2, 3, 4]" :key="n" pequeno :disabled="!cabeDividir(n, 'altura')" :title="cabeDividir(n, 'altura') ? '' : `Cada módulo ficaria com menos de ${MODULO_MIN} mm de altura`" @click="dividir(n)">{{ n }}</BotaoMontador>
       </div>
       <div class="vao__linha">
         <span class="vao__mini vao__mini--fixo">Dividir na largura em</span>
-        <BotaoMontador v-for="n in [2, 3, 4]" :key="n" pequeno @click="dividirLargura(n)">{{ n }}</BotaoMontador>
+        <BotaoMontador v-for="n in [2, 3, 4]" :key="n" pequeno :disabled="!cabeDividir(n, 'largura')" :title="cabeDividir(n, 'largura') ? '' : `Cada módulo ficaria com menos de ${MODULO_MIN} mm de largura`" @click="dividirLargura(n)">{{ n }}</BotaoMontador>
       </div>
 
       <span class="vao__rotulo">Frente</span>

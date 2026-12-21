@@ -27,6 +27,17 @@ describe('biblioteca de itens no projeto', () => {
     expect(store.projeto.elementos[0]).toMatchObject({ cooktop: 4, inducao: true, cooktopX: 1200 })
   })
 
+  it('cooktop não entra em tampo pequeno (recorte com folga de 40 até as bordas)', () => {
+    store.projeto.elementos.push({ ...TAMPO, id: 'e2', L: 930, P: 150, mat: 'mdf' })
+    store.colocarItem('cooktop', 'gas5', { tampoId: 'e2' })
+    expect(store.projeto.elementos[1].cooktop).toBeUndefined()
+    expect(store.aviso).toMatch(/pequeno para o cooktop de 5 bocas: precisa de 810 × 580 mm/)
+    store.atualizar('e2', { cooktop: 4 })
+    expect(store.projeto.elementos[1].cooktop).toBeUndefined()
+    store.atualizar('e1', { cooktop: 5 })
+    expect(store.projeto.elementos[0].cooktop).toBe(5)
+  })
+
   it('cooktop sem tampo avisa e não muda nada', () => {
     store.projeto.elementos = []
     store.colocarItem('cooktop', 'gas5')

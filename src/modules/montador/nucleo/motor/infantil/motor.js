@@ -628,6 +628,8 @@ function montarCama(L, c, k) {
     const yl = RC.chao.topo
     els.push({ ...APARELHO, id: `lu${k}`, ap: 'abajur', x: cx + (RC.L - 260) / 2, y: yl, z: P0 + 20, L: 260, A: 420, P: 260 })
   }
+  // cama, bicama e criado atrás da cabeceira são peças fechadas: o mapa dos vãos não monta nelas (Pedro, 21/12)
+  if (c.bicama) for (const e of els) if (e.tipo === 'painel') e.semVao = true
   return { mv: mv(c.bicama ? 'Cama com bicama' : 'Cama de solteiro', c.q.letra, x0, x1 - x0, N ? R.nicho.A : R.cabeceira, R.C + N, c.bicama ? 'Dormir e receber um amigo: a auxiliar puxa pela frente' : 'Dormir', 'focal'), els }
 }
 /** Criado estreito no vão atrás da cabeceira: duas laterais, tampo de 25 (quina reta: encosta na cabeceira) e LED junto à parede. */
