@@ -560,8 +560,8 @@ function nota(L, c, est) {
 const CESSOES = [
   ['ilha a partir de 1,2 m e corredor de 0,9 m', (o) => { o.ilhaMin = 1200; o.corredor900 = true }],
   ['mesa para 2 (0,8 × 0,8 m)', (o) => { o.mesaPequena = true }],
-  ['sem torre quente: forno embaixo do cooktop e micro no alto', (o) => { o.semTorre = true }],
   ['outras tipologias além das do estilo (L, linha, paralela)', (o) => { o.outras = true }],
+  ['sem torre quente: forno embaixo do cooktop e micro no alto', (o) => { o.semTorre = true }],
   ['sem lugar para comer na cozinha', (o) => { o.semMeio = true }],
 ]
 const OUTRAS = ['L+mesa', 'paralela', 'linha+ilha', 'L', 'linha']
@@ -596,9 +596,28 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
   for (const [nome, aplicar] of CESSOES) {
     aplicar(OPC); feitas.push(nome)
     r = gerarUma(planta, est)
-    if (r.melhores.length) return { ...r, cessoes: feitas, recusasSemCeder }
+    if (r.melhores.length) return { ...devolverCessoes(planta, est, feitas, r), recusasSemCeder }
   }
   return { ...r, cessoes: feitas, recusasSemCeder }
+}
+
+// (Pedro, 21/12) a escada acumula: a cessão que só destravou o degrau seguinte não pode ficar (ex.: sem torre
+// quente quando o que faltava era o lugar para comer). Desfaz cada uma, a mais cara primeiro, e fica sem ela se ainda couber.
+const DEVOLVER = [3, 2, 1, 0]
+/** Desfaz as cessões que não fizeram falta para caber e gera de novo só com as necessárias. */
+function devolverCessoes(planta, est, feitas, r) {
+  let ficam = CESSOES.filter(([nome]) => feitas.includes(nome))
+  for (const i of DEVOLVER) {
+    const sem = ficam.filter((x) => x !== CESSOES[i])
+    if (sem.length === ficam.length || !sem.length) continue
+    OPC = {}
+    for (const [, aplicar] of sem) aplicar(OPC)
+    const r2 = gerarUma(planta, est)
+    if (r2.melhores.length) { ficam = sem; r = r2 }
+  }
+  OPC = {}
+  for (const [, aplicar] of ficam) aplicar(OPC)
+  return { ...r, cessoes: ficam.map(([nome]) => nome) }
 }
 
 function gerarUma(planta, est) {
