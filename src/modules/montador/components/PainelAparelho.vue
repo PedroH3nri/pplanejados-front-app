@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
 import { FAIXAS_APARELHOS, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { PEDRAS, TONS_TIJOLO, TOM_TIJOLO_PADRAO } from '../nucleo/catalogo.js'
-import { recortesTampo } from '../nucleo/geometria.js'
+import { cooktopCabe, recortesTampo, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import { ehCuba, FURO_DA_CUBA, tampoDaCuba } from '../nucleo/cubas.js'
 import { nomeElemento } from '../stores/projeto.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
@@ -20,6 +20,9 @@ const el = computed(() => store.ativo)
 const tampo = computed(() => el.value?.tipo === 'painel' && el.value.orient === 'horizontal')
 const pedra = computed(() => tampo.value && el.value.mat === 'pedra')
 const recortes = computed(() => (tampo.value ? recortesTampo(el.value) : []))
+// cooktop só onde o recorte cabe com folga (o que já está no tampo continua marcado, para tirar)
+const cooktopsQueNaoCabem = computed(() => (tampo.value ? [4, 5].filter((n) => n !== el.value.cooktop && !cooktopCabe(el.value, n)) : []))
+const avisoCooktop = computed(() => cooktopsQueNaoCabem.value.map((n) => { const m = tampoMinimoDoCooktop(n); return `${n} bocas pede tampo de ${m.L} × ${m.P} mm` }).join('; '))
 const doCatalogo = computed(() => itemDoElemento(el.value))
 const acabamentos = computed(() => {
   const it = doCatalogo.value?.item
@@ -116,7 +119,8 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
       <OpcoesBotoes rotulo="Borda" :opcoes="[['reta', 'Reta'], ['boleada', 'Boleada'], ['saia', 'Meia-esquadria com saia']]" :model-value="el.borda || 'reta'" @update:model-value="mudar({ borda: $event })" />
       <OpcoesBotoes rotulo="Rodabanca" :opcoes="[[0, 'Sem'], [70, '70 mm'], [100, '100 mm']]" :model-value="el.rodabanca || 0" @update:model-value="mudar({ rodabanca: $event })" />
     </template>
-    <OpcoesBotoes rotulo="Cooktop" :opcoes="[[0, 'Sem cooktop'], [4, '4 bocas'], [5, '5 bocas']]" :model-value="el.cooktop || 0" @update:model-value="mudar($event ? { cooktop: $event } : { cooktop: 0, inducao: false })" />
+    <OpcoesBotoes rotulo="Cooktop" :opcoes="[[0, 'Sem cooktop'], [4, '4 bocas'], [5, '5 bocas']]" :desabilitadas="cooktopsQueNaoCabem" :model-value="el.cooktop || 0" @update:model-value="mudar($event ? { cooktop: $event } : { cooktop: 0, inducao: false })" />
+    <p v-if="avisoCooktop" class="aparelho__info">Tampo pequeno para cooktop: {{ avisoCooktop }}.</p>
     <OpcoesBotoes v-if="el.cooktop" rotulo="Tipo do cooktop" :opcoes="[[false, 'A gás'], [true, 'Indução']]" :model-value="!!el.inducao" @update:model-value="mudar({ inducao: $event })" />
     <p class="aparelho__info">{{ el.cuba && el.cuba !== 'nenhum' ? 'A cuba apoiada aqui abre o recorte sozinha; mova a cuba para mudar o centro.' : 'Cuba: adicione em Adicionar elemento › Eletrodomésticos › Cuba e apoie em cima deste tampo.' }}</p>
     <div v-for="r in recortes.filter((x) => x.tipo === 'cooktop')" :key="r.tipo" class="aparelho__campos">

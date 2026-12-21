@@ -1,7 +1,7 @@
 // Estado do projeto em edição no montador: seleção, desfazer/refazer e as ações de edição.
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
-import { paraMedidaTotal, partesDoFundo, pecasNoAmbiente } from '../nucleo/geometria.js'
+import { cooktopCabe, paraMedidaTotal, partesDoFundo, pecasNoAmbiente, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
@@ -490,6 +490,11 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Muda campos de um elemento; num componente, as medidas e a construção mudam em todas as cópias. */
     atualizar(id, patch) {
       if (this.bloqueado([id])) return
+      const atual = this.projeto.elementos.find((o) => o.id === id)
+      if (patch.cooktop && atual && !cooktopCabe({ ...atual, ...patch }, patch.cooktop)) {
+        const m = tampoMinimoDoCooktop(patch.cooktop)
+        return this.avisar(`Este tampo é pequeno para o cooktop de ${patch.cooktop} bocas: precisa de ${m.L} × ${m.P} mm.`)
+      }
       this.mudar((p) => {
         const el = p.elementos.find((o) => o.id === id)
         Object.assign(el, patch)
@@ -1063,6 +1068,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (it.apoio === 'tampo') {
         if (!tampo) return this.avisar('O cooktop entra no tampo: solte em cima de um tampo deitado ou selecione o tampo antes.')
         const v = varianteDe(it, varId)
+        if (v.tampo?.cooktop && !cooktopCabe(tampo, v.tampo.cooktop)) {
+          const m = tampoMinimoDoCooktop(v.tampo.cooktop)
+          return this.avisar(`Este tampo é pequeno para o cooktop de ${v.tampo.cooktop} bocas: precisa de ${m.L} × ${m.P} mm.`)
+        }
         const centro = ponto ? { cooktopX: Math.round(Math.max(0, Math.min(tampo.L, ponto[0] - tampo.x))) } : {}
         this.atualizar(tampo.id, { ...v.tampo, ...centro })
         this.selecao = [tampo.id]
