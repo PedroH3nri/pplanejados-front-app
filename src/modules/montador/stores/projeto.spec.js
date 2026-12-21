@@ -262,6 +262,17 @@ describe('planta do cômodo no ambiente', () => {
     expect(s.batidas.map((b) => b.texto)).toEqual([expect.stringMatching(/passa do peitoril/)])
   })
 
+  it('abrir a bicama puxa as peças dela 800 para o lado livre, em qualquer giro, e fechar devolve', () => {
+    const s = useProjetoStore()
+    const peca = (id, rot, bicama) => ({ tipo: 'painel', orient: 'lateral', id, movel: 'mb', x: 1000, y: 40, z: 1000, L: 18, A: 200, P: 1800, e: 18, rot, bicama })
+    s.mudar((p) => p.elementos.push(peca('a', 0, 1), peca('b', 90, 1), peca('c', 180, -1), peca('d', 270, 1), { ...peca('cima', 0), bicama: undefined, y: 250 }))
+    s.alternarBicama('mb')
+    const pos = () => Object.fromEntries(s.projeto.elementos.map((e) => [e.id, [e.x, e.z, !!e.aberta]]))
+    expect(pos()).toEqual({ a: [1800, 1000, true], b: [1000, 200, true], c: [1800, 1000, true], d: [1000, 1800, true], cima: [1000, 1000, false] })
+    s.alternarBicama('mb')
+    expect(pos()).toEqual({ a: [1000, 1000, false], b: [1000, 1000, false], c: [1000, 1000, false], d: [1000, 1000, false], cima: [1000, 1000, false] })
+  })
+
   it('encostar o móvel usa a parede da planta mais perto', () => {
     const s = useProjetoStore()
     s.mudar((p) => p.elementos.push({ ...chapa, x: 300, z: 200 }))

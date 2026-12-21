@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { grupoDe } from '../nucleo/grupos.js'
+import BotaoBicama from './BotaoBicama.vue'
 import BotaoMontador from './BotaoMontador.vue'
 
 const store = useProjetoStore()
@@ -68,6 +69,7 @@ function confirmar() {
       </div>
     </div>
 
+    <div class="sel__acoes sel__acoes--bicama"><BotaoBicama /></div>
     <div v-if="store.selecao.length > 1" class="sel__acoes">
       <BotaoMontador v-if="!grupo" title="Juntar para selecionar, copiar e travar juntos" @click="store.agruparSelecao()">Agrupar</BotaoMontador>
       <BotaoMontador @click="pedir('movel')">Criar móvel</BotaoMontador>
@@ -87,6 +89,9 @@ function confirmar() {
 </template>
 
 <style scoped>
+.sel__acoes--bicama:empty {
+  display: none;
+}
 .sel {
   display: grid;
   gap: 10px;

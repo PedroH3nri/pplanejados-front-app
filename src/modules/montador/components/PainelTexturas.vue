@@ -7,6 +7,7 @@ import { emLinha, materialDaPeca, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { FAIXAS_APARELHOS, NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { partesDaSelecao, texturaPadrao } from '../nucleo/texturasDoMovel.js'
 import CampoMedida from './CampoMedida.vue'
+import BotaoBicama from './BotaoBicama.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import JanelaTexturasMovel from './JanelaTexturasMovel.vue'
 
@@ -75,6 +76,7 @@ const nPecas = computed(() => store.pecas.filter((p) => store.selecao.includes(p
         </BotaoMontador>
       </div>
       <p class="tex__resumo">{{ store.selecao.length }} {{ store.selecao.length > 1 ? 'elementos' : 'elemento' }} · {{ nPecas }} {{ nPecas === 1 ? 'peça' : 'peças' }}</p>
+      <BotaoBicama />
       <p v-if="usadas.size" class="tex__atual">
         <template v-if="atual">
           <span class="tex__amostra" :style="{ '--base': textura(atual)?.base, '--veio': textura(atual)?.veio || textura(atual)?.base }" />
