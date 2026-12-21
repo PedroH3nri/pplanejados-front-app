@@ -252,6 +252,16 @@ describe('planta do cômodo no ambiente', () => {
     expect(await s.guardarPlantaNoComodo()).toBe(false)
   })
 
+  // (Pedro, 21/12) o aviso "Cortina passa do peitoril da janela" era a própria cortina conferida como móvel
+  it('a cortina na frente da janela não conta como móvel que passa do peitoril', () => {
+    const s = useProjetoStore()
+    s.aplicarPlanta({ ...L, aberturas: [{ tipo: 'janela', parede: 0, x: 1000, largura: 1200, altura: 1200, peitoril: 1000 }] })
+    s.mudar((p) => p.elementos.push({ tipo: 'aparelho', ap: 'cortina', id: 'ct', movel: 'mc', x: 800, y: 0, z: 20, L: 1600, A: 2580, P: 100, rot: 0 }))
+    expect(s.batidas).toEqual([])
+    s.mudar((p) => p.elementos.push({ tipo: 'aparelho', ap: 'geladeira', id: 'alto', movel: 'ma', x: 1200, y: 0, z: 20, L: 700, A: 1900, P: 400, rot: 0 }))
+    expect(s.batidas.map((b) => b.texto)).toEqual([expect.stringMatching(/passa do peitoril/)])
+  })
+
   it('encostar o móvel usa a parede da planta mais perto', () => {
     const s = useProjetoStore()
     s.mudar((p) => p.elementos.push({ ...chapa, x: 300, z: 200 }))

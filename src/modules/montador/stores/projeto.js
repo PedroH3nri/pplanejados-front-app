@@ -170,7 +170,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
       if (!planta) return []
       const nomes = Object.fromEntries(this.moveis.map((m) => [m.id, m.nome]))
       const porEl = {}
+      // a cortina fica na frente da janela por definição: não é móvel que passa do peitoril
+      const cortinas = new Set((s.projeto.elementos || []).filter((e) => e.ap === 'cortina').map((e) => e.id))
       for (const p of this.pecas) {
+        if (cortinas.has(p.el)) continue
         const b = (porEl[p.el] ||= { nome: nomes[p.movel] || 'Móvel', x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity })
         b.x0 = Math.min(b.x0, p.x0); b.x1 = Math.max(b.x1, p.x1); b.y0 = Math.min(b.y0, p.y0); b.y1 = Math.max(b.y1, p.y1); b.z0 = Math.min(b.z0, p.z0); b.z1 = Math.max(b.z1, p.z1)
       }
