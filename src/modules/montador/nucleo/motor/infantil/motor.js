@@ -382,8 +382,9 @@ function combinar(L, bicama, cedeGuarda, cedeMesa, quer = TUDO, largo = false) {
     const c1 = c0 && !quer.criado ? { ...c0, criado: null } : c0
     const occ0 = c1 ? [{ tipo: 'pe', p: c1.q, s0: c1.s0, s1: c1.s1, P: R.cama.C, r: c1.F, cama: true }, { tipo: bicama ? 'piso' : 'uso', r: c1.Z }] : []
     if (c1?.criado) occ0.push({ tipo: 'pe', p: c1.q, s0: c1.criado.s0, s1: c1.criado.s1, P: R.criado.P, r: c1.criado.r, suspenso: !c1.criado.chao, criado: true })
-    for (const c2 of c1 && L.pessoas > 1 ? segundasCamas(L, c1, occ0) : [null]) {
-      if (c1 && L.pessoas > 1 && !c2) continue
+    const duas = L.pessoas > 1 && !bicama
+    for (const c2 of c1 && duas ? segundasCamas(L, c1, occ0) : [null]) {
+      if (c1 && duas && !c2) continue
       const occ0b = c2 ? [...occ0, ...ocupacaoDaSegunda(R, c1, c2, quer)] : occ0, asCamas = c2 ? [c1, c2] : c1 ? [c1] : []
       for (const m of quer.mesa ? mesas(L, occ0b, cedeMesa).slice(0, c2?.solta ? 20 : 60) : [null]) {
         const occ1 = m ? [...occ0b, pe(m.p, m.s0, m.s1, m.P, 'mesa', { mesa: true }), { tipo: 'uso', r: m.Z }] : occ0b
@@ -434,11 +435,18 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
   for (t of tentativas) { b = combinar(L, ...t, quer); if (b) break }
   // quarto de dois em planta apertada: os 6 melhores lugares do guarda-roupa fecham o caminho; procura em mais lugares
   if (!b && L.pessoas > 1) b = combinar(L, ...t, quer, true)
-  // e as duas camas vêm antes da mesa de estudo (Pedro, 21/12)
+  // quarto de dois sem lugar para a mesa: uma cama com bicama (as duas crianças dormem) e a mesa (Pedro, 21/12)
+  let comBicama = false
+  if (!b && L.pessoas > 1 && quer.cama && quer.mesa && planta.bicama !== false) {
+    for (t of [[true, false, false], [true, true, false], [true, true, true], [true, 2, true], [true, 2, 2]]) { b = combinar(L, ...t, quer); if (b) break }
+    comBicama = !!b
+  }
+  // e, sem bicama, as duas camas vêm antes da mesa de estudo
   let semMesa = false
-  if (!b && L.pessoas > 1 && quer.mesa) { b = combinar(L, ...t, { ...quer, mesa: false }); semMesa = !!b }
+  if (!b && L.pessoas > 1 && quer.mesa) { t = tentativas.at(-1); b = combinar(L, ...t, { ...quer, mesa: false }); semMesa = !!b }
   if (!b) return { L, melhores: [], cessoes, recusas: { cama: 'nenhuma combinação de cama, mesa e guarda-roupa cabe na planta' }, total: 0 }
   if (querBicama && !t[0]) cessoes.push('cama sem bicama (a frente de 900 não cabe)')
+  if (comBicama) cessoes.push('uma cama com bicama no lugar de duas camas: assim a mesa de estudo cabe')
   if (t[1] && b.guarda) cessoes.push(`guarda-roupa de ${b.guarda.w} (pedido: ${L.pessoas > 1 ? 2000 : 1500})`)
   if (semMesa) cessoes.push('sem mesa de estudo: as duas camas vêm antes')
   if (t[2] && b.mesa) cessoes.push(`mesa de ${b.mesa.w} (pedido: ${L.pessoas > 1 ? 2000 : 1000})`)
