@@ -130,9 +130,11 @@ export function tvDaCama(L, cama, sol) {
   // distância dos pés da cama até a tela (a TV fica no painel, a 80 mm da parede), não até o rack
   const distancia = Math.round(q.local(cama.p.mundo(cama.s, cama.prof))[1] - R.tela)
   const out = []
-  for (const desvio of R.desvios) {
+  // (Pedro, 21/12) TV sempre no eixo da cama; fora do eixo só quando o painel não cabe na parede centrado
+  const cabe = (d) => eixo - W / 2 + d >= 0 && eixo + W / 2 + d <= q.comprimento
+  for (const desvio of cabe(0) ? [0] : R.desvios) {
     const s0 = eixo - W / 2 + desvio
-    if (s0 < 0 || s0 + W > q.comprimento) continue
+    if (!cabe(desvio)) continue
     // painel fino na largura toda e rack só um pouco mais largo que a TV, centrado nela
     const rk = Math.min(W, tvL + 2 * R.sobraRack), r0 = s0 + (W - rk) / 2
     out.push({ tipo: 'tv', p: q, parede: q.letra, s0, s1: s0 + W, L: W, rack: rk, tvL, tvA, prof: R.prof, topo: R.topo, distancia, desvio, cede: desvio ? [`TV ${Math.abs(desvio)} mm fora do eixo da cama`] : [], pe: [ret(q, r0, r0 + rk, 0, R.prof, 'rack da TV')], fino: [ret(q, s0, s0 + W, 0, R.painel, 'painel da TV')], usos: [] })
