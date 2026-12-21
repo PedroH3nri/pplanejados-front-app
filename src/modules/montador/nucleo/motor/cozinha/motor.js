@@ -1054,7 +1054,8 @@ function bracoBancada(c, f, k) {
   }
   // a coifa (e o armário sobre ela) já conta como vizinho da janela, para o nicho emendar nela
   const daCoifa = ck ? coifa(`${k}cf`, ck) : []
-  if (fechados) els.push(...acimaDaJanela(`${k}jn`, b, linhaDosAereos, [...els, ...daCoifa]))
+  // (Pedro, 21/12) a prioridade do cômodo vale em todos os estilos, também nos de aéreos abertos (metalon, tábuas)
+  els.push(...acimaDaJanela(`${k}jn`, b, linhaDosAereos, [...els, ...daCoifa]))
   els.push(...daCoifa)
   // barra de utensílios ao lado do cooktop, do lado do preparo
   if (ck && A_.barra) {
