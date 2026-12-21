@@ -373,6 +373,22 @@ export const useProjetoStore = defineStore('montador-projeto', {
         })
       })
     },
+    /**
+     * Duplo clique numa peça de cama com bicama abre ou fecha a bicama, como as portas: na própria
+     * bicama em qualquer modo; no modo Móvel, em qualquer peça da cama que não seja porta ou gaveta.
+     */
+    duploCliqueBicama(peca) {
+      const el = this.projeto.elementos.find((e) => e.id === peca.el)
+      if (!el) return false
+      const mid = el.movel || 'm1'
+      const naCama = !this.modoAmbiente && !peca.porta && !peca.gaveta
+      if (!el.bicama && !naCama) return false
+      if (!this.projeto.elementos.some((e) => (e.movel || 'm1') === mid && e.bicama)) return false
+      this.alternarBicama(mid)
+      const aberta = this.projeto.elementos.some((e) => (e.movel || 'm1') === mid && e.bicama && e.aberta)
+      this.avisar(aberta ? 'Abriu: bicama' : 'Fechou: bicama')
+      return true
+    },
     /** Renomeia o grupo. */
     renomearGrupo(gid, nome) {
       if (!nome.trim()) return
