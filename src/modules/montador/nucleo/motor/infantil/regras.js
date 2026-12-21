@@ -7,7 +7,9 @@ export const REGRAS = {
   // janela: nada com topo entre 300 e o peitoril a menos de 600 dela e 400 de cada lado (vira degrau)
   degrau: { P: 600, lado: 400, de: 300 },
   // cama de solteiro: caixa 940 × 1.940, painel de 30 na parede do lado e na cabeceira, colchão a ~480
-  cama: { L: 940, C: 1940, painel: 30, topo: 480, cabeceira: 1100, lateral: 900, bicama: 900, lado: 600 },
+  cama: { L: 940, C: 1940, painel: 30, topo: 480, cabeceira: 1100, lateral: 900, bicama: 900, lado: 600 ,
+    // cama com bicama de marcenaria: caixa de 330 (travessa de 80 no lado livre, estrado de 15) e a auxiliar sobre rodízios
+    estrutura: { A: 330, travessa: 80, estrado: 15 }, auxiliar: { rodizio: 40, colchao: 120 } },
   criado: { L: 400, P: 300, base: 450, A: 200, chao: { gav: 420, topo: 650 } },
   // sobre a cama: só prateleira rasa, a partir de 1.400
   sobreCama: { y0: 1450, P: 200, Pmax: 250, min: 1400 },

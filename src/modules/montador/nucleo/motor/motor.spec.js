@@ -241,6 +241,19 @@ describe('tijolinho só quando o cliente pede', () => {
 })
 
 // (Pedro, 21/12) com 2 crianças o gerador entregava 1 cama: a segunda só podia ir em outro canto
+describe('bicama de marcenaria', () => {
+  it('a cama de cima é caixa de MDF com estrado e a bicama é caixa sobre rodízios com o colchão auxiliar', () => {
+    const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' } })
+    const m = r.projeto.moveis.find((x) => x.nome === 'Cama com bicama'), els = r.projeto.elementos.filter((e) => e.movel === m.id)
+    const colchoes = els.filter((e) => e.ap === 'cama').sort((a, b) => a.y - b.y)
+    expect(colchoes).toHaveLength(2)
+    // o colchão auxiliar fica embaixo do estrado da cama de cima
+    expect(colchoes[0].y + colchoes[0].A).toBeLessThan(colchoes[1].y - 15)
+    expect(els.some((e) => e.tipo === 'pes')).toBe(true)
+    expect(els.filter((e) => e.tipo === 'painel' && e.y < colchoes[1].y).length).toBeGreaterThanOrEqual(10)
+  })
+})
+
 describe('quarto de duas crianças', () => {
   const camas = (r) => r.projeto.moveis.filter((m) => m.nome.startsWith('Cama')).length
   it('planta do Pedro: duas camas, a segunda com a cabeceira na parede e o lado longo solto', () => {

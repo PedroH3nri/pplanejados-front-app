@@ -567,6 +567,39 @@ function painelParede(pre, tipo, L, A, cor) {
   return [{ ...P0, id: pre, x: 0, L, A, P: 30, e: 30, ripado: true, ripaL: A_.ripaL, ripaV: A_.ripaV }]
 }
 
+/**
+ * Cama com bicama de marcenaria: a cama de cima é uma caixa de MDF (lateral da parede, peseira, travessa do lado livre
+ * e estrado de 15) com o colchão em cima; embaixo, a bicama é uma caixa sobre rodízios (frente com cava, traseira,
+ * laterais e estrado) com o colchão auxiliar, que sai pelo lado livre por baixo da travessa.
+ */
+function camaComBicama(k, c, bx, bw, z0) {
+  const R = REGRAS.cama, B = R.estrutura, C = R.C, cor = 'frente'
+  const livre = c.lado === 'ini' ? bx + bw - E : bx, parede = c.lado === 'ini' ? bx : bx + bw - E
+  const zP = z0 + C - E, xi = bx + E, wi = bw - 2 * E
+  const els = [
+    { ...PAINEL, id: `cbl${k}`, orient: 'lateral', x: parede, y: 0, z: z0, L: E, A: B.A, P: C - E, e: E, cor },
+    { ...PAINEL, id: `cbh${k}`, orient: 'vertical', x: xi, y: 0, z: z0, L: wi, A: B.A - B.estrado, P: E, e: E },
+    { ...PAINEL, id: `cbp${k}`, orient: 'vertical', x: bx, y: 0, z: zP, L: bw, A: B.A, P: E, e: E, cor, ...raioQuina },
+    { ...PAINEL, id: `cbt${k}`, orient: 'lateral', x: livre, y: B.A - B.travessa, z: z0, L: E, A: B.travessa, P: C - E, e: E, cor },
+    { ...PAINEL, id: `cbe${k}`, orient: 'horizontal', x: xi, y: B.A - B.estrado, z: z0, L: wi, A: B.estrado, P: C - E, e: B.estrado },
+    { ...APARELHO, id: `cm${k}`, ap: 'cama', x: bx + 10, y: B.A, z: z0 + 10, L: bw - 20, A: R.topo - B.A, P: C - 20 },
+  ]
+  // bicama: folga de 20 em volta e 10 sob a travessa; a frente fica no plano da travessa, do lado livre
+  const Bi = R.auxiliar, ya = Bi.rodizio, za = z0 + E + 20, Pa = zP - 20 - za, A = B.A - B.travessa - 10 - ya
+  const [ax0, ax1] = c.lado === 'ini' ? [bx + E + 20, bx + bw] : [bx, bx + bw - E - 20]
+  const trasX = c.lado === 'ini' ? ax0 : ax1 - E, frenteX = c.lado === 'ini' ? ax1 - E : ax0
+  els.push(
+    { id: `cbr${k}`, tipo: 'pes', x: ax0 + 40, y: 0, z: za + 60, L: ax1 - ax0 - 80, A: ya, P: Pa - 120, diam: 40, rot: 0 },
+    { ...PAINEL, id: `cbf${k}`, orient: 'lateral', x: frenteX, y: ya, z: za, L: E, A, P: Pa, e: E, cor, ...raioQuina },
+    { ...PAINEL, id: `cbb${k}`, orient: 'lateral', x: trasX, y: ya, z: za + E, L: E, A: A - 40, P: Pa - 2 * E, e: E },
+    { ...PAINEL, id: `cbi${k}`, orient: 'vertical', x: ax0 + E, y: ya, z: za, L: ax1 - ax0 - 2 * E, A: A - 40, P: E, e: E },
+    { ...PAINEL, id: `cbj${k}`, orient: 'vertical', x: ax0 + E, y: ya, z: za + Pa - E, L: ax1 - ax0 - 2 * E, A: A - 40, P: E, e: E },
+    { ...PAINEL, id: `cbk${k}`, orient: 'horizontal', x: ax0 + E, y: ya, z: za + E, L: ax1 - ax0 - 2 * E, A: B.estrado, P: Pa - 2 * E, e: B.estrado },
+    { ...APARELHO, id: `cx${k}`, ap: 'cama', x: ax0 + E + 10, y: ya + B.estrado, z: za + E + 10, L: ax1 - ax0 - 2 * E - 20, A: Bi.colchao, P: Pa - 2 * E - 20 },
+  )
+  return els
+}
+
 /** Cama de solteiro com bicama (ou sem), cabeceira, criado suspenso com luminária e o tapete ao lado. */
 function montarCama(L, c, k) {
   const R = REGRAS.cama, RC = REGRAS.criado, P0 = Math.max(R.painel, espessuraPainel(A_.cab)), cor = A_.corCab || 'frente'
@@ -577,12 +610,9 @@ function montarCama(L, c, k) {
   // cabeceira na parede do canto, da cama até o fim do criado; no canto ela para no painel da parede do lado
   const t = espessuraPainel(A_.cab === 'arco' ? 'liso' : A_.cab), dx = c.lado === 'ini' && !c.solta ? t : 0
   els.push(...painelParede(`cb${k}`, A_.cab, x1 - x0 - (c.solta ? 0 : t), R.cabeceira, cor).map((e) => ({ ...e, x: e.x + dx })))
-  // cama: estrado e colchão (aparelho), frente da bicama no lado livre com cava
-  els.push({ ...APARELHO, id: `cm${k}`, ap: 'cama', x: bx + 10, y: 0, z: P0 + 10, L: bw - 20, A: R.topo, P: R.C - 20 })
-  if (c.bicama) {
-    const fx = c.lado === 'ini' ? bx + bw - E : bx
-    els.push({ ...PAINEL, id: `bc${k}`, orient: 'lateral', x: fx, y: 20, z: P0 + 40, L: E, A: 230, P: R.C - 80, e: E, cor: 'frente' })
-  }
+  // cama comprada (estrado e colchão); com bicama, a marcenaria faz as duas em MDF (Pedro, 21/12)
+  if (c.bicama) els.push(...camaComBicama(k, c, bx, bw, P0))
+  else els.push({ ...APARELHO, id: `cm${k}`, ap: 'cama', x: bx + 10, y: 0, z: P0 + 10, L: bw - 20, A: R.topo, P: R.C - 20 })
   if (c.criado) {
     const cx = x(c.criado.s0)
     if (c.criado.chao) {
