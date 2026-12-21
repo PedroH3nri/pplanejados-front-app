@@ -97,3 +97,59 @@ export function desenhoTampo(pd) {
   cotaV(0, P, L + 120, L)
   return { vb: `${vx} ${vy} ${vw} ${vh}`, proporcao: `${vw} / ${vh}`, rects, linhas, rotulos }
 }
+
+// ---------- vista da peça (tela que o QR da etiqueta abre) ----------
+const TOCA = 1
+const centro = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2]
+
+/** Peças que encostam na peça pedida (caixas que se tocam ou se cruzam), sem ela mesma. */
+export function encaixes(pecas, el, id) {
+  const lista = pecas.filter((b) => !FORA_DA_MINI.has(b.g))
+  const a = lista.find((p) => chave(p) === `${el}/${id}`)
+  if (!a) return []
+  const cruza = (b, e0, e1) => a[e0] <= b[e1] + TOCA && b[e0] <= a[e1] + TOCA
+  return lista.filter((b) => b !== a && cruza(b, 'x0', 'x1') && cruza(b, 'y0', 'y1') && cruza(b, 'z0', 'z1'))
+}
+
+/** Seis faces da caixa da peça. */
+const seisFaces = (b) => {
+  const v = (x, y, z) => [x ? b.x1 : b.x0, y ? b.y1 : b.y0, z ? b.z1 : b.z0]
+  return [[0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1], [0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0], [0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0], [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], [1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1], [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0]]
+    .map((f) => [v(f[0], f[1], f[2]), v(f[3], f[4], f[5]), v(f[6], f[7], f[8]), v(f[9], f[10], f[11])])
+}
+
+/**
+ * Móvel em 3D simples (SVG) com a peça pedida em destaque: gira em volta do eixo vertical e, explodido,
+ * afasta cada peça do meio do móvel. Devolve a caixa da vista e os polígonos de trás para a frente.
+ */
+export function vistaDaPeca(pecas, el, id, { giro = 0.6, explodido = false } = {}) {
+  const lista = pecas.filter((b) => !FORA_DA_MINI.has(b.g))
+  if (!lista.length) return null
+  const perto = new Set(encaixes(pecas, el, id).map(chave))
+  const ext = (k0, k1) => [Math.min(...lista.map((b) => b[k0])), Math.max(...lista.map((b) => b[k1]))]
+  const [x0, x1] = ext('x0', 'x1'), [y0, y1] = ext('y0', 'y1'), [z0, z1] = ext('z0', 'z1')
+  const meio = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]
+  const cs = Math.cos(giro), sn = Math.sin(giro), ct = Math.cos(0.45), st = Math.sin(0.45)
+  const tela = ([x, y, z]) => {
+    const X = (x - meio[0]) * cs - (z - meio[2]) * sn, Z = (x - meio[0]) * sn + (z - meio[2]) * cs, Y = y - meio[1]
+    return [X, -Y * ct + Z * st, Z * ct + Y * st]
+  }
+  // explodido: cada peça se afasta do meio do próprio elemento (a caixa abre no lugar)
+  const meios = new Map()
+  for (const b of lista) { const m = meios.get(b.el) || [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]; meios.set(b.el, [Math.min(m[0], b.x0), Math.max(m[1], b.x1), Math.min(m[2], b.y0), Math.max(m[3], b.y1), Math.min(m[4], b.z0), Math.max(m[5], b.z1)]) }
+  const polys = []
+  for (const b of lista) {
+    const m = meios.get(b.el), c = centro(b), mc = [(m[0] + m[1]) / 2, (m[2] + m[3]) / 2, (m[4] + m[5]) / 2]
+    const d = explodido ? c.map((v, i) => (v - mc[i]) * 0.5) : [0, 0, 0]
+    const tipo = chave(b) === `${el}/${id}` ? 'alvo' : perto.has(chave(b)) ? 'perto' : 'resto'
+    for (const f of seisFaces(b)) {
+      const ps = f.map(([x, y, z]) => tela([x + d[0], y + d[1], z + d[2]]))
+      polys.push({ tipo, prof: ps.reduce((s, q) => s + q[2], 0) / 4, pontos: ps.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' '), ps })
+    }
+  }
+  polys.sort((a, b) => a.prof - b.prof)
+  const us = polys.flatMap((p) => p.ps.map((q) => q[0])), vs = polys.flatMap((p) => p.ps.map((q) => q[1]))
+  const r = Math.max(Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs)) * 0.56
+  const cu = (Math.max(...us) + Math.min(...us)) / 2, cv = (Math.max(...vs) + Math.min(...vs)) / 2
+  return { vb: `${(cu - r).toFixed(0)} ${(cv - r).toFixed(0)} ${(2 * r).toFixed(0)} ${(2 * r).toFixed(0)}`, traco: (r / 120).toFixed(2), polys: polys.map(({ tipo, pontos: p }) => ({ tipo, pontos: p })) }
+}

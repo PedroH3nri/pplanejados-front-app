@@ -7,7 +7,7 @@ import JanelaModal from '@/components/global/feedback/JanelaModal.vue'
 import EtiquetaPeca from '@/modules/montador/components/EtiquetaPeca.vue'
 import MiniPeca from '@/modules/montador/components/MiniPeca.vue'
 import { pecasNoAmbiente } from '@/modules/montador/nucleo/geometria.js'
-import { planoDaOrdem } from '../services/producao'
+import { linkDaPeca, planoDaOrdem } from '../services/producao'
 
 const props = defineProps({ ordem: { type: Object, required: true }, aba: { type: String, default: 'corte' } })
 const emit = defineEmits(['fechar'])
@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="atual === 'etiquetas'" class="po-etiquetas">
-        <EtiquetaPeca v-for="e in movel.etiquetas" :key="e.n" :etiqueta="e" :pecas="pecasGeo" />
+        <EtiquetaPeca v-for="e in movel.etiquetas" :key="e.n" :etiqueta="e" :pecas="pecasGeo" :link="linkDaPeca(ordem.id, indice, e.n)" />
         <p v-if="!movel.etiquetas.length" class="sub-linha">Nenhuma peça para etiquetar.</p>
       </div>
 

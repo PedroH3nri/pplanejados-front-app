@@ -4,6 +4,8 @@
 // Imprime sempre no tema claro e volta ao tema da pessoa no fim.
 import { medida, medidas } from '@/services/medidas'
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { linkDaPeca } from '@/modules/producao/services/producao'
 import { useProjetoStore } from '../stores/projeto.js'
 import { nomeGrupo } from '../nucleo/custo.js'
 import { cod, fmt } from '../nucleo/producao.js'
@@ -11,6 +13,9 @@ import EtiquetaPeca from './EtiquetaPeca.vue'
 import DesenhoTampo from './DesenhoTampo.vue'
 
 const store = useProjetoStore()
+const route = useRoute()
+/** QR da etiqueta só quando o móvel veio de uma ordem de produção (a peça precisa de endereço no sistema). */
+const linkDe = (n) => (route.query.ordem ? linkDaPeca(String(route.query.ordem), route.query.item, n) : '')
 const tipo = computed(() => store.impressao.split(':')[0])
 const calc = computed(() => store.calculo)
 const saida = computed(() => store.saida)
@@ -70,7 +75,7 @@ onBeforeUnmount(() => {
       </template>
       <template v-else-if="tipo === 'etiquetas'">
         <div v-for="e in saida.etiquetas" :key="e.n" class="impressao__etiqueta">
-          <EtiquetaPeca :etiqueta="e" :pecas="store.pecas" />
+          <EtiquetaPeca :etiqueta="e" :pecas="store.pecas" :link="linkDe(e.n)" />
         </div>
       </template>
       <section v-else-if="pedido" class="impressao__folha">
