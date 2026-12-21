@@ -8,6 +8,7 @@ export const MEDIDAS_PADRAO = {
   parede: { L: 1500, A: 1000, P: 15 },
   tapete: { L: 2400, A: 12, P: 1700 },
   cama: { L: 1580, A: 550, P: 1980 },
+  beliche: { L: 960, A: 1650, P: 1960 },
   geladeira: { L: 700, A: 1800, P: 700 },
   fogao: { L: 760, A: 900, P: 600 },
   forno: { L: 450, A: 300, P: 380 },
@@ -55,6 +56,7 @@ export const FAIXAS_APARELHOS = {
   tv: { L: [700, 2000], A: [400, 1150], P: [30, 120] },
   sofa: { L: [1400, 4000], A: [700, 1000], P: [800, 2200] },
   cama: { L: [800, 2000], A: [350, 700], P: [1880, 2200] },
+  beliche: { L: [880, 1100], A: [1450, 1800], P: [1880, 2100] },
   geladeira: { L: [550, 950], A: [1500, 2000], P: [600, 800] },
   fogao: { L: [500, 1000], A: [850, 950], P: [550, 700] },
   lavadora: { L: [550, 700], A: [800, 1000], P: [500, 700] },
@@ -98,6 +100,7 @@ export const NOMES_APARELHOS = {
   parede: 'Revestimento de parede',
   tapete: 'Tapete',
   cama: 'Cama',
+  beliche: 'Beliche',
   churrasqueira: 'Churrasqueira',
   frigobar: 'Frigobar',
   adega: 'Adega climatizada',
@@ -130,7 +133,7 @@ export const NOMES_APARELHOS = {
 export const CATEGORIAS_APARELHOS = [
   { id: 'eletro', nome: 'Eletrodomésticos e eletrônicos', itens: ['geladeira', 'fogao', 'forno', 'micro', 'coifa', 'coifailha', 'lavalouca', 'lavadora', 'secadora', 'frigobar', 'adega', 'cafeteira', 'churrasqueira', 'ar', 'tv', 'monitor'] },
   { id: 'loucas', nome: 'Cubas, louças e banho', itens: ['cuba', 'cubadupla', 'tanque', 'vaso', 'box', 'toalheiro', 'espelho'] },
-  { id: 'soltos', nome: 'Móveis soltos e assentos', itens: ['banqueta', 'cadeira', 'cadeiraescritorio', 'mesa', 'mesacentro', 'mesalateral', 'sofa', 'poltrona', 'estofado', 'cama'] },
+  { id: 'soltos', nome: 'Móveis soltos e assentos', itens: ['banqueta', 'cadeira', 'cadeiraescritorio', 'mesa', 'mesacentro', 'mesalateral', 'sofa', 'poltrona', 'estofado', 'cama', 'beliche'] },
   { id: 'luz', nome: 'Iluminação', itens: ['pendente', 'luminaria', 'abajur'] },
   { id: 'acessorios', nome: 'Acessórios e decoração', itens: ['vinhos', 'barra', 'cesto', 'tabua', 'varal', 'tapete', 'cortina', 'parede', 'volume'] },
 ]
@@ -467,6 +470,22 @@ function cama({ L, A, P }, b) {
   b('ap-papel', 0, L, base, A, 0, P)
   for (let i = 0; i < n; i++) b('ap-papel', 30 + i * (w + 40), 30 + i * (w + 40) + w, A, A + 110, 40, 440)
   b('ap-tapete2', 0, L, A - 200, A + 15, P * 0.45, P)
+}
+
+/** Beliche comprado pronto (madeira ou metal, não é MDF): 4 colunas, duas camas, grade em cima e escada nos pés. */
+function beliche({ L, A, P }, b) {
+  const c = 60, y1 = 250, y2 = A - 480, colchao = 150
+  for (const [x, z] of [[0, 0], [L - c, 0], [0, P - c], [L - c, P - c]]) b('ap-madeira', x, x + c, 0, A, z, z + c)
+  for (const y of [y1, y2]) {
+    b('ap-madeira', 0, L, y - 60, y, c, P - c)
+    b('ap-papel', 30, L - 30, y, y + colchao, c + 10, P - c - 10)
+    b('ap-papel', 60, L - 60, y + colchao, y + colchao + 100, c + 30, c + 430)
+  }
+  // grade de proteção da cama de cima nos dois lados longos e na cabeceira
+  for (const x of [0, L - 40]) b('ap-madeira', x, x + 40, A - 60, A, c, P - c)
+  b('ap-madeira', c, L - c, A - 60, A, 0, c)
+  // escada nos pés
+  for (let y = y1 + 200; y < y2 + colchao; y += 300) b('ap-madeira', c, L - c, y, y + 40, P - c, P)
 }
 
 /** Cesto de tecido de encaixar no nicho: corpo e a borda dobrada em cima. */
@@ -1139,4 +1158,4 @@ function apoioMesa({ L, A, P }, b) {
   solidoAp(b, 'ap-louca', [prismaY(circuloXZ(L - 50, P / 2, 42, 12), 0, 100)])
 }
 
-const DESENHOS = { cesto, volume, estofado, cadeirahome: cadeiraHome, monitorhome: monitorHome, teclado, luminariamesa: luminariaMesa, impressora, apoiomesa: apoioMesa, lavadoratopo: lavadoraTopo, aquecedor, tanquefrente: tanqueFrente, ledbarra: ledBarra, cubabanho: cubaBanho, cubamodelo: cubaModelo, espelhobanho: espelhoBanho, boxbanho: boxBanho, vasobanho: vasoBanho, ripadoparede: ripadoParede, cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, lavadora, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente, cama, churrasqueira, frigobar, adega, cafeteira, mesa: mesaJantar, cadeira, secadora, tanque, varal, tabua, vaso, box, toalheiro, espelho: espelhoRedondo, poltrona, mesacentro: mesaCentro, mesalateral: mesaCentro, cadeiraescritorio: cadeiraEscritorio, monitor, luminaria, abajur, ar: arCondicionado, cortina }
+const DESENHOS = { cesto, volume, estofado, cadeirahome: cadeiraHome, monitorhome: monitorHome, teclado, luminariamesa: luminariaMesa, impressora, apoiomesa: apoioMesa, lavadoratopo: lavadoraTopo, aquecedor, tanquefrente: tanqueFrente, ledbarra: ledBarra, cubabanho: cubaBanho, cubamodelo: cubaModelo, espelhobanho: espelhoBanho, boxbanho: boxBanho, vasobanho: vasoBanho, ripadoparede: ripadoParede, cuba, cubadupla: cuba, geladeira, fogao, forno, micro, coifa, vinhos, barra: barraUtensilios, lavalouca, lavadora, coifailha: coifaIlha, banqueta, tv, sofa, parede, tapete, pendente, cama, beliche, churrasqueira, frigobar, adega, cafeteira, mesa: mesaJantar, cadeira, secadora, tanque, varal, tabua, vaso, box, toalheiro, espelho: espelhoRedondo, poltrona, mesacentro: mesaCentro, mesalateral: mesaCentro, cadeiraescritorio: cadeiraEscritorio, monitor, luminaria, abajur, ar: arCondicionado, cortina }

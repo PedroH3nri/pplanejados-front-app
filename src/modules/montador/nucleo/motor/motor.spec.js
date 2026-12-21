@@ -292,6 +292,14 @@ describe('quarto de duas crianças', () => {
     expect(nomes.some((n) => n.startsWith('Mesa de estudo'))).toBe(true)
     expect(r.motivos[0]).toMatch(/uma cama com bicama no lugar de duas camas/)
   }, 90_000)
+  it('com beliche as duas crianças dormem na mesma cama e a mesa é para dois', () => {
+    const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' }, pedido: { pessoas: 2, beliche: true } })
+    const nomes = r.projeto.moveis.map((m) => m.nome)
+    expect(nomes.filter((n) => /^(Cama|Beliche)/.test(n))).toEqual(['Beliche'])
+    expect(nomes).toContain('Mesa de estudo para dois')
+    expect(nomes).not.toContain('Painel e prateleira de livros ao longo da cama')
+    expect(r.projeto.elementos.some((e) => e.ap === 'beliche')).toBe(true)
+  }, 90_000)
   it('quarto do Pedro com parede em diagonal: bicama e mesa em vez de duas camas sem mesa', () => {
     const planta = { cantos: [[3250, 0], [3250, 3300], [2100, 3300], [0, 4450], [0, 0]], pe_direito: 2700, pilares: [], pontos: [], detalhes: [], aberturas: [{ tipo: 'janela', parede: 0, x: 1440, largura: 1200, altura: 1200, peitoril: 1000 }, { tipo: 'porta', parede: 3, x: 100, largura: 800, altura: 2100, lado: 'esq', abre: 'dentro' }] }
     const r = gerarComMotor({ planta, tipo: 'quarto_infantil', estilo: { id: 'industrial', nome: 'Industrial' }, pedido: { pessoas: 2 } })
