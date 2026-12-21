@@ -100,3 +100,13 @@ describe('itens padrão tirados do pedido (cama, criados, guarda-roupa, TV)', ()
     expect(semCama).toContain('Painel da TV')
   }, 120_000)
 })
+
+// (Pedro, 21/12) tijolinho só quando o cliente pede: o texto e a lista marcam o item
+describe('tijolinho no pedido livre', () => {
+  it('o texto que pede tijolinho marca o item; "sem tijolinho" não', () => {
+    expect(pedidoDoTexto('quarto_casal', 'cama queen e parede de tijolinho atrás da TV').itens.tijolinho).toBe('obrigatoria')
+    expect(lerPedidoLivre('quero tijolo aparente').duvida).toEqual([])
+    expect(pedidoDoTexto('quarto_casal', 'cama queen, sem tijolinho').itens.tijolinho).toBeUndefined()
+    expect(pedidoDoTexto('quarto_casal', 'nao quero parede de tijolinho').itens.tijolinho).toBeUndefined()
+  })
+})

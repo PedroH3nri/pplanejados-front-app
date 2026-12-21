@@ -19,7 +19,7 @@ import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA, SOLICITACAO_ESTAR as SOL_ESTAR } from './sala/solicitacao.js'
 import { plantaDoPedido, respostasValidas, solicitacaoDoPedido } from './pedido.js'
-import { extrasDoPedido, pedidoEfetivo, soAsExclusoes } from './pedidoLivre.js'
+import { extrasDoPedido, pedidoEfetivo, pediuTijolinho, soAsExclusoes } from './pedidoLivre.js'
 import * as extrasQuarto from './quarto/extras.js'
 import { SOLICITACAO as SOL_QUARTO } from './quarto/solicitacao.js'
 
@@ -132,6 +132,9 @@ function escolherComExtras(m, r, pedido, rodar) {
 // no banheiro a espelheira fica a 250 da bancada (torneira) e na lavanderia o aéreo a 1.450, 530 acima do tampo
 const VAO_DO_COMODO = { banheiro: 200, lavabo: 200, lavanderia: 500 }
 
+/** Onde o tijolinho do pedido vai em cada cômodo que o monta (os outros cômodos não têm o item). */
+const TIJOLINHO_EM = { quarto_casal: 'na parede da TV', cozinha: 'entre a bancada e os aéreos' }
+
 /** Onde cada extra do pedido ficou. */
 const motivosDosExtras = (c) => (c.extras || []).filter((x) => NOME_EXTRA[x.id]).map((x) => `${NOME_EXTRA[x.id][0].toUpperCase()}${NOME_EXTRA[x.id].slice(1)} na parede ${x.parede}, como o cliente pediu.`)
 
@@ -161,8 +164,12 @@ export function gerarComMotor({ planta, amb, tipo, estilo, pedido: pedidoDaTela 
   if (!r.melhores.length) return { projeto: null, motivos: [], avisos: [`Nada coube neste cômodo, nem cedendo${motivoDeNadaCaber(r) ? `: ${motivoDeNadaCaber(r)}` : ''}.`], opcoes: 0 }
   const esc = escolherComExtras(MOTORES[tipo], r, pedido, (gm) => rodar(voltou ? padrao : pedido, gm)), { c, faltou } = esc
   if (esc.plm) ({ r, plm } = esc)
+  // (Pedro, 21/12) tijolinho só quando o cliente pede: vale mesmo se o resto do pedido não coube
+  const tijolinho = pediuTijolinho(pedido) && TIJOLINHO_EM[tipo]
+  if (tijolinho) c.tijolinho = true
   const m0 = motor.montar(c, r.L, familia), m = MOTORES[tipo].extras ? MOTORES[tipo].extras.juntarExtras(m0, c, familia) : m0
   const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
-  const motivos = [...(voltou ? ['O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'] : []), ...motivosDo(r, familia, estilo), ...(esc.guardaMenor ? [`Guarda-roupa de até ${(esc.guardaMenor / 1000).toFixed(1).replace('.', ',')} m para caber o que o cliente pediu.`] : []), ...motivosDosExtras(c)]
-  return { projeto, motivos, avisos: [...avisosDosExtras(faltou), ...avisosDo(motor, c, r, m0, familia)].slice(0, 8), opcoes: 1, motor: { familia }, ...(VAO_DO_COMODO[tipo] ? { vaoMin: VAO_DO_COMODO[tipo] } : {}) }
+  const motivos = [...(voltou ? ['O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'] : []), ...motivosDo(r, familia, estilo), ...(esc.guardaMenor ? [`Guarda-roupa de até ${(esc.guardaMenor / 1000).toFixed(1).replace('.', ',')} m para caber o que o cliente pediu.`] : []), ...motivosDosExtras(c), ...(tijolinho && !c.tv?.ausente ? [`Tijolinho ${TIJOLINHO_EM[tipo]}, como o cliente pediu.`] : [])]
+  const semTijolinho = tijolinho && c.tv?.ausente ? ['O tijolinho vai na parede da TV; sem TV no quarto, ficou de fora.'] : []
+  return { projeto, motivos, avisos: [...avisosDosExtras(faltou), ...semTijolinho, ...avisosDo(motor, c, r, m0, familia)].slice(0, 8), opcoes: 1, motor: { familia }, ...(VAO_DO_COMODO[tipo] ? { vaoMin: VAO_DO_COMODO[tipo] } : {}) }
 }

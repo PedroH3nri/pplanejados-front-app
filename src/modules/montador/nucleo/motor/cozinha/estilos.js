@@ -13,7 +13,7 @@ export const BASE_COZINHA = { tipologias: ['colunas+ilha', 'linha+ilha', 'L+ilha
 
 export const ESTILOS_COZINHA = {
   claro: { tipologias: ['colunas+ilha', 'linha+ilha', 'L+ilha'], pedra: 'branco-dallas', base: 'pes' },
-  industrial: { tipologias: ['linha+ilha', 'colunas+ilha', 'L+ilha'], aereos: 'metalon', vidro: false, coifa: 'chamine', pedra: 'quartzo-cinza', escuro: true, ilha: { cor: 'frente', forma: 'metalon' }, parede: 'tijolo' },
+  industrial: { tipologias: ['linha+ilha', 'colunas+ilha', 'L+ilha'], aereos: 'metalon', vidro: false, coifa: 'chamine', pedra: 'quartzo-cinza', escuro: true, ilha: { cor: 'frente', forma: 'metalon' }, parede: 'cimento' },
   americano: { tipologias: ['L+ilha', 'colunas+ilha'], aereos: 'simetricos', coifa: 'caixa', pedra: 'carrara', ilha: { cor: 'destaque', forma: 'reta' }, pendentes: 'lanterna', cuba: 'dupla', cozinhaNaLateral: true },
   japandi: { tipologias: ['paralela', 'linha+ilha'], aereos: 'prateleira', vidro: false, pedra: 'quartzo', ilha: { cor: 'madeira', forma: 'mesa' }, pendentes: 'lanterna', vinhos: false, cafe: true },
   organico: { tipologias: ['L+peninsula', 'L+ilha'], aereos: 'fechados', pedra: 'carrara', ilha: { cor: 'madeira', forma: 'curva' }, pendentes: 'domo' },

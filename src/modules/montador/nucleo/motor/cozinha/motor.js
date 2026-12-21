@@ -996,11 +996,11 @@ function bracoBancada(c, f, k) {
     const jan = b.w.janelas.find(([a2, b2]) => xc < b2 && xc + Lc > a2), At = jan ? Math.max(150, Math.min(320, (jan[2] || 0) - topo - 30)) : 320
     els.push({ ...APARELHO, id: `${k}cu`, ap: dupla ? 'cubadupla' : 'cuba', x: xc, y: topo, z: 320 - d / 2 - 85, L: Lc, A: At, P: d + 100 })
   }
-  // revestimento entre a bancada e os aéreos (industrial: tijolinho)
+  // revestimento entre a bancada e os aéreos (industrial: cimento queimado; tijolinho se o cliente pedir)
   // (Pedro, 16/12) parede de tijolinho: 15 mm sobre a parede, acima da rodabanca; o que fica na frente dele anda 15 mm
   const rvY = REGRAS.base.corpo + REGRAS.base.tampo + 100
   // (Pedro, 18/12) o revestimento nunca cobre a janela: em volta dela, só embaixo do peitoril e em cima
-  const rvs = A_.parede ? recortarRevestimento({ ...APARELHO, id: `${k}rv`, ap: 'parede', rev: A_.parede, juntas: MONTA.rodada >= 19, x: f.a, y: rvY, z: 0, L: f.c - f.a, A: REGRAS.pe - rvY, P: 15 },
+  const rvs = A_.parede ? recortarRevestimento({ ...APARELHO, id: `${k}rv`, ap: 'parede', rev: A_.parede, juntas: A_.parede === 'tijolo' && MONTA.rodada >= 19, x: f.a, y: rvY, z: 0, L: f.c - f.a, A: REGRAS.pe - rvY, P: 15 },
     b.w.janelas.map(([a2, b2, pt, al]) => [a2, b2, pt || 0, (pt || 0) + (al || REGRAS.pe)])) : []
   els.push(...rvs)
   // aéreos: nunca na janela, nem sobre o cooktop (coifa); o canto do outro braço fica livre de 350
@@ -1211,6 +1211,8 @@ export function montar(c, L, estilo, rodada = Infinity) {
   MONTA = { semTorre: !!(c.opc?.semTorre || c.ped?.semTorre), prioridade: c.ped?.prioridade || 'comodidade', rodada }
   // sem o canto com personalidade no pedido: nem adega sobre a geladeira, nem nicho do café no despenseiro
   if (c.ped?.semPersonalidade) A_ = { ...A_, vinhos: false, cafe: false }
+  // (Pedro, 21/12) tijolinho só quando o cliente pede (item do pedido), em qualquer estilo; o industrial fica no cimento queimado
+  if (c.tijolinho) A_ = { ...A_, parede: 'tijolo' }
   c.vidroUsado = false
   // colunas antes das bancadas: o micro prefere o despenseiro ao aéreo
   const partes = [], colunas = []
