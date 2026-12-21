@@ -767,6 +767,8 @@ function abrirCantoDoTijolinho(c, L) {
 
 export function montar(c, L, estilo = 'claro') {
   A_ = acabamento(estilo)
+  // (Pedro, 21/12) tijolinho só quando o cliente pede (item do pedido), em qualquer estilo; o industrial fica no cimento queimado
+  if (c.tijolinho) A_ = { ...A_, paredeTv: 'tijolo' }
   if (A_.paredeTv === 'tijolo' && !c.tv.ausente && L) abrirCantoDoTijolinho(c, L)
   const fg = c.guarda.ausente ? null : guardaRoupaFicha(c.guarda)
   const el = L ? pontosEletricos(c, L) : null

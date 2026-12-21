@@ -219,3 +219,23 @@ describe('quarto: TV sempre no eixo da cama', () => {
     }
   }, 90_000)
 })
+
+// (Pedro, 21/12) o tijolinho aparecia em todo projeto industrial: agora o estilo usa cimento queimado e o tijolinho só vem do pedido
+describe('tijolinho só quando o cliente pede', () => {
+  const revs = (r) => r.projeto.elementos.filter((o) => o.ap === 'parede').map((o) => o.rev)
+  const casos = [['quarto_casal', CASOS_QUARTO.plantas.principal], ['cozinha', CASOS_COZINHA.plantas.principal]]
+  it('industrial sem pedido: cimento queimado, nenhum tijolinho', () => {
+    for (const [tipo, planta] of casos) {
+      const r = gerarComMotor({ planta, tipo, estilo: { id: 'industrial', nome: 'Industrial' } })
+      expect(revs(r), tipo).toContain('cimento')
+      expect(revs(r), tipo).not.toContain('tijolo')
+    }
+  }, 90_000)
+  it('com o item no pedido: tijolinho no industrial e em outro estilo, e o motivo diz que o cliente pediu', () => {
+    for (const [tipo, planta] of casos) for (const id of ['industrial', 'claro']) {
+      const r = gerarComMotor({ planta, tipo, estilo: { id, nome: id }, pedido: { itens: { tijolinho: 'obrigatoria' } } })
+      expect(revs(r), `${tipo}/${id}`).toContain('tijolo')
+      expect(r.motivos.some((m) => m.startsWith('Tijolinho')), `${tipo}/${id}`).toBe(true)
+    }
+  }, 90_000)
+})

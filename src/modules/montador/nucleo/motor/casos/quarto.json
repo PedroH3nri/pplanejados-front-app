@@ -223,11 +223,10 @@
     "Escrivaninha",
     "Estante de nichos ao lado da mesa",
     "Cortina",
-    "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
    "elementos": 57,
-   "hash": "cf1bef0f93926bb920659c198d5bf75c6c1f87cf"
+   "hash": "77dd09a22a6a4203bb747ff6e35d61a2189ca31d"
   },
   "principal/americano": {
    "moveis": [
@@ -306,11 +305,10 @@
     "Painel da TV",
     "Escrivaninha",
     "Cortina",
-    "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
    "elementos": 46,
-   "hash": "09fd07e9e558e1f348a06fa3b7a59af1c2da0acb"
+   "hash": "68ac341d58f89a5a87f1c5462742f7d53600ba5d"
   },
   "p1/americano": {
    "moveis": [
@@ -387,11 +385,10 @@
     "Escrivaninha",
     "Estante de nichos ao lado da mesa",
     "Cortina",
-    "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
    "elementos": 39,
-   "hash": "88204d4663921ad7c0b7c75f29cdaa4784cd13a7"
+   "hash": "d1bae8770e9ae97b68511a9e98997ba04dea3556"
   },
   "p2/americano": {
    "moveis": [
@@ -473,11 +470,10 @@
     "Escrivaninha",
     "Estante de nichos ao lado da mesa",
     "Cortina",
-    "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
-   "elementos": 41,
-   "hash": "cc4ab58d6849f955bdbb25c426923f570c405460"
+   "elementos": 39,
+   "hash": "3b46f170f261d21d0601340aa39f41805651e11e"
   },
   "p3/americano": {
    "moveis": [
