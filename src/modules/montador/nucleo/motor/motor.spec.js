@@ -252,6 +252,14 @@ describe('bicama de marcenaria', () => {
     expect(els.some((e) => e.tipo === 'pes')).toBe(true)
     expect(els.filter((e) => e.tipo === 'painel' && e.y < colchoes[1].y).length).toBeGreaterThanOrEqual(10)
   })
+  it('cama com bicama não tem criado nem abajur: quem deita na bicama aberta bateria a cabeça', () => {
+    for (const pessoas of [1, 2]) {
+      const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' }, pedido: { pessoas } })
+      const m = r.projeto.moveis.find((x) => x.nome === 'Cama com bicama'), els = r.projeto.elementos.filter((e) => e.movel === m.id)
+      expect(els.some((e) => e.tipo === 'gaveteiro' || e.ap === 'abajur')).toBe(false)
+      expect(r.motivos.join(' ')).not.toMatch(/cama sem criado/)
+    }
+  })
 })
 
 describe('quarto de duas crianças', () => {

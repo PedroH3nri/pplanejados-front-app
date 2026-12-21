@@ -184,7 +184,7 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "0a4ceb4cef77ae62c4993ec505a209d012384790",
+   "hash": "379e0069b4613b25ec90dfb4cc7650c7a3345c4f",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -192,81 +192,7 @@
     "Estante de brinquedos",
     "Mesa de estudo",
     "Sobre a mesa",
-    "Armário sobre o criado",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 67
-  },
-  "principal/industrial": {
-   "hash": "b4362cf0aba64398acee46cb6a05f7fd349e9ca0",
-   "moveis": [
-    "Cama com bicama",
-    "Painel e prateleira de livros ao longo da cama",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo",
-    "Sobre a mesa",
-    "Armário sobre o criado",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 61
-  },
-  "principal/americano": {
-   "hash": "da38b58d029fbab3b19a31a064aae64e0f76e440",
-   "moveis": [
-    "Cama com bicama",
-    "Painel e prateleira de livros ao longo da cama",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo",
-    "Sobre a mesa",
-    "Armário sobre o criado",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 79
-  },
-  "principal/japandi": {
-   "hash": "b375195944df5f80138c547a3bd6f36694af5307",
-   "moveis": [
-    "Cama com bicama",
-    "Painel e prateleira de livros ao longo da cama",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo",
-    "Sobre a mesa",
-    "Armário sobre o criado",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 63
-  },
-  "principal/organico": {
-   "hash": "fdbad7b65ace19f2e02cdef6a5f66cf161f35b03",
-   "moveis": [
-    "Cama com bicama",
-    "Painel e prateleira de livros ao longo da cama",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo",
-    "Sobre a mesa",
-    "Armário sobre o criado",
+    "Armário sobre a bicama",
     "Testeira",
     "Testeira",
     "Testeira",
@@ -276,8 +202,8 @@
    ],
    "elementos": 65
   },
-  "principal/midcentury": {
-   "hash": "defac082d1bdc719ba8b5596b39cbbb3c523d6e0",
+  "principal/industrial": {
+   "hash": "26f9444d294f3b05aaa1d2f2805354766eb895dd",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -285,7 +211,25 @@
     "Estante de brinquedos",
     "Mesa de estudo",
     "Sobre a mesa",
-    "Armário sobre o criado",
+    "Armário sobre a bicama",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 59
+  },
+  "principal/americano": {
+   "hash": "226dea996c68d8727e7b7611fb43e99adbb231e7",
+   "moveis": [
+    "Cama com bicama",
+    "Painel e prateleira de livros ao longo da cama",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo",
+    "Sobre a mesa",
+    "Armário sobre a bicama",
     "Testeira",
     "Testeira",
     "Testeira",
@@ -293,10 +237,66 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 67
+   "elementos": 76
+  },
+  "principal/japandi": {
+   "hash": "76c00fbbfe050db7684c03d18d530265706ada4e",
+   "moveis": [
+    "Cama com bicama",
+    "Painel e prateleira de livros ao longo da cama",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo",
+    "Sobre a mesa",
+    "Armário sobre a bicama",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 61
+  },
+  "principal/organico": {
+   "hash": "6b2db686cd8dd2845f670c7291847cdb71af2ddc",
+   "moveis": [
+    "Cama com bicama",
+    "Painel e prateleira de livros ao longo da cama",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo",
+    "Sobre a mesa",
+    "Armário sobre a bicama",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 63
+  },
+  "principal/midcentury": {
+   "hash": "1fcd02193e4d57b31ab7b486b7d39da3104a1b79",
+   "moveis": [
+    "Cama com bicama",
+    "Painel e prateleira de livros ao longo da cama",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo",
+    "Sobre a mesa",
+    "Armário sobre a bicama",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 65
   },
   "principal/rustico": {
-   "hash": "80a8e094b5480f9088c37a37a61aeb658e595470",
+   "hash": "6547b1b04611bab8d6255e6b2f2357f26b21a221",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -304,7 +304,7 @@
     "Estante de brinquedos",
     "Mesa de estudo",
     "Sobre a mesa",
-    "Armário sobre o criado",
+    "Armário sobre a bicama",
     "Testeira",
     "Testeira",
     "Testeira",
@@ -312,7 +312,7 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 74
+   "elementos": 72
   },
   "p1/claro": {
    "hash": "f2d1cb96bbe9172c50e7aa7ce57b8e814cb06335",
