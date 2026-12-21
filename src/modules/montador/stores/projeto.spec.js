@@ -273,6 +273,22 @@ describe('planta do cômodo no ambiente', () => {
     expect(pos()).toEqual({ a: [1000, 1000, false], b: [1000, 1000, false], c: [1000, 1000, false], d: [1000, 1000, false], cima: [1000, 1000, false] })
   })
 
+  it('duplo clique abre e fecha a bicama: na bicama em qualquer modo, na cama só no modo Móvel', () => {
+    const s = useProjetoStore()
+    const peca = (id, bicama) => ({ tipo: 'painel', orient: 'lateral', id, movel: 'mb', x: 1000, y: 40, z: 1000, L: 18, A: 200, P: 1800, e: 18, rot: 0, bicama })
+    s.mudar((p) => p.elementos.push(peca('aux', 1), peca('cama'), { ...peca('solta'), movel: 'outro' }))
+    const aberta = () => !!s.projeto.elementos.find((e) => e.id === 'aux').aberta
+    s.modoAmbiente = true
+    expect(s.duploCliqueBicama({ el: 'cama' })).toBe(false)
+    expect(s.duploCliqueBicama({ el: 'aux' })).toBe(true)
+    expect(aberta()).toBe(true)
+    s.modoAmbiente = false
+    expect(s.duploCliqueBicama({ el: 'cama' })).toBe(true)
+    expect(aberta()).toBe(false)
+    expect(s.duploCliqueBicama({ el: 'cama', porta: 1 })).toBe(false)
+    expect(s.duploCliqueBicama({ el: 'solta' })).toBe(false)
+  })
+
   it('encostar o móvel usa a parede da planta mais perto', () => {
     const s = useProjetoStore()
     s.mudar((p) => p.elementos.push({ ...chapa, x: 300, z: 200 }))

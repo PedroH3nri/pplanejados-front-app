@@ -168,6 +168,7 @@ function aoDuploClique(ev) {
   if (estudio.value) return
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (!hit) return
+  if (store.duploCliqueBicama(hit)) return
   // no Ambiente, duplo clique num móvel abre o modo Móvel nele (Esc volta)
   if (store.modoAmbiente) return store.entrarNoMovel(hit.el)
   if (!store.modoAmbiente && store.grupoSel && store.selecao.includes(hit.el) && store.entrarNoGrupo(hit.el)) return
