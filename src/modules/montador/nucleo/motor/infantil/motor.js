@@ -288,7 +288,10 @@ function paredeDaMesa(L, m, occ) {
   // a coluna de 450 bate antes da parede: o resto vira coluna rasa de 300
   const [a2, b2] = trechoAltos(L, p, a, b, R.sobre.P, occ)
   const rasa = (x0, x1) => colunas(x0, x1).map((c) => ({ ...c, P: R.sobre.P, rasa: true }))
-  const cols = [...rasa(a2, a), ...colunas(a, m.s0), ...colunas(m.s1, b), ...rasa(b, b2)].map((c) => ({ ...c, p, tipo: c.t, P: c.P || Pc, y0: 0, y1: yTopo(L), desenho: A_.cols }))
+  const todas = [...rasa(a2, a), ...colunas(a, m.s0), ...colunas(m.s1, b), ...rasa(b, b2)]
+  // painel de fechamento só fecha entre a parede, um alto ou uma coluna: solto no meio do piso seria chapa solta (Pedro, 21/12)
+  const apoia = (s) => s < 1 || s > p.comprimento - 1 || todas.some((c) => c.t === 'coluna' && (Math.abs(c.s0 - s) < 1 || Math.abs(c.s1 - s) < 1)) || occ.some((o) => o.tipo === 'pe' && o.p === p && o.alto && (Math.abs(o.s0 - s) < 1 || Math.abs(o.s1 - s) < 1))
+  const cols = todas.filter((c) => c.t !== 'painel' || apoia(c.s0) || apoia(c.s1)).map((c) => ({ ...c, p, tipo: c.t, P: c.P || Pc, y0: 0, y1: yTopo(L), desenho: A_.cols }))
   const sobre = { p, s0: m.s0, s1: m.s1, P: R.sobre.P, y0: R.sobre.y0, y1: yTopo(L), tipo: 'sobre', desenho: A_.sobre }
   return { cols, sobre }
 }
@@ -488,7 +491,8 @@ function completar(L, b, cessoes, recusas) {
   }
   const pm = m ? paredeDaMesa(L, m, occ.filter((o) => o !== om)) : { cols: [], sobre: null }
   for (const c of pm.cols) occ.push(pe(c.p, c.s0, c.s1, c.P, 'coluna', { alto: true }))
-  const aereos = b.camas.map((c) => aereoDaCama(L, c, occ, pm.cols)).filter(Boolean)
+  // o aéreo da cama para na peça sobre a mesa (e encosta nela quando sobra pouco)
+  const aereos = b.camas.map((c) => aereoDaCama(L, c, occ, pm.sobre ? [...pm.cols, pm.sobre] : pm.cols)).filter(Boolean)
   const altos = [...pm.cols, ...(pm.sobre ? [pm.sobre] : []), ...(g ? [g] : []), ...(e ? [e] : []), ...aereos]
   const c = { camas: b.camas, mesa: m, guarda: g, estante: e, cols: pm.cols, sobre: pm.sobre, aereos, altos, brincar: b.brincar, cessoes, recusas }
   c.testeiras = testeiras(L, altos)
