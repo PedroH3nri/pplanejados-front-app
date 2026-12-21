@@ -630,13 +630,13 @@ function montarCama(L, c, k) {
   }
   return { mv: mv(c.bicama ? 'Cama com bicama' : 'Cama de solteiro', c.q.letra, x0, x1 - x0, N ? R.nicho.A : R.cabeceira, R.C + N, c.bicama ? 'Dormir e receber um amigo: a auxiliar puxa pela frente' : 'Dormir', 'focal'), els }
 }
-/** Criado estreito no vão atrás da cabeceira: duas laterais, tampo de 25 com quina arredondada e LED junto à parede. */
+/** Criado estreito no vão atrás da cabeceira: duas laterais, tampo de 25 (quina reta: encosta na cabeceira) e LED junto à parede. */
 function criadoAtrasDaCabeceira(k, x0, w, N) {
   const R = REGRAS.cama.nicho, y = R.A - R.tampo
   return [
     { ...PAINEL, id: `cnl${k}`, orient: 'lateral', x: x0, y: 0, z: 0, L: E, A: y, P: N, e: E },
     { ...PAINEL, id: `cnr${k}`, orient: 'lateral', x: x0 + w - E, y: 0, z: 0, L: E, A: y, P: N, e: E },
-    { ...PAINEL, id: `cnt${k}`, orient: 'horizontal', x: x0, y, z: 0, L: w, A: R.tampo, P: N, e: R.tampo, cor: 'madeira', ...raioQuina },
+    { ...PAINEL, id: `cnt${k}`, orient: 'horizontal', x: x0, y, z: 0, L: w, A: R.tampo, P: N, e: R.tampo, cor: 'madeira' },
     { ...APARELHO, id: `cnz${k}`, ap: 'ledbarra', x: x0 + 40, y: R.A, z: 10, L: w - 80, A: 6, P: 30 },
   ]
 }

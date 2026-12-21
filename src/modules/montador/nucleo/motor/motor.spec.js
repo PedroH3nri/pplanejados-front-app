@@ -260,12 +260,13 @@ describe('bicama de marcenaria', () => {
       expect(r.motivos.join(' ')).not.toMatch(/cama sem criado/)
     }
   })
-  it('com bicama, a cabeceira sai 150 da parede e o vão vira criado estreito com tampo a 900, LED e tomada USB', () => {
+  it('com bicama, a cabeceira sai 150 da parede e o vão vira criado estreito com tampo reto a 900, LED e tomada USB', () => {
     const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' } })
     const m = r.projeto.moveis.find((x) => x.nome === 'Cama com bicama'), els = r.projeto.elementos.filter((e) => e.movel === m.id)
     const tampo = els.find((e) => e.orient === 'horizontal' && e.y + e.A === 900)
     expect(tampo.P).toBe(150)
-    expect(tampo.raio).toBeGreaterThan(0)
+    // a frente do tampo encosta na cabeceira: quina reta, sem fresta
+    expect(tampo.raio).toBe(0)
     const cabeceira = els.find((e) => e.orient === 'vertical' && e.A === 900)
     expect(cabeceira.z - tampo.z).toBe(150)
     // a cama e a bicama começam depois da cabeceira
