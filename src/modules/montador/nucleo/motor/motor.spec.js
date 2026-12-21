@@ -248,9 +248,19 @@ describe('quarto de duas crianças', () => {
     expect(camas(r)).toBe(2)
     expect(r.motivos.join(' ')).not.toMatch(/padrão do cômodo|uma cama/)
   }, 90_000)
-  it('planta pequena onde não cabem: avisa que as duas camas não couberam', () => {
+  it('planta pequena onde as duas camas tiram a mesa: uma cama com bicama e a mesa de estudo', () => {
     const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' }, pedido: { pessoas: 2 } })
-    expect(camas(r)).toBe(1)
-    expect(r.motivos[0]).toMatch(/As duas camas não couberam/)
+    const nomes = r.projeto.moveis.map((m) => m.nome)
+    expect(nomes).toContain('Cama com bicama')
+    expect(nomes.some((n) => n.startsWith('Mesa de estudo'))).toBe(true)
+    expect(r.motivos[0]).toMatch(/uma cama com bicama no lugar de duas camas/)
+  }, 90_000)
+  it('quarto do Pedro com parede em diagonal: bicama e mesa em vez de duas camas sem mesa', () => {
+    const planta = { cantos: [[3250, 0], [3250, 3300], [2100, 3300], [0, 4450], [0, 0]], pe_direito: 2700, pilares: [], pontos: [], detalhes: [], aberturas: [{ tipo: 'janela', parede: 0, x: 1440, largura: 1200, altura: 1200, peitoril: 1000 }, { tipo: 'porta', parede: 3, x: 100, largura: 800, altura: 2100, lado: 'esq', abre: 'dentro' }] }
+    const r = gerarComMotor({ planta, tipo: 'quarto_infantil', estilo: { id: 'industrial', nome: 'Industrial' }, pedido: { pessoas: 2 } })
+    const nomes = r.projeto.moveis.map((m) => m.nome)
+    expect(nomes).toEqual(expect.arrayContaining(['Cama com bicama', 'Guarda-roupa de correr']))
+    expect(nomes.some((n) => n.startsWith('Mesa de estudo'))).toBe(true)
+    expect(r.motivos.join(' ')).not.toMatch(/sem mesa de estudo/)
   }, 90_000)
 })
