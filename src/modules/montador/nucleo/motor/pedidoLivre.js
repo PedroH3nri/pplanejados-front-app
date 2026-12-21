@@ -15,6 +15,7 @@ export const ITENS_LIVRES = {
     { id: 'comoda', rotulo: 'Cômoda', detalhe: '4 gavetas, 1,0 m', novo: true },
     { id: 'estante', rotulo: 'Estante de livros', detalhe: 'até 2,2 m, prateleiras abertas', novo: true },
     { id: 'espelho', rotulo: 'Espelho de corpo', detalhe: 'na parede, 0,6 × 1,6 m', novo: true },
+    { id: 'tijolinho', rotulo: 'Parede de tijolinho', detalhe: 'a parede da TV inteira, do chão ao teto', acabamento: true },
   ],
 }
 
@@ -39,6 +40,7 @@ ITENS_PADRAO.cozinha = [
   { id: 'lava_loucas', rotulo: 'Lava-louças', detalhe: '60 cm, ao lado da cuba', sempre: true },
   { id: 'comer', rotulo: 'Lugar para comer', detalhe: 'ilha, península ou mesa, pelo estilo', sempre: true },
   { id: 'personalidade', rotulo: 'Adega ou canto do café', detalhe: 'adega sobre a geladeira ou nicho do café, pelo estilo', sempre: true },
+  { id: 'tijolinho', rotulo: 'Parede de tijolinho', detalhe: 'entre a bancada e os aéreos, no lugar do revestimento do estilo', acabamento: true },
 ]
 
 const POLEGADAS = [43, 50, 55, 65, 75]
@@ -48,7 +50,7 @@ const GUARDAS = { compacto: 'compacto, 1,8 a 2,4 m', medio: 'médio, 2,4 a 3,2 m
 /** Texto em minúsculas e sem acento, para comparar palavras. */
 export const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
-const PALAVRAS = /cama|king|queen|casal|\btv\b|televis|guarda|armario|mesa|escrivaninha|office|trabalh|criado|cabeceira|banco|recamier|calcadeira|penteadeira|maquiagem|espelho|comoda|poltrona|cadeira|leitura|ler\b|estante|livro|sapateira|gaveta|correr|polegada/
+const PALAVRAS = /cama|king|queen|casal|\btv\b|televis|guarda|armario|mesa|escrivaninha|office|trabalh|criado|cabeceira|banco|recamier|calcadeira|penteadeira|maquiagem|espelho|comoda|poltrona|cadeira|leitura|ler\b|estante|livro|sapateira|gaveta|correr|polegada|tijol/
 
 /** Polegada da lista mais perto do número dito. */
 const polegadaPerto = (n) => POLEGADAS.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a))
@@ -99,6 +101,7 @@ export function lerPedidoLivre(texto) {
   if (/penteadeira|maquiagem/.test(t)) detalhes.penteadeira = 'tampo de 1,0 m, espelho e banqueta'
   if (/comoda/.test(t)) detalhes.comoda = '4 gavetas, 1,0 m'
   if (/poltrona|cadeira (de leitura|para ler|perto|proxim|na janela|junto)|leitura|\bler\b/.test(t)) detalhes.poltrona = /janela/.test(t) ? 'perto da janela, com luminária' : 'com luminária de piso'
+  if (/tijol/.test(t) && !/sem (\w+ ){0,2}tijol|nao (quer|quero|querem)( \w+){0,2} tijol/.test(t)) detalhes.tijolinho = 'a parede da TV inteira, do chão ao teto'
   if (/estante|livro/.test(t)) detalhes.estante = 'até 2,2 m, prateleiras abertas'
   if (/espelho (de corpo|grande|inteiro)|espelho de chao/.test(t) || (/espelho/.test(t) && !detalhes.penteadeira)) detalhes.espelho = 'na parede, 0,6 × 1,6 m'
   const pedacos = String(texto || '').split(/[,.;\n]| e (?=uma? |o |a |um )/i).map((s) => s.trim()).filter((s) => s.length > 3)
@@ -138,6 +141,9 @@ export function extrasDoPedido(pedido) {
   const extras = ['banco', 'poltrona', 'penteadeira', 'comoda', 'estante', 'espelho']
   return Object.entries(pedido?.itens || {}).filter(([id]) => extras.includes(id)).map(([id, peso]) => ({ id, peso }))
 }
+
+/** O cliente pediu parede de tijolinho? Sem o item, o estilo usa o revestimento dele (industrial: cimento queimado). */
+export const pediuTijolinho = (pedido) => !!pedido?.itens?.tijolinho
 
 /**
  * Pedido que o motor usa nos cômodos com pedido livre: a lista manda. Sem a mesa na lista, o

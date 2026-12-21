@@ -121,7 +121,7 @@ function responder(q, v) {
             <button type="button" class="ped__tirar" :aria-label="`Tirar ${it.rotulo} do pedido`" @click="tirar(it.id)">✕</button>
           </div>
           <span class="m-nota">{{ it.detalhe }}</span>
-          <div v-if="!it.sempre" class="ped__ops" role="radiogroup" :aria-label="`Prioridade de ${it.rotulo}`">
+          <div v-if="!it.sempre && !it.acabamento" class="ped__ops" role="radiogroup" :aria-label="`Prioridade de ${it.rotulo}`">
             <button type="button" role="radio" class="ped__op" :aria-checked="it.peso === 'obrigatoria'" @click="pesar(it.id, 'obrigatoria')">Precisa ter</button>
             <button type="button" role="radio" class="ped__op" :aria-checked="it.peso === 'se_couber'" @click="pesar(it.id, 'se_couber')">Se couber</button>
           </div>

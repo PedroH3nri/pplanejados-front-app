@@ -23,8 +23,9 @@ function itensDa(c, m) {
   }
 }
 
-it('a lista da cozinha tem os itens que o motor sabe tirar', () => {
-  expect(ITENS_PADRAO.cozinha.map((i) => i.id)).toEqual(['torre', 'despensa', 'lava_loucas', 'comer', 'personalidade'])
+it('a lista da cozinha tem os itens que o motor sabe tirar e o tijolinho para pôr', () => {
+  expect(ITENS_PADRAO.cozinha.filter((i) => i.sempre).map((i) => i.id)).toEqual(['torre', 'despensa', 'lava_loucas', 'comer', 'personalidade'])
+  expect(ITENS_PADRAO.cozinha.filter((i) => !i.sempre).map((i) => i.id)).toEqual(['tijolinho'])
 })
 
 it('sem pedido, a solicitação da cozinha não muda (as rodadas aprovadas continuam valendo)', () => {
