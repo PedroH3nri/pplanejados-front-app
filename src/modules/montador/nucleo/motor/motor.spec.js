@@ -260,6 +260,21 @@ describe('bicama de marcenaria', () => {
       expect(r.motivos.join(' ')).not.toMatch(/cama sem criado/)
     }
   })
+  it('com bicama, a cabeceira sai 150 da parede e o vão vira criado estreito com tampo a 900, LED e tomada USB', () => {
+    const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' } })
+    const m = r.projeto.moveis.find((x) => x.nome === 'Cama com bicama'), els = r.projeto.elementos.filter((e) => e.movel === m.id)
+    const tampo = els.find((e) => e.orient === 'horizontal' && e.y + e.A === 900)
+    expect(tampo.P).toBe(150)
+    expect(tampo.raio).toBeGreaterThan(0)
+    const cabeceira = els.find((e) => e.orient === 'vertical' && e.A === 900)
+    expect(cabeceira.z - tampo.z).toBe(150)
+    // a cama e a bicama começam depois da cabeceira
+    expect(Math.min(...els.filter((e) => e.ap === 'cama').map((e) => e.z))).toBeGreaterThan(cabeceira.z + cabeceira.P)
+    expect(els.some((e) => e.ap === 'ledbarra' && e.y === 900)).toBe(true)
+    const pl = comAltura(CASOS_INFANTIL.plantas.principal), g = infantil.gerar(pl, { ...SOL_INFANTIL, estilo: 'claro' }, 'claro'), c = { ...g.melhores[0] }
+    infantil.montar(c, g.L, 'claro')
+    expect(c.eletrica.novos.some((p) => /USB no tampo atrás da cabeceira/.test(p.para))).toBe(true)
+  })
 })
 
 describe('quarto de duas crianças', () => {

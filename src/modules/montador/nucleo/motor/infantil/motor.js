@@ -113,7 +113,7 @@ function trechoAltos(L, p, s0, s1, P, occ) {
  * nem com a cabeceira sob ela. Na frente do lado livre: bicama (900, zona morta de piso) ou o lado de arrumar (600).
  */
 export function camas(L, bicama, occ = []) {
-  const R = REGRAS.cama, W = R.L + R.painel, C = R.C + R.painel, out = []
+  const R = REGRAS.cama, W = R.L + R.painel, N = bicama ? R.nicho.P : 0, C = R.C + R.painel + N, out = []
   for (const q of L.ps) for (const lado of ['ini', 'fim']) {
     const p = vizinha(L, q, lado === 'ini' ? -1 : 1)
     // o lado longo encosta na parede do canto: só em canto de esquadro
@@ -131,7 +131,7 @@ export function camas(L, bicama, occ = []) {
     const criado = !bicama && !falhaNoPiso(L, CR, 'baixo', occ) && !janelaNa(L, q, c0, c0 + REGRAS.criado.L, 700)
     // parede do lado (p): trecho encostado na cama
     const pS0 = lado === 'ini' ? p.comprimento - C : 0
-    const base = { q, p, lado, s0, s1, F, Z, bicama, pS0, pS1: pS0 + C }
+    const base = { q, p, lado, s0, s1, F, Z, bicama, nicho: N, pS0, pS1: pS0 + C }
     if (criado) out.push({ ...base, criado: { s0: c0, s1: c0 + REGRAS.criado.L, r: CR, chao: true }, nota: notaCama(L, q, s0, s1, C, true, bicama) })
     // sem criado (quando o criado tira a parede do guarda-roupa): a cabeceira ganha um nicho no lugar dele
     out.push({ ...base, criado: null, nota: notaCama(L, q, s0, s1, C, false, bicama) })
@@ -372,7 +372,7 @@ function segundasCamas(L, c1, occ0) {
 
 /** O que a segunda cama ocupa (cama, lado de arrumar e o criado, quando não bate na primeira). */
 function ocupacaoDaSegunda(R, c1, c2, quer) {
-  const occ = [{ tipo: 'pe', p: c2.q, s0: c2.s0, s1: c2.s1, P: R.cama.C, r: c2.F, cama: true }, { tipo: 'uso', r: c2.Z }]
+  const occ = [{ tipo: 'pe', p: c2.q, s0: c2.s0, s1: c2.s1, P: R.cama.C + (c2.nicho || 0), r: c2.F, cama: true }, { tipo: 'uso', r: c2.Z }]
   if (!quer.criado || !c2.criado || cruza(c2.criado.r, c1.F)) c2.criado = null
   else occ.push({ tipo: 'pe', p: c2.q, s0: c2.criado.s0, s1: c2.criado.s1, P: R.criado.P, r: c2.criado.r, suspenso: !c2.criado.chao, criado: true })
   return occ
@@ -383,7 +383,7 @@ function combinar(L, bicama, cedeGuarda, cedeMesa, quer = TUDO, largo = false) {
   const listaCamas = quer.cama ? camas(L, bicama).slice(0, 12) : [null]
   for (const c0 of listaCamas) {
     const c1 = c0 && !quer.criado ? { ...c0, criado: null } : c0
-    const occ0 = c1 ? [{ tipo: 'pe', p: c1.q, s0: c1.s0, s1: c1.s1, P: R.cama.C, r: c1.F, cama: true }, { tipo: bicama ? 'piso' : 'uso', r: c1.Z }] : []
+    const occ0 = c1 ? [{ tipo: 'pe', p: c1.q, s0: c1.s0, s1: c1.s1, P: R.cama.C + (c1.nicho || 0), r: c1.F, cama: true }, { tipo: bicama ? 'piso' : 'uso', r: c1.Z }] : []
     if (c1?.criado) occ0.push({ tipo: 'pe', p: c1.q, s0: c1.criado.s0, s1: c1.criado.s1, P: R.criado.P, r: c1.criado.r, suspenso: !c1.criado.chao, criado: true })
     const duas = L.pessoas > 1 && !bicama
     for (const c2 of c1 && duas ? segundasCamas(L, c1, occ0) : [null]) {
@@ -463,7 +463,7 @@ function completar(L, b, cessoes, recusas) {
   const R = REGRAS, m = b.mesa ? { ...b.mesa } : null, g = b.guarda ? { ...b.guarda, tipo: 'guarda', y0: 0, y1: yTopo(L) } : null, e = b.estante ? { ...b.estante, tipo: 'estante', y0: 0, y1: yTopo(L) } : null
   const occ = []
   for (const c of b.camas) {
-    occ.push({ tipo: 'pe', p: c.q, s0: c.s0, s1: c.s1, P: R.cama.C, r: c.F }, { tipo: c.bicama ? 'piso' : 'uso', r: c.Z })
+    occ.push({ tipo: 'pe', p: c.q, s0: c.s0, s1: c.s1, P: R.cama.C + (c.nicho || 0), r: c.F }, { tipo: c.bicama ? 'piso' : 'uso', r: c.Z })
     if (c.criado) occ.push({ tipo: 'pe', p: c.q, s0: c.criado.s0, s1: c.criado.s1, P: R.criado.P, r: c.criado.r, suspenso: !c.criado.chao })
     // o painel ao longo da cama conta como peça da parede do lado (o guarda-roupa encosta nele, nunca vão)
     if (!c.solta) occ.push({ tipo: 'pe', p: c.p, s0: c.pS0, s1: c.pS1, P: R.cama.painel, r: ret(c.p, c.pS0, c.pS1, 0, R.cama.painel, 'painel da cama') })
@@ -602,16 +602,21 @@ function camaComBicama(k, c, bx, bw, z0) {
   return els
 }
 
-/** Cama de solteiro com bicama (ou sem), cabeceira e, sem bicama, o criado de chão com luminária. */
+/**
+ * Cama de solteiro com bicama (ou sem) e a cabeceira. Sem bicama, o criado de chão com luminária; com bicama, a
+ * cabeceira sai 150 da parede e o vão atrás dela vira um criado estreito com tampo e LED.
+ */
 function montarCama(L, c, k) {
-  const R = REGRAS.cama, RC = REGRAS.criado, P0 = Math.max(R.painel, espessuraPainel(A_.cab)), cor = A_.corCab || 'frente'
+  const R = REGRAS.cama, RC = REGRAS.criado, N = c.nicho || 0, cor = A_.corCab || 'frente'
+  const P0 = Math.max(R.painel, espessuraPainel(A_.cab)) + N
   const x0 = Math.min(c.s0, c.criado ? c.criado.s0 : c.s0), x1 = Math.max(c.s1, c.criado ? c.criado.s1 : c.s1), x = (s) => s - x0
   // a cama começa depois do painel da parede do lado
-  const bx = c.lado === 'ini' && !c.solta ? x(c.s0) + P0 : x(c.s0), bw = R.L
+  const bx = c.lado === 'ini' && !c.solta ? x(c.s0) + P0 - N : x(c.s0), bw = R.L
   const els = []
   // cabeceira na parede do canto, da cama até o fim do criado; no canto ela para no painel da parede do lado
-  const t = espessuraPainel(A_.cab === 'arco' ? 'liso' : A_.cab), dx = c.lado === 'ini' && !c.solta ? t : 0
-  els.push(...painelParede(`cb${k}`, A_.cab, x1 - x0 - (c.solta ? 0 : t), R.cabeceira, cor).map((e) => ({ ...e, x: e.x + dx })))
+  const t = espessuraPainel(A_.cab === 'arco' ? 'liso' : A_.cab), dx = c.lado === 'ini' && !c.solta ? t : 0, w = x1 - x0 - (c.solta ? 0 : t)
+  els.push(...painelParede(`cb${k}`, A_.cab, w, N ? R.nicho.A : R.cabeceira, cor).map((e) => ({ ...e, x: e.x + dx, z: e.z + N })))
+  if (N) els.push(...criadoAtrasDaCabeceira(k, dx, w, N))
   // cama comprada (estrado e colchão); com bicama, a marcenaria faz as duas em MDF (Pedro, 21/12)
   if (c.bicama) els.push(...camaComBicama(k, c, bx, bw, P0))
   else els.push({ ...APARELHO, id: `cm${k}`, ap: 'cama', x: bx + 10, y: 0, z: P0 + 10, L: bw - 20, A: R.topo, P: R.C - 20 })
@@ -623,7 +628,17 @@ function montarCama(L, c, k) {
     const yl = RC.chao.topo
     els.push({ ...APARELHO, id: `lu${k}`, ap: 'abajur', x: cx + (RC.L - 260) / 2, y: yl, z: P0 + 20, L: 260, A: 420, P: 260 })
   }
-  return { mv: mv(c.bicama ? 'Cama com bicama' : 'Cama de solteiro', c.q.letra, x0, x1 - x0, R.cabeceira, R.C, c.bicama ? 'Dormir e receber um amigo: a auxiliar puxa pela frente' : 'Dormir', 'focal'), els }
+  return { mv: mv(c.bicama ? 'Cama com bicama' : 'Cama de solteiro', c.q.letra, x0, x1 - x0, N ? R.nicho.A : R.cabeceira, R.C + N, c.bicama ? 'Dormir e receber um amigo: a auxiliar puxa pela frente' : 'Dormir', 'focal'), els }
+}
+/** Criado estreito no vão atrás da cabeceira: duas laterais, tampo de 25 com quina arredondada e LED junto à parede. */
+function criadoAtrasDaCabeceira(k, x0, w, N) {
+  const R = REGRAS.cama.nicho, y = R.A - R.tampo
+  return [
+    { ...PAINEL, id: `cnl${k}`, orient: 'lateral', x: x0, y: 0, z: 0, L: E, A: y, P: N, e: E },
+    { ...PAINEL, id: `cnr${k}`, orient: 'lateral', x: x0 + w - E, y: 0, z: 0, L: E, A: y, P: N, e: E },
+    { ...PAINEL, id: `cnt${k}`, orient: 'horizontal', x: x0, y, z: 0, L: w, A: R.tampo, P: N, e: R.tampo, cor: 'madeira', ...raioQuina },
+    { ...APARELHO, id: `cnz${k}`, ap: 'ledbarra', x: x0 + 40, y: R.A, z: 10, L: w - 80, A: 6, P: 30 },
+  ]
 }
 /** Painel ao longo da cama (protege a parede) e a prateleira rasa de livros sobre a cama, a 1.450, com LED. */
 function montarLadoDaCama(L, c, k) {
@@ -809,6 +824,7 @@ function montarBrincar(L, c) {
 function pontos(L, c) {
   const novos = [], m = c.mesa
   for (const cm of c.camas) if (cm.criado) { const s = (cm.criado.s0 + cm.criado.s1) / 2; novos.push({ tipo: 'tomada', para: 'luminária do criado (com protetor de tomada)', parede: cm.q.letra, x: Math.round(s), altura: 750, xz: cm.q.mundo(s, 0) }) }
+  for (const cm of c.camas) if (cm.nicho) { const s = (cm.s0 + cm.s1) / 2; novos.push({ tipo: 'tomada', para: 'tomada USB no tampo atrás da cabeceira (carregar o celular)', parede: cm.q.letra, x: Math.round(s), altura: 800, xz: cm.q.mundo(s, 0) }) }
   for (const l of c.lugares) novos.push({ tipo: 'tomada', para: 'luminária da mesa e carregador (acima do tampo, fora do alcance do chão)', parede: m.p.letra, x: Math.round(l.centro), altura: 900, xz: m.p.mundo(l.centro, 0) })
   if (c.camas[0]) novos.push({ tipo: 'tomada', para: 'LED da prateleira sobre a cama e dos nichos', parede: c.camas[0].p.letra, x: Math.round((c.camas[0].pS0 + c.camas[0].pS1) / 2), altura: 1600, xz: c.camas[0].p.mundo((c.camas[0].pS0 + c.camas[0].pS1) / 2, 0) })
   return { novos, atendidos: [], existentes: [] }
