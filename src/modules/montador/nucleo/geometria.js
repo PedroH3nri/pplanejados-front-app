@@ -175,6 +175,17 @@ function pecasPainel(el) {
 }
 
 const COOKTOPS = { 4: { w: 560, d: 490, aw: 580, ad: 510, nome: 'Cooktop 4 bocas' }, 5: { w: 730, d: 500, aw: 750, ad: 520, nome: 'Cooktop 5 bocas' } }
+/** Folga mínima do recorte do cooktop até a borda do tampo, em cada lado. */
+const FOLGA_COOKTOP = 40
+
+/** Menor tampo (largura × profundidade) que leva o cooktop de n bocas. */
+export const tampoMinimoDoCooktop = (n) => ({ L: COOKTOPS[n].w + 2 * FOLGA_COOKTOP, P: COOKTOPS[n].d + 2 * FOLGA_COOKTOP })
+
+/** O cooktop de n bocas cabe no tampo (recorte com folga de 40 até as bordas)? */
+export function cooktopCabe(el, n) {
+  const m = COOKTOPS[n] && tampoMinimoDoCooktop(n)
+  return !!m && el.L >= m.L && el.P >= m.P
+}
 const CUBAS = { simples: { w: 470, d: 370, nome: 'Cuba inox 50 × 40' }, dupla: { w: 780, d: 400, nome: 'Cuba dupla 80 × 43' }, banho: { w: 440, d: 320, nome: 'Cuba de embutir do banheiro', semCorpo: true }, tanque: { w: 500, d: 400, nome: 'Cuba de lavanderia inox 55 × 45' }, tanquep: { w: 360, d: 340, nome: 'Cuba de lavanderia inox 40 × 38' } }
 const QUEIMADORES_5 = [[0.2, 0.3, 55], [0.2, 0.72, 45], [0.5, 0.5, 70], [0.8, 0.3, 45], [0.8, 0.72, 55]]
 const QUEIMADORES_4 = [[0.27, 0.3, 50], [0.27, 0.72, 40], [0.73, 0.3, 40], [0.73, 0.72, 55]]

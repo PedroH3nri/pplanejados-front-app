@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { ORIENTACOES, TIPOS } from '../nucleo/edicao.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
-import { ehArmarioEmL, ehTampo, vaoDe } from '../nucleo/vaos.js'
+import { ehArmarioEmL, ehPecaFechada, ehTampo, vaoDe } from '../nucleo/vaos.js'
 import { podeSepararCaixa, previaDoVao } from '../nucleo/montarMovel.js'
 import { viraModulos } from '../nucleo/modulos.js'
 import { estadoDaMontagem } from '../nucleo/montagem.js'
@@ -57,6 +57,7 @@ const temLed = computed(() => ['caixa', 'nicho', 'gaveteiro'].includes(el.value?
 const temFrentes = computed(() => ['caixa', 'porta', 'gaveteiro', 'gavetas'].includes(el.value?.tipo))
 const temVao = computed(() => el.value?.tipo === 'painel' && !!vaoDe(store.projeto.elementos, el.value))
 const armarioEmL = computed(() => !temVao.value && ehArmarioEmL(store.projeto.elementos, el.value))
+const pecaFechada = computed(() => !temVao.value && !armarioEmL.value && ehPecaFechada(store.projeto.elementos, el.value))
 const resumoInterno = computed(() => (el.value?.interno?.length ? Array.from({ length: (el.value.D || 0) + 1 }, (_, v) => nomeDoItem(itemDaColuna(el.value, v))).join(', ') : 'só prateleiras'))
 const temColunas = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo))
 const ATE_5 = [1, 2, 3, 4, 5].map((n) => [n, String(n)])
@@ -197,6 +198,9 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
         </GrupoPainel>
         <GrupoPainel v-else-if="armarioEmL" chave="vao" titulo="Vãos (Montar no vão)" aberto>
           <p class="m-nota">Armário de canto em L: a base, o tampo e as prateleiras são peças em L, e o mapa dos vãos ainda não trabalha com elas. Para não criar prateleira fora do armário, o mapa fica desligado neste móvel.</p>
+        </GrupoPainel>
+        <GrupoPainel v-else-if="pecaFechada" chave="vao" titulo="Vãos (Montar no vão)" aberto>
+          <p class="m-nota">Peça fechada (cama, bicama ou criado atrás da cabeceira): não tem vão para dividir em módulos, então o mapa fica desligado nela.</p>
         </GrupoPainel>
 
         <GrupoPainel v-if="temFrentes" chave="frentes" :titulo="el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? 'Gavetas e frentes' : 'Portas, dobradiças e frentes'">

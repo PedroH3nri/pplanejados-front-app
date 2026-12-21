@@ -184,7 +184,7 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "ab651b57f72e519582e19048ccbd8ba6ba67fb5f",
+   "hash": "ac23e4304bf7b9e01f1c5bb03df419adc32764c9",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -203,7 +203,7 @@
    "elementos": 71
   },
   "principal/industrial": {
-   "hash": "57432e2fd7ea63d56bb32f5180692dbfade7fbdf",
+   "hash": "5ef84befb0f1367b4d4caa3c5edf3d1c1bffd265",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -221,7 +221,7 @@
    "elementos": 65
   },
   "principal/americano": {
-   "hash": "5b8c03e8b7937d96134c053e8abdb6be6383e86d",
+   "hash": "dc08d3127ae0318ab8973660431b1dea26b94952",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -240,7 +240,7 @@
    "elementos": 82
   },
   "principal/japandi": {
-   "hash": "422afe0771a88ffbdbab4417d54e523ee1f35773",
+   "hash": "042188066b3cd390abc14b973021ffe31362b686",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -258,7 +258,7 @@
    "elementos": 68
   },
   "principal/organico": {
-   "hash": "10a02d18011e3e381f369a2eb792c3c142ca0557",
+   "hash": "3565fff5482839ca56b2f41956509be43aa8c59f",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -277,7 +277,7 @@
    "elementos": 69
   },
   "principal/midcentury": {
-   "hash": "e5ff08cd7ff1b1613078686bdeb03fde39a8ec45",
+   "hash": "8b5a362583f8aa5968b3cf34c22ced51cf1637f5",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
@@ -296,7 +296,7 @@
    "elementos": 71
   },
   "principal/rustico": {
-   "hash": "d1b3a391a5dbbdcb834063a541e8b5670a03432f",
+   "hash": "b9ad1875fd24b23aafd5f4f75cbffde54686fed5",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",

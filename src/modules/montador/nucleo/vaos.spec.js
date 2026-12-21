@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { conjuntoDe, ehArmarioEmL, ehTampo, montarVao, vaoDe } from './vaos.js'
+import { conjuntoDe, ehArmarioEmL, ehPecaFechada, ehTampo, montarVao, vaoDe } from './vaos.js'
 import CASOS from './motor/casos/cozinha.json'
 import { projetoDoMotor } from './motor/comum/projeto.js'
 import * as motor from './motor/cozinha/motor.js'
 import { SOLICITACAO } from './motor/cozinha/solicitacao.js'
+import CASOS_INFANTIL from './motor/casos/infantil.json'
+import { gerarComMotor } from './motor/index.js'
 
 /** Elementos da cozinha gerada na planta principal dos casos, estilo claro. */
 function motorCozinha() {
@@ -142,6 +144,19 @@ describe('mapa dos vãos direto na caixa', () => {
   it('caixa com portas de correr não tem prévia (continua com as opções da caixa)', () => {
     const cx = { id: 'e1', tipo: 'caixa', x: 0, y: 0, z: 0, L: 1000, A: 840, P: 560, e: 18, abertura: 'correr' }
     expect(previaDoVao({ elementos: [cx], ov: {} }, 'e1')).toBeNull()
+  })
+})
+
+describe('quarto infantil gerado: cama com bicama fora do mapa dos vãos', () => {
+  it('o tampo do criado atrás da cabeceira e as chapas da cama não abrem mapa (peça fechada)', () => {
+    const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' } })
+    const els = r.projeto.elementos, cama = r.projeto.moveis.find((m) => m.nome === 'Cama com bicama')
+    const chapas = els.filter((o) => o.movel === cama.id && o.tipo === 'painel')
+    expect(chapas.length).toBeGreaterThan(10)
+    for (const o of chapas) {
+      expect(vaoDe(els, o)).toBeNull()
+      expect(ehPecaFechada(els, o)).toBe(true)
+    }
   })
 })
 
