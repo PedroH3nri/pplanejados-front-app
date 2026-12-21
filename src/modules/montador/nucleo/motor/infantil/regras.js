@@ -9,7 +9,9 @@ export const REGRAS = {
   // cama de solteiro: caixa 940 × 1.940, painel de 30 na parede do lado e na cabeceira, colchão a ~480
   cama: { L: 940, C: 1940, painel: 30, topo: 480, cabeceira: 1100, lateral: 900, bicama: 900, lado: 600 ,
     // cama com bicama de marcenaria: caixa de 330 (travessa de 80 no lado livre, estrado de 15) e a auxiliar sobre rodízios
-    estrutura: { A: 330, travessa: 80, estrado: 15 }, auxiliar: { rodizio: 40, colchao: 120 } },
+    estrutura: { A: 330, travessa: 80, estrado: 15 }, auxiliar: { rodizio: 40, colchao: 120 },
+    // com bicama não tem criado: a cabeceira sai 150 da parede e o vão vira um criado estreito com tampo a 900 (Pedro, 21/12)
+    nicho: { P: 150, A: 900, tampo: 25 } },
   criado: { L: 400, P: 300, base: 450, A: 200, chao: { gav: 420, topo: 650 } },
   // sobre a cama: só prateleira rasa, a partir de 1.400
   sobreCama: { y0: 1450, P: 200, Pmax: 250, min: 1400 },
