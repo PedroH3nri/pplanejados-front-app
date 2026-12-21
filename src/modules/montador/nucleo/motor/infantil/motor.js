@@ -58,7 +58,7 @@ export function lerQuarto(planta) {
   const janelas = pl.aberturas.filter((o) => o.tipo === 'janela').map((o) => ({ p: ps[o.parede], s0: o.x, s1: o.x + o.largura, peitoril: o.peitoril, topo: o.peitoril + o.altura }))
   for (const j of janelas) {
     zonas.push({ tipo: 'cortina', r: ret(j.p, j.s0 - R.cortina.sobra, j.s1 + R.cortina.sobra, 0, R.cortina.P, 'cortina da janela') })
-    zonas.push({ tipo: 'degrau', peitoril: j.peitoril, r: ret(j.p, j.s0 - R.degrau.lado, j.s1 + R.degrau.lado, 0, R.degrau.P, 'degrau até a janela') })
+    zonas.push({ tipo: 'degrau', peitoril: j.peitoril, r: ret(j.p, j.s0 - R.degrau.lado, j.s1 + R.degrau.lado, 0, R.degrau.P, 'degrau até a janela'), frente: ret(j.p, j.s0, j.s1, 0, R.degrau.P, 'degrau até a janela') })
   }
   return { pl, ps, caixa, area, pe: pl.pe_direito, zonas, portas, janelas, pessoas: planta.pessoas || 1 }
 }
@@ -414,8 +414,9 @@ function combinar(L, bicama, cedeGuarda, cedeMesa, quer = TUDO, largo = false) {
 /** Obstáculos e destinos da circulação de uma combinação (os mesmos que o montar confere). */
 function obstaculosEAlvos(L, c) {
   const m = c.mesa
-  const obst = [...c.camas.map((x) => x.F), ...(m ? [m.F] : []), ...(c.guarda ? [c.guarda.F] : []), ...(c.estante ? [c.estante.F] : []), ...(c.cols || []).map((x) => ret(x.p, x.s0, x.s1, 0, x.P, 'coluna')), ...L.zonas.filter((q) => q.tipo === 'cortina').map((q) => q.r)]
-  const alvos = [...c.camas.map((x, k) => ({ ...x.Z, nome: c.camas.length > 1 ? `lado da cama ${k + 1}` : 'lado da cama' })), ...(m ? [{ ...m.Z, nome: 'cadeira' }] : []), ...(c.guarda ? [{ ...c.guarda.U, nome: 'frente do guarda-roupa' }] : []), ...(c.estante ? [{ ...c.estante.U, nome: 'frente da estante' }] : []), ...(c.brincar ? [{ ...c.brincar, nome: 'área de brincar' }] : []),
+  const m2 = c.segunda?.mesa
+  const obst = [...c.camas.map((x) => x.F), ...(m ? [m.F] : []), ...(m2 ? [m2.F] : []), ...(c.guarda ? [c.guarda.F] : []), ...(c.estante ? [c.estante.F] : []), ...(c.cols || []).map((x) => ret(x.p, x.s0, x.s1, 0, x.P, 'coluna')), ...L.zonas.filter((q) => q.tipo === 'cortina').map((q) => q.r)]
+  const alvos = [...c.camas.map((x, k) => ({ ...x.Z, nome: c.camas.length > 1 ? `lado da cama ${k + 1}` : 'lado da cama' })), ...(m ? [{ ...m.Z, nome: 'cadeira' }] : []), ...(m2 ? [{ ...m2.Z, nome: 'cadeira da segunda mesa' }] : []), ...(c.guarda ? [{ ...c.guarda.U, nome: 'frente do guarda-roupa' }] : []), ...(c.estante ? [{ ...c.estante.U, nome: 'frente da estante' }] : []), ...(c.brincar ? [{ ...c.brincar, nome: 'área de brincar' }] : []),
     ...L.janelas.map((j) => ({ ...ret(j.p, j.s0, j.s1, REGRAS.cortina.P, REGRAS.cortina.P + 600, 'x'), nome: 'janela' }))]
   return { obst, alvos }
 }
@@ -458,6 +459,46 @@ export function gerar(planta, sol, estilo, rodada = Infinity) {
   return { L, melhores: [{ ...completar(L, b, cessoes, recusas), quer }], cessoes, recusas, total: 1 }
 }
 
+/** Sobra de menos de 250 entre a mesa e a vizinha (ou a parede): o tampo vai até ela (nunca vão). */
+function estenderMesa(L, m, om, occ) {
+  const R = REGRAS
+  for (const lado of ['ini', 'fim']) {
+    const outros = occ.filter((o) => o.tipo === 'pe' && o.p === m.p && o !== om)
+    const alvo = lado === 'ini' ? Math.max(0, ...outros.filter((o) => o.s1 <= m.s0 + 1).map((o) => o.s1)) : Math.min(m.p.comprimento, ...outros.filter((o) => o.s0 >= m.s1 - 1).map((o) => o.s0))
+    const gap = lado === 'ini' ? m.s0 - alvo : alvo - m.s1
+    if (gap < 1 || gap >= R.coluna.min) continue
+    const [a, b] = lado === 'ini' ? [alvo, m.s1] : [m.s0, alvo]
+    const F = ret(m.p, a, b, 0, m.P, 'mesa'), Z = ret(m.p, a, b, m.P, m.P + R.cadeira, 'cadeira (800)'), resto = occ.filter((o) => o !== om && !(o.tipo === 'uso' && o.r === m.Z))
+    if (falhaNoPiso(L, F, 'baixo', resto) || !usoLivre(L, Z, resto)) continue
+    Object.assign(m, { s0: a, s1: b, w: b - a, F, Z }); Object.assign(om, { s0: a, s1: b, r: F })
+  }
+}
+
+/**
+ * Quarto de dois com mesa de um lugar: segunda mesa de estudo numa outra parede livre perpendicular à janela,
+ * fora da área de brincar e sem fechar a passagem (Pedro, 21/12). Sem lugar longe da janela, ela pode ficar ao lado
+ * dela, nunca na frente (Pedro, 21/12). Devolve a mesa, a parede dela e os lugares.
+ */
+function segundaMesa(L, b, m, occ, cols1, vizinhos) {
+  if (L.pessoas < 2 || lugares(m, L).length > 1) return null
+  const m1 = { mesa: m }, Llado = { ...L, zonas: L.zonas.map((q) => (q.tipo === 'degrau' ? { ...q, r: q.frente } : q)) }
+  const longe = mesas(L, occ, 2), chaves = new Set(longe.map((c) => `${c.p.letra}${c.s0}/${c.w}/${c.P}`))
+  const cands = [...longe, ...mesas(Llado, occ, 2).filter((c) => !chaves.has(`${c.p.letra}${c.s0}/${c.w}/${c.P}`)).map((c) => ({ ...c, aoLadoDaJanela: true }))]
+  for (const c of cands) {
+    if (c.p === m.p || (b.brincar && cruza(c.F, b.brincar))) continue
+    const m2 = { ...c }, om = pe(m2.p, m2.s0, m2.s1, m2.P, 'mesa')
+    estenderMesa(m2.aoLadoDaJanela ? Llado : L, m2, om, occ)
+    const resto = [...occ, om, { tipo: 'uso', r: m2.Z }]
+    const pm = paredeDaMesa(L, m2, occ)
+    const s = { mesa: m2, sobre: pm.sobre, cols: pm.cols, lugares: lugares(m2, L), apoios: apoiosDaMesa(m2, pm.cols, vizinhos) }
+    if (!passagemLivre(L, { ...b, ...m1, segunda: s, cols: [...cols1, ...pm.cols] })) continue
+    for (const x of pm.cols) resto.push(pe(x.p, x.s0, x.s1, x.P, 'coluna', { alto: true }))
+    occ.splice(0, occ.length, ...resto)
+    return s
+  }
+  return null
+}
+
 /** Fecha a combinação: encosta as peças, fecha a parede da mesa e o alto sobre a bicama, testeiras e frentes. */
 function completar(L, b, cessoes, recusas) {
   const R = REGRAS, m = b.mesa ? { ...b.mesa } : null, g = b.guarda ? { ...b.guarda, tipo: 'guarda', y0: 0, y1: yTopo(L) } : null, e = b.estante ? { ...b.estante, tipo: 'estante', y0: 0, y1: yTopo(L) } : null
@@ -478,23 +519,17 @@ function completar(L, b, cessoes, recusas) {
     Object.assign(og, { s0: g.s0, s1: g.s1, r: ret(g.p, g.s0, g.s1, 0, g.P, 'guarda-roupa') }); g.F = og.r; g.U = ret(g.p, g.s0, g.s1, g.P, g.P + R.guarda.frente, 'frente do guarda-roupa')
   }
   if (e) { encostar(L, e, occ, R.estante.max); Object.assign(oe, { s0: e.s0, s1: e.s1, r: ret(e.p, e.s0, e.s1, 0, e.P, 'estante') }); e.F = oe.r; e.U = ret(e.p, e.s0, e.s1, e.P, e.P + R.pessoa, 'frente da estante') }
-  // sobra de menos de 250 entre a mesa e a vizinha (ou a parede): o tampo vai até ela (nunca vão)
-  if (m) for (const lado of ['ini', 'fim']) {
-    const outros = occ.filter((o) => o.tipo === 'pe' && o.p === m.p && o !== om)
-    const alvo = lado === 'ini' ? Math.max(0, ...outros.filter((o) => o.s1 <= m.s0 + 1).map((o) => o.s1)) : Math.min(m.p.comprimento, ...outros.filter((o) => o.s0 >= m.s1 - 1).map((o) => o.s0))
-    const gap = lado === 'ini' ? m.s0 - alvo : alvo - m.s1
-    if (gap < 1 || gap >= R.coluna.min) continue
-    const [a, b] = lado === 'ini' ? [alvo, m.s1] : [m.s0, alvo]
-    const F = ret(m.p, a, b, 0, m.P, 'mesa'), Z = ret(m.p, a, b, m.P, m.P + R.cadeira, 'cadeira (800)'), resto = occ.filter((o) => o !== om && !(o.tipo === 'uso' && o.r === m.Z))
-    if (falhaNoPiso(L, F, 'baixo', resto) || !usoLivre(L, Z, resto)) continue
-    Object.assign(m, { s0: a, s1: b, w: b - a, F, Z }); Object.assign(om, { s0: a, s1: b, r: F })
-  }
+  if (m) estenderMesa(L, m, om, occ)
   const pm = m ? paredeDaMesa(L, m, occ.filter((o) => o !== om)) : { cols: [], sobre: null }
   for (const c of pm.cols) occ.push(pe(c.p, c.s0, c.s1, c.P, 'coluna', { alto: true }))
+  const segunda = m ? segundaMesa(L, b, m, occ, pm.cols, [...(g ? [g] : []), ...(e ? [e] : [])]) : null
+  // com uma mesa para cada criança, a mesa de um lugar deixa de ser cessão
+  if (segunda) cessoes.splice(0, cessoes.length, ...cessoes.filter((t) => !t.startsWith('mesa de ')))
+  const sobres = [pm.sobre, segunda?.sobre].filter(Boolean), cols = [...pm.cols, ...(segunda?.cols || [])]
   // o aéreo da cama para na peça sobre a mesa (e encosta nela quando sobra pouco)
-  const aereos = b.camas.map((c) => aereoDaCama(L, c, occ, pm.sobre ? [...pm.cols, pm.sobre] : pm.cols)).filter(Boolean)
-  const altos = [...pm.cols, ...(pm.sobre ? [pm.sobre] : []), ...(g ? [g] : []), ...(e ? [e] : []), ...aereos]
-  const c = { camas: b.camas, mesa: m, guarda: g, estante: e, cols: pm.cols, sobre: pm.sobre, aereos, altos, brincar: b.brincar, cessoes, recusas }
+  const aereos = b.camas.map((c) => aereoDaCama(L, c, occ, [...cols, ...sobres])).filter(Boolean)
+  const altos = [...cols, ...sobres, ...(g ? [g] : []), ...(e ? [e] : []), ...aereos]
+  const c = { camas: b.camas, mesa: m, segunda, guarda: g, estante: e, cols, sobre: pm.sobre, aereos, altos, brincar: b.brincar, cessoes, recusas }
   c.testeiras = testeiras(L, altos)
   c.lugares = m ? lugares(m, L) : []
   c.apoios = m ? apoiosDaMesa(m, pm.cols, [...(g ? [g] : []), ...(e ? [e] : [])]) : null
@@ -524,6 +559,7 @@ function apoiosDaMesa(m, cols, outros = []) {
 export const resumo = (c) => ({
   camas: c.camas.map((x) => ({ parede: x.q.letra, lado: x.p?.letra || null, canto: x.solta ? null : x.lado, bicama: x.bicama, criado: !!x.criado })),
   mesa: !c.mesa ? null : { parede: c.mesa.p.letra, de: Math.round(c.mesa.s0), L: Math.round(c.mesa.w), P: c.mesa.P, lugares: c.lugares.length, pernas: c.lugares.map((l) => l.pernas.L), apoios: c.apoios },
+  segunda: !c.segunda ? null : { parede: c.segunda.mesa.p.letra, de: Math.round(c.segunda.mesa.s0), L: Math.round(c.segunda.mesa.w), P: c.segunda.mesa.P },
   guarda: !c.guarda ? null : { parede: c.guarda.p.letra, de: Math.round(c.guarda.s0), L: Math.round(c.guarda.w) },
   estante: c.estante ? { parede: c.estante.p.letra, de: Math.round(c.estante.s0), L: Math.round(c.estante.w) } : null,
   colunas: c.cols.map((x) => ({ t: x.t, L: Math.round(x.s1 - x.s0) })),
@@ -795,7 +831,8 @@ function montarParedeMesa(L, c) {
   out.push({ mv: mv(c.lugares.length > 1 ? 'Mesa de estudo para dois' : 'Mesa de estudo', m.p.letra, m.s0, m.w, REGRAS.mesa.topo, m.P, 'Estudar com luz de lado; cadeira regulável e apoio de pés (a mesa serve até a adolescência)'), els: mesaEls(L, c) })
   const se = sobreMesa(L, m, c.sobre)
   if (se.length) out.push({ mv: mv('Sobre a mesa', m.p.letra, m.s0, m.w, L.pe, REGRAS.sobre.P, 'Mural no alcance da criança; guardar no alto, nada abaixo de 1.450'), els: se })
-  for (const [k, x] of c.cols.entries()) out.push({ mv: mv(x.t === 'painel' ? 'Painel de fechamento' : 'Coluna até o teto', x.p.letra, x.s0, x.s1 - x.s0, L.pe, x.P, 'Guardar até o teto'), els: moduloAlto(`c${k}`, x, L) })
+  const cols = c.cols.filter((x) => c.segunda?.mesa === m || !c.segunda?.cols.includes(x))
+  for (const [k, x] of cols.entries()) out.push({ mv: mv(x.t === 'painel' ? 'Painel de fechamento' : 'Coluna até o teto', x.p.letra, x.s0, x.s1 - x.s0, L.pe, x.P, 'Guardar até o teto'), els: moduloAlto(`c${k}`, x, L) })
   return out
 }
 function montarAereos(L, c) {
@@ -811,7 +848,7 @@ function montarTesteiras(L, c) {
 function montarCortina(L) {
   return L.janelas.map((j, k) => {
     const s0 = Math.max(0, j.s0 - REGRAS.cortina.sobra), s1 = Math.min(j.p.comprimento, j.s1 + REGRAS.cortina.sobra), A = L.pe - 20
-    return { mv: mv('Cortina', j.p.letra, s0, s1 - s0, A, 100, 'Cortina blackout da janela (com tela de proteção na janela)'), els: [{ ...APARELHO, id: `ct${k}`, ap: 'cortina', x: 0, y: 0, z: 0, L: s1 - s0, A, P: 100 }] }
+    return { mv: mv('Cortina', j.p.letra, s0, s1 - s0, A, 100, 'Cortina blackout da janela'), els: [{ ...APARELHO, id: `ct${k}`, ap: 'cortina', x: 0, y: 0, z: 0, L: s1 - s0, A, P: 100 }] }
   })
 }
 /** Tapete da área de brincar (móvel da parede A, com o recuo dela). */
@@ -827,7 +864,7 @@ function pontos(L, c) {
   const novos = [], m = c.mesa
   for (const cm of c.camas) if (cm.criado) { const s = (cm.criado.s0 + cm.criado.s1) / 2; novos.push({ tipo: 'tomada', para: 'luminária do criado (com protetor de tomada)', parede: cm.q.letra, x: Math.round(s), altura: 750, xz: cm.q.mundo(s, 0) }) }
   for (const cm of c.camas) if (cm.nicho) { const s = (cm.s0 + cm.s1) / 2; novos.push({ tipo: 'tomada', para: 'tomada USB no tampo atrás da cabeceira (carregar o celular)', parede: cm.q.letra, x: Math.round(s), altura: 800, xz: cm.q.mundo(s, 0) }) }
-  for (const l of c.lugares) novos.push({ tipo: 'tomada', para: 'luminária da mesa e carregador (acima do tampo, fora do alcance do chão)', parede: m.p.letra, x: Math.round(l.centro), altura: 900, xz: m.p.mundo(l.centro, 0) })
+  for (const [me, ls] of [[m, c.lugares], [c.segunda?.mesa, c.segunda?.lugares || []]]) for (const l of ls) novos.push({ tipo: 'tomada', para: 'luminária da mesa e carregador (acima do tampo, fora do alcance do chão)', parede: me.p.letra, x: Math.round(l.centro), altura: 900, xz: me.p.mundo(l.centro, 0) })
   if (c.camas[0]) novos.push({ tipo: 'tomada', para: 'LED da prateleira sobre a cama e dos nichos', parede: c.camas[0].p.letra, x: Math.round((c.camas[0].pS0 + c.camas[0].pS1) / 2), altura: 1600, xz: c.camas[0].p.mundo((c.camas[0].pS0 + c.camas[0].pS1) / 2, 0) })
   return { novos, atendidos: [], existentes: [] }
 }
@@ -838,12 +875,12 @@ function ocupacao(L, c) {
     out.push({ tipo: 'cama', zona: 'cama', pe: [cm.F], usos: [cm.Z], abert: [] })
     if (cm.criado) out.push({ tipo: 'criado', zona: 'alto', pe: [cm.criado.r], usos: [], abert: [] })
   }
-  if (c.mesa) out.push({ tipo: 'mesa', zona: 'mesa', pe: [c.mesa.F], usos: [c.mesa.Z], abert: [] })
+  for (const me of [c.mesa, c.segunda?.mesa].filter(Boolean)) out.push({ tipo: 'mesa', zona: 'mesa', pe: [me.F], usos: [me.Z], abert: [] })
   if (c.guarda) out.push({ tipo: 'guarda', zona: 'guardar', pe: [c.guarda.F], usos: [], abert: [c.guarda.U] })
   if (c.estante) out.push({ tipo: 'estante', zona: 'estante', pe: [c.estante.F], usos: [], abert: [c.estante.U] })
   for (const x of c.cols) out.push({ tipo: x.t, zona: 'guardar', pe: [ret(x.p, x.s0, x.s1, 0, x.P, x.t)], usos: [], abert: x.t === 'coluna' ? [ret(x.p, x.s0 + 1, x.s1 - 1, x.P, x.P + REGRAS.frente, 'x')] : [] })
   for (const a of c.aereos) out.push({ tipo: 'aereo', zona: 'alto', pe: [ret(a.p, a.s0, a.s1, 0, a.P, 'aereo')], usos: [], abert: [] })
-  if (c.mesa) out.push({ tipo: 'sobre', zona: 'alto', pe: [ret(c.mesa.p, c.mesa.s0, c.mesa.s1, 0, REGRAS.sobre.P, 'sobre')], usos: [], abert: [] })
+  for (const me of [c.mesa, c.segunda?.mesa].filter(Boolean)) out.push({ tipo: 'sobre', zona: 'alto', pe: [ret(me.p, me.s0, me.s1, 0, REGRAS.sobre.P, 'sobre')], usos: [], abert: [] })
   if (c.brincar) out.push({ tipo: 'brincar', zona: 'brincar', pe: [c.brincar], usos: [], abert: [] })
   return out
 }
@@ -883,7 +920,7 @@ export function montar(c, L, estilo, rodada = Infinity) {
   const fg = c.guarda ? guardaRoupaFicha(L, c.guarda) : null, fm = fg ? montarFicha(fg) : null
   if (fm) for (const e of fm.moveis[0]) if (e.abertura === 'correr' && A_.mol) Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   const guarda = fm ? [{ mv: fm.arranjo.moveis[0], els: fm.moveis[0] }] : []
-  const partes = [...c.camas.flatMap((cm, k) => [montarCama(L, cm, k), ...(cm.solta ? [] : [montarLadoDaCama(L, cm, k)])]), ...guarda, ...(c.estante ? montarEstante(L, c.estante) : []), ...montarParedeMesa(L, c), ...montarAereos(L, c), ...montarTesteiras(L, c), ...montarCortina(L), ...montarBrincar(L, c)]
+  const partes = [...c.camas.flatMap((cm, k) => [montarCama(L, cm, k), ...(cm.solta ? [] : [montarLadoDaCama(L, cm, k)])]), ...guarda, ...(c.estante ? montarEstante(L, c.estante) : []), ...montarParedeMesa(L, c), ...(c.segunda ? montarParedeMesa(L, { ...c, ...c.segunda }) : []), ...montarAereos(L, c), ...montarTesteiras(L, c), ...montarCortina(L), ...montarBrincar(L, c)]
   // moldura do estilo em todas as frentes de caixa e gaveteiro
   if (A_.mol) for (const p of partes) for (const e of p.els) if ((e.tipo === 'caixa' && e.n > 0) || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   c.eletrica = pontos(L, c)
@@ -914,7 +951,7 @@ export function falhas(c, L, m) {
     if (L.janelas.some((j) => j.p === cm.q && cm.s0 < j.s1 + R.cortina.sobra && cm.s1 > j.s0 - R.cortina.sobra)) out.push('cabeceira sob a janela')
     for (const n of zonaHit(cm.F)) out.push(`cama em ${n}`)
     for (const n of zonaHit(cm.Z, cm.bicama ? ['cortina'] : ['cortina', 'degrau', 'batente'])) out.push(`${cm.bicama ? 'bicama' : 'lado da cama'} em ${n}`)
-    const fixos = [...(me ? [me.F] : []), ...(c.guarda ? [c.guarda.F] : []), ...(c.estante ? [c.estante.F] : []), ...c.cols.map((x) => ret(x.p, x.s0, x.s1, 0, x.P, 'x')), ...c.camas.filter((o) => o !== cm).map((o) => o.F)]
+    const fixos = [...(me ? [me.F] : []), ...(c.segunda ? [c.segunda.mesa.F] : []), ...(c.guarda ? [c.guarda.F] : []), ...(c.estante ? [c.estante.F] : []), ...c.cols.map((x) => ret(x.p, x.s0, x.s1, 0, x.P, 'x')), ...c.camas.filter((o) => o !== cm).map((o) => o.F)]
     if (fixos.some((r) => cruza(r, cm.Z))) out.push(`${cm.bicama ? 'a bicama não abre: móvel fixo nos 900 da frente' : 'móvel no lado de arrumar a cama'}`)
     if (cm.criado && cm.bicama) out.push('criado sobre a bicama: quem deita nela bate a cabeça')
     if (!cm.criado && !cm.bicama && c.quer?.criado !== false) limites.push('cama sem criado (o lado da cabeceira não comporta)')
@@ -927,24 +964,27 @@ export function falhas(c, L, m) {
   for (const a of c.aereos) for (const cm of c.camas) if (cruza(ret(a.p, a.s0, a.s1, 0, a.P, 'x'), cm.F)) out.push('armário aéreo sobre a cama')
   for (const a of c.aereos) for (const cm of c.camas) if (cm.criado?.chao && cruza(ret(a.p, a.s0, a.s1, 0, a.P, 'x'), cm.criado.r)) out.push('armário aéreo sobre o criado sem bicama (as gavetas vão embaixo do nicho)')
   // mesa: tamanho, janela, cadeira, pernas, apoio
-  const minL = L.pessoas > 1 ? 2000 : 1000
-  if (me) {
+  // com segunda mesa, cada criança tem a sua: cada uma de 1.000 no mínimo
+  const minL = L.pessoas > 1 && !c.segunda ? 2000 : 1000
+  const kms = m.arranjo.moveis.flatMap((x, k) => (x.nome.startsWith('Mesa de estudo') ? [k] : []))
+  for (const [i, [me, lugs, apoios]] of [[c.mesa, c.lugares, c.apoios], [c.segunda?.mesa, c.segunda?.lugares, c.segunda?.apoios]].entries()) {
+  if (!me) continue
   if (me.w < minL || me.P < 550) (c.cessoes.length ? limites : out).push(`mesa de ${me.w} × ${me.P} (mínimo ${minL} × 550)`)
   for (const j of L.janelas) if (j.p === me.p || !perp(j.p, me.p)) out.push('mesa de frente ou de costas para a janela')
   if (L.janelas.length && ladoDaLuz(L, me.p, (me.s0 + me.s1) / 2) < 0) limites.push('luz da janela pela direita (melhor pela esquerda para destro)')
-  for (const n of zonaHit(me.F)) out.push(`mesa em ${n}`)
+  for (const n of zonaHit(me.F, me.aoLadoDaJanela ? ['degrau'] : [])) out.push(`mesa em ${n}`)
   for (const n of zonaHit(me.Z, ['cortina', 'degrau'])) out.push(`cadeira em ${n}`)
   if (!dentro(L.caixa, me.Z)) out.push('cadeira sem os 800 livres (sai do cômodo)')
-  for (const l of c.lugares) if (l.pernas.L < R.mesa.pernas) out.push(`pernas livres de ${l.pernas.L} (mínimo 700)`)
-  const km = m.arranjo.moveis.findIndex((x) => x.nome.startsWith('Mesa de estudo'))
+  for (const l of lugs) if (l.pernas.L < R.mesa.pernas) out.push(`pernas livres de ${l.pernas.L} (mínimo 700)`)
+  const km = kms[i] ?? -1
   if (km >= 0) {
     const els = m.moveis[km], H = R.mesa.topo - 60
     for (const k of ['ini', 'fim']) {
-      if (c.apoios[k] !== 'livre') continue
+      if (apoios[k] !== 'livre') continue
       const fx = k === 'ini' ? 0 : me.w, perto = (e) => Math.min(Math.abs(e.x - fx), Math.abs(e.x + (e.tipo === 'barra' ? 30 : e.L || 0) - fx)) < 60
       if (!els.some((e) => (e.y || 0) < 1 && perto(e) && ['painel', 'barra', 'pes'].includes(e.tipo))) out.push(`tampo em balanço: ponta ${k === 'ini' ? 'de início' : 'do fim'} sem apoio`)
     }
-    for (const l of c.lugares) {
+    for (const l of lugs) {
       const a = l.pernas.s0 - me.s0 + 80, b = l.pernas.s1 - me.s0 - 80
       if (els.some((e) => (e.y || 0) < 1 && ['painel', 'barra', 'pes', 'gaveteiro', 'caixa'].includes(e.tipo) && (e.tipo !== 'barra' || e.orient === 'vertical') && e.x < b && e.x + (e.tipo === 'barra' ? 30 : e.L || 0) > a)) out.push('peça até o chão no meio das pernas')
     }
@@ -954,7 +994,7 @@ export function falhas(c, L, m) {
   // guarda-roupa, estante e colunas: zonas, frentes, janela
   for (const [nome, r, U] of [...(c.guarda ? [['guarda-roupa', c.guarda.F, c.guarda.U]] : []), ...(c.estante ? [['estante', c.estante.F, c.estante.U]] : [])]) {
     for (const n of zonaHit(r, nome === 'guarda-roupa' ? ['degrau'] : [])) out.push(`${nome} em ${n}`)
-    if ([...c.camas.map((x) => x.F), ...(me ? [me.F] : [])].some((o) => cruza(o, U))) out.push(`frente do ${nome} bloqueada`)
+    if ([...c.camas.map((x) => x.F), ...(me ? [me.F] : []), ...(c.segunda ? [c.segunda.mesa.F] : [])].some((o) => cruza(o, U))) out.push(`frente do ${nome} bloqueada`)
     for (const cm of c.camas) if (cm.bicama && cruza(r, cm.Z)) out.push(`${nome} na frente da bicama`)
   }
   if (c.guarda && c.guarda.w < (L.pessoas > 1 ? 2000 : 1500)) (c.cessoes.length ? limites : out).push(`guarda-roupa de ${c.guarda.w}`)
@@ -962,8 +1002,11 @@ export function falhas(c, L, m) {
   if (!c.brincar && c.quer?.brincar !== false) limites.push(`sem área de brincar: ${c.recusas.brincar}`)
   for (const x of c.cols) for (const n of zonaHit(ret(x.p, x.s0, x.s1, 0, x.P, 'x'), ['degrau'])) out.push(`coluna em ${n}`)
   // degrau até a janela: nada com topo entre 300 e o peitoril perto da janela
-  const baixos = [...c.camas.map((x) => ['cama', x.F]), ...(me ? [['mesa', me.F]] : []), ...(c.estante ? [['estante de brinquedos', c.estante.F]] : []), ...c.camas.filter((x) => x.criado).map((x) => ['criado', x.criado.r])]
+  const baixos = [...c.camas.map((x) => ['cama', x.F]), ...(me ? [['mesa', me.F]] : []),  ...(c.estante ? [['estante de brinquedos', c.estante.F]] : []), ...c.camas.filter((x) => x.criado).map((x) => ['criado', x.criado.r])]
   for (const [n, r] of baixos) for (const q of L.zonas) if (q.tipo === 'degrau' && cruza(r, q.r)) out.push(`${n} vira degrau até a janela`)
+  // a segunda mesa pode ficar ao lado da janela, nunca na frente dela
+  const m2 = c.segunda?.mesa
+  if (m2) for (const q of L.zonas) if (q.tipo === 'degrau' && cruza(m2.F, m2.aoLadoDaJanela ? q.frente : q.r)) out.push('segunda mesa vira degrau até a janela')
   // altos: janela, até o teto
   for (const x of c.altos) {
     if (janelaNa(L, x.p, x.s0, x.s1, x.y1)) out.push(`${x.tipo} na frente da janela`)
@@ -1003,7 +1046,7 @@ export function falhas(c, L, m) {
     return L.zonas.some((q) => q.tipo !== 'degrau' && (q.tipo === 'giro' ? noGiro(r, q) : cruza(r, q.r))) || c.camas.some((cm) => cruza(r, cm.F) || (cm.bicama && cruza(r, cm.Z)) || (cm.criado && cruza(r, cm.criado.r)))
   }
   for (const p of L.ps) {
-    const pecas = [...c.altos.filter((x) => x.p === p && x.tipo !== 'sobre' && x.tipo !== 'aereo'), ...(me && me.p === p ? [{ s0: me.s0, s1: me.s1 }] : []), ...c.camas.filter((cm) => cm.p === p).map((cm) => ({ s0: cm.pS0, s1: cm.pS1 })), ...c.camas.filter((cm) => cm.q === p).map((cm) => ({ s0: cm.s0, s1: cm.s1 }))].sort((u, v) => u.s0 - v.s0)
+    const pecas = [...c.altos.filter((x) => x.p === p && x.tipo !== 'sobre' && x.tipo !== 'aereo'), ...[me, c.segunda?.mesa].filter((x) => x && x.p === p).map((x) => ({ s0: x.s0, s1: x.s1 })), ...c.camas.filter((cm) => cm.p === p).map((cm) => ({ s0: cm.pS0, s1: cm.pS1 })), ...c.camas.filter((cm) => cm.q === p).map((cm) => ({ s0: cm.s0, s1: cm.s1 }))].sort((u, v) => u.s0 - v.s0)
     if (!pecas.length) continue
     const gaps = [[0, pecas[0].s0], ...pecas.slice(1).map((x, k) => [pecas[k].s1, x.s0]), [pecas[pecas.length - 1].s1, p.comprimento]]
     for (const [a, b] of gaps) if (b - a > 1 && b - a < R.vaoMorto && !motivo(p, a, b)) out.push(`vão de ${Math.round(b - a)} na parede ${p.letra}`)
@@ -1024,7 +1067,7 @@ export function falhas(c, L, m) {
   }
   if (A_.estilo !== 'industrial' && A_.cores.madeira !== A_.cores.interno) out.push('mais de um tom de MDF (madeira diferente do interno)')
   // colisão no 3D (pé + altura)
-  const vol = [...c.camas.map((x) => ({ n: 'cama', r: x.F, y0: 0, y1: R.cama.topo })), ...c.camas.filter((x) => x.criado).map((x) => ({ n: 'criado', r: x.criado.r, y0: x.criado.chao ? 0 : R.criado.base, y1: x.criado.chao ? R.criado.chao.topo : R.criado.base + R.criado.A })), ...(me ? [{ n: 'mesa', r: me.F, y0: R.mesa.topo - 40, y1: R.mesa.topo }] : []), ...(c.guarda ? [{ n: 'guarda-roupa', r: c.guarda.F, y0: 0, y1: c.guarda.y1 }] : []), ...(c.estante ? [{ n: 'estante', r: c.estante.F, y0: 0, y1: c.estante.y1 }] : []), ...c.cols.map((x) => ({ n: 'coluna', r: ret(x.p, x.s0, x.s1, 0, x.P, 'x'), y0: 0, y1: x.y1 })), ...(me && c.sobre ? [{ n: 'sobre a mesa', r: ret(me.p, me.s0, me.s1, 0, R.sobre.P, 'x'), y0: c.sobre.y0, y1: c.sobre.y1 }] : []), ...c.aereos.map((a) => ({ n: 'aéreo', r: ret(a.p, a.s0, a.s1, 0, a.P, 'x'), y0: a.y0, y1: a.y1 }))]
+  const vol = [...c.camas.map((x) => ({ n: 'cama', r: x.F, y0: 0, y1: R.cama.topo })), ...c.camas.filter((x) => x.criado).map((x) => ({ n: 'criado', r: x.criado.r, y0: x.criado.chao ? 0 : R.criado.base, y1: x.criado.chao ? R.criado.chao.topo : R.criado.base + R.criado.A })), ...[me, c.segunda?.mesa].filter(Boolean).map((x) => ({ n: 'mesa', r: x.F, y0: R.mesa.topo - 40, y1: R.mesa.topo })), ...(c.guarda ? [{ n: 'guarda-roupa', r: c.guarda.F, y0: 0, y1: c.guarda.y1 }] : []), ...(c.estante ? [{ n: 'estante', r: c.estante.F, y0: 0, y1: c.estante.y1 }] : []), ...c.cols.map((x) => ({ n: 'coluna', r: ret(x.p, x.s0, x.s1, 0, x.P, 'x'), y0: 0, y1: x.y1 })), ...[[me, c.sobre], [c.segunda?.mesa, c.segunda?.sobre]].filter(([x, so]) => x && so).map(([x, so]) => ({ n: 'sobre a mesa', r: ret(x.p, x.s0, x.s1, 0, R.sobre.P, 'x'), y0: so.y0, y1: so.y1 })), ...c.aereos.map((a) => ({ n: 'aéreo', r: ret(a.p, a.s0, a.s1, 0, a.P, 'x'), y0: a.y0, y1: a.y1 }))]
   for (let i = 0; i < vol.length; i++) for (let k = i + 1; k < vol.length; k++) if (cruza(vol[i].r, vol[k].r) && vol[i].y0 < vol[k].y1 - 1 && vol[k].y0 < vol[i].y1 - 1) out.push(`${vol[i].n} cruza ${vol[k].n} no 3D`)
   for (const t of c.cessoes) if (!limites.includes(t)) limites.push(t)
   return { falhas: [...new Set(out)], limites: [...new Set(limites)] }
