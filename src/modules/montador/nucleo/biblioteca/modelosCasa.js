@@ -521,6 +521,24 @@ export function cama(el) {
   return g
 }
 
+/** Beliche de madeira maciça comprado pronto: colunas, estrados com colchão e travesseiro, grade em cima e escada nos pés. */
+export function beliche(el) {
+  const { L, A, P } = el, c = 60, y1 = 250, y2 = A - 480, colchao = 150, g = grupo()
+  for (const [x, z] of [[0, 0], [L - c, 0], [0, P - c], [L - c, P - c]]) g.add(caixa('madeira', x, x + c, 0, A, z, z + c, 8))
+  for (const y of [y1, y2]) {
+    g.add(caixa('madeira', 0, L, y - 60, y, c, P - c, 6))
+    g.add(caixa('lencol', 30, L - 30, y, y + colchao, c + 10, P - c - 10, 40))
+    g.add(caixa('lencol', 70, L - 70, y + colchao - 10, y + colchao + 100, c + 30, c + 430, 50))
+    g.add(caixa('manta', 24, L - 24, y + colchao - 40, y + colchao + 12, P * 0.6, P - c - 4, 16))
+  }
+  // grade da cama de cima: régua dupla nos lados longos e na cabeceira
+  for (const x of [0, L - 40]) for (const y of [A - 60, A - 200]) g.add(caixa('madeira', x, x + 40, y, y + 40, c, P - c, 6))
+  g.add(caixa('madeira', c, L - c, A - 260, A, 0, 40, 6))
+  // escada nos pés: degraus redondos entre as colunas
+  for (let y = y1 + 200; y < y2 + colchao; y += 300) g.add(cilindro('madeira', 'x', L / 2, y + 20, P - c / 2, 18, L - 2 * c, 16))
+  return g
+}
+
 /** Tapete de borda arredondada com a faixa interna em outro tom. */
 export function tapete(el) {
   const { L, A, P } = el
@@ -624,4 +642,4 @@ export function volume(el) {
   return grupo(prismaY('madeira', retPts(0, L, 0, P, Math.max(4, Math.min(raio, L / 2 - 1, P / 2 - 1))), 0, A, [], 3))
 }
 
-export const MODELOS2 = { coifa, coifailha, frigobar, adega, cafeteira, churrasqueira, barra, lavadora, secadora, lavadoratopo, tanque, tanquefrente, varal, tabua, aquecedor, cubamodelo, cubabanho, espelhobanho, espelho, boxbanho, box, vaso, vasobanho, toalheiro, ripadoparede, ledbarra, sofa, poltrona, estofado, mesa, cadeira, cadeiraescritorio, cadeirahome, mesacentro, mesalateral: mesacentro, cama, tapete, cortina, parede, cesto, monitor, monitorhome, teclado, luminariamesa, impressora, apoiomesa, ar, volume }
+export const MODELOS2 = { coifa, coifailha, frigobar, adega, cafeteira, churrasqueira, barra, lavadora, secadora, lavadoratopo, tanque, tanquefrente, varal, tabua, aquecedor, cubamodelo, cubabanho, espelhobanho, espelho, boxbanho, box, vaso, vasobanho, toalheiro, ripadoparede, ledbarra, sofa, poltrona, estofado, mesa, cadeira, cadeiraescritorio, cadeirahome, mesacentro, mesalateral: mesacentro, cama, beliche, tapete, cortina, parede, cesto, monitor, monitorhome, teclado, luminariamesa, impressora, apoiomesa, ar, volume }
