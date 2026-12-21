@@ -297,8 +297,8 @@
     "Colunas da parede A",
     "Ilha"
    ],
-   "elementos": 44,
-   "hash": "41c36f64fd5c3baef2d3b62f36150096b0eb6b61"
+   "elementos": 48,
+   "hash": "f06ce4d47ceb3fb8f7ed2e8e0c6aade38e1fd9d2"
   },
   "principal/americano": {
    "moveis": [
@@ -317,8 +317,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 50,
-   "hash": "85d183d9c991af3292a4943450f72ead37dadfee"
+   "elementos": 54,
+   "hash": "33ccd01e549fdce9be99edd2154c4ae6aa9e0355"
   },
   "principal/organico": {
    "moveis": [
@@ -348,8 +348,8 @@
     "Colunas da parede B",
     "Mesa de refeição"
    ],
-   "elementos": 73,
-   "hash": "e0b6df06b4dba976ecd6f47cf3d9a54f40a5e183"
+   "elementos": 77,
+   "hash": "7af053e3cbd26a1309c3f01e50bc40eba03d55ab"
   },
   "p1/claro": {
    "moveis": [
@@ -364,8 +364,8 @@
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 33,
-   "hash": "886f7f888a61d02ac00e1e362567e2eaec6c7484"
+   "elementos": 37,
+   "hash": "2e166c006ce9c082d4a2f206058095aad4df1e8e"
   },
   "p1/americano": {
    "moveis": [
@@ -380,8 +380,8 @@
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 30,
-   "hash": "d523faf0bf7cfa7bf137c23df4b1108dbcabd400"
+   "elementos": 34,
+   "hash": "19b633a6910fac275f128da5ed77bd7fda771b33"
   },
   "p1/organico": {
    "moveis": [
@@ -404,8 +404,8 @@
     "Bancada da parede A",
     "Colunas da parede C"
    ],
-   "elementos": 33,
-   "hash": "ab74cbc3926bd1ba9bb1ad6d443241ed548da7b5"
+   "elementos": 37,
+   "hash": "3b235c00ee60fc53de0711c0474c25abe6ebb876"
   },
   "p2/claro": {
    "moveis": [
@@ -485,8 +485,8 @@
     "Colunas da parede A",
     "Ilha"
    ],
-   "elementos": 45,
-   "hash": "3f57062be1faa890189893a4e6154e5ad703d61c"
+   "elementos": 49,
+   "hash": "91884897bc7c64151753c19ef5f32f4d0b3f5f31"
   },
   "p3/americano": {
    "moveis": [
@@ -505,8 +505,8 @@
     "Colunas da parede C",
     "Mesa de refeição"
    ],
-   "elementos": 46,
-   "hash": "3afd7f728901d397c9fb74f96027bd09bcc07fff"
+   "elementos": 50,
+   "hash": "b24033e19ba3eab8f20a64d1cd11cd3385fc52aa"
   },
   "p3/organico": {
    "moveis": [
@@ -537,8 +537,8 @@
     "Colunas da parede B",
     "Mesa de refeição"
    ],
-   "elementos": 78,
-   "hash": "6e6a2520392f0cf757eb28946f118ebdcc2ed4be"
+   "elementos": 82,
+   "hash": "94060ab29ce6a7426fe103027060f979bc3d7f8b"
   }
  }
 }
