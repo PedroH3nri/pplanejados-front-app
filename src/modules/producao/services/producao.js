@@ -29,3 +29,7 @@ export function textoChapas(ordem) {
   if (comprar && ordem.etapa <= 1) partes.push(`${comprar} a comprar`)
   return partes.join(' · ') || (ordem.etapa > 1 ? 'material já cortado' : 'sem chapas')
 }
+
+/** Link que o QR da etiqueta abre: a peça no móvel da ordem (só números, nenhum dado do cliente). */
+export const linkDaPeca = (ordemId, item, n, origem = window.location.origin) =>
+  `${origem}/producao/peca/${encodeURIComponent(ordemId)}/${Number(item) || 0}/${Number(n)}`
