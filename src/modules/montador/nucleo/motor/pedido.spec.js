@@ -55,7 +55,7 @@ describe('pedido do cliente no gerador', () => {
   it('pedido que não cabe nem cedendo: gera com o padrão e avisa', () => {
     const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.p1, tipo: 'quarto_solteiro', estilo: { id: 'claro' }, pedido: { pessoas: 2 } })
     expect(r.projeto).toBeTruthy()
-    expect(r.motivos[0]).toMatch(/não coube nesta planta/)
+    expect(r.motivos[0]).toMatch(/As duas camas não couberam nesta planta/)
   })
 
   it('lavabo: a planta com box gera sem o box', () => {

@@ -132,6 +132,12 @@ function escolherComExtras(m, r, pedido, rodar) {
 // no banheiro a espelheira fica a 250 da bancada (torneira) e na lavanderia o aéreo a 1.450, 530 acima do tampo
 const VAO_DO_COMODO = { banheiro: 200, lavabo: 200, lavanderia: 500 }
 
+/** Por que voltou ao padrão: no quarto de dois, diz que as duas camas não couberam (Pedro, 21/12: parecia que o pedido era ignorado). */
+function motivoDoPadrao(tipo, pedido) {
+  if (['quarto_infantil', 'quarto_solteiro'].includes(tipo) && Number(pedido?.pessoas) > 1) return 'As duas camas não couberam nesta planta, nem com guarda-roupa e mesa menores ou sem a mesa; gerei com uma cama.'
+  return 'O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'
+}
+
 /** Onde o tijolinho do pedido vai em cada cômodo que o monta (os outros cômodos não têm o item). */
 const TIJOLINHO_EM = { quarto_casal: 'na parede da TV', cozinha: 'entre a bancada e os aéreos' }
 
@@ -169,7 +175,7 @@ export function gerarComMotor({ planta, amb, tipo, estilo, pedido: pedidoDaTela 
   if (tijolinho) c.tijolinho = true
   const m0 = motor.montar(c, r.L, familia), m = MOTORES[tipo].extras ? MOTORES[tipo].extras.juntarExtras(m0, c, familia) : m0
   const projeto = projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)
-  const motivos = [...(voltou ? ['O pedido do cliente não coube nesta planta; gerei com o padrão do cômodo.'] : []), ...motivosDo(r, familia, estilo), ...(esc.guardaMenor ? [`Guarda-roupa de até ${(esc.guardaMenor / 1000).toFixed(1).replace('.', ',')} m para caber o que o cliente pediu.`] : []), ...motivosDosExtras(c), ...(tijolinho && !c.tv?.ausente ? [`Tijolinho ${TIJOLINHO_EM[tipo]}, como o cliente pediu.`] : [])]
+  const motivos = [...(voltou ? [motivoDoPadrao(tipo, pedido)] : []), ...motivosDo(r, familia, estilo), ...(esc.guardaMenor ? [`Guarda-roupa de até ${(esc.guardaMenor / 1000).toFixed(1).replace('.', ',')} m para caber o que o cliente pediu.`] : []), ...motivosDosExtras(c), ...(tijolinho && !c.tv?.ausente ? [`Tijolinho ${TIJOLINHO_EM[tipo]}, como o cliente pediu.`] : [])]
   const semTijolinho = tijolinho && c.tv?.ausente ? ['O tijolinho vai na parede da TV; sem TV no quarto, ficou de fora.'] : []
   return { projeto, motivos, avisos: [...avisosDosExtras(faltou), ...semTijolinho, ...avisosDo(motor, c, r, m0, familia)].slice(0, 8), opcoes: 1, motor: { familia }, ...(VAO_DO_COMODO[tipo] ? { vaoMin: VAO_DO_COMODO[tipo] } : {}) }
 }
