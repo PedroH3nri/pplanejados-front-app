@@ -13,6 +13,8 @@ export const REGRAS = {
     // com bicama não tem criado: a cabeceira sai 150 da parede e o vão vira um criado estreito com tampo a 900 (Pedro, 21/12)
     nicho: { P: 150, A: 900, tampo: 25 } },
   criado: { L: 400, P: 300, base: 450, A: 200, chao: { gav: 420, topo: 650 } },
+  // beliche comprado pronto (madeira ou metal): altura até a grade de cima
+  beliche: { A: 1650 },
   // sobre a cama: só prateleira rasa, a partir de 1.400
   sobreCama: { y0: 1450, P: 200, Pmax: 250, min: 1400 },
   guarda: { P: 600, uma: [1800, 1700, 1600, 1500], duas: [2400, 2300, 2200, 2100, 2000], cede: [1400, 1300, 1200], cedeDuas: [1900, 1800, 1700, 1600], frente: 600, max: 2500 },
