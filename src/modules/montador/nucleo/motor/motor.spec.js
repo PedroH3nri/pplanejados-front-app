@@ -207,3 +207,15 @@ describe('cozinha: o motor devolve as cessões que não fizeram falta', () => {
     }
   }, 90_000)
 })
+
+// (Pedro, 21/12) TV fora do eixo da cama: o motor aceitava até 300 mm de desvio para ganhar nota
+describe('quarto: TV sempre no eixo da cama', () => {
+  it('em todas as plantas de teste em que o painel cabe centrado, o desvio é zero', () => {
+    for (const planta of [...Object.values(CASOS_QUARTO.plantas), CASOS_IRREGULARES.plantas.pedro]) {
+      const r = quarto.gerar(comAltura(planta), { ...SOLICITACAO, estilo: 'industrial' }, 'industrial')
+      const c = r.melhores[0]
+      if (c.tv?.ausente || c.cama?.ausente) continue
+      expect(c.tv.desvio).toBe(0)
+    }
+  }, 90_000)
+})
