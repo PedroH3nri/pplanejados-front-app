@@ -239,3 +239,18 @@ describe('tijolinho só quando o cliente pede', () => {
     }
   }, 90_000)
 })
+
+// (Pedro, 21/12) com 2 crianças o gerador entregava 1 cama: a segunda só podia ir em outro canto
+describe('quarto de duas crianças', () => {
+  const camas = (r) => r.projeto.moveis.filter((m) => m.nome.startsWith('Cama')).length
+  it('planta do Pedro: duas camas, a segunda com a cabeceira na parede e o lado longo solto', () => {
+    const r = gerarComMotor({ planta: CASOS_IRREGULARES.plantas.pedro, tipo: 'quarto_infantil', estilo: { id: 'americano', nome: 'Americano' }, pedido: { pessoas: 2 } })
+    expect(camas(r)).toBe(2)
+    expect(r.motivos.join(' ')).not.toMatch(/padrão do cômodo|uma cama/)
+  }, 90_000)
+  it('planta pequena onde não cabem: avisa que as duas camas não couberam', () => {
+    const r = gerarComMotor({ planta: CASOS_INFANTIL.plantas.principal, tipo: 'quarto_infantil', estilo: { id: 'claro', nome: 'Claro' }, pedido: { pessoas: 2 } })
+    expect(camas(r)).toBe(1)
+    expect(r.motivos[0]).toMatch(/As duas camas não couberam/)
+  }, 90_000)
+})
