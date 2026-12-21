@@ -372,165 +372,172 @@
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Estante de nichos ao lado da mesa",
     "Nicho baixo ao lado do criado",
-    "Coluna aberta do guarda-roupa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 52,
-   "hash": "310e8ee18a7cca9b9ea2ececd025dd2e2a62b2fe"
+   "elementos": 40,
+   "hash": "94461ae9b4b288c5a4bdb7216a9f7889d6d84e96"
   },
   "p2/industrial": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
-    "Coluna aberta do guarda-roupa",
+    "Estante de nichos ao lado da mesa",
     "Cortina",
     "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
-   "elementos": 57,
-   "hash": "b901c19db9e2bd92a2c196aaf8e591c9c0808fdc"
+   "elementos": 39,
+   "hash": "88204d4663921ad7c0b7c75f29cdaa4784cd13a7"
   },
   "p2/americano": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
-    "Coluna aberta do guarda-roupa",
+    "Estante de nichos ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 69,
-   "hash": "10de30edac15605f947f97798fc0a95c1a5d8275"
+   "elementos": 54,
+   "hash": "3da7322a4eab885fff9c948df9192e1963d9e1de"
   },
   "p2/japandi": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
-    "Coluna aberta do guarda-roupa",
+    "Banco baixo ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 49,
-   "hash": "c19f5ea394386f11099d6094428ac1f23a080654"
+   "elementos": 33,
+   "hash": "4a30577dec31c585a37b446d02fb7b539214633e"
   },
   "p2/organico": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
-    "Coluna aberta do guarda-roupa",
+    "Banco baixo ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 50,
-   "hash": "085c0d78a082a024c88e309bcaae02d1d6430452"
+   "elementos": 34,
+   "hash": "cbf6dce5da928c76e067819ffea1f01bb3cc6164"
   },
   "p2/midcentury": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
-    "Coluna aberta do guarda-roupa",
+    "Prateleiras de parede ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 49,
-   "hash": "e9ed51aaa8489256c446bd06267451f62b48e51e"
+   "elementos": 32,
+   "hash": "af9fb4aeb53be4be92c597ca8312d9eba49cd428"
   },
   "p2/rustico": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
-    "Coluna aberta do guarda-roupa",
+    "Estante de tábuas ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 54,
-   "hash": "cd6cf6c7a80b5183e4de247568b35fa8d7bf3f32"
+   "elementos": 40,
+   "hash": "78c3dc508a1684e997eb0a11df509c5f2d321e8d"
   },
   "p3/claro": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Estante de nichos ao lado da mesa",
     "Nicho baixo ao lado do criado",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 32,
-   "hash": "e6d66d2a031136105b7dc30bff3b9132d7867bce"
+   "elementos": 40,
+   "hash": "d8d0267a8fb9ac90fabb0bb2aa058b546acd1ad0"
   },
   "p3/industrial": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Estante de nichos ao lado da mesa",
     "Cortina",
     "Parede de tijolinho",
     "Guarda-roupa do casal"
    ],
-   "elementos": 39,
-   "hash": "753c50d207c4588cbe47db7fa7e95314538ee7b6"
+   "elementos": 41,
+   "hash": "cc4ab58d6849f955bdbb25c426923f570c405460"
   },
   "p3/americano": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Estante de nichos ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 46,
-   "hash": "f7a80cbfca884902f08112fdb587949f6af42172"
+   "elementos": 54,
+   "hash": "decef618d7c7f5ef89f2432c0662a50e267bcfb8"
   },
   "p3/japandi": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Banco baixo ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 29,
-   "hash": "2c66ca33bbaa534bc30a2f26d9fa819ce7754954"
+   "elementos": 33,
+   "hash": "142b7ebe37ed286a0bbed0ebe7a97e513dda31b6"
   },
   "p3/organico": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Banco baixo ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 30,
-   "hash": "b705fc2189bbd9e51c2c7a65e6181da06b8e7768"
+   "elementos": 34,
+   "hash": "2b8464e44dea92d3ddfcc4ff87fc82079ae5bda3"
   },
   "p3/midcentury": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Prateleiras de parede ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 29,
-   "hash": "455ee5638b58aa490818429f4ce7e199de4f143c"
+   "elementos": 32,
+   "hash": "0dbf2026a6fa1b16a128d5eb482a96bc9eec182a"
   },
   "p3/rustico": {
    "moveis": [
     "Cama do casal com criados",
     "Painel da TV",
     "Escrivaninha",
+    "Estante de tábuas ao lado da mesa",
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 34,
-   "hash": "b071bd953b7ced580aa0ea70758d08bb2ab4f611"
+   "elementos": 40,
+   "hash": "78a623d3edfe20537c1fd33904f4190537f7a01e"
   }
  }
 }
