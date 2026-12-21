@@ -588,14 +588,16 @@ function camaComBicama(k, c, bx, bw, z0) {
   const Bi = R.auxiliar, ya = Bi.rodizio, za = z0 + E + 20, Pa = zP - 20 - za, A = B.A - B.travessa - 10 - ya
   const [ax0, ax1] = c.lado === 'ini' ? [bx + E + 20, bx + bw] : [bx, bx + bw - E - 20]
   const trasX = c.lado === 'ini' ? ax0 : ax1 - E, frenteX = c.lado === 'ini' ? ax1 - E : ax0
+  // as peças da bicama sabem para que lado saem: o botão Abrir bicama do montador as puxa (Pedro, 21/12)
+  const sai = { bicama: c.lado === 'ini' ? 1 : -1 }
   els.push(
-    { id: `cbr${k}`, tipo: 'pes', x: ax0 + 40, y: 0, z: za + 60, L: ax1 - ax0 - 80, A: ya, P: Pa - 120, diam: 40, rot: 0 },
-    { ...PAINEL, id: `cbf${k}`, orient: 'lateral', x: frenteX, y: ya, z: za, L: E, A, P: Pa, e: E, cor, ...raioQuina },
-    { ...PAINEL, id: `cbb${k}`, orient: 'lateral', x: trasX, y: ya, z: za + E, L: E, A: A - 40, P: Pa - 2 * E, e: E },
-    { ...PAINEL, id: `cbi${k}`, orient: 'vertical', x: ax0 + E, y: ya, z: za, L: ax1 - ax0 - 2 * E, A: A - 40, P: E, e: E },
-    { ...PAINEL, id: `cbj${k}`, orient: 'vertical', x: ax0 + E, y: ya, z: za + Pa - E, L: ax1 - ax0 - 2 * E, A: A - 40, P: E, e: E },
-    { ...PAINEL, id: `cbk${k}`, orient: 'horizontal', x: ax0 + E, y: ya, z: za + E, L: ax1 - ax0 - 2 * E, A: B.estrado, P: Pa - 2 * E, e: B.estrado },
-    { ...APARELHO, id: `cx${k}`, ap: 'cama', x: ax0 + E + 10, y: ya + B.estrado, z: za + E + 10, L: ax1 - ax0 - 2 * E - 20, A: Bi.colchao, P: Pa - 2 * E - 20 },
+    { id: `cbr${k}`, tipo: 'pes', x: ax0 + 40, y: 0, z: za + 60, L: ax1 - ax0 - 80, A: ya, P: Pa - 120, diam: 40, rot: 0, ...sai },
+    { ...PAINEL, id: `cbf${k}`, orient: 'lateral', x: frenteX, y: ya, z: za, L: E, A, P: Pa, e: E, cor, ...raioQuina, ...sai },
+    { ...PAINEL, id: `cbb${k}`, orient: 'lateral', x: trasX, y: ya, z: za + E, L: E, A: A - 40, P: Pa - 2 * E, e: E, ...sai },
+    { ...PAINEL, id: `cbi${k}`, orient: 'vertical', x: ax0 + E, y: ya, z: za, L: ax1 - ax0 - 2 * E, A: A - 40, P: E, e: E, ...sai },
+    { ...PAINEL, id: `cbj${k}`, orient: 'vertical', x: ax0 + E, y: ya, z: za + Pa - E, L: ax1 - ax0 - 2 * E, A: A - 40, P: E, e: E, ...sai },
+    { ...PAINEL, id: `cbk${k}`, orient: 'horizontal', x: ax0 + E, y: ya, z: za + E, L: ax1 - ax0 - 2 * E, A: B.estrado, P: Pa - 2 * E, e: B.estrado, ...sai },
+    { ...APARELHO, id: `cx${k}`, ap: 'cama', x: ax0 + E + 10, y: ya + B.estrado, z: za + E + 10, L: ax1 - ax0 - 2 * E - 20, A: Bi.colchao, P: Pa - 2 * E - 20, ...sai },
   )
   return els
 }

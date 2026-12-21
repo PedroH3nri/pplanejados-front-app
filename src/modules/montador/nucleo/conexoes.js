@@ -83,6 +83,8 @@ function pares(a) {
   const out = []
   a.els.forEach((p, i) => a.els.slice(i + 1).forEach((q) => {
     if (a.movelDe(p) === a.movelDe(q) || !a.caixa[p.id] || !a.caixa[q.id]) return
+    // bicama puxada só mostra o uso (passa por cima do tapete, ocupa a frente livre): não conta como colisão
+    if ((p.bicama && p.aberta) || (q.bicama && q.aberta)) return
     out.push(...par(a, p, q))
   }))
   return out

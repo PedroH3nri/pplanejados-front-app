@@ -69,6 +69,11 @@ const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 /** Projeto pronto para a tela: medidas totais em caixas antigas e cubas ligadas aos tampos. */
 const pronto = (p) => ligarCubas({ ...p, elementos: p.elementos.map(paraMedidaTotal) })
 
+/** Quanto a bicama sai quando aberta (o colchão auxiliar fica 100 embaixo da cama de cima). */
+const BICAMA_SAI = 800
+/** Eixo x do elemento no mundo, pelo giro (o mesmo de girarPonto na geometria). */
+const EIXO_X = { 0: [1, 0], 90: [0, -1], 180: [-1, 0], 270: [0, 1] }
+
 /** Projeto vazio: o montador começa sem modelo (decisão do Pedro). */
 export function projetoVazio() {
   return { versao_esquema: 1, nome: 'Novo móvel', moveis: [], elementos: [], ov: {}, ocultas: {} }
@@ -354,6 +359,19 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.mudar((p) => { p.grupos = p.grupos.map((g) => (g.id === gid ? { ...g, travado } : g)) })
       if (travado && this.dentroGrupo === gid) this.subirNivel()
       this.avisar(travado ? 'Grupo travado: move inteiro, mas nada dentro muda' : 'Grupo destravado')
+    },
+    /** Puxa a bicama do móvel para fora (ou guarda de volta): as peças marcadas andam 800 para o lado livre. */
+    alternarBicama(movelId) {
+      const pecas = this.projeto.elementos.filter((e) => (e.movel || 'm1') === movelId && e.bicama)
+      if (!pecas.length) return
+      const abrir = !pecas[0].aberta, d = (abrir ? 1 : -1) * BICAMA_SAI
+      this.mudar((p) => {
+        p.elementos = p.elementos.map((e) => {
+          if ((e.movel || 'm1') !== movelId || !e.bicama) return e
+          const [ux, uz] = EIXO_X[e.rot || 0]
+          return { ...e, x: e.x + e.bicama * d * ux, z: e.z + e.bicama * d * uz, aberta: abrir }
+        })
+      })
     },
     /** Renomeia o grupo. */
     renomearGrupo(gid, nome) {
