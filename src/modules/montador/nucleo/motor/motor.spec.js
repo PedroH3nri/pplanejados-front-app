@@ -186,3 +186,24 @@ describe('revestimento de parede nunca cobre a janela', () => {
     expect(revs).toBeGreaterThan(0)
   }, 90_000)
 })
+
+// (Pedro, 21/12) a escada de cessões acumulava: ele abria mão da torre quente e não devolvia quando não fazia falta
+describe('cozinha: o motor devolve as cessões que não fizeram falta', () => {
+  it('planta do Pedro em diagonal: L com mesa e torre quente, cedendo só a tipologia', () => {
+    for (const estilo of ['industrial', 'claro']) {
+      const r = cozinha.gerar(CASOS_IRREGULARES.plantas.pedro, { ...SOL_COZINHA, estilo }, estilo)
+      const c = r.melhores[0]
+      expect(c.tip, estilo).toBe('L+mesa')
+      expect(c.cols.map((x) => x.t), estilo).toContain('torre')
+      expect(r.cessoes, estilo).toEqual(['outras tipologias além das do estilo (L, linha, paralela)'])
+    }
+  }, 90_000)
+
+  it('a cozinha só fica sem torre quente quando essa cessão ficou na lista', () => {
+    for (const planta of Object.values(CASOS_COZINHA.plantas)) {
+      const r = cozinha.gerar(comAltura(planta), { ...SOL_COZINHA, estilo: 'industrial' }, 'industrial')
+      if (!r.cessoes.length) continue
+      expect(r.melhores[0].cols.some((x) => x.t === 'torre')).toBe(!r.cessoes.some((n) => n.startsWith('sem torre')))
+    }
+  }, 90_000)
+})
