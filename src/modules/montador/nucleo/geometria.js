@@ -721,17 +721,23 @@ function pecasGavetas(el, pux) {
   return ac.lista.map((p) => deslocar(p, -18, el.fy0 - 2, 0)).map((p) => (p.g === 'frente' && !p.solidos ? { ...p, x0: el.fx0, x1: el.fx1 } : p))
 }
 
-/** Alturas das travessas (do chão) e espessura da prateleira da estrutura de piso. */
+/** Altura dos pés da estrutura de metalon apoiada no chão. */
+const PE_METALON = 100
+
+/** Estrutura de metalon presa na parede (fora do chão): começa na prateleira de baixo, sem pés nem sapatas. */
+export const metalonNaParede = (el) => !!el.pendurado || (el.y || 0) > PE_METALON
+
+/** Alturas das travessas (da base da peça) e espessura da prateleira da estrutura de piso ou de parede. */
 export function niveisMetalon(el) {
   const e = el.matPrat === 'vidro' ? 8 : el.e
-  const base = 100, topo = el.A - e - el.tubo, N = el.N || 0
+  const base = metalonNaParede(el) ? 0 : PE_METALON, topo = el.A - e - el.tubo, N = el.N || 0
   const ys = [base]
   for (let k = 1; k <= N; k++) ys.push(base + (topo - base) * k / (N + 1))
   ys.push(topo)
   return { ys, e }
 }
 
-/** Estrutura de metalon de piso com prateleiras, fundo opcional e portas de quadro. */
+/** Estrutura de metalon de piso ou de parede com prateleiras, fundo opcional e portas de quadro. */
 function pecasMetalon(el) {
   const { L, A, P } = el, t = el.tubo
   const { ys, e } = niveisMetalon(el)
