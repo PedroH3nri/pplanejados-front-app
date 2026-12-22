@@ -785,8 +785,8 @@ function criadoAtrasDaCabeceira(k, x0, w, N) {
 function nichosDaCama(k, w, noFim) {
   const F = REGRAS.cama.formatos.nichos, P = REGRAS.sobreCama.P, m = w / F.colunas, alto = m * (F.colunas - 1), xa = noFim ? w - alto : 0
   const raio = A_.cab === 'arco' ? { raio: 140 } : {}, linha = (id, x, y, n) => Array.from({ length: n }, (_, i) => ({ ...CAIXA, id: `${id}${k}${i}`, tipo: 'caixa', x: x + i * m, y, z: 0, L: m, A: F.A, P, R: 0, n: 0, ...raio }))
-  // industrial: os dois quadros são de metalon
-  if (A_.sobre === 'metalon') return [{ ...METALON, id: `pn${k}`, x: 0, y: F.y0, z: 0, L: w, A: F.A, P, N: 0 }, { ...METALON, id: `pm${k}`, x: xa, y: F.y0 + F.A, z: 0, L: alto, A: F.A, P, N: 0 }]
+  // industrial: uma estrutura de duas fileiras e outra de uma ao lado, com a prateleira do meio no mesmo nível
+  if (A_.sobre === 'metalon') return [{ ...METALON, id: `pm${k}`, x: xa, y: F.y0, z: 0, L: alto, A: 2 * F.A, P, N: 1 }, { ...METALON, id: `pn${k}`, x: noFim ? 0 : alto, y: F.y0, z: 0, L: m, A: F.A + (METALON.tubo + METALON.e) / 2, P, N: 0 }]
   return [...linha('pn', 0, F.y0, F.colunas), ...linha('pm', xa, F.y0 + F.A, F.colunas - 1)]
 }
 

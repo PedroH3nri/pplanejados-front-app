@@ -1,3 +1,4 @@
+import { pecasNoAmbiente } from '../geometria.js'
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import CASOS_BANHEIRO from './casos/banheiro.json'
@@ -615,6 +616,13 @@ describe('quarto de solteiro: parede da cama pela planta', () => {
     expect(montado('p1').c.camas[0].formato).toBe('nichos')
     expect(montado('p3').c.camas[0].formato).toBe('canto')
     expect(montado('principal').c.camas[0].formato).toBe('reta')
+  }, 60_000)
+  it('no industrial os nichos de metalon ficam presos na parede sem pés, com a prateleira do meio no mesmo nível', () => {
+    const { p } = montado('p1'), quadros = p.elementos.filter((e) => e.tipo === 'metalon' && e.y > 0 && !e.suspenso)
+    expect(quadros).toHaveLength(2)
+    const [alto, baixo] = quadros.map((e) => pecasNoAmbiente(e)), pes = (ps) => Math.min(...ps.map((q) => q.y0)), prats = (ps) => ps.filter((q) => q.g === 'prat-met').map((q) => q.y1)
+    for (const ps of [alto, baixo]) expect(Math.min(...ps.filter((q) => q.g === 'travessa-fr').map((q) => q.y0))).toBe(pes(ps))
+    expect(prats(baixo)).toEqual(prats(alto).slice(0, 2))
   }, 60_000)
   it('com beliche nada fica na altura da cama de cima, e o painel segue até o móvel vizinho', () => {
     const { c, m } = montado('p2', { beliche: true, camaFormato: 'nichos' }, 'claro'), k = m.arranjo.moveis.findIndex((x) => x.nome === 'Painel ao longo do beliche')
