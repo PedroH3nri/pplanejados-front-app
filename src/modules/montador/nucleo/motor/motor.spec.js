@@ -331,3 +331,45 @@ describe('quarto de duas crianças', () => {
     expect(r.motivos.join(' ')).not.toMatch(/mesa de 1\d00 \(pedido|tela/)
   }, 90_000)
 })
+
+// (Pedro, 22/12) a mesa do solteiro era sempre a mesma: agora a planta escolhe o formato (piloto aprovado)
+describe('quarto infantil: formato da mesa pela planta', () => {
+  const gerarCom = (planta, extra = {}) => {
+    const r = infantil.gerar(comAltura({ ...planta, ...extra }), { ...SOL_INFANTIL, estilo: 'industrial' }, 'industrial')
+    return { r, c: r.melhores[0] }
+  }
+  it('quarto estreito ganha a mesa em L; quarto mínimo, a compacta com o guarda-roupa inteiro', () => {
+    const p3 = gerarCom(CASOS_INFANTIL.plantas.p3).c, p1 = gerarCom(CASOS_INFANTIL.plantas.p1).c
+    expect(p3.mesa.formato).toBe('L')
+    expect(p3.mesa.braco.L).toBeGreaterThanOrEqual(700)
+    expect(p1.mesa.formato).toBe('compacta')
+    expect(p1.mesa.P).toBe(450)
+    expect(p1.guarda.w).toBeGreaterThanOrEqual(1500)
+  })
+  it('cada formato pedido sai sem falha do verificador, ou volta para o da planta com o motivo', () => {
+    for (const id of ['principal', 'p1', 'p3']) for (const f of infantil.FORMATOS_MESA) {
+      const { r, c } = gerarCom(CASOS_INFANTIL.plantas[id], { mesaFormato: f })
+      const { falhas } = infantil.falhas(c, r.L, infantil.montar(c, r.L, 'industrial'))
+      expect(falhas, `${id}/${f}`).toEqual([])
+      if (c.mesa.formato !== f) expect(r.cessoes.some((t) => t.includes('não coube nesta planta')), `${id}/${f}`).toBe(true)
+    }
+  }, 180_000)
+  it('mesa em L tem o braço apoiado na ponta e a cadeira fora dele', () => {
+    const { r, c } = gerarCom(CASOS_INFANTIL.plantas.p3)
+    const m = infantil.montar(c, r.L, 'industrial'), k = m.arranjo.moveis.findIndex((x) => x.nome.startsWith('Mesa de estudo em L'))
+    const els = m.moveis[k]
+    expect(els.some((e) => e.id === 'tb')).toBe(true)
+    expect(els.some((e) => e.id.startsWith('bq') || e.id === 'bpc' || e.id === 'bpe')).toBe(true)
+    const cad = els.find((e) => e.ap === 'cadeirahome'), b = c.mesa.braco, x0 = b.s0 - c.mesa.s0, x1 = b.s1 - c.mesa.s0
+    expect(cad.x >= x1 - 1 || cad.x + cad.L <= x0 + 1).toBe(true)
+  })
+})
+
+describe('pedido: formato da mesa', () => {
+  it('"Pela planta" não fixa nada; um formato vai para a planta do motor', async () => {
+    const { plantaDoPedido } = await import('./pedido.js')
+    expect(plantaDoPedido('quarto_solteiro', {}, { mesaFormato: 'auto' }).mesaFormato).toBeUndefined()
+    expect(plantaDoPedido('quarto_solteiro', {}, { mesaFormato: 'L' }).mesaFormato).toBe('L')
+    expect(plantaDoPedido('quarto_solteiro', {}, { mesaFormato: 'redonda' }).mesaFormato).toBeUndefined()
+  })
+})
