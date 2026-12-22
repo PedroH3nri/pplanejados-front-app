@@ -1,4 +1,4 @@
-import { configs, FUNDO, pecasDoElemento, recortesTampo } from './geometria.js'
+import { configs, FUNDO, PECAS_DA_MAQUINA, pecasDoElemento, recortesTampo } from './geometria.js'
 import { modeloMoldura, PEDRAS, TEXTURAS_PADRAO } from './catalogo.js'
 import { nomeElemento } from './corte.js'
 import { NOME_MATERIAL } from './custo.js'
@@ -89,7 +89,7 @@ export function usinagem(el, p) {
   if (p.g === 'porta' && p.porta) {
     if (correr(el)) return 'roldanas da porta de correr'
     const c = giro(el)[p.porta - 1]
-    const base = c.dob ? `${c.dob} furos de caneco 35 mm` + (c.lado === 'cima' ? ' · base do pistão' : '') : 'sem dobradiça'
+    const base = c.dob ? `${c.dob} furos de caneco 35 mm` + (c.lado === 'cima' ? ' · base do pistão' : '') : el.embutido ? 'furação pelo gabarito da lava-louças' : 'sem dobradiça'
     return base + (sk ? ` · ${sk}` : '')
   }
   if (sk) return `${sk} · furação do puxador · trilho a 37 mm da base`
@@ -213,6 +213,7 @@ export function pedidosMarmoraria(projeto) {
 
 /** Passo da montagem em que a peça entra. */
 function etapa(p) {
+  if (PECAS_DA_MAQUINA.has(p.g)) return 'aparelho'
   if (p.g === 'prateleira' || p.g === 'prat-met') return 'prateleiras'
   if (p.g === 'fundo') return 'fundo'
   if (p.gaveta && p.g !== 'puxador' && p.g !== 'recorte') return 'gavetas'
@@ -299,7 +300,10 @@ function instrucoes(k, el, ps) {
   }
   if (k === 'portas') {
     let dica
-    if (correr(el)) {
+    if (el.embutido) {
+      f(1, 'kit de fixação da frente (vem com a lava-louças)')
+      dica = 'Nivele a lava-louças pelos pés e prenda no tampo. Marque a frente com o gabarito do fabricante, fixe na porta da máquina e regule a mola pelo peso da frente.'
+    } else if (correr(el)) {
       f(1, 'kit de porta de correr')
       dica = 'Fixe o trilho de cima, depois o de baixo, e encaixe as portas de trás para a frente. Regule as roldanas.'
     } else {

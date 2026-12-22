@@ -34,7 +34,7 @@ function gerarFotos(lista) {
     const prox = faltam.shift()
     if (!prox) return
     const [it, v] = prox
-    fotos.value = { ...fotos.value, [chave(it, v)]: miniatura(varianteDe(it, v).el, it.apoio !== 'teto') }
+    fotos.value = { ...fotos.value, [chave(it, v)]: miniatura({ ...varianteDe(it, v).el, ...(varianteDe(it, v).embutida ? { embutida: true } : {}) }, it.apoio !== 'teto') }
     requestAnimationFrame(passo)
   }
   requestAnimationFrame(passo)

@@ -152,8 +152,13 @@ export function coifa({ L, A, P, acab = 'inox', chamine = false, teto = 2600, y 
 }
 
 /** Lava-louças de piso ou de embutir: porta inox, painel em cima e puxador em barra. */
-export function lavalouca({ L, A, P, acab = 'inox' }) {
+export function lavalouca({ L, A, P, acab = 'inox', embutida = false }) {
   const g = grupo(), zf = P - 30
+  if (embutida) {
+    g.add(caixa('madeira', 0, L, 0, 90, zf - 60, zf - 42, 2), caixa(acab, 0, L, 94, A, 0, zf + 8, 4), caixa('madeira', 2, L - 2, 94, A - 2, zf + 12, P, 3))
+    g.add(puxadorTubo('preto-fosco', false, L / 2 - 80, L / 2 + 80, A - 60, P, 6, 24))
+    return g
+  }
   g.add(caixa('preto-fosco', 0, L, 0, 90, 30, zf - 20, 4))
   g.add(caixa(acab, 0, L, 90, A, 0, zf, 6))
   g.add(caixa(acab, 2, L - 2, 94, A - 80, zf, P, 6))

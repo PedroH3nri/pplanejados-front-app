@@ -1,6 +1,6 @@
 import { corpoDe, pecasDoElemento } from './geometria.js'
 import { TEXTURAS_PADRAO } from './catalogo.js'
-import { TIPOS } from './edicao.js'
+import { nomeDoTipo } from './edicao.js'
 
 // Lista de corte e plano de corte em faixas (guilhotina), usando primeiro o estoque.
 // Espelho de app/modules/montador/services/corte.py; os dois lados passam pelos mesmos casos
@@ -63,8 +63,7 @@ function materialChapa(el, p) {
 
 /** Nome do elemento como no montador (Caixa em chapa 2, Gaveteiro...). */
 export function nomeElemento(projeto, el) {
-  const mesmos = projeto.elementos.filter((o) => o.tipo === el.tipo)
-  const nome = TIPOS[el.tipo]?.nome || el.tipo
+  const nome = nomeDoTipo(el), mesmos = projeto.elementos.filter((o) => nomeDoTipo(o) === nome)
   return mesmos.length > 1 ? `${nome} ${mesmos.indexOf(el) + 1}` : nome
 }
 
