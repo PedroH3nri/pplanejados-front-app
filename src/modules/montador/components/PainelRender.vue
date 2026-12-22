@@ -2,7 +2,7 @@
 // Painel da esquerda no modo render: vistas guardadas (com miniatura), luz, qualidade e a imagem pronta.
 // O estúdio (nucleo/render/estudio.js) vem da tela do montador; o botão Renderizar fica no topo deste painel.
 import { computed, inject, ref, watch } from 'vue'
-import { LUZES, QUALIDADES } from '../nucleo/render/opcoes.js'
+import { LUZES, PISOS, QUALIDADES } from '../nucleo/render/opcoes.js'
 import { useProjetoStore } from '../stores/projeto.js'
 import BotaoMontador from './BotaoMontador.vue'
 import SwitchDeslizante from './SwitchDeslizante.vue'
@@ -30,6 +30,7 @@ const pondo = ref(false)
 const naProposta = computed(() => store.render.naProposta)
 const podePor = computed(() => pronto.value && !!store.vinculo && !pondo.value && naProposta.value.length < MAX_NA_PROPOSTA)
 const OP_LUZ = Object.entries(LUZES).map(([id, l]) => [id, l.nome])
+const OP_PISO = Object.entries(PISOS).map(([id, p]) => [id, p.nome])
 const OP_QUALIDADE = Object.entries(QUALIDADES).map(([id, q]) => [id, q.nome])
 
 /** Refaz as miniaturas das vistas (na luz atual). */
@@ -82,6 +83,12 @@ function trocarLuz(l) {
   store.render.luz = l
   estudio.value?.definirLuz(l)
   refazerMinis()
+}
+
+/** Troca o piso do cômodo na foto. */
+function trocarPiso(p) {
+  store.render.piso = p
+  estudio.value?.definirPiso(p)
 }
 
 /** Troca a qualidade (vale também para o render em andamento). */
@@ -203,6 +210,10 @@ const notaProposta = computed(() => {
       <h3 class="m-menu__titulo">Luz</h3>
       <SwitchDeslizante bloco rotulo="Luz" :opcoes="OP_LUZ" :model-value="store.render.luz" @update:model-value="trocarLuz" />
       <p class="m-nota">{{ LUZES[store.render.luz].info }}</p>
+    </fieldset>
+    <fieldset v-if="store.comParedes" class="rd__secao rd__trava" :disabled="renderizando">
+      <h3 class="m-menu__titulo">Piso</h3>
+      <SwitchDeslizante bloco rotulo="Piso" :opcoes="OP_PISO" :model-value="store.render.piso" @update:model-value="trocarPiso" />
     </fieldset>
     <section class="rd__secao">
       <h3 class="m-menu__titulo">Qualidade</h3>

@@ -1,32 +1,24 @@
 // Modo render do montador: imagem com cara de foto do ambiente, feita no navegador (GPU de quem usa; a VPS só
 // guarda a imagem). Usa o mesmo renderer da cena (as texturas e o reflexo são dele), com câmera em perspectiva
 // e órbita própria. Prévia = 3D com sombra e reflexo; "Renderizar" = path tracing progressivo
-// (three-gpu-pathtracer, MIT) e filtro de ruído no fim. Mexer na câmera para o render e volta à prévia.
+// (three-gpu-pathtracer, MIT) e limpeza do granulado no fim (limpeza.js). Mexer na câmera para o render e volta à prévia.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
-import { DenoiseMaterial, WebGLPathTracer } from 'three-gpu-pathtracer'
+import { WebGLPathTracer } from 'three-gpu-pathtracer'
+import { criarAcabamento } from './acabamento.js'
+import { escolherLuzPelaImportancia } from './amostragem.js'
+import { ceuComSol, vistaDaJanela, criarLuzes } from './luzes.js'
+import { criarLimpeza } from './limpeza.js'
 import { criarPbr } from './pbr.js'
 import { material } from '../biblioteca/materiais.js'
+import { paredes as paredesDaPlanta } from '../planta.js'
 import { contornoDoTeto, LUZES, QUALIDADES, vistaInicial } from './opcoes.js'
 
 // Imagem em alta (decisão do Pedro, 17/12): 2 pixels por ponto da tela, até 3.200 px de largura.
 const ESCALA = 2
 const MAX_LARGURA = 3200
-
-/** Céu em gradiente (equiretangular) que ilumina pelas aberturas no path tracer. */
-function ceu([alto, kAlto, baixo, kBaixo]) {
-  const w = 256, h = 128, d = new Float32Array(w * h * 4)
-  for (let y = 0; y < h; y++) {
-    const t = y / (h - 1), c = t < 0.5 ? baixo.map((v) => v * kBaixo) : alto.map((v, i) => (v + (i < 2 ? 0.3 : 0) * (t - 0.5)) * kAlto)
-    for (let x = 0; x < w; x++) d.set([c[0], c[1], c[2], 1], (y * w + x) * 4)
-  }
-  const tx = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType)
-  tx.mapping = THREE.EquirectangularReflectionMapping
-  tx.needsUpdate = true
-  return tx
-}
+const ESCURO = [0, 0, 0]
 
 /**
  * Polimento do render: vidro e peças transparentes não fazem nem recebem sombra, não escrevem profundidade
@@ -94,9 +86,10 @@ function afastarFaces(grupo, faces) {
  * Abre o estúdio no canvas do montador. copia = cena.copiaParaRender(); aoMudar recebe o estado
  * ({ fase: 'previa' | 'renderizando' | 'pronto', amostras, alvo, ms }) a cada quadro de render.
  */
-export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambiente = null, faces = new Map(), aoMudar = () => {}, aoMexer = () => {} } = {}) {
+export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambiente = null, piso = 'porcelanato', faces = new Map(), aoMudar = () => {}, aoMexer = () => {} } = {}) {
   const cena = new THREE.Scene()
-  const fechado = fecharComTeto(copia, contornoDoTeto(ambiente), peDireito)
+  const contorno = contornoDoTeto(ambiente)
+  fecharComTeto(copia, contorno, peDireito)
   cena.add(copia.grupo)
   const camera = new THREE.PerspectiveCamera(48, 1, 30, 80000)
   const orbita = new OrbitControls(camera, canvas)
@@ -117,19 +110,21 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   Object.assign(sol.shadow.camera, { left: -tam, right: tam, top: tam, bottom: -tam, near: 100, far: tam * 5 })
   sol.target.position.copy(centro)
   const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x8a7a66, 0.35)
-  const teto = new THREE.RectAreaLight(0xffe2b8, 0, Math.max(800, copia.caixa.max.x - copia.caixa.min.x) * 0.6, Math.max(600, copia.caixa.max.z - copia.caixa.min.z) * 0.6)
-  teto.position.set(centro.x, peDireito - 5, centro.z)
-  teto.lookAt(centro.x, 0, centro.z)
-  cena.add(sol, sol.target, hemi, teto)
+  cena.add(sol, sol.target, hemi)
+  // luzes da foto: só entram na cena durante o path tracing (a prévia segue leve, com sol e reflexo)
+  const luzes = criarLuzes({ copia: copia.grupo, contorno, planta: ambiente?.planta, paredes: ambiente?.planta ? paredesDaPlanta(ambiente.planta.cantos) : [], peDireito })
   polirMateriais(copia.grupo)
   afastarFaces(copia.grupo, faces)
   // chapas com veio, relevo e brilho de verdade (mapas PBR); o path tracing espera os mapas carregarem
   const pbr = criarPbr()
-  const mapasProntos = pbr.aplicar(copia.grupo)
+  const acabamento = criarAcabamento()
+  acabamento.arredondar(copia.grupo)
+  acabamento.vestir(copia.grupo, copia.paredes)
+  let mapasProntos = Promise.all([pbr.aplicar(copia.grupo), acabamento.trocarPiso(copia.paredes, piso)])
   mapasProntos.then(() => vivo && fase === 'previa' && previa())
 
   const antes = { tone: renderer.toneMapping, exp: renderer.toneMappingExposure, sombra: renderer.shadowMap.enabled, tipo: renderer.shadowMap.type, ratio: renderer.getPixelRatio(), luz: material('luz').emissiveIntensity }
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMapping = THREE.NeutralToneMapping // as cores do catálogo saem como são, sem o contraste de filme
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.setPixelRatio(1)
@@ -138,15 +133,16 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   pm.dispose()
 
   const pt = new WebGLPathTracer(renderer)
+  escolherLuzPelaImportancia(pt._pathTracer.material)
   pt.tiles.set(2, 2)
   pt.renderDelay = 0
   pt.fadeDuration = 0
   pt.minSamples = 1
-  pt.bounces = 6
+  pt.bounces = 8
   pt.filterGlossyFactor = 0.5 // sem os pontinhos brilhantes (fireflies) no tecido e no vidro
-  const filtro = new FullScreenQuad(new DenoiseMaterial({ sigma: 3.5, kSigma: 1, threshold: 0.05 }))
+  const limpeza = criarLimpeza(renderer)
 
-  let luz = 'dia', fase = 'previa', alvo = QUALIDADES.boa.n, inicio = 0, ceuAtual = null, quadro = 0, vivo = true
+  let luz = 'dia', fase = 'previa', alvo = QUALIDADES.boa.n, inicio = 0, meio = 0, ceuAtual = null, fundoAtual = null, quadro = 0, vivo = true
 
   /** Só some a parede que fica entre a câmera e o cômodo (câmera do lado de fora dela); com a câmera dentro, todas aparecem. */
   function paredesPelaCamera() {
@@ -246,14 +242,19 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     luz = LUZES[nome] ? nome : 'dia'
     const L = LUZES[luz]
     sol.color.set(L.sol[0])
-    sol.intensity = L.sol[1]
+    sol.intensity = L.sol[1] / 3
     sol.position.copy(centro).add(new THREE.Vector3(...L.sol[2]))
-    material('luz').emissiveIntensity = L.luz
-    // com o teto fechado a luz de dia só entra pelas janelas: a luz do teto fica acesa para o cômodo não sair escuro
-    teto.intensity = fechado ? L.fechado : L.teto
+    material('luz').emissiveIntensity = 1.5 + L.lampada * 5
+    luzes.regular(L)
     hemi.intensity = luz === 'noite' ? 0.05 : 0.35
     renderer.toneMappingExposure = L.exp
     parar()
+  }
+
+  /** Troca o piso do cômodo na foto; para o render pronto e volta à prévia. */
+  function definirPiso(nome) {
+    if (fase === 'renderizando') return
+    mapasProntos = mapasProntos.then(() => acabamento.trocarPiso(copia.paredes, nome)).then(() => vivo && fase !== 'renderizando' && parar())
   }
 
   /** Leva a câmera para a vista ({ pos, alvo }). */
@@ -278,7 +279,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     camera.position.copy(pos)
     orbita.target.copy(alvoAntes)
     camera.lookAt(alvoAntes)
-    if (fase === 'pronto') filtro.render(renderer)
+    if (fase === 'pronto') limpeza.mostrar()
     else previa()
     return c.toDataURL('image/jpeg', 0.8)
   }
@@ -292,12 +293,20 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     if (!vivo || fase === 'renderizando') return
     paredesPelaCamera()
     ceuAtual?.dispose()
-    ceuAtual = ceu(LUZES[luz].ceu)
-    Object.assign(cena, { environment: ceuAtual, background: ceuAtual, environmentIntensity: 1 })
+    const { ceu: [alto, horizonte, chao], sol: solDaLuz } = LUZES[luz]
+    // cômodo com janela: a claridade do céu entra pela placa de luz do vão e o céu guarda só o sol
+    ceuAtual = ceuComSol(luzes.temJanela ? { alto: ESCURO, horizonte: ESCURO, chao: ESCURO, sol: solDaLuz } : { alto, horizonte, chao, sol: solDaLuz })
+    fundoAtual?.dispose()
+    fundoAtual = contorno ? vistaDaJanela(LUZES[luz]) : null
+    Object.assign(cena, { environment: ceuAtual, background: fundoAtual || ceuAtual, environmentIntensity: 1 })
+    sol.visible = false
+    luzes.mostrarAros(camera.position.y < peDireito)
+    cena.add(luzes.grupo)
     pt.setScene(cena, camera)
+    cena.remove(luzes.grupo)
+    sol.visible = true
     alvo = QUALIDADES[qualidade]?.n ?? QUALIDADES.boa.n
-    // filtro de ruído mais leve quanto mais amostras: com muitas, ele só borrava os detalhes do móvel
-    filtro.material.sigma = QUALIDADES[qualidade]?.filtro ?? QUALIDADES.boa.filtro
+    meio = 0
     fase = 'renderizando'
     teclas.clear()
     orbita.enabled = false
@@ -327,9 +336,13 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
       if (n >= alvo) {
         fase = 'pronto'
         orbita.enabled = true
-        filtro.material.map = pt.target.texture
-        renderer.setRenderTarget(null)
-        filtro.render(renderer)
+        cena.add(luzes.grupo)
+        limpeza.limpar(pt.target, n, cena, camera)
+        cena.remove(luzes.grupo)
+        limpeza.mostrar()
+      } else if (!meio && n >= alvo / 2) {
+        meio = n
+        limpeza.meio(pt.target, n)
       }
       aoMudar({ fase, amostras: Math.min(n, alvo), alvo, ms })
     } else if ((andar(performance.now()) | orbita.update()) && fase === 'previa') previa()
@@ -337,10 +350,8 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
 
   /** Imagem pronta (ou a prévia) como Blob; redesenha no mesmo instante, porque o canvas não guarda o quadro. */
   function imagem(tipo = 'image/jpeg', q = 0.9) {
-    if (fase === 'pronto') {
-      renderer.setRenderTarget(null)
-      filtro.render(renderer)
-    } else previa()
+    if (fase === 'pronto') limpeza.mostrar()
+    else previa()
     return new Promise((ok) => canvas.toBlob(ok, tipo, q))
   }
 
@@ -363,12 +374,14 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     observador.disconnect()
     orbita.dispose()
     pt.dispose()
-    filtro.dispose()
-    filtro.material.dispose()
+    limpeza.liberar()
     sala.dispose()
     ceuAtual?.dispose()
+    fundoAtual?.dispose()
     cena.remove(copia.grupo)
     pbr.liberar(copia.grupo)
+    acabamento.liberar()
+    luzes.liberar()
     renderer.toneMapping = antes.tone
     renderer.toneMappingExposure = antes.exp
     renderer.shadowMap.enabled = antes.sombra
@@ -379,7 +392,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
 
   ajustar()
   definirLuz('dia')
-  irPara(vistaInicial(copia.caixa, copia.cam))
+  irPara(vistaInicial(copia.caixa, copia.cam, contorno))
   passo()
-  return { irPara, alturaDosOlhos, vistaAtual, miniDaVista, definirLuz, definirQualidade, renderizar, parar, imagem, fechar, previa }
+  return { irPara, alturaDosOlhos, vistaAtual, miniDaVista, definirLuz, definirPiso, definirQualidade, renderizar, parar, imagem, fechar, previa }
 }

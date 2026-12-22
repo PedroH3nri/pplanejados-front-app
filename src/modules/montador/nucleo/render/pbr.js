@@ -3,6 +3,7 @@
 // A cor do catálogo tinge o mapa de cor; cada madeira escolhe nos Cadastros a lâmina fina ou o veio marcado.
 import * as THREE from 'three'
 import { TEXTURAS_PADRAO } from '../catalogo.js'
+import { sorteio } from './sorteio.js'
 
 /** Mapas em public/render/pbr: tamanho real que o mapa cobre (mm), eixo do veio na imagem e cor média do mapa. */
 export const CONJUNTOS = {
@@ -21,8 +22,9 @@ export function conjuntoDaTextura(texId, lista = TEXTURAS_PADRAO) {
 /**
  * UV em milímetros reais: cada face usa os dois eixos dela, com o veio no eixo mais comprido da peça
  * (em pé: o veio sobe; deitada: corre na largura). Devolve uma geometria nova.
+ * desvio = de que ponto da lâmina a peça foi cortada (0 a 1 em cada eixo).
  */
-export function uvEmMm(geo, tam, grao) {
+export function uvEmMm(geo, tam, grao, desvio = [0.37, 0.11]) {
   const g = geo.clone()
   const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv
   if (!pos || !nor || !uv) return g
@@ -37,7 +39,7 @@ export function uvEmMm(geo, tam, grao) {
     else if (nx >= ny) [a, b] = emPe ? [z, y] : [y, z]
     else [a, b] = s.x >= s.z ? [z, x] : [x, z]
     const [u, v] = grao === 'v' ? [a, b] : [b, a]
-    uv.setXY(i, u / tam + 0.37, v / tam + 0.11)
+    uv.setXY(i, u / tam + desvio[0], v / tam + desvio[1])
   }
   uv.needsUpdate = true
   return g
@@ -116,7 +118,9 @@ export function criarPbr({ base = '/render/pbr', trabalho = false } = {}) {
       const qual = conjuntoDaTextura(tex)
       if (!qual) return
       const c = CONJUNTOS[qual === 'liso' ? 'fina' : qual]
-      trocas.push([o, uvEmMm(o.geometry, c.tam, c.grao), material(cor, qual)])
+      // cada peça sai de um ponto da chapa: sem isso todas as portas repetem o mesmo desenho
+      const peca = `${o.userData.el}/${o.userData.id}`
+      trocas.push([o, uvEmMm(o.geometry, c.tam, c.grao, [sorteio(peca, 1), sorteio(peca, 2)]), material(cor, qual)])
     })
     return Promise.all(carregando).then(() => {
       for (const [o, geo, mat] of trocas) Object.assign(o, { geometry: geo, material: mat })
