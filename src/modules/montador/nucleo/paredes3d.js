@@ -93,12 +93,12 @@ function arestasSemEmenda(geo, L, t, xs, xe) {
 /** Monta as malhas do cômodo; cor(nome do token) devolve a cor do tema. */
 export function paredesDaPlanta(planta, cor, batidas = new Set()) {
   const grupo = [], t = planta.espessura || 150, ps = paredes(planta.cantos)
-  const matParede = new THREE.MeshStandardMaterial({ color: cor('--montador-parede'), roughness: 0.95, side: THREE.DoubleSide })
-  const matDetalhe = new THREE.MeshStandardMaterial({ color: cor('--montador-parede'), roughness: 0.9 })
+  const matParede = new THREE.MeshStandardMaterial({ color: cor('--montador-cena-parede'), roughness: 0.95, side: THREE.DoubleSide })
+  const matDetalhe = new THREE.MeshStandardMaterial({ color: cor('--montador-cena-parede'), roughness: 0.9 })
   const linha = new THREE.LineBasicMaterial({ color: cor('--montador-aresta') })
   const piso = new THREE.Shape(planta.cantos.map(([x, z]) => new THREE.Vector2(x, z)))
   const geoPiso = new THREE.ExtrudeGeometry(piso, { depth: PISO, bevelEnabled: false }).rotateX(Math.PI / 2)
-  const malhaPiso = new THREE.Mesh(geoPiso, new THREE.MeshStandardMaterial({ color: cor('--montador-piso'), roughness: 1 }))
+  const malhaPiso = new THREE.Mesh(geoPiso, new THREE.MeshStandardMaterial({ color: cor('--montador-cena-piso'), roughness: 1 }))
   // (Pedro, 18/12) olhando por baixo o piso some, para ver o fundo dos móveis; no render ele sempre fica
   malhaPiso.userData = { ve: vePiso, veDe: () => true, piso: true }
   grupo.push(malhaPiso)

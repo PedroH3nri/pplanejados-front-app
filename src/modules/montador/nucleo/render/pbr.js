@@ -1,5 +1,5 @@
 // Chapas do render com mapas PBR (cor, relevo e rugosidade) do Poly Haven, CC0 (aprovado pelo Pedro em 17/12).
-// Só a cópia do render muda: o 3D de trabalho, a produção e o preço seguem com a cor do catálogo.
+// Vale na cópia do render e, com material mais leve, no 3D de trabalho; a produção e o preço seguem com a cor do catálogo.
 // A cor do catálogo tinge o mapa de cor; cada madeira escolhe nos Cadastros a lâmina fina ou o veio marcado.
 import * as THREE from 'three'
 import { TEXTURAS_PADRAO } from '../catalogo.js'
@@ -61,8 +61,11 @@ function neutro(t, tipo) {
   t.needsUpdate = true
 }
 
-/** Prepara os mapas e devolve uma função que troca os materiais e uma promessa de "tudo carregado". */
-export function criarPbr(base = '/render/pbr') {
+/**
+ * Prepara os mapas e devolve uma função que troca os materiais e uma promessa de "tudo carregado".
+ * Com trabalho = true os materiais saem sem o verniz, que custa caro a cada quadro (3D de todo dia).
+ */
+export function criarPbr({ base = '/render/pbr', trabalho = false } = {}) {
   const carregador = new THREE.TextureLoader()
   const mapas = new Map()
   const carregando = []
@@ -87,17 +90,16 @@ export function criarPbr(base = '/render/pbr') {
     if (materiais.has(k)) return materiais.get(k)
     const liso = qual === 'liso'
     const c = CONJUNTOS[liso ? 'fina' : qual]
-    const m = new THREE.MeshPhysicalMaterial({
+    const opcoes = {
       color: liso ? new THREE.Color(cor) : corTingida(cor, c.media),
       map: liso ? null : mapa(c.nome, 'diff', true),
       normalMap: mapa(c.nome, 'nor_gl'),
       normalScale: new THREE.Vector2(liso ? 0.25 : 0.6, liso ? 0.25 : 0.6),
       roughnessMap: mapa(c.nome, 'rough'),
       roughness: liso ? 0.55 : 0.7,
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.45,
       side: THREE.DoubleSide,
-    })
+    }
+    const m = trabalho ? new THREE.MeshStandardMaterial(opcoes) : new THREE.MeshPhysicalMaterial({ ...opcoes, clearcoat: 0.25, clearcoatRoughness: 0.45 })
     materiais.set(k, m)
     return m
   }
@@ -129,5 +131,11 @@ export function criarPbr(base = '/render/pbr') {
     for (const t of mapas.values()) t.dispose()
   }
 
-  return { aplicar, liberar }
+  /** Pede os mapas dos dois conjuntos e avisa quando chegarem. */
+  function carregar() {
+    for (const c of Object.values(CONJUNTOS)) for (const [tipo, cor] of [['diff', true], ['nor_gl'], ['rough']]) mapa(c.nome, tipo, cor)
+    return Promise.all(carregando)
+  }
+
+  return { aplicar, liberar, material, carregar }
 }

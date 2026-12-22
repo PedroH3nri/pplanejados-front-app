@@ -91,6 +91,9 @@
   --montador-vidro: #a8d4e6;
   --montador-parede: #e8e4dc;
   --montador-piso: #d9d3c7;
+  --montador-cena-fundo: #dddcd8;
+  --montador-cena-parede: #dedcd7;
+  --montador-cena-piso: #cfccc6;
   --montador-ok: var(--ok);
   --montador-alerta: var(--alerta);
   --montador-erro: var(--erro);
@@ -159,6 +162,9 @@
   --montador-vidro: #4f8ca3;
   --montador-parede: #3a3a3e;
   --montador-piso: #2c2b2e;
+  --montador-cena-fundo: #4a4a4f;
+  --montador-cena-parede: #6a696c;
+  --montador-cena-piso: #57565a;
   --montador-sombra: 0 0 0 1px #3d444d, 0 6px 12px -3px rgb(1 4 9 / 40%), 0 6px 18px 0 rgb(1 4 9 / 40%);
   --montador-hover: rgb(101 108 118 / 20%);
   --montador-sutil: #2a2a2f;
