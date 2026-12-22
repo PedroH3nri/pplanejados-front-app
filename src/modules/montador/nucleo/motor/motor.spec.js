@@ -604,3 +604,29 @@ describe('quarto de casal: cabeceira e criados pela planta', () => {
     expect(plantaDoPedido('quarto_casal', {}, { camaFormato: 'auto' }).camaFormato).toBeUndefined()
   })
 })
+
+describe('quarto de solteiro: parede da cama pela planta', () => {
+  const montado = (id, extra = {}, estilo = 'industrial') => {
+    const pl = comAltura({ ...CASOS_INFANTIL.plantas[id], ...extra }), r = infantil.gerar(pl, { ...SOL_INFANTIL, estilo }, estilo), c = r.melhores[0], m = infantil.montar(c, r.L, estilo)
+    return { r, c, m, p: projetoDoMotor(m, pl) }
+  }
+  it('sem estante de brinquedos saem os nichos; no quarto pequeno, a prateleira em L no canto', () => {
+    expect(montado('p1').c.camas[0].formato).toBe('nichos')
+    expect(montado('p3').c.camas[0].formato).toBe('canto')
+    expect(montado('principal').c.camas[0].formato).toBe('reta')
+  }, 60_000)
+  it('com beliche nada fica na altura da cama de cima, e o painel segue até o móvel vizinho', () => {
+    const { c, m } = montado('p2', { beliche: true, camaFormato: 'nichos' }, 'claro'), k = m.arranjo.moveis.findIndex((x) => x.nome === 'Painel ao longo do beliche')
+    expect(c.camas[0].formato).toBe('inteira')
+    expect(c.camaNaoCoube).toContain('não coube nesta planta')
+    expect(m.arranjo.moveis[k].largura_mm).toBeGreaterThan(c.camas[0].pS1 - c.camas[0].pS0 + 400)
+    expect(m.moveis[k].every((e) => (e.y || 0) + e.A <= 900)).toBe(true)
+  }, 60_000)
+  it('cada formato sai sem falha do verificador e sem porta ou gaveta bloqueada', () => {
+    for (const id of ['p1', 'p3']) for (const camaFormato of ['reta', 'canto', 'nichos']) for (const estilo of ['claro', 'industrial']) {
+      const { r, c, m, p } = montado(id, { camaFormato }, estilo), nome = `${id}/${camaFormato}/${estilo}`
+      expect(infantil.falhas(c, r.L, m).falhas, nome).toEqual([])
+      expect(frentesBloqueadas(p), nome).toEqual([])
+    }
+  }, 90_000)
+})
