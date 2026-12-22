@@ -3,8 +3,10 @@
 // Só preço, desconto e pagamento: custo, margem e indicação nunca entram. Imprime no tema claro.
 import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { diaMes, hojeIso } from '@/services/formatos'
+import { unidade } from '@/services/medidas'
 import { condicao, reais } from '../services/proposta'
 import FolhaPlanta from '@/components/global/planta/FolhaPlanta.vue'
+import VistaCotada from '@/modules/montador/components/VistaCotada.vue'
 
 const props = defineProps({
   orcamento: { type: Object, required: true },
@@ -13,6 +15,7 @@ const props = defineProps({
   moveis: { type: Array, required: true },
   formas: { type: Array, required: true },
   renders: { type: Array, default: () => [] },
+  vistas: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['fim'])
 
@@ -107,6 +110,11 @@ onBeforeUnmount(() => {
       <section v-for="c in plantas" :key="`planta-${c.id}`" class="ip-planta">
         <FolhaPlanta :planta="c.planta" :titulo="`Planta do cômodo · ${c.nome}`" :subtitulo="`Proposta ${orcamento.codigo}`" />
       </section>
+      <section v-for="v in vistas" :key="v.chave" class="ip-vista">
+        <h2>{{ v.titulo }}</h2>
+        <div class="ip-sub">{{ v.vista.nome }} · medidas em {{ unidade }}, a conferir na obra antes da produção</div>
+        <VistaCotada :vista="v.vista" />
+      </section>
     </div>
   </Teleport>
 </template>
@@ -193,6 +201,17 @@ onBeforeUnmount(() => {
     break-before: page;
     break-inside: avoid;
     height: 250mm;
+  }
+  .ip-vista {
+    break-inside: avoid;
+    height: 122mm;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ip-vista svg {
+    flex: 1;
+    min-height: 0;
   }
   .ip-total {
     font-size: 15px;

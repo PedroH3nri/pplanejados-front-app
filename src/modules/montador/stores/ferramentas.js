@@ -10,6 +10,7 @@ import { folgasNoSentido, obstaculosDoArrasto, pararAoEncostar, uniao } from '..
 
 const CHAVE_NAV = 'montador.navegacaoSketchup'
 const CHAVE_TRACKPAD = 'montador.trackpad'
+const CHAVE_COTAS = 'montador.cotas'
 const CHAVE_CLIQUE = 'montador.umClique'
 /** Mac costuma ser trackpad: dois dedos arrastam a vista e a pinça aproxima (dá para trocar nos atalhos). */
 const trackpadPadrao = () => (localStorage.getItem(CHAVE_TRACKPAD) ?? (/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? 'sim' : 'nao')) === 'sim'
@@ -43,7 +44,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
     trackpad: trackpadPadrao(),
     cliqueAbre: localStorage.getItem(CHAVE_CLIQUE) !== 'nao',
     pivoGiro: null,
-    cotas: false,
+    cotas: localStorage.getItem(CHAVE_COTAS) !== 'nao',
     raioX: false,
     ocultos: [],
     isolados: null,
@@ -90,6 +91,11 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
     definirTrackpad(ligado) {
       this.trackpad = ligado
       localStorage.setItem(CHAVE_TRACKPAD, ligado ? 'sim' : 'nao')
+    },
+    /** Mostra ou esconde as cotas no 3D; fica neste navegador. */
+    alternarCotas() {
+      this.cotas = !this.cotas
+      localStorage.setItem(CHAVE_COTAS, this.cotas ? 'sim' : 'nao')
     },
     /** 1 clique abre portas e gavetas (padrão) ou são precisos 2; fica neste navegador. */
     definirCliqueAbre(ligado) {

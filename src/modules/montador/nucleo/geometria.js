@@ -8,6 +8,9 @@ import { dimsBarra } from './edicao.js'
 // A fonte oficial é o back (app/modules/montador/services/geometria.py); os dois lados passam
 // pelos mesmos casos de teste (casos/geometria.json). Código puro, sem Vue nem three.js.
 
+/** Peças da lava-louças comprada pronta: aparecem no 3D, fora do corte, da montagem e da AR. */
+export const PECAS_DA_MAQUINA = new Set(['ap-corpo', 'ap-porta', 'ap-cesto'])
+
 /** Cria o acumulador de peças que numera cada grupo na ordem (lateral-1, lateral-2...). */
 function acumulador() {
   const lista = []
@@ -255,8 +258,52 @@ function tampoRecortado(el, add, solido, lista) {
 /** Raio dos cantos que cabe na caixa. */
 const raioDe = (el) => Math.max(0, Math.min(el.raio || 0, (el.A - (el.R || 0)) / 2 - 1, el.L / 2 - 1))
 
+/** Como a lava-louças abre: a porta desce na primeira metade e os cestos saem em seguida. */
+const ABRE_LAVALOUCA = { dur: 1.25, porta: { de: 0, ate: 0.55 }, cestos: [{ de: 0.42, ate: 1 }, { de: 0.5, ate: 1 }] }
+
+/** Cesto de arame: fios no fundo e nos lados, dentro da caixa informada. */
+function cestoDeArame([x0, x1, y0, y1, z0, z1]) {
+  const w = 3, fio = (a0, a1, b0, b1, c0, c1) => caixaSolida(a0, a1, b0, b1, c0, c1), fios = []
+  const nx = Math.max(4, Math.round((x1 - x0) / 60)), nz = Math.max(4, Math.round((z1 - z0) / 60))
+  for (let i = 0; i <= nx; i++) {
+    const x = x0 + ((x1 - x0 - w) * i) / nx
+    fios.push(fio(x, x + w, y0, y0 + w, z0, z1), fio(x, x + w, y0, y1, z0, z0 + w), fio(x, x + w, y0, y1, z1 - w, z1))
+  }
+  for (let i = 0; i <= nz; i++) {
+    const z = z0 + ((z1 - z0 - w) * i) / nz
+    fios.push(fio(x0, x1, y0, y0 + w, z, z + w), fio(x0, x0 + w, y0, y1, z, z + w), fio(x1 - w, x1, y0, y1, z, z + w))
+  }
+  for (const y of [(y0 + y1) / 2, y1 - w]) {
+    fios.push(fio(x0, x1, y, y + w, z0, z0 + w), fio(x0, x1, y, y + w, z1 - w, z1), fio(x0, x0 + w, y, y + w, z0, z1), fio(x1 - w, x1, y, y + w, z0, z1))
+  }
+  return fios
+}
+
+/** Lava-louças de embutir: frente e rodapé de MDF, e a máquina com porta e dois cestos. */
+function pecasLavaLoucas(el, pux) {
+  const ac = acumulador(), { add, solido, lista } = ac, { L, A, P, e } = el, R = el.R || 0
+  if (R > 0) add('rodape', 0, L, 0, R, P - 50 - e, P - 50)
+  portasGiro(ac, { L, A, P, e, R, y: el.y || 0 }, configs(el.cfgPortas, 1, el), el, pux, 0)
+  const x0 = 4, x1 = L - 4, y0 = R + 4, y1 = A - 6, z0 = 20, z1 = P - 24, t = 20
+  const maquina = { aparelho: 'lavalouca' }
+  add('ap-corpo', x0, x0 + t, y0, y1, z0, z1, maquina)
+  add('ap-corpo', x1 - t, x1, y0, y1, z0, z1, maquina)
+  add('ap-corpo', x0 + t, x1 - t, y0, y0 + 50, z0, z1, maquina)
+  add('ap-corpo', x0 + t, x1 - t, y1 - t, y1, z0, z1, maquina)
+  add('ap-corpo', x0 + t, x1 - t, y0 + 50, y1 - t, z0, z0 + 12, maquina)
+  add('ap-porta', x0, x1, y0, y1, P - 22, P, { ...maquina, porta: 1, abre: lista.find((p) => p.g === 'porta').abre })
+  const vao = y1 - t - (y0 + 50)
+  ;[0.08, 0.54].forEach((base, i) => {
+    const y = y0 + 50 + vao * base, caixa = [x0 + t + 16, x1 - t - 16, y, y + vao * 0.3, z0 + 30, z1 - 12]
+    const abre = { tipo: 'desliza', d: [0, 0, (z1 - z0) * (i ? 0.62 : 0.8)], dur: ABRE_LAVALOUCA.dur, ...ABRE_LAVALOUCA.cestos[i] }
+    solido('ap-cesto', cestoDeArame(caixa), { ...maquina, porta: 1, abre })
+  })
+  return lista
+}
+
 /** Corpo da caixa, as portas de giro ou de correr e o LED. */
 function pecasCaixa(el, pux) {
+  if (el.embutido) return pecasLavaLoucas(el, pux)
   const ac = acumulador()
   corpoCaixa(ac, el, el.D || 0, el.N || 0)
   const n = el.tipo === 'caixa' ? el.n || 0 : 0
@@ -381,6 +428,8 @@ function led({ add, lista }, el, D) {
  * escolhido, a porta leva as recomendadas pela altura (pela largura no basculante): porta nunca nasce sem.
  */
 export function configs(cfgs = [], n, el = null) {
+  // lava-louças embutida: a frente vai presa na porta da máquina, que desce, sem dobradiça da marcenaria
+  if (el?.embutido) return [{ lado: 'baixo', dob: 0, tipoDob: 'reta', angulo: 110, amort: true, folha: 'chapa', pistao: false }]
   return Array.from({ length: n }, (_, i) => {
     const c = cfgs[i] || {}
     const lado = c.lado || (i < n / 2 ? 'esquerda' : 'direita')
@@ -399,7 +448,8 @@ function dobPadrao(el, n, lado) {
 export const dobRecomendadas = (alt) => (alt <= 900 ? 2 : alt <= 1600 ? 3 : alt <= 2200 ? 4 : 5)
 
 /** Como a porta gira ao abrir: pivô na quina da frente da lateral e o ângulo da dobradiça (110° ou 165°). */
-function giroPorta(c, x, wd, py1, P) {
+function giroPorta(c, x, wd, py0, py1, P) {
+  if (c.lado === 'baixo') return { tipo: 'giro', eixo: [1, 0, 0], p: [0, py0 + 4, P], ang: 90, dur: ABRE_LAVALOUCA.dur, ...ABRE_LAVALOUCA.porta }
   const ang = c.angulo === 165 ? 165 : 110
   if (c.lado === 'cima') return { tipo: 'giro', eixo: [1, 0, 0], p: [0, py1 + 2, P], ang: -100 }
   if (c.lado === 'esquerda') return { tipo: 'giro', eixo: [0, 1, 0], p: [x - 2, 0, P], ang: -ang }
@@ -416,7 +466,7 @@ function portasGiro({ add, solido, lista }, c0, cfgs, ac, pux, r) {
   const ext = (pol, t0, t1) => extZ(pol, P + t0, P + t1)
   cfgs.forEach((c, i) => {
     const x = 2 + i * (wd + 3)
-    const meta = { porta: i + 1, semDob: c.dob === 0, abre: giroPorta(c, x, wd, py1, P) }
+    const meta = { porta: i + 1, semDob: c.dob === 0 && c.lado !== 'baixo', abre: giroPorta(c, x, wd, py0, py1, P) }
     const ponta = r > 0 && (i === 0 || i === n - 1)
     const naCurva = r > 0 && (c.lado === 'cima' || (i === 0 && c.lado === 'esquerda') || (i === n - 1 && c.lado === 'direita'))
     const margem = naCurva ? Math.max(c.lado === 'cima' ? 80 : 100, r + 50) : c.lado === 'cima' ? 80 : 100
@@ -441,7 +491,7 @@ function portasGiro({ add, solido, lista }, c0, cfgs, ac, pux, r) {
       colocarCaneco(folha, c, caixa, x, wd, P)
     }
     if (pux.forma === 'toque') return
-    const cima = c.lado === 'cima', deitado = !cima && puxadorDeitado(hD, compPux(pux))
+    const cima = c.lado === 'cima', deitado = !cima && (c.lado === 'baixo' || puxadorDeitado(hD, compPux(pux)))
     const borda = cima ? 'baixo' : deitado ? 'cima' : c.lado === 'esquerda' ? 'dir' : 'esq'
     const sc = cima || deitado ? wd / 2 : alturaPuxador(c0.y, A, py0, hD, compPux(pux))
     for (const pc of puxadorPecas(pux, wd, hD, borda, sc, false)) solido(pc.g, mapearSolidos(pc.solidos, (q) => [x + q[0], py0 + q[1], P + e + q[2]]), meta)

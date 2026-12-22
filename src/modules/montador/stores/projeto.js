@@ -7,9 +7,10 @@ import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { cubaNoTampo, ehCuba, FURO_DA_CUBA, ligarCubas, migrarCubas } from '../nucleo/cubas.js'
-import { aplicarCadastros, corFixa, ehPintura, materialDaPeca, materialDaTextura, PECAS_DE_METAL, PINTURA_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { aplicarCadastros, ehPintura, materialDaPeca, materialDaTextura, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
+import { pecasDoProjeto } from '../nucleo/pecasDoProjeto.js'
 import { producao } from '../nucleo/producao.js'
 import { pecasQueAparecem, sobreposicoes } from '../nucleo/render/camadas.js'
 import { guardarFotoDaObra, guardarRender, removerRender, rendersDoMovel, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
@@ -28,6 +29,7 @@ import { comCanalDaEmpresa } from '../nucleo/interno.js'
 import { useAjustesStore } from '@/stores/ajustes'
 import * as apiModelos from '../services/modelos.js'
 import { agrupar, desagrupar, grupoDe, idsDoGrupo, travadoEntre } from '../nucleo/grupos.js'
+import { embutirLavaLoucas, desembutirLavaLoucas } from '../nucleo/embutir.js'
 import { elDaVariante, itemDoElemento, ITENS, posicaoNoApoio, varianteDe } from '../nucleo/biblioteca/catalogo.js'
 
 const CHAVE_CONTRASTE = 'montador.contraste'
@@ -57,7 +59,6 @@ function lerRecentes() {
 /** Tampo deitado que recebe item de bancada ou cooktop. */
 const ehTampoDeitado = (el) => el?.tipo === 'painel' && el.orient === 'horizontal'
 
-const corDaTextura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)?.base
 
 const LIMITE_HISTORICO = 100
 const BORDAS = { y: ['a base', 'o topo'], x: ['o lado esquerdo', 'o lado direito'], z: ['o fundo', 'a frente'] }
@@ -82,8 +83,7 @@ export function projetoVazio() {
 /** Nome do elemento para avisos e menus (Chapa 2, Caixa em chapa...). */
 export function nomeElemento(projeto, el) {
   if (el.nome) return el.nome
-  const mesmos = projeto.elementos.filter((o) => o.tipo === el.tipo)
-  const nome = ed.TIPOS[el.tipo]?.nome || el.tipo
+  const nome = ed.nomeDoTipo(el), mesmos = projeto.elementos.filter((o) => ed.nomeDoTipo(o) === nome)
   return mesmos.length > 1 ? `${nome} ${mesmos.indexOf(el) + 1}` : nome
 }
 
@@ -146,12 +146,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** A lista de móveis salvos está aberta. */
     bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
-    pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
-      const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
-      const metal = PECAS_DE_METAL.has(p.g)
-      const cor = s.projeto.cores?.[p.g] || (p.miolo === 'palhinha' && s.projeto.cores?.['miolo-palhinha']) || corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : metal ? corDaTextura(PINTURA_PADRAO) : undefined)
-      return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor, ...(p.g === 'led' ? { rot: el.rot || 0 } : {}) }
-    })),
+    pecas: (s) => s.catalogo >= 0 && pecasDoProjeto(s.projeto),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
     /** Materiais que levam textura nas peças selecionadas ('chapa', 'metalon'). */
     materiaisDaSelecao(s) {
@@ -1080,6 +1075,21 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const el = elDaVariante(it, varId)
       const xLivre = ed.novoElemento(this.projeto, 'aparelho', el).x
       this.adicionar('aparelho', { ...el, ...posicaoNoApoio(it, el, { ponto, tampo: it.apoio === 'bancada' ? tampo : null, peDireito: this.ambiente.A, xLivre }) })
+      if (varianteDe(it, varId).embutida) this.frenteDaLavaLoucas(this.selecao[0], 'mdf')
+    },
+    /** Lava-louças com a frente de MDF dos armários (entra no corte e no custo) ou de inox aparente, no mesmo vão. */
+    frenteDaLavaLoucas(id, frente) {
+      const el = this.projeto.elementos.find((e) => e.id === id)
+      if (!el || this.bloqueado([id]) || (frente === 'mdf') === !!el.embutido) return
+      const { novo, tex } = frente === 'mdf' ? embutirLavaLoucas(this.projeto, el) : { novo: desembutirLavaLoucas(el) }
+      this.mudar((p) => {
+        p.elementos = p.elementos.map((o) => (o.id === id ? novo : o))
+        p.ov = Object.fromEntries(Object.entries(p.ov || {}).filter(([k]) => !k.startsWith(`${id}/`)))
+        if (!novo.embutido) return
+        if (!tex) return texturaPadrao(p, [id])
+        for (const q of pecasNoAmbiente(novo)) if (['porta', 'quadro-porta', 'rodape'].includes(q.g)) p.ov[`${id}/${q.id}`] = { tex }
+      })
+      this.avisar(novo.embutido ? 'Lava-louças embutida: a frente e o rodapé entram no corte e no custo' : 'Lava-louças de inox aparente: só referência, fora do corte e do custo')
     },
     /** Troca o item da casa por outro da biblioteca no mesmo lugar (centro, giro e móvel mantidos). */
     trocarItem(id, itemId, varId) {
@@ -1100,6 +1110,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
         p.elementos[i] = { ...fica, ...el, x: Math.max(0, pos.x), y: pos.y, z: Math.max(0, pos.z) }
       })
       this.selecao = [id]
+      if (varianteDe(it, varId).embutida) return this.frenteDaLavaLoucas(id, 'mdf')
       this.avisar(`Trocado por ${it.nome}.`)
     },
     /** Abre ou fecha a lista de móveis salvos. */

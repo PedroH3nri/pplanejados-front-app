@@ -11,6 +11,7 @@ import { viraModulos } from '../nucleo/modulos.js'
 import { estadoDaMontagem } from '../nucleo/montagem.js'
 import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { itemDaColuna, nomeDoItem } from '../nucleo/interno.js'
+import { medida, unidade } from '@/services/medidas'
 import CampoMedida from './CampoMedida.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import GrupoPainel from './GrupoPainel.vue'
@@ -52,14 +53,15 @@ const titulo = computed(() => {
   return nomeElemento(store.projeto, el.value)
 })
 const orientacoes = computed(() => ORIENTACOES[el.value?.tipo] || null)
-const temRaio = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo) || (el.value?.tipo === 'painel' && el.value.orient !== 'lateral'))
-const temLed = computed(() => ['caixa', 'nicho', 'gaveteiro'].includes(el.value?.tipo))
+const embutido = computed(() => !!el.value?.embutido)
+const temRaio = computed(() => !embutido.value && ['caixa', 'nicho'].includes(el.value?.tipo) || (el.value?.tipo === 'painel' && el.value.orient !== 'lateral'))
+const temLed = computed(() => !embutido.value && ['caixa', 'nicho', 'gaveteiro'].includes(el.value?.tipo))
 const temFrentes = computed(() => ['caixa', 'porta', 'gaveteiro', 'gavetas'].includes(el.value?.tipo))
 const temVao = computed(() => el.value?.tipo === 'painel' && !!vaoDe(store.projeto.elementos, el.value))
 const armarioEmL = computed(() => !temVao.value && ehArmarioEmL(store.projeto.elementos, el.value))
 const pecaFechada = computed(() => !temVao.value && !armarioEmL.value && ehPecaFechada(store.projeto.elementos, el.value))
 const resumoInterno = computed(() => (el.value?.interno?.length ? Array.from({ length: (el.value.D || 0) + 1 }, (_, v) => nomeDoItem(itemDaColuna(el.value, v))).join(', ') : 'só prateleiras'))
-const temColunas = computed(() => ['caixa', 'nicho'].includes(el.value?.tipo))
+const temColunas = computed(() => !embutido.value && ['caixa', 'nicho'].includes(el.value?.tipo))
 const ATE_5 = [1, 2, 3, 4, 5].map((n) => [n, String(n)])
 const DE_0_A_5 = [0, 1, 2, 3, 4, 5].map((n) => [n, n ? String(n) : 'Sem'])
 const resumoColunas = computed(() => (temColunas.value ? `${(el.value.D || 0) + 1} col. · ${el.value.N || 0} prat.` : ''))
@@ -112,7 +114,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
     <header class="m-lateral__cab">
       <div class="painel__titulos">
         <h2>{{ el ? titulo : store.grupoSel ? store.grupoSel.nome : store.selecao.length > 1 ? `${store.selecao.length} elementos` : 'Elemento' }}</h2>
-        <p v-if="el" class="m-nota">{{ TIPOS[el.tipo]?.desc }}</p>
+        <p v-if="el" class="m-nota">{{ embutido ? 'Máquina comprada pronta atrás da frente de MDF; a frente e o rodapé entram no corte, no custo e na produção' : TIPOS[el.tipo]?.desc }}</p>
       </div>
       <BotaoMontador v-if="store.selecao.length" icone invisivel pequeno aria-label="Tirar a seleção" title="Tirar a seleção (Esc)" @click="store.selecionar(null)">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" /></svg>
@@ -189,7 +191,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
           <p v-else-if="motivoSeparar" class="m-nota">{{ motivoSeparar }}</p>
         </GrupoPainel>
 
-        <GrupoPainel v-if="el.tipo === 'caixa' && (motivoSeparar || viraModulos(el))" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
+        <GrupoPainel v-if="temColunas && el.tipo === 'caixa' && (motivoSeparar || viraModulos(el))" chave="interno" titulo="Interno" :resumo="resumoInterno" aberto>
           <PainelInterno />
         </GrupoPainel>
 
@@ -201,6 +203,11 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
         </GrupoPainel>
         <GrupoPainel v-else-if="pecaFechada" chave="vao" titulo="Vãos (Montar no vão)" aberto>
           <p class="m-nota">Peça fechada (cama, bicama ou criado atrás da cabeceira): não tem vão para dividir em módulos, então o mapa fica desligado nela.</p>
+        </GrupoPainel>
+
+        <GrupoPainel v-if="embutido" chave="lavalouca" titulo="Lava-louças" aberto>
+          <OpcoesBotoes rotulo="Frente da lava-louças" :opcoes="[['mdf', 'MDF dos armários'], ['inox', 'Inox aparente']]" model-value="mdf" @update:model-value="store.frenteDaLavaLoucas(el.id, $event)" />
+          <p class="m-nota">Vão de {{ medida(el.L) }} × {{ medida(el.A - (el.R || 0)) }} {{ unidade }}, com rodapé de {{ medida(el.R || 0) }}. A maioria das máquinas de 14 serviços pede 600 mm de largura: confira o manual antes de cortar.</p>
         </GrupoPainel>
 
         <GrupoPainel v-if="temFrentes" chave="frentes" :titulo="el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? 'Gavetas e frentes' : 'Portas, dobradiças e frentes'">

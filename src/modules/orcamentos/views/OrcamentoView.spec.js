@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import ClienteView from '@/modules/clientes/views/ClienteView.vue'
+import exemplos from '@/modules/montador/nucleo/exemplos.json'
 import OrcamentosView from './OrcamentosView.vue'
 import OrcamentoView from './OrcamentoView.vue'
 
@@ -19,6 +20,7 @@ vi.mock('../services/orcamentos', () => ({
   removerFoto: vi.fn(),
   enviarFoto: vi.fn(),
   listarMoveis: vi.fn().mockResolvedValue([]),
+  projetoDaVersao: vi.fn(),
   rendersDoOrcamento: vi.fn().mockResolvedValue([]),
   removerMovel: vi.fn(),
   obterProposta: vi.fn(),
@@ -39,7 +41,7 @@ import { listarFormas } from '@/modules/vendas/services/formasPagamento'
 import { fecharVenda, vendaDoOrcamento } from '@/modules/vendas/services/vendas'
 import {
   adicionarComodo, aprovarProposta, atualizarComodo, atualizarProposta, criarOrcamento, enviarProposta, listarMoveis, listarOrcamentos,
-  novaVersao, obterOrcamento, obterProposta, opcoesOrcamento, removerComodo, removerMovel,
+  novaVersao, obterOrcamento, obterProposta, opcoesOrcamento, projetoDaVersao, removerComodo, removerMovel,
 } from '../services/orcamentos'
 
 enableAutoUnmount(afterEach)
@@ -266,6 +268,21 @@ describe('Proposta', () => {
     await botao(w, 'Nova versão').trigger('click')
     await flushPromises()
     expect(novaVersao).toHaveBeenCalledWith('o1')
+  })
+
+  it('Baixar PDF imprime a vista de frente com medidas, e um móvel que não abre não trava a proposta', async () => {
+    comMovel()
+    listarMoveis.mockResolvedValue([movel, { ...movel, id: 10, item: 2, nome: 'Torre quente' }])
+    obterOrcamento.mockResolvedValue({ ...orcamento([comodo('c1', { tipo: 'Cozinha', nome: 'Cozinha' })]), situacao: 'enviado' })
+    obterProposta.mockResolvedValue(proposta({ itens: 2, subtotal: 8400, total: 8400, situacao: 'enviado', pagamentos: [pix(8400)], versoes: [{ numero: 1, enviado_em: '2026-12-09T12:00:00Z', total: 8400 }] }))
+    projetoDaVersao.mockImplementation((_, id) => (id === 9 ? Promise.resolve({ projeto: exemplos.referencia }) : Promise.reject(new Error('fora do ar'))))
+    window.print = vi.fn()
+    const { w } = await montar('/orcamentos/o1')
+    await botao(w, 'Baixar PDF').trigger('click')
+    await vi.waitFor(() => expect(window.print).toHaveBeenCalled())
+    const vistas = [...document.querySelectorAll('.ip-vista')]
+    expect(vistas.map((v) => v.querySelector('h2').textContent)).toEqual(['Aéreo da pia'])
+    expect(vistas[0].textContent).toContain('3.360')
   })
 
   it('cliente aprovou: fecha a venda com a condição da proposta e mostra a venda', async () => {

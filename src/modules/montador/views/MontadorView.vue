@@ -114,6 +114,7 @@ let ultimoQuadro = 0
 
 /** Pede um desenho no próximo quadro da tela (vários pedidos no mesmo quadro viram um só). */
 function render() {
+  pararRefino()
   if (!quadro) quadro = requestAnimationFrame(aoQuadro)
 }
 
@@ -128,7 +129,35 @@ function aoQuadro(agora) {
   desenharJa()
   const continua = fluidez.ativa() || cena.emMovimento()
   ultimoQuadro = continua ? agora : 0
-  if (continua) render()
+  if (!continua) return void (parada = setTimeout(refinarParada, 120))
+  medirRitmo(dt)
+  render()
+}
+
+let parada = 0
+let refino = 0
+let lentos = 0
+let escala = 1
+
+/** Em máquina lenta, a imagem perde resolução só enquanto se mexe, para o movimento seguir solto. */
+function medirRitmo(dt) {
+  lentos = dt > 0.028 ? lentos + 1 : Math.max(0, lentos - 1)
+  if (lentos < 12 || escala <= 0.5) return
+  lentos = 0
+  escala -= 0.25
+  cena.definirEscala(escala)
+}
+
+/** Com a vista parada, a imagem ganha uma amostra por quadro até a sombra ficar macia. */
+function refinarParada() {
+  refino = 0
+  if (cena && !estudio.value && cena.refinar()) refino = requestAnimationFrame(refinarParada)
+}
+
+/** Interrompe a imagem que está refinando (algo vai se mexer, ou a tela vai fechar). */
+function pararRefino() {
+  clearTimeout(parada)
+  cancelAnimationFrame(refino)
 }
 
 /** Desenha na hora com a câmera atual (foto e quadro). */
@@ -591,7 +620,7 @@ function teclaSketchup(ev) {
   if (ev.shiftKey && k === 'z') return enquadrarAgora() || true
   if (VISTAS[ev.key] && !f.op) return irParaVista(ev.key) || true
   if (TECLAS[ev.key === ' ' ? ' ' : k] && !ev.shiftKey) return f.escolher(TECLAS[ev.key === ' ' ? ' ' : k]) || true
-  if (k === 'k') return !!(f.cotas = !f.cotas) || true
+  if (k === 'k') return f.alternarCotas() || true
   if (k === 'x') return !!(f.raioX = !f.raioX) || true
   if (k === 'g') return store.criarComponente() || true
   if (k === 'a' && !store.modoAmbiente) return store.abrirMontarMovel() || true
@@ -830,6 +859,7 @@ onBeforeUnmount(() => {
   observador?.disconnect()
   clearTimeout(apagaAviso)
   cancelAnimationFrame(quadro)
+  pararRefino()
   cena?.destruir()
   cena = null
 })
@@ -1297,7 +1327,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--cartao);
+  background: var(--montador-cena-fundo);
 }
 .montador__cena {
   width: 100%;
