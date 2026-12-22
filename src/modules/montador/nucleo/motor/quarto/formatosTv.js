@@ -6,10 +6,15 @@ import { REGRAS } from './regras.js'
 export const FORMATOS_TV = ['compacta', 'parede', 'torre', 'rasa']
 export const NOME_FORMATO_TV = { compacta: 'painel compacto', parede: 'painel na parede inteira', torre: 'painel com torre', rasa: 'rack raso' }
 
+/** O que não segura uma porta aberta: a cortina cede e o arco é a própria parede. */
+const MOLES = ['cortina', 'arco']
 const PRINCIPAIS = ['cama', 'guarda', 'mesa']
 
-/** Peça que fecha a sobra de um móvel, com a folga do puxador na frente. */
-const daSobra = (L) => ({ mv }) => ({ tipo: 'complemento', usos: [], pe: [ret(L.ps.find((p) => p.letra === mv.parede), mv.inicio_mm, mv.inicio_mm + mv.largura_mm, 0, mv.profundidade_mm + REGRAS.tv.formatos.puxador, mv.nome)] })
+/** Peça que fecha a sobra de um móvel, com a folga do puxador e o espaço para usar na frente. */
+const daSobra = (L) => ({ mv }) => {
+  const p = L.ps.find((x) => x.letra === mv.parede), s0 = mv.inicio_mm, s1 = s0 + mv.largura_mm, P = mv.profundidade_mm
+  return { tipo: 'complemento', usos: [ret(p, s0, s1, P, P + REGRAS.frente.abrir, mv.nome)], pe: [ret(p, s0, s1, 0, P + REGRAS.tv.formatos.puxador, mv.nome)] }
+}
 
 /** O que já ocupa o quarto além da TV: móveis do arranjo, extras do pedido, as peças que fecham sobras, o arco da mesa (orgânico) e a cortina. */
 function vizinhosDaTv(c, L, estilo, sobras) {
@@ -21,12 +26,18 @@ function vizinhosDaTv(c, L, estilo, sobras) {
   return [...itens, { tipo: 'cortina', pe: [r], usos: [] }]
 }
 
-/** Trecho [a, b] da parede da TV com este fundo e topo respeita a planta, os vizinhos e os interruptores? O painel fino pode entrar na área de uso do vizinho. */
+/**
+ * Trecho [a, b] da parede da TV com este fundo e topo respeita a planta, os vizinhos e os interruptores?
+ * O painel fino pode entrar na área de uso do vizinho; rack e torre, não, e as portas deles precisam abrir.
+ */
 function trechoLivre(L, t, vizinhos, a, b, prof, topo) {
   if (a < 0 || b > t.p.comprimento) return false
   if (L.pontos.some((o) => o.letra === t.parede && o.tipo !== 'tomada' && o.x > a - 100 && o.x < b + 100)) return false
   const it = { tipo: 'tv', topo, prof: Math.min(prof, REGRAS.tv.prof), pe: [ret(t.p, a, b, 0, prof, 'TV')], usos: [] }
-  return !falhaNaPlanta(L, it) && vizinhos.every((o) => compativeis(prof > REGRAS.tv.painel ? o : { ...o, usos: [] }, it))
+  if (falhaNaPlanta(L, it)) return false
+  if (prof <= REGRAS.tv.painel) return vizinhos.every((o) => compativeis({ ...o, usos: [] }, it))
+  const abre = { ...it, usos: [ret(t.p, a, b, prof, prof + REGRAS.frente.abrir, 'frente do rack')] }
+  return vizinhos.every((o) => compativeis(o, MOLES.includes(o.tipo) ? it : abre))
 }
 
 /** Até onde o trecho [a, b] cresce para os dois lados: de 10 em 10 mm e, na ponta, de 1 em 1 para encostar. */

@@ -387,8 +387,8 @@ function painelParede(pre, tipo, L, A, z, cor, raio = 0) {
  * laterais grossas (rústico) ou bloco de cantos redondos (orgânico). 400 de fundo, 450 de altura.
  */
 function bancoPe(c, zc) {
-  if (!A_.bancoPe && !c.banco) return []
-  const L = c.bw - 200, x = c.c + 100, z = zc + c.bc + 60, P = 400, H = 450
+  if (!c.banco && (!A_.bancoPe || c.semBanco)) return []
+  const { folga, P, H } = REGRAS.cama.banco, L = c.bw - 200, x = c.c + 100, z = zc + c.bc + folga
   if ((A_.bancoPe || 'madeira') === 'madeira') return [
     { ...PAINEL, id: 'bt', orient: 'horizontal', x, y: H - 60, z, L, A: 60, P, e: 60, cor: 'madeira' },
     ...[x + 80, x + L - 140].map((xi, i) => ({ ...PAINEL, id: `bl${i}`, orient: 'lateral', x: xi, y: 0, z: z + 40, L: 60, A: H - 60, P: P - 80, e: 60, cor: 'madeira' })),
@@ -405,6 +405,19 @@ function bancoPe(c, zc) {
   ]
 }
 
+/** O banco no pé da cama deixa passar e abrir as portas e gavetas do que está na frente dele? */
+export function bancoCabe(c, L) {
+  const k = c.cama, B = REGRAS.cama.banco, a = k.s - k.bw / 2 + 100, b = k.s + k.bw / 2 - 100, fim = k.prof + B.folga + B.P
+  const banco = { pe: [ret(k.p, a, b, k.prof, fim, 'banco')], usos: [ret(k.p, a, b, fim, fim + REGRAS.circulacao, 'frente do banco')] }
+  return [c.tv, c.guarda, c.mesa, ...(c.extras || [])].every((o) => o.ausente || (!algum(o.pe, [...banco.pe, ...banco.usos]) && !algum(o.usos, banco.pe)))
+}
+
+/** O estrado largo do japandi, que corre por baixo dos criados, fecha a frente de algum móvel? */
+function estradoAtrapalha(c) {
+  const k = c.cama, lados = [[k.s0, k.s0 + k.c], [k.s1 - k.c, k.s1]].map(([a, b]) => ret(k.p, a, b, 0, k.prof, 'estrado'))
+  return [c.tv, c.guarda, c.mesa, ...(c.extras || [])].some((o) => !o.ausente && (algum(o.usos, lados) || algum(o.pe, lados)))
+}
+
 /** Comprimento do tapete da cama: encurta até não entrar embaixo do rack nem no giro da porta. */
 function tapeteQueCabe(c, L) {
   const R = REGRAS.cama.tapete, k = c.cama, w = Math.min(R.L, k.bw + 2 * k.c), ini = REGRAS.cama.cabeceira + k.bc / 3
@@ -415,6 +428,7 @@ function tapeteQueCabe(c, L) {
 }
 
 function camaMovel(c, PE = 2700) {
+  const estradoLargo = A_.estradoCriados && !c.estradoCurto
   const R = REGRAS.cama, RE = REGRAS.estilo, W = c.bw + 2 * c.c
   // cama e criados começam onde a cabeceira termina (o ripado sai 40 da parede, não 30)
   const cabL = A_.cabSoCama ? c.bw + 2 * RE.sobraCab : W, cabX = (W - cabL) / 2, z0 = c.recuo || 0
@@ -430,7 +444,7 @@ function camaMovel(c, PE = 2700) {
   const criadoPes = (id, x) => [{ ...CAIXA, ...GAV, id, tipo: 'gaveteiro', x, y: RE.pes, z: zc, L: c.c, A: R.alturaCriado - RE.pes, P: Pc, R: 0, G: 2, puxModelo: A_.puxGav || A_.pux, cor: corCr }, pesPalito(`${id}p`, x, zc, c.c, Pc, RE.pes)]
   // japandi: os criados são bandejas baixas de gaveta sobre o próprio estrado, que corre a largura toda
   const criadoEstrado = (id, x) => ({ ...CAIXA, ...GAV, id, tipo: 'gaveteiro', x: x + 30, y: 150, z: zc + 30, L: c.c - 60, A: 200, P: Pc - 60, R: 0, G: 1, puxModelo: A_.puxGav || A_.pux, cor: corCr })
-  const criados = !c.c ? [] : A_.estradoCriados ? [criadoEstrado('cr1', 0), criadoEstrado('cr2', W - c.c)]
+  const criados = !c.c ? [] : estradoLargo ? [criadoEstrado('cr1', 0), criadoEstrado('cr2', W - c.c)]
     : A_.criados === 'metalon' ? [criadoMetalon('cr1', 0), criadoMetalon('cr2', W - c.c)].flatMap((m, i) => [m, portaNosVaos(m, 1, `cp${i + 1}`)])
     : A_.criados === 'chao' ? [criadoChao('cr1', 0), criadoChao('cr2', W - c.c)]
       : A_.criados === 'pes' ? [...criadoPes('cr1', 0), ...criadoPes('cr2', W - c.c)]
@@ -441,8 +455,8 @@ function camaMovel(c, PE = 2700) {
     // japandi: cama baixa sobre um estrado de madeira que parece flutuar (base preta recuada)
     ...(A_.camaPlataforma ? [
       // a base é uma caixa fechada de chapa (painel de 110 não existe)
-      { ...CAIXA, id: 'cpb', tipo: 'caixa', x: (A_.estradoCriados ? 0 : c.c) + 80, y: 0, z: zc + 80, L: (A_.estradoCriados ? W : c.bw) - 160, A: 110, P: c.bc - 160, R: 0, n: 0, cor: 'contraste' },
-      { ...PAINEL, id: 'cpt', orient: 'horizontal', x: A_.estradoCriados ? 0 : c.c, y: 110, z: zc, L: A_.estradoCriados ? W : c.bw, A: 40, P: c.bc, e: 40, cor: tinta('cama', 'madeira') },
+      { ...CAIXA, id: 'cpb', tipo: 'caixa', x: (estradoLargo ? 0 : c.c) + 80, y: 0, z: zc + 80, L: (estradoLargo ? W : c.bw) - 160, A: 110, P: c.bc - 160, R: 0, n: 0, cor: 'contraste' },
+      { ...PAINEL, id: 'cpt', orient: 'horizontal', x: estradoLargo ? 0 : c.c, y: 110, z: zc, L: estradoLargo ? W : c.bw, A: 40, P: c.bc, e: 40, cor: tinta('cama', 'madeira') },
     ] : []),
     { ...APARELHO, id: 'cama', ap: 'cama', x: c.c, y: A_.camaPlataforma ? 150 : 0, z: zc, L: c.bw, A: A_.camaPlataforma ? 330 : 550, P: c.bc },
     ...criados,
@@ -700,8 +714,8 @@ function complementos(c, L) {
       let P = null, peOk = null
       for (const pp of tenta) {
         const pq = [ret(p, s0, s1, 0, pp, nome)]
-        const novo = { tipo: 'complemento', pe: pq, usos: [], prof: pp, topo: Aq }
-        if (falhaNaPlanta(L, novo) || outros(k).some((o) => algum(o.pe, pq) || algum(o.usos, pq))) continue
+        const novo = { tipo: 'complemento', pe: pq, usos: [], prof: pp, topo: Aq }, frente = [ret(p, s0, s1, pp, pp + REGRAS.frente.abrir, nome)]
+        if (falhaNaPlanta(L, novo) || outros(k).some((o) => algum(o.pe, [...pq, ...frente]) || algum(o.usos, pq))) continue
         P = pp; peOk = pq
         break
       }
@@ -800,7 +814,7 @@ export function montar(c, L, estilo = 'claro') {
   if (L) formatarMesa(c, L, A_, complementos(c, L))
   if (L && A_.arcoMesa && !c.mesa.ausente) c.mesa.arco = sobraDoArco(c, L, complementos(c, L))
   if (L) formatarTv(c, L, A_, complementos(c, L))
-  if (L && !c.cama.ausente) c.cama.tapeteP = tapeteQueCabe(c, L)
+  if (L && !c.cama.ausente) Object.assign(c.cama, { tapeteP: tapeteQueCabe(c, L), semBanco: !bancoCabe(c, L), estradoCurto: estradoAtrapalha(c) })
   if (A_.paredeTv === 'tijolo' && !c.tv.ausente && L) abrirCantoDoTijolinho(c, L)
   const fgs = c.guarda.ausente ? [] : fichasDaGuarda(c.guarda, A_), fg = fgs[0] || null
   const el = L ? pontosEletricos(c, L) : null

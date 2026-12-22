@@ -28,6 +28,7 @@ import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
 import { SOLICITACAO } from './quarto/solicitacao.js'
+import { frentesBloqueadas } from './comum/frentes.js'
 
 const ESTILOS = ['claro', 'industrial', 'americano', 'japandi', 'organico', 'midcentury', 'rustico']
 const hash = (x) => createHash('sha1').update(JSON.stringify(x)).digest('hex')
@@ -510,4 +511,25 @@ describe('quarto de casal: guarda-roupa pela planta', () => {
     expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'auto' })).toEqual({})
     expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'redondo' })).toEqual({})
   }, 60_000)
+})
+
+describe('quarto de casal: toda porta e gaveta abre', () => {
+  const montado = (r, pl, estilo, pedido) => {
+    const c = { ...r.melhores[0] }
+    for (const k of ['cama', 'tv', 'guarda', 'mesa']) c[k] = { ...c[k] }
+    return projetoDoMotor(quarto.montar(c, { ...r.L, ...pedido }, estilo), pl)
+  }
+  const nomes = (p) => frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`)
+  for (const [id, planta] of Object.entries(CASOS_QUARTO.plantas)) it(`${id}: nenhum armário fica na frente do outro, nos 7 estilos e nos formatos do pedido`, () => {
+    const pl = comAltura(planta), r = quarto.gerar(pl, SOLICITACAO)
+    for (const estilo of ESTILOS) for (const pedido of [{}, { tvFormato: 'parede' }, { tvFormato: 'torre' }, { guardaFormato: 'tv' }, { mesaFormato: 'reta' }]) {
+      expect(nomes(montado(r, pl, estilo, pedido)), `${id}/${estilo}/${JSON.stringify(pedido)}`).toEqual([])
+    }
+  }, 60_000)
+  it('acusa a torre na frente da estante do canto', () => {
+    const caixa = (id, movel, x, z, rot) => ({ id, movel, tipo: 'caixa', x, y: 0, z, L: 500, A: 700, P: 350, e: 18, R: 0, D: 0, N: 0, n: 1, fundo: true, frente: 'lisa', rot })
+    const p = { moveis: [{ id: 'm1', nome: 'Estante' }, { id: 'm2', nome: 'Torre' }], elementos: [caixa('a', 'm1', 0, 0, 0), caixa('b', 'm2', 0, 400, 90)] }
+    expect(nomes(p)).toContain('Estante bate em Torre')
+    expect(nomes({ ...p, elementos: [p.elementos[0], caixa('b', 'm2', 0, 1000, 90)] })).toEqual([])
+  })
 })

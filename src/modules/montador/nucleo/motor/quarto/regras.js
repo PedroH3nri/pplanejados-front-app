@@ -5,8 +5,8 @@ export const REGRAS = {
   painelAte: 350, // painel de parede (até 350 de fundo) não é volume alto
   porta: { batente: 200, fundoBatente: 700, entrada: 1500, passagem: 600, ladoDaPorta: 600, fundoLado: 700 },
   janela: { fundo: 700 },
-  frente: { armario: 700, mesa: 900 },
-  cama: { cabeceira: 30, altura: 1100, criados: [500, 450, 400, 350, 300], criadoBom: 400, folgaPeitoril: 50, eixoJanela: 100, profCriado: 450, alturaCriado: 550, criadoDoChao: 250, tapete: { L: 2600, P: 2000, minimo: 1400, folga: 30 }, lado: 600, pe: 600 },
+  frente: { armario: 700, mesa: 900, abrir: 450 },
+  cama: { cabeceira: 30, altura: 1100, criados: [500, 450, 400, 350, 300], criadoBom: 400, folgaPeitoril: 50, eixoJanela: 100, profCriado: 450, alturaCriado: 550, criadoDoChao: 250, tapete: { L: 2600, P: 2000, minimo: 1400, folga: 30 }, banco: { folga: 60, P: 400, H: 450 }, lado: 600, pe: 600 },
   guarda: { prof: 600, folgaTeto: 50, maxLargura: 3600, colunaAlvo: 900, casalCom5: 3000, casalCom3: 2400, larguraExpositor: 600, minCedido: 1800,
     // formatos pela planta: folha de abrir de até 500 (uma só até 550), maior guarda-roupa reto, ganho mínimo para ir até a parede e para
     // mudar de forma, portas do L [mín, boa, máx] (todas iguais), a do canto quando o cliente pede maior e o máximo por braço, torres e nicho em volta da TV, e as larguras que pedem outro formato
