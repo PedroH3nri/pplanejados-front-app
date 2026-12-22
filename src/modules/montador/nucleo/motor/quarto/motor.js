@@ -3,9 +3,10 @@
 import { paredesDoComodo } from '../../gerador/espaco.js'
 import { normalizar } from '../../planta.js'
 import { caixaDoComodo, celulaDaPorta, espessuraDe, mascaraDoComodo, noComodo, trechosLivres } from '../comum/comodo.js'
-import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 import { acabamento } from '../comum/estilos.js'
+import { fichasDaGuarda, montarGuarda } from './fichaGuarda.js'
+import { FORMATOS_GUARDA, formatarGuarda } from './formatosGuarda.js'
 import { FORMATOS_TV, formatarTv } from './formatosTv.js'
 
 const E = 18
@@ -43,7 +44,7 @@ export function lerPlanta(planta, R = REGRAS) {
   }
   // pontos da planta (tomadas, interruptores...) no mundo, com a parede e a posição nela
   const pontos = (pl.pontos || []).map((o) => ({ ...o, letra: ps[o.parede].letra, xz: ps[o.parede].mundo(o.x, 0) }))
-  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null }
+  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, guardaCompacta: planta.guardaCompacta === true }
 }
 
 const dentro = noComodo
@@ -379,38 +380,6 @@ function painelParede(pre, tipo, L, A, z, cor, raio = 0) {
   return [{ ...P0, id: pre, x: 0, L, A, P: 30, e: 30, ripado: true, ripaL: A_.ripaL, ripaV: A_.ripaV, raio, cantos: raio ? 'frente' : 'todos' }]
 }
 
-function guardaRoupaFicha(g) {
-  // casal: metade para cada um, espelhada (cabideiro longo nas pontas, gavetas + cabideiro curto
-  // por dentro) e, no meio, a coluna de exposição compartilhada (sapateira embaixo, prateleiras com
-  // LED), que é a que fica atrás da folha de vidro.
-  const R = REGRAS.guarda, inner = g.L - 2 * E, Lv = g.L + (g.recuo || 0)
-  // encolhido pelo tijolinho (15 mm) continua com as mesmas colunas
-  const tipos = Lv >= R.casalCom5 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : Lv >= R.casalCom3 ? ['longo', 'expositor', 'gavetas'] : ['longo', 'gavetas']
-  const n = tipos.length, temMeio = tipos.includes('expositor')
-  const wMeio = temMeio ? R.larguraExpositor : 0
-  const w = Math.floor((inner - (n - 1) * E - wMeio) / (n - (temMeio ? 1 : 0)))
-  const sep = { tipo: 'prateleira_fixa', espessura: 18 }
-  const filhos = tipos.map((t, i) => {
-    const id = `v${i + 1}`
-    const maleiro = { id: `${id}.m`, altura: 400, conteudo: [{ item: 'maleiro' }] }
-    const largura = i === n - 1 ? 'resto' : t === 'expositor' ? wMeio : w
-    const lado = !temMeio ? 'casal' : i < n / 2 - 0.5 ? 'lado_1' : i > n / 2 - 0.5 ? 'lado_2' : 'compartilhado'
-    if (t === 'longo') return { id, uso: lado, largura, divide: 'linhas', separador: sep, filhos: [{ id: `${id}.1`, altura: 'resto', conteudo: [{ item: 'cabideiro', altura_do_chao_do_vao: 1700 }, { item: 'led', ferragem: 'led-fita-3000k', sensor: 'sensor-porta' }] }, maleiro] }
-    if (t === 'gavetas') return { id, uso: lado, largura, divide: 'linhas', separador: sep, filhos: [{ id: `${id}.1`, altura: 700, conteudo: [{ item: 'gavetas_internas', quantidade: 4, corredica: 'corredica-telesc-amort-450' }] }, { id: `${id}.2`, altura: 'resto', conteudo: [{ item: 'cabideiro', altura_do_chao_do_vao: 1000 }] }, maleiro] }
-    return { id, uso: lado, largura, divide: 'linhas', separador: sep, filhos: [{ id: `${id}.1`, altura: 700, conteudo: [{ item: 'sapateira', prateleiras: 4 }] }, { id: `${id}.2`, altura: 'resto', conteudo: [{ item: 'prateleiras', espaco_minimo: 300 }, { item: 'led', ferragem: 'led-fita-3000k', onde: 'laterais' }] }, maleiro] }
-  })
-  const nf = g.L <= 2400 ? 2 : g.L <= 3600 ? 3 : 4
-  const folhas = Array.from({ length: nf }, (_, i) => (A_.guardaVidro !== false && nf >= 3 && i === Math.floor(nf / 2) ? { id: `f${i + 1}`, vidro: 'vidro-canelado-4mm' } : { id: `f${i + 1}`, textura: 'carvalho-claro', puxador: { modelo: A_.puxGuarda } }))
-  return {
-    versao: 2, id: 'gr-casal', tipo: 'guarda_roupa', nome: 'Guarda-roupa do casal',
-    lugar: { parede: g.parede, de: g.s0, ate: g.s1 },
-    envelope: { largura: g.L, altura: g.topo, profundidade: g.prof, do_chao: 0 },
-    estrutura: { chapa: { textura: 'carvalho-claro', espessura: 18 }, fundo: { textura: 'carvalho-claro', espessura: 6 }, base: { tipo: 'rodape', altura: 100, recuo: 50 }, topo: { tipo: 'tampo', folga_do_teto: REGRAS.guarda.folgaTeto, testeira: { altura: 50, recuo: 80, textura: A_.testeira || 'grafite', pontas: { ini: g.s0 > 0 && !g.tijolo?.ini, fim: g.s1 < g.p.comprimento && !g.tijolo?.fim } } } },
-    frente: { tipo: 'correr', folhas },
-    vao: { id: 'v', divide: 'colunas', separador: { tipo: 'divisoria', espessura: 18 }, filhos },
-  }
-}
-
 /**
  * Banco no pé da cama, um por estilo: estofado sobre pés (americano), tábua maciça sobre duas
  * laterais grossas (rústico) ou bloco de cantos redondos (orgânico). 400 de fundo, 450 de altura.
@@ -437,7 +406,7 @@ function bancoPe(c, zc) {
 /** Comprimento do tapete da cama: encurta até não entrar embaixo do rack nem no giro da porta. */
 function tapeteQueCabe(c, L) {
   const R = REGRAS.cama.tapete, k = c.cama, w = Math.min(R.L, k.bw + 2 * k.c), ini = REGRAS.cama.cabeceira + k.bc / 3
-  const barra = [...(c.tv.ausente ? [] : c.tv.pe), ...L.zonas.proibido.filter((z) => z.nome === 'giro da porta')]
+  const barra = [...(c.tv.ausente ? [] : c.tv.pe), ...(c.guarda.formato === 'tv' ? c.guarda.pe : []), ...L.zonas.proibido.filter((z) => z.nome === 'giro da porta')]
   let P = R.P
   while (P > R.minimo && algum([ret(k.p, k.s - w / 2, k.s + w / 2, ini, ini + P + R.folga)], barra)) P -= 50
   return P
@@ -550,7 +519,7 @@ function torreDaTv(tr, topo) {
 }
 
 function tvMovel(t, pe = 2700) {
-  const R = REGRAS.tv, topo = Math.min(R.topo, pe - REGRAS.guarda.folgaTeto)
+  const R = REGRAS.tv, topo = Math.min(t.topoDoPainel ?? R.topo, pe - REGRAS.guarda.folgaTeto)
   const pn = t.painel || { x: 0, L: t.L }, compacta = !t.rackX && t.rackX !== 0
   // mid-century e japandi: no painel compacto o rack é longo, quase da largura do painel
   if (compacta && (A_.aparadorLongo || A_.rackLongo)) t = { ...t, rack: t.L - 200 }
@@ -810,14 +779,15 @@ export function montar(c, L, estilo = 'claro') {
   A_ = acabamento(estilo)
   // (Pedro, 21/12) tijolinho só quando o cliente pede (item do pedido), em qualquer estilo; o industrial fica no cimento queimado
   if (c.tijolinho) A_ = { ...A_, paredeTv: 'tijolo' }
+  if (L) formatarGuarda(c, L, A_)
   if (L) formatarTv(c, L, A_, complementos(c, L))
   if (L && !c.cama.ausente) c.cama.tapeteP = tapeteQueCabe(c, L)
   if (A_.paredeTv === 'tijolo' && !c.tv.ausente && L) abrirCantoDoTijolinho(c, L)
-  const fg = c.guarda.ausente ? null : guardaRoupaFicha(c.guarda)
+  const fgs = c.guarda.ausente ? [] : fichasDaGuarda(c.guarda, A_), fg = fgs[0] || null
   const el = L ? pontosEletricos(c, L) : null
   if (fg && el?.recortes.length) fg.estrutura.fundo.recortes = el.recortes
   c.eletrica = el
-  const m = fg ? montarFicha(fg) : { arranjo: { moveis: [] }, moveis: [] }
+  const m = montarGuarda(fgs)
   const comp = L ? complementos(c, L) : []
   c.complementos = comp.map((x) => ({ nome: x.mv.nome, parede: x.mv.parede, largura: x.mv.largura_mm, pe: x.pe }))
   const ct = L ? cortina(L, c.cama.ausente ? null : c.cama) : null
@@ -826,21 +796,21 @@ export function montar(c, L, estilo = 'claro') {
   const emb = A_.mesaEmbutida && est ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: est.mv.altura_mm } : null
   const partes = [...(c.cama.ausente ? [] : [camaMovel(c.cama, L?.pe)]), ...(c.tv.ausente ? [] : [tvMovel(c.tv, L?.pe)]), ...(c.mesa.ausente ? [] : [mesaMovel(c.mesa, emb)]), ...comp, ...(ct ? [ct] : [])]
   // folhas do guarda-roupa com a moldura (ou o miolo) do estilo
-  if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis[0]) if (e.abertura === 'correr') Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })
+  if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis.flat()) if (e.tipo === 'caixa' && e.n > 0) Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })
   // moldura do estilo em todas as frentes de caixa e gaveteiro (o guarda-roupa vem da ficha)
   if (A_.mol) for (const p of partes) for (const e of p.els) if (e.tipo === 'caixa' || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   // tijolinho na parede inteira da TV: o que está nessa parede anda 15 mm para a frente dele
   if (A_.paredeTv === 'tijolo' && !c.tv.ausente && L) {
     const letra = c.tv.p.letra, frente = (els) => { for (const e of els) e.z = (e.z || 0) + TIJOLINHO }
     for (const p of partes) if (p.mv.parede === letra) frente(p.els)
-    if (fg && m.arranjo.moveis[0]?.parede === letra) frente(m.moveis[0])
-    partes.push(paredeDeTijolinho(L, c.tv.p, [...partes.map((p) => p.mv), ...m.arranjo.moveis.slice(0, 1)]))
+    m.arranjo.moveis.forEach((mv, i) => { if (mv.parede === letra) frente(m.moveis[i]) })
+    partes.push(paredeDeTijolinho(L, c.tv.p, [...partes.map((p) => p.mv), ...m.arranjo.moveis]))
   }
   return {
     cores: { id: estilo, ...A_.cores, ...(A_.mioloGuarda ? { miolo: A_.mioloGuarda } : {}), ...(A_.testeira ? { contraste: A_.testeira } : {}), ...(A_.tecidos ? { tecidos: A_.tecidos } : {}) },
     ...(fg ? { ficha_guarda_roupa: fg } : {}),
-    arranjo: { resumo: 'Motor sem IA', moveis: [...partes.map((x) => x.mv), ...m.arranjo.moveis.slice(0, 1)] },
-    moveis: [...partes.map((x) => x.els), ...m.moveis.slice(0, 1)],
+    arranjo: { resumo: 'Motor sem IA', moveis: [...partes.map((x) => x.mv), ...m.arranjo.moveis] },
+    moveis: [...partes.map((x) => x.els), ...m.moveis],
   }
 }
 

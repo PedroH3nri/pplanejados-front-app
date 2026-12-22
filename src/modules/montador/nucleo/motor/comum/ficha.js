@@ -82,8 +82,7 @@ function corpo(ficha, parte, env) {
     ...CAIXA, id: id(), tipo: 'caixa', x: 0, y: 0, z: 0, L: env.largura, A: env.altura, R,
     abertura: correr ? 'correr' : 'giro', n: folhas.length,
     puxModelo: folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al',
-    folhasCorrer: folhas.map((f) => (f.vidro ? 'vidro' : 'mdf')),
-    ...(correr ? {} : { cfgPortas: folhas.map((f) => ({ lado: f.lado === 'esquerdo' ? 'esquerda' : 'direita', dob: f.dobradica?.quantidade || 4, tipoDob: 'reta', angulo: 110, amort: true })) }),
+    ...(correr ? { folhasCorrer: folhas.map((f) => (f.vidro ? 'vidro' : 'mdf')) } : { cfgPortas: folhas.map((f) => ({ lado: f.lado === 'esquerdo' ? 'esquerda' : 'direita', dob: f.dobradica?.quantidade || 4, tipoDob: 'reta', angulo: 110, amort: true })) }),
   }
   // o corpo é a profundidade da ficha menos o que fica na frente dele (trilho, folhas e puxador): o móvel inteiro
   // ocupa exatamente o que o motor reservou na planta

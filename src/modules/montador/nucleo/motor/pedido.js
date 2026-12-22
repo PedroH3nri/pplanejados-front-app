@@ -15,6 +15,7 @@ export const PERGUNTAS_DO_MOTOR = {
   quarto_casal: [
     { id: 'cama', rotulo: 'Cama', opcoes: [['casal', 'Casal 1,38'], ['queen', 'Queen 1,58'], ['king', 'King 1,93']], padrao: 'queen' },
     { id: 'guarda_roupa', rotulo: 'Guarda-roupa', opcoes: [['compacto', 'Compacto'], ['medio', 'Médio'], ['grande', 'Grande']], padrao: 'medio', dica: 'Compacto a partir de 1,8 m, médio de 2,4 m, grande de 3,0 m.' },
+    { id: 'guardaFormato', rotulo: 'Formato do guarda-roupa', opcoes: [['auto', 'Pela planta'], ['reta', 'Reto de correr'], ['inteira', 'Até a parede'], ['abrir', 'Portas de abrir'], ['tv', 'Com a TV no meio']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que dá mais armário sem apertar a passagem. Um formato que não couber volta para o que a planta escolhe.' },
     { id: 'mesa', rotulo: 'Mesa de trabalho', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true },
     { ...TV, padrao: 55 },
     { id: 'tvFormato', rotulo: 'Painel da TV', opcoes: [['auto', 'Pela planta'], ['compacta', 'Compacto'], ['parede', 'Parede inteira'], ['torre', 'Com torre'], ['rasa', 'Rack raso']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita a parede da TV. Um formato que não couber volta para o que a planta escolhe.' },
@@ -113,6 +114,8 @@ export function plantaDoPedido(tipo, planta, pedido) {
   if (r.beliche) pl.beliche = true
   if (r.mesaFormato && r.mesaFormato !== 'auto') pl.mesaFormato = r.mesaFormato
   if (r.tvFormato && r.tvFormato !== 'auto') pl.tvFormato = r.tvFormato
+  if (r.guardaFormato && r.guardaFormato !== 'auto') pl.guardaFormato = r.guardaFormato
+  if (tipo === 'quarto_casal' && r.guarda_roupa === 'compacto') pl.guardaCompacta = true
   if (tipo === 'lavabo' && pl.hidraulica?.box) {
     pl.hidraulica = { ...pl.hidraulica }
     delete pl.hidraulica.box

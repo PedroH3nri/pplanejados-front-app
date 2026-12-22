@@ -15,6 +15,7 @@ import { SOLICITACAO as SOL_BANHEIRO } from './banheiro/solicitacao.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { atendeComMotor, gerarComMotor, plantaRetangular } from './index.js'
 import { conferir } from '../conexoes.js'
+import { plantaDoPedido, solicitacaoDoPedido } from './pedido.js'
 import * as cozinha from './cozinha/motor.js'
 import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
 import * as homeOffice from './home_office/motor.js'
@@ -367,7 +368,6 @@ describe('quarto infantil: formato da mesa pela planta', () => {
 
 describe('pedido: formato da mesa', () => {
   it('"Pela planta" não fixa nada; um formato vai para a planta do motor', async () => {
-    const { plantaDoPedido } = await import('./pedido.js')
     expect(plantaDoPedido('quarto_solteiro', {}, { mesaFormato: 'auto' }).mesaFormato).toBeUndefined()
     expect(plantaDoPedido('quarto_solteiro', {}, { mesaFormato: 'L' }).mesaFormato).toBe('L')
     expect(plantaDoPedido('quarto_solteiro', {}, { mesaFormato: 'redonda' }).mesaFormato).toBeUndefined()
@@ -416,10 +416,75 @@ describe('quarto de casal: painel da TV pela planta', () => {
     expect(els.filter((e) => e.tipo === 'caixa').every((e) => e.L <= 2000)).toBe(true)
     expect(els.filter((e) => e.id === 'pn' || /^pn\d+$/.test(e.id)).every((e) => e.L <= 1830)).toBe(true)
   })
-  it('o pedido fixa o formato; "Pela planta" e valor desconhecido não fixam nada', async () => {
-    const { plantaDoPedido } = await import('./pedido.js')
+  it('o pedido fixa o formato; "Pela planta" e valor desconhecido não fixam nada', () => {
     expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'torre' }).tvFormato).toBe('torre')
     expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'auto' }).tvFormato).toBeUndefined()
     expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'redonda' }).tvFormato).toBeUndefined()
   })
+})
+
+describe('quarto de casal: guarda-roupa pela planta', () => {
+  // suíte de 4,2 × 5,6: a parede do guarda-roupa tem os 4,2 m livres
+  const SUITE = {
+    cantos: [[0, 0], [4200, 0], [4200, 5600], [0, 5600]], pe_direito: 2700, pontos: [],
+    aberturas: [
+      { id: 'janela', tipo: 'janela', parede: 1, x: 2200, largura: 1200, altura: 1200, peitoril: 1000 },
+      { id: 'porta', tipo: 'porta', parede: 2, x: 200, largura: 800, altura: 2100, peitoril: 0, lado: 'esq', abre: 'dentro' },
+    ],
+  }
+  const SEM_MESA = solicitacaoDoPedido('quarto_casal', SOLICITACAO, { mesa: false })
+  const arranjos = new Map()
+  const montado = (planta, guardaFormato = null, { estilo = 'industrial', sol = SOLICITACAO, ...mais } = {}) => {
+    const pl = comAltura(planta)
+    if (!arranjos.has(planta)) arranjos.set(planta, new Map())
+    if (!arranjos.get(planta).has(sol)) arranjos.get(planta).set(sol, quarto.gerar(pl, sol))
+    const r = arranjos.get(planta).get(sol), L = { ...r.L, guardaFormato, ...mais }, c = { ...r.melhores[0] }
+    for (const k of ['cama', 'tv', 'guarda', 'mesa']) c[k] = { ...c[k] }
+    const m = quarto.montar(c, L, estilo)
+    const p = projetoDoMotor(m, pl), amb = { ...(p.amb || {}), L: L.caixa.x1, P: L.caixa.z1, A: L.pe, planta: pl }
+    return { c, m, erros: conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe) }
+  }
+  const P = CASOS_QUARTO.plantas
+
+  it('cada planta ganha um formato: portas de abrir no vão curto, até a parede e reto', () => {
+    expect(montado(P.p1).c.guarda.formato).toBe('reta')
+    expect(montado(P.p2).c.guarda.formato).toBe('abrir')
+    expect(montado(P.principal).c.guarda.formato).toBe('reta')
+    const s = montado(SUITE, null, { sol: SEM_MESA }).c.guarda
+    expect([s.formato, s.s0, s.s1]).toEqual(['inteira', 0, 4200])
+  }, 60_000)
+
+  it('todo formato sai sem colisão e sem passar do teto; o que não cabe avisa', () => {
+    for (const id of ['principal', 'p1', 'p2', 'p3']) for (const f of ['reta', 'inteira', 'abrir', 'tv']) for (const estilo of ['claro', 'industrial', 'americano']) {
+      const { c, m, erros } = montado(P[id], f, { estilo, sol: SEM_MESA }), nome = `${id}/${f}/${estilo}`
+      expect(erros, nome).toEqual([])
+      const topo = m.arranjo.moveis.flatMap((mv, i) => (/uarda-roupa/.test(mv.nome) ? m.moveis[i].map((e) => (mv.altura_do_chao_mm || 0) + e.y + (e.orient === 'horizontal' ? e.e : e.A || 0)) : []))
+      expect(Math.max(...topo), nome).toBeLessThanOrEqual(P[id].pe_direito)
+      if (c.guarda.formato !== f) expect(c.guardaNaoCoube, nome).toContain('não coube nesta planta')
+    }
+  }, 60_000)
+
+  it('de abrir leva a configuração de cada porta e nenhuma folha de correr (o contrato aceita até 4)', () => {
+    const larga = montado(SUITE, 'abrir', { sol: SEM_MESA }).m.moveis.flat().find((e) => e.tipo === 'caixa' && e.cfgPortas?.length)
+    expect(larga.n).toBe(8)
+    const { m } = montado(P.principal, 'abrir', { sol: SEM_MESA }), caixa = m.moveis[m.arranjo.moveis.findIndex((x) => x.nome === 'Guarda-roupa do casal')].find((e) => e.tipo === 'caixa')
+    expect(caixa.n).toBe(8)
+    expect(caixa.cfgPortas).toHaveLength(8)
+    expect(caixa.folhasCorrer).toBeUndefined()
+  }, 60_000)
+
+  it('com a TV no meio, a tela segue no eixo da cama e entre as duas torres', () => {
+    const { c } = montado(P.principal, 'tv', { sol: SEM_MESA })
+    expect(c.guarda.formato).toBe('tv')
+    expect(c.tv.formato).toBe('nicho')
+    expect(Math.abs(c.tv.eixo - c.tv.p.local(c.cama.p.mundo(c.cama.s, 0))[0])).toBeLessThan(1)
+    expect([c.tv.s0, c.tv.s1]).toEqual([c.guarda.nicho.x0, c.guarda.nicho.x1])
+  }, 60_000)
+
+  it('guarda-roupa compacto não cresce sozinho; o pedido fixa o formato', () => {
+    expect(montado(SUITE, null, { sol: SEM_MESA, guardaCompacta: true }).c.guarda.formato).toBe('reta')
+    expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'abrir', guarda_roupa: 'compacto' })).toEqual({ guardaFormato: 'abrir', guardaCompacta: true })
+    expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'auto' })).toEqual({})
+    expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'redondo' })).toEqual({})
+  }, 60_000)
 })
