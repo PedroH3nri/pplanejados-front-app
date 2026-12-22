@@ -127,7 +127,7 @@ describe('planta fora do retângulo (parede em diagonal, canto recortado)', () =
   it('quarto de solteiro na planta real do Pedro: motor das rodadas, peças no piso e passagem livre', () => {
     const r = gerarComMotor({ planta: CASOS_IRREGULARES.plantas.pedro, tipo: 'quarto_solteiro', estilo: { id: 'industrial', nome: 'Industrial' } })
     const nomes = r.projeto.moveis.map((m) => m.nome)
-    for (const n of ['Cama com bicama', 'Guarda-roupa de correr', 'Mesa de estudo', 'Estante de brinquedos', 'Área de brincar']) expect(nomes).toContain(n)
+    for (const n of ['Cama com bicama', 'Guarda-roupa de correr', 'Mesa de estudo', 'Estante de brinquedos com banco', 'Área de brincar']) expect(nomes).toContain(n)
     expect(r.motivos.join(' ')).toContain('rodadas aprovadas')
     expect(r.avisos.filter((a) => a.startsWith('Conferir'))).toEqual([])
   }, 60_000)

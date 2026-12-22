@@ -184,32 +184,13 @@
  },
  "esperado": {
   "principal/claro": {
-   "hash": "ead7c7b14fc7bbd0def86f0476c943e92ee11cc7",
+   "hash": "f3983d9a960ae8f9edfc4dc007d44a4fac15bb5d",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
     "Guarda-roupa de abrir",
     "Guarda-roupa: armário sobre a mesa",
-    "Estante de brinquedos",
-    "Mesa de estudo",
-    "Sobre a mesa",
-    "Armário sobre a bicama",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 68
-  },
-  "principal/industrial": {
-   "hash": "86e009c352b5b8ea224c0adb0884d2622aff77f1",
-   "moveis": [
-    "Cama com bicama",
-    "Painel e prateleira de livros ao longo da cama",
-    "Guarda-roupa de abrir",
-    "Guarda-roupa: armário sobre a mesa",
-    "Estante de brinquedos",
+    "Estante de brinquedos com banco",
     "Mesa de estudo",
     "Sobre a mesa",
     "Armário sobre a bicama",
@@ -221,14 +202,14 @@
    ],
    "elementos": 65
   },
-  "principal/americano": {
-   "hash": "016761346e08abbea05bcb68741a7827d2865485",
+  "principal/industrial": {
+   "hash": "8abc660be4c335e7e38ddfc98e32aed7a6e1725e",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
     "Guarda-roupa de abrir",
     "Guarda-roupa: armário sobre a mesa",
-    "Estante de brinquedos",
+    "Estante de brinquedos com banco",
     "Mesa de estudo",
     "Sobre a mesa",
     "Armário sobre a bicama",
@@ -238,16 +219,35 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 79
+   "elementos": 62
+  },
+  "principal/americano": {
+   "hash": "a502ae164f8cfc17fbf3977b7845f3aef9ff564e",
+   "moveis": [
+    "Cama com bicama",
+    "Painel e prateleira de livros ao longo da cama",
+    "Guarda-roupa de abrir",
+    "Guarda-roupa: armário sobre a mesa",
+    "Estante de brinquedos com banco",
+    "Mesa de estudo",
+    "Sobre a mesa",
+    "Armário sobre a bicama",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 80
   },
   "principal/japandi": {
-   "hash": "5af7397ff1d38e6d772ca66f8188385b361743b5",
+   "hash": "24e361929b1b170bd95587ac2e5cd0727b81af26",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
     "Guarda-roupa de abrir",
     "Guarda-roupa: armário sobre a mesa",
-    "Estante de brinquedos",
+    "Estante de brinquedos com banco",
     "Mesa de estudo",
     "Sobre a mesa",
     "Armário sobre a bicama",
@@ -257,16 +257,16 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 68
+   "elementos": 65
   },
   "principal/organico": {
-   "hash": "94dfdfbcac795d7192d7548348378f9db41e7325",
+   "hash": "d623c1e828f1e78a4c07eb6b9d7ad5989b844cf6",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
     "Guarda-roupa de abrir",
     "Guarda-roupa: armário sobre a mesa",
-    "Estante de brinquedos",
+    "Estante de brinquedos com banco",
     "Mesa de estudo",
     "Sobre a mesa",
     "Armário sobre a bicama",
@@ -276,16 +276,16 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 66
+   "elementos": 63
   },
   "principal/midcentury": {
-   "hash": "0316ab51a3f7adbd7edf7475e7d4ea7f23062541",
+   "hash": "6b882885bb3913c4dbd0b9a54d3ffce57acde788",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
     "Guarda-roupa de abrir",
     "Guarda-roupa: armário sobre a mesa",
-    "Estante de brinquedos",
+    "Estante de brinquedos com banco",
     "Mesa de estudo",
     "Sobre a mesa",
     "Armário sobre a bicama",
@@ -295,16 +295,16 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 68
+   "elementos": 65
   },
   "principal/rustico": {
-   "hash": "e4f47b6a609e9bcb0c742394992246bc17ca6894",
+   "hash": "9789b8da489e58760b77cb701432c5611720ef4a",
    "moveis": [
     "Cama com bicama",
     "Painel e prateleira de livros ao longo da cama",
     "Guarda-roupa de abrir",
     "Guarda-roupa: armário sobre a mesa",
-    "Estante de brinquedos",
+    "Estante de brinquedos com banco",
     "Mesa de estudo",
     "Sobre a mesa",
     "Armário sobre a bicama",
@@ -314,7 +314,7 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 75
+   "elementos": 76
   },
   "p1/claro": {
    "hash": "209de357d171d1d1257d0131c14eebaacde50d8f",
@@ -530,85 +530,7 @@
    "elementos": 78
   },
   "p3/claro": {
-   "hash": "a4933cac68aad6f9f61e8dc5831884c19409e333",
-   "moveis": [
-    "Cama de solteiro",
-    "Painel e prateleira de livros ao longo da cama",
-    "Prateleira de canto sobre a cabeceira",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo em L",
-    "Sobre a mesa",
-    "Coluna até o teto",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 56
-  },
-  "p3/industrial": {
-   "hash": "f577633fd042c2442f6a21309c0c24b4018bf25f",
-   "moveis": [
-    "Cama de solteiro",
-    "Painel e prateleira de livros ao longo da cama",
-    "Prateleira de canto sobre a cabeceira",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo em L",
-    "Sobre a mesa",
-    "Coluna até o teto",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 53
-  },
-  "p3/americano": {
-   "hash": "7009f317f9ca5e50e7b58263787c802bbd268b34",
-   "moveis": [
-    "Cama de solteiro",
-    "Painel e prateleira de livros ao longo da cama",
-    "Prateleira de canto sobre a cabeceira",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo em L",
-    "Sobre a mesa",
-    "Coluna até o teto",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 67
-  },
-  "p3/japandi": {
-   "hash": "f75e6b460d34e0012fbf84b10deb60ec6505bbcb",
-   "moveis": [
-    "Cama de solteiro",
-    "Painel e prateleira de livros ao longo da cama",
-    "Prateleira de canto sobre a cabeceira",
-    "Guarda-roupa de correr",
-    "Estante de brinquedos",
-    "Mesa de estudo em L",
-    "Sobre a mesa",
-    "Coluna até o teto",
-    "Testeira",
-    "Testeira",
-    "Testeira",
-    "Cortina",
-    "Área de brincar"
-   ],
-   "elementos": 52
-  },
-  "p3/organico": {
-   "hash": "fd6871e9120e6df56012f35c30f157a3356e867b",
+   "hash": "3c449be54b152bddf3d6d13dc8a1a20994e17c28",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -627,8 +549,27 @@
    ],
    "elementos": 54
   },
-  "p3/midcentury": {
-   "hash": "9d2e304afec3f8524a6768a119c15cff0196df8b",
+  "p3/industrial": {
+   "hash": "3fb4ad24cc06bc081e593e378e6c406bb4cf0dab",
+   "moveis": [
+    "Cama de solteiro",
+    "Painel e prateleira de livros ao longo da cama",
+    "Prateleira de canto sobre a cabeceira",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo em L",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 51
+  },
+  "p3/americano": {
+   "hash": "dd4e61dbb06a8ee9d02447fd675e66ce4456e0ca",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -645,10 +586,69 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 56
+   "elementos": 65
+  },
+  "p3/japandi": {
+   "hash": "f34442c7f6cc0215d3c508fa5255cb2cadd90941",
+   "moveis": [
+    "Cama de solteiro",
+    "Painel e prateleira de livros ao longo da cama",
+    "Prateleira de canto sobre a cabeceira",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo em L",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 50
+  },
+  "p3/organico": {
+   "hash": "5864fe8f543799d1fc79de5dbf995e39e455bee9",
+   "moveis": [
+    "Cama de solteiro",
+    "Painel e prateleira de livros ao longo da cama",
+    "Prateleira de canto sobre a cabeceira",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo em L",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 52
+  },
+  "p3/midcentury": {
+   "hash": "d3365a3b435aa2c64c7136c0e5ab799a931404da",
+   "moveis": [
+    "Cama de solteiro",
+    "Painel e prateleira de livros ao longo da cama",
+    "Prateleira de canto sobre a cabeceira",
+    "Guarda-roupa de correr",
+    "Estante de brinquedos",
+    "Mesa de estudo em L",
+    "Sobre a mesa",
+    "Coluna até o teto",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Testeira",
+    "Cortina",
+    "Área de brincar"
+   ],
+   "elementos": 54
   },
   "p3/rustico": {
-   "hash": "7c48fae19667826157dae34bbc63c5188fdae4bb",
+   "hash": "f8d41236d5927c4917e3df2ac0f37800e14ed4c0",
    "moveis": [
     "Cama de solteiro",
     "Painel e prateleira de livros ao longo da cama",
@@ -665,7 +665,7 @@
     "Cortina",
     "Área de brincar"
    ],
-   "elementos": 63
+   "elementos": 61
   }
  }
 }
