@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
-import { avancarAbertura, trechoDaAbertura } from './abertura.js'
+import { avancarAbertura, escalonar, trechoDaAbertura } from './abertura.js'
 import { criarAparencia } from './aparencia.js'
 import { direcao } from './camera.js'
 import { paredesDaPlanta, vePiso } from './paredes3d.js'
@@ -126,7 +126,7 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
     fitas = []
     const tudo = new THREE.Box3(), marcas = new Map()
     const fundir = new Map(), contornos = new Map()
-    const comModelo = new Set()
+    const comModelo = new Set(), mudou = []
     limparGrupo(luzesGrupo, false)
     refsLuz = []
     for (const p of pecas) {
@@ -148,7 +148,7 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
       const malha = new THREE.Mesh(geo, material)
       malha.castShadow = !material.transparent
       malha.receiveShadow = true
-      malha.userData = { id: p.id, el: p.el, tex: p.tex, cor: p.cor, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, led: ehLed, centro }
+      malha.userData = { id: p.id, el: p.el, tex: p.tex, cor: p.cor, movel: p.movel, porta: p.porta, gaveta: p.gaveta, bandeja: p.bandeja, semDob: p.semDob, abre: p.abre, led: ehLed, centro }
       const comContorno = p.g !== 'dobradica' && p.g !== 'ap-cesto' && !ehLed && !oculto
       // o que não se move nem é transparente entra na malha fundida; a peça continua na cena só para o clique
       const parada = !p.abre && !ehLed && !material.transparent
@@ -173,7 +173,9 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
       if (p.abre) {
         const chave = `${p.el}/${p.id}`, alvo = abertas(p) ? 1 : 0
         const atual = abertura.get(chave) ?? { t: alvo, v: 0, alvo }
-        abertura.set(chave, semMovimento ? { t: alvo, v: 0, alvo } : { ...atual, alvo, dur: p.abre.dur })
+        const nova = semMovimento ? { t: alvo, v: 0, alvo } : { ...atual, alvo, dur: p.abre.dur }
+        abertura.set(chave, nova)
+        if (atual.alvo !== alvo && !semMovimento) mudou.push({ a: nova, bandeja: p.bandeja, k: p.gaveta })
       }
       posicionar(malha)
       pecasGrupo.add(malha)
@@ -184,6 +186,7 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
         marcas.has(k) ? marcas.get(k).union(caixa) : marcas.set(k, caixa)
       }
     }
+    escalonar(mudou)
     for (const [mapa, Malha] of [[fundir, THREE.Mesh], [contornos, THREE.LineSegments]]) {
       for (const { movel, mat: m, geos } of mapa.values()) {
         const malha = new Malha(mergeGeometries(geos), m)
@@ -253,10 +256,15 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
 
   /** Só abre ou fecha: muda o destino das portas, gavetas e luzes sem refazer a cena. */
   function definirAberturas(abertas, acesa) {
+    const mudou = []
     for (const m of pecasGrupo.children) {
       const { el, id, abre } = m.userData, a = abre && abertura.get(`${el}/${id}`)
-      if (a) a.alvo = abertas(m.userData) ? 1 : 0
+      if (!a) continue
+      const alvo = abertas(m.userData) ? 1 : 0
+      if (a.alvo !== alvo) mudou.push({ a, bandeja: m.userData.bandeja, k: m.userData.gaveta })
+      a.alvo = alvo
     }
+    escalonar(mudou)
     for (const p of fitas) {
       const l = luz.get(`${p.el}/${p.id}`)
       if (l) l.alvo = acesa(p) ? 1 : 0

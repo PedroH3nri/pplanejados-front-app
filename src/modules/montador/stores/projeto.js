@@ -29,6 +29,7 @@ import { comCanalDaEmpresa } from '../nucleo/interno.js'
 import { useAjustesStore } from '@/stores/ajustes'
 import * as apiModelos from '../services/modelos.js'
 import { agrupar, desagrupar, grupoDe, idsDoGrupo, travadoEntre } from '../nucleo/grupos.js'
+import { comBandejas } from '../nucleo/bandejas.js'
 import { embutirLavaLoucas, desembutirLavaLoucas } from '../nucleo/embutir.js'
 import { elDaVariante, itemDoElemento, ITENS, posicaoNoApoio, varianteDe } from '../nucleo/biblioteca/catalogo.js'
 
@@ -104,7 +105,7 @@ function herdarTexturas(antes, depois, origem) {
       const tex = daPorta || ov[`${o.id}/painel-1`]
       delete ov[`${o.id}/painel-1`]
       if (tex && o.tipo === 'porta') ov[`${o.id}/porta-1`] ||= tex
-      if (tex && o.tipo === 'gavetas') for (let k = 1; k <= (o.G || 1); k++) ov[`${o.id}/frente-${k}`] ||= tex
+      if (tex && o.tipo === 'gavetas') for (let k = 1; k <= (o.G || 1); k++) ov[`${o.id}/${o.bandeja ? 'gav-frente' : 'frente'}-${k}`] ||= tex
       continue
     }
     if (Object.keys(ov).some((k) => k.startsWith(`${o.id}/`))) continue
@@ -648,7 +649,8 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const lista = this.abertas[peca.el] || []
       const abre = !lista.includes(chave)
       this.abertas = { ...this.abertas, [peca.el]: abre ? [...lista, chave] : lista.filter((c) => c !== chave) }
-      if (!quieto) this.avisar(`${abre ? 'Abriu' : 'Fechou'}: ${peca.porta ? 'porta' : 'gaveta'} ${peca.porta || peca.gaveta}`)
+      if (peca.porta) this.abertas = comBandejas(this.projeto, this.abertas, peca.el)
+      if (!quieto) this.avisar(`${abre ? 'Abriu' : 'Fechou'}: ${peca.porta ? 'porta' : peca.bandeja ? 'prateleira deslizante' : 'gaveta'} ${peca.porta || peca.gaveta}`)
     },
     /** A peça está aberta? (porta ou gaveta) */
     estaAberta(peca) {
