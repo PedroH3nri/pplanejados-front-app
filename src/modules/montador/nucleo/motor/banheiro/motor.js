@@ -28,6 +28,9 @@ const mv = (nome, parede, inicio, largura, altura, prof, intencao) => ({ nome, p
 
 let A_ = acabamentoBanho('claro'), RODADA = Infinity
 
+/** Quanto o vaso sai da parede quando ela tem ripado. */
+const recuoDoVaso = () => (A_.ripado ? 20 : 0)
+
 /** 1. Leitura da planta: paredes, hidráulica e o mapa de zonas. */
 export function lerBanheiro(planta) {
   const R = REGRAS, pl = normalizar(planta), ps = paredesDoComodo(pl)
@@ -53,9 +56,11 @@ export function lerBanheiro(planta) {
   box.ladoVidro = box.s0 > 1 && box.s1 < pb.comprimento - 1 ? 'ambos' : box.s0 > 1 ? 'esq' : box.s1 < pb.comprimento - 1 ? 'dir' : 'nenhum'
   const vaso = { p: ps[h.vaso.parede], s: h.vaso.x }
   const V = R.vaso
-  vaso.pe = ret(vaso.p, vaso.s - V.L / 2, vaso.s + V.L / 2, 0, V.P, 'vaso')
-  vaso.lateral = ret(vaso.p, vaso.s - V.lateral, vaso.s + V.lateral, 0, V.P, 'lateral do vaso (400 do eixo)')
-  vaso.uso = ret(vaso.p, vaso.s - V.usoL / 2, vaso.s + V.usoL / 2, V.P, V.P + V.frente, 'frente do vaso (600)')
+  // com ripado na parede o vaso sai 20: a gaveta do gabinete não pode bater nele
+  const PV = V.P + recuoDoVaso()
+  vaso.pe = ret(vaso.p, vaso.s - V.L / 2, vaso.s + V.L / 2, 0, PV, 'vaso')
+  vaso.lateral = ret(vaso.p, vaso.s - V.lateral, vaso.s + V.lateral, 0, PV, 'lateral do vaso (400 do eixo)')
+  vaso.uso = ret(vaso.p, vaso.s - V.usoL / 2, vaso.s + V.usoL / 2, PV, PV + V.frente, 'frente do vaso (600)')
   // porta do box: do lado do vidro lateral; sem vidro lateral, do lado mais longe do vaso
   const [vx, vz] = vaso.p.mundo(vaso.s, 0), dist = (s) => Math.hypot(pb.mundo(s, 0)[0] - vx, pb.mundo(s, 0)[1] - vz)
   box.porta = box.ladoVidro === 'esq' ? 'esq' : box.ladoVidro === 'dir' ? 'dir' : dist(box.s0) > dist(box.s1) ? 'esq' : 'dir'
@@ -622,7 +627,7 @@ function montarFixos(L, c) {
   }
   const preferido = bancadaLado === 'dir' ? 'esq' : 'dir', outro = preferido === 'dir' ? 'esq' : 'dir'
   const [ac, junto] = [[preferido, 260], [outro, 260], [preferido, 200], [outro, 200]].find(([l, e]) => cabe(l, e))?.map((v, k) => (k ? v < 260 : v)) || [preferido, false]
-  const zr = A_.ripado ? 20 : 0
+  const zr = recuoDoVaso()
   const elsV = [{ ...APARELHO, id: 'vs', ap: 'vasobanho', metal: A_.metal, acessorios: ac, ...(junto ? { acessoriosJunto: true } : {}), x: 0, y: 0, z: zr, L: R.vaso.L, A: R.vaso.A, P: R.vaso.P }]
   if (A_.ripado) {
     // r2: o ripado vai do vizinho ao vizinho (bancada, vidro do box), nunca atrás do gabinete
