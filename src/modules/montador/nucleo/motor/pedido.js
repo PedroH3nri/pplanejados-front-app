@@ -14,6 +14,7 @@ export const PERGUNTAS_DO_MOTOR = {
   ],
   quarto_casal: [
     { id: 'cama', rotulo: 'Cama', opcoes: [['casal', 'Casal 1,38'], ['queen', 'Queen 1,58'], ['king', 'King 1,93']], padrao: 'queen' },
+    { id: 'camaFormato', rotulo: 'Cabeceira e criados', opcoes: [['auto', 'Pela planta'], ['reta', 'Dois criados'], ['inteira', 'Parede inteira'], ['comoda', 'Criado e cômoda'], ['ponte', 'Ponte com armário'], ['nicho', 'Cabeceira com nicho']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o que melhor aproveita a parede da cama. Um formato que não couber volta para o que a planta escolhe.' },
     { id: 'guarda_roupa', rotulo: 'Guarda-roupa', opcoes: [['compacto', 'Compacto'], ['medio', 'Médio'], ['grande', 'Grande']], padrao: 'medio', dica: 'Compacto a partir de 1,8 m, médio de 2,4 m, grande de 3,0 m.' },
     { id: 'guardaFormato', rotulo: 'Formato do guarda-roupa', opcoes: [['auto', 'Pela planta'], ['reta', 'Reto de correr'], ['inteira', 'Até a parede'], ['L', 'Em L no canto'], ['abrir', 'Portas de abrir'], ['tv', 'Com a TV no meio']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que dá mais armário sem apertar a passagem. Um formato que não couber volta para o que a planta escolhe.' },
     { id: 'portaCanto', rotulo: 'Porta do canto', opcoes: [['igual', 'Igual às outras'], ['maior', 'Maior, 60 cm']], padrao: 'igual', dica: 'No guarda-roupa em L todas as portas têm a mesma largura. A do canto só fica maior quando o cliente pede.' },
@@ -117,6 +118,7 @@ export function plantaDoPedido(tipo, planta, pedido) {
   if (r.mesaFormato && r.mesaFormato !== 'auto') pl.mesaFormato = r.mesaFormato
   if (r.tvFormato && r.tvFormato !== 'auto') pl.tvFormato = r.tvFormato
   if (r.guardaFormato && r.guardaFormato !== 'auto') pl.guardaFormato = r.guardaFormato
+  if (r.camaFormato && r.camaFormato !== 'auto') pl.camaFormato = r.camaFormato
   if (r.guardaFormato === 'L' && r.portaCanto === 'maior') pl.portaCantoMaior = true
   if (tipo === 'quarto_casal' && r.guarda_roupa === 'compacto') pl.guardaCompacta = true
   if (tipo === 'lavabo' && pl.hidraulica?.box) {
