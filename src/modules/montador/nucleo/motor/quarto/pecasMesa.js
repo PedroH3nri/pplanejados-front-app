@@ -1,4 +1,5 @@
 // Peças da escrivaninha do casal nos formatos escolhidos pela planta; a reta é montada no motor.
+import { fundoDoCorpo } from '../comum/ficha.js'
 import { APARELHO, CAIXA, PAINEL } from './motor.js'
 import { REGRAS } from './regras.js'
 
@@ -30,8 +31,8 @@ function integrada(m, { A_, corTampo, corGaveta }, H) {
 /** Bancada corrida (tampo maior que a chapa emenda em cima do gaveteiro): posto de trabalho perto da janela, gaveteiro que apoia o tampo e armário baixo, com prateleiras em cima deles. */
 function corrida(m, { A_, corTampo, corGaveta, pe }, H) {
   const F = REGRAS.mesa.formatos, wg = F.gaveteiro, resto = m.L - wg, posto = resto - F.armario[0] >= F.posto ? Math.max(F.posto, resto - F.armario[1]) : resto
-  const wa = resto - posto, ini = m.posto === 'ini', espelha = (x, w) => (ini ? x : m.L - x - w), R = REGRAS.estilo.rodape, P = m.prof - 30
-  const baixo = { y: 0, z: 0, A: H, P, R, puxModelo: A_.puxGav || A_.pux, cor: corGaveta }, xs = espelha(posto, wg + wa)
+  const wa = resto - posto, ini = m.posto === 'ini', espelha = (x, w) => (ini ? x : m.L - x - w), R = REGRAS.estilo.rodape, pux = A_.puxGav || A_.pux, P = Math.floor(fundoDoCorpo(m.prof, pux))
+  const baixo = { y: 0, z: 0, A: H, P, R, puxModelo: pux, cor: corGaveta }, xs = espelha(posto, wg + wa)
   return { els: [
     ...pe(ini ? 0 : null),
     { ...CAIXA, ...GAVETAS, id: 'gv', x: espelha(posto, wg), L: wg, G: 3, ...baixo },
@@ -54,7 +55,7 @@ function compacta(m, { A_, corTampo, corGaveta }, H, z) {
 /** Espelho com luz da penteadeira, no eixo da cadeira. */
 export function espelhoDaPenteadeira(A_, eixo, z) {
   const L = 700
-  return { ...APARELHO, id: 'esp', ap: 'espelhobanho', x: Math.round(eixo - L / 2), y: 850, z, L, A: 900, P: 25, formato: A_.arcoMesa ? 'arco' : A_.metalon ? 'ret' : 'redondo', moldura: A_.metalon ? 'preta' : 'madeira', led: true }
+  return { ...APARELHO, id: 'esp', ap: 'espelhobanho', x: Math.round(eixo - L / 2), y: 850, z, L, A: 900, P: 25, formato: A_.arcoMesa ? 'arco' : A_.metalon ? 'retangular' : 'redondo', moldura: A_.metalon ? 'preta' : 'madeira', led: true }
 }
 
 /** Estrutura da mesa no formato escolhido (null na reta e na penteadeira, que usam a estrutura do estilo). */

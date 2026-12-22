@@ -21,7 +21,7 @@ const trecho = (m, a, b, prof = m.prof) => ({ ...m, s0: a, s1: b, L: b - a, prof
 /** Mesa colada no guarda-roupa: fecha a folga entre os dois e continua o armário por cima, na mesma linha e fundo. */
 function versaoIntegrada(c, L, viz) {
   const F = REGRAS.mesa.formatos, m = c.mesa, g = c.guarda
-  if (g.ausente || g.formato === 'tv' || g.p !== m.p) return null
+  if (g.ausente || ['tv', 'L'].includes(g.formato) || g.p !== m.p) return null
   const lado = m.s0 >= g.s1 - 1 ? 'esq' : 'dir', folga = lado === 'esq' ? m.s0 - g.s1 : g.s0 - m.s1
   if (folga < -1 || folga >= REGRAS.vaoMorto) return null
   const v = trecho(m, lado === 'esq' ? g.s1 : m.s0, lado === 'esq' ? m.s1 : g.s0, g.prof)
