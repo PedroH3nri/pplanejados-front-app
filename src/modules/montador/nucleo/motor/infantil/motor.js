@@ -10,6 +10,7 @@ import { REGRAS } from './regras.js'
 import { acabamentoInf } from './estilos.js'
 import { FORMATOS_CAMA, formatarCamas } from './formatosCama.js'
 import { FORMATOS_GUARDA, formatarGuarda } from './formatosGuarda.js'
+import { FORMATOS_ESTANTE, formatarEstante } from './formatosEstante.js'
 import { fichasDaGuarda } from './fichaGuarda.js'
 
 const E = 18
@@ -63,7 +64,7 @@ export function lerQuarto(planta) {
     zonas.push({ tipo: 'cortina', r: ret(j.p, j.s0 - R.cortina.sobra, j.s1 + R.cortina.sobra, 0, R.cortina.P, 'cortina da janela') })
     zonas.push({ tipo: 'degrau', peitoril: j.peitoril, r: ret(j.p, j.s0 - R.degrau.lado, j.s1 + R.degrau.lado, 0, R.degrau.P, 'degrau até a janela'), frente: ret(j.p, j.s0, j.s1, 0, R.degrau.P, 'degrau até a janela') })
   }
-  return { pl, ps, caixa, area, pe: pl.pe_direito, zonas, portas, janelas, pessoas: planta.pessoas || 1, beliche: !!planta.beliche, mesaFormato: FORMATOS_MESA.includes(planta.mesaFormato) ? planta.mesaFormato : null, camaFormato: FORMATOS_CAMA.includes(planta.camaFormato) ? planta.camaFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null }
+  return { pl, ps, caixa, area, pe: pl.pe_direito, zonas, portas, janelas, pessoas: planta.pessoas || 1, beliche: !!planta.beliche, mesaFormato: FORMATOS_MESA.includes(planta.mesaFormato) ? planta.mesaFormato : null, camaFormato: FORMATOS_CAMA.includes(planta.camaFormato) ? planta.camaFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, estanteFormato: FORMATOS_ESTANTE.includes(planta.estanteFormato) ? planta.estanteFormato : null }
 }
 
 /**
@@ -292,6 +293,12 @@ function lugaresDaGuarda(lista, largo) {
   if (!lista[0]?.disputa) return lista.slice(0, largo ? 24 : 6)
   return [...new Set(lista.map((g) => g.w))].flatMap((w) => lista.filter((g) => g.w === w).slice(0, 6))
 }
+/** A estante cabe no trecho [s0, s1]: pé longe da janela, alto livre até o teto e a frente de uso sem pés. */
+export function estanteCabe(L, p, s0, s1, occ) {
+  const P = REGRAS.estante.P
+  if (s0 < 0 || s1 > p.comprimento) return false
+  return !falhaNoPiso(L, ret(p, s0, s1, 0, P, 'estante de brinquedos'), 'baixo', occ) && altoLivre(L, p, s0, s1, P, occ) && usoLivre(L, ret(p, s0, s1, P, P + REGRAS.pessoa, 'frente da estante'), occ)
+}
 /** Candidatas de estante de brinquedos (350, baixa com armário até o teto em cima): pé livre e longe da janela. */
 export function estantes(L, occ) {
   const R = REGRAS.estante, out = [], st = REGRAS.passo
@@ -300,10 +307,8 @@ export function estantes(L, occ) {
     for (let s = 0; s + w <= p.comprimento; s += st) pos.add(s)
     for (const s0 of pos) {
       const s1 = s0 + w
-      if (s0 < 0 || s1 > p.comprimento) continue
-      const F = ret(p, s0, s1, 0, R.P, 'estante de brinquedos'), U = ret(p, s0, s1, R.P, R.P + REGRAS.pessoa, 'frente da estante')
-      if (falhaNoPiso(L, F, 'baixo', occ) || !altoLivre(L, p, s0, s1, R.P, occ) || !usoLivre(L, U, occ)) continue
-      out.push({ p, s0, s1, w, P: R.P, F, U })
+      if (!estanteCabe(L, p, s0, s1, occ)) continue
+      out.push({ p, s0, s1, w, P: R.P, F: ret(p, s0, s1, 0, R.P, 'estante de brinquedos'), U: ret(p, s0, s1, R.P, R.P + REGRAS.pessoa, 'frente da estante') })
     }
   }
   return out
@@ -530,7 +535,7 @@ function gerarQuarto(planta, sol, estilo, rodada = Infinity) {
   if (t[2] && b.mesa) cessoes.push(`mesa de ${b.mesa.w} (pedido: ${L.pessoas > 1 ? 2000 : 1000})`)
   if (!b.estante && quer.estante) recusas.estante = 'nenhuma parede livre de 800 longe da janela, da porta e das frentes'
   if (!b.brincar && quer.brincar) recusas.brincar = 'nenhum quadrado de 1.200 livre no piso'
-  return { L, melhores: [{ ...completar(L, b, cessoes, recusas), quer }], cessoes, recusas, total: 1 }
+  return { L, melhores: [{ ...completar(L, b, cessoes, recusas, quer), quer }], cessoes, recusas, total: 1 }
 }
 
 /** O braço da mesa em L ocupa o piso como uma peça. */
@@ -581,7 +586,7 @@ function segundaMesa(L, b, m, occ, cols1, vizinhos) {
 }
 
 /** Fecha a combinação: encosta as peças, fecha a parede da mesa e o alto sobre a bicama, testeiras e frentes. */
-function completar(L, b, cessoes, recusas) {
+function completar(L, b, cessoes, recusas, quer = TUDO) {
   const R = REGRAS, m = b.mesa ? { ...b.mesa } : null, g = b.guarda ? { ...b.guarda, tipo: 'guarda', y0: 0, y1: yTopo(L) } : null, e = b.estante ? { ...b.estante, tipo: 'estante', y0: 0, y1: yTopo(L) } : null
   const occ = []
   for (const c of b.camas) {
@@ -619,6 +624,7 @@ function completar(L, b, cessoes, recusas) {
     altos.splice(altos.indexOf(pm.sobre), 1, { ...g.ponte, tipo: 'guarda', y1: yTopo(L) })
     Object.assign(c.sobre, { y1: g.ponte.y0, embutida: true })
   }
+  formatarEstante(L, c, occ, { quer: quer.estante, topo: yTopo(L) })
   c.testeiras = testeiras(L, altos)
   c.lugares = m ? lugares(m, L) : []
   c.apoios = m ? apoiosDaMesa(m, pm.cols, [...(g ? [g] : []), ...(e ? [e] : [])]) : null
@@ -816,36 +822,63 @@ function montarLadoDaCama(L, c, k) {
   return movel('Painel e prateleira de livros ao longo da cama', y + 25, 'Protege a parede e guarda os livros da noite (rasa, a 1.450)')
 }
 
-/** Estante de brinquedos: base baixa (900) com nichos e cestos, tampo de cantos redondos, armário de 1.500 ao teto. */
-function montarEstante(L, e) {
-  const R = REGRAS.estante, P = e.P, n = Math.ceil(e.w / R.modulo), w = e.w / n, els = [], F = frente(), d = A_.estante
-  const yT = yTopo(L), tampoA = d === 'tabua' ? 40 : 25, hB = R.A - tampoA
-  const yBase = d === 'pes' ? 150 : 0
+/** Nichos baixos da estante (até 900), com cestos no vão de baixo e tampo de cantos redondos, em x0 com largura L. */
+function nichosBaixos(x0, L, P, n) {
+  const R = REGRAS.estante, d = A_.estante, w = L / n, els = []
+  const tampoA = d === 'tabua' ? 40 : 25, hB = R.A - tampoA, yBase = d === 'pes' ? 150 : 0
   for (let k = 0; k < n; k++) {
-    const x = k * w
-    if (d === 'metalon') {
-      // industrial: quadro de metalon no chão com prateleiras de freijó; cestos no vão de baixo
-      els.push({ ...METALON, id: `em${k}`, x, y: 0, z: 0, L: w, A: hB, P, N: 1, tubo: 30, prats: 1 })
-    } else {
-      els.push({ ...CAIXA, id: `en${k}`, tipo: 'caixa', x, y: yBase, z: 0, L: w, A: hB - yBase, P, R: d === 'pes' ? 0 : 80, n: 0, N: 1, ...(d === 'redondos' ? { raio: Math.min(140, w / 2 - 20) } : {}), ...(d === 'shaker' || d === 'tabua' ? {} : {}) })
-    }
-    // dois cestos de tecido no vão de baixo
-    const yc = d === 'metalon' ? 60 : yBase + (d === 'pes' ? 0 : 80) + E, cw = (w - 3 * 30) / 2
-    // cesto é objeto (fora do corte e do preço), não chapa de 280
-    for (const i of [0, 1]) els.push({ ...APARELHO, id: `ec${k}${i}`, ap: 'cesto', x: x + 30 + i * (cw + 30), y: yc, z: 30, L: cw, A: 280, P: P - 60 })
+    const x = x0 + k * w
+    // industrial: quadro de metalon no chão com prateleiras de freijó; cestos no vão de baixo
+    if (d === 'metalon') els.push({ ...METALON, id: `em${k}`, x, y: 0, z: 0, L: w, A: hB, P, N: 1, tubo: 30, prats: 1 })
+    else els.push({ ...CAIXA, id: `en${k}`, tipo: 'caixa', x, y: yBase, z: 0, L: w, A: hB - yBase, P, R: d === 'pes' ? 0 : 80, n: 0, N: 1, ...(d === 'redondos' ? { raio: Math.min(140, w / 2 - 20) } : {}) })
+    // cestos de tecido no vão de baixo (dois; na torre estreita, um): objeto, fora do corte e do preço
+    const yc = d === 'metalon' ? 60 : yBase + (d === 'pes' ? 0 : 80) + E, nc = w < 500 ? 1 : 2, cw = (w - (nc + 1) * 30) / nc
+    for (let i = 0; i < nc; i++) els.push({ ...APARELHO, id: `ec${k}${i}`, ap: 'cesto', x: x + 30 + i * (cw + 30), y: yc, z: 30, L: cw, A: 280, P: P - 60 })
   }
-  if (d === 'pes') els.push(pesPalito('ep', 0, 0, e.w, P, yBase))
+  if (d === 'pes') els.push(pesPalito('ep', x0, 0, L, P, yBase))
   // tampo inteiro com cantos redondos na frente (quina na altura da cabeça da criança)
-  els.push({ ...PAINEL, id: 'et', orient: 'horizontal', x: 0, y: hB, z: 0, L: e.w, A: tampoA, P: P + 10, e: tampoA, cor: d === 'tabua' || d === 'metalon' ? 'madeira' : 'frente', ...raioQuina })
+  els.push({ ...PAINEL, id: 'et', orient: 'horizontal', x: x0, y: hB, z: 0, L, A: tampoA, P: P + 10, e: tampoA, cor: d === 'tabua' || d === 'metalon' ? 'madeira' : 'frente', ...raioQuina })
+  return els
+}
+
+/** Banco de leitura: gavetão de brinquedos embaixo, assento de cantos redondos e encosto no painel do estilo até o armário. */
+function bancoDeLeitura(x0, L, P) {
+  const R = REGRAS.estante, B = R.formatos.banco, encosto = painelParede('eb', A_.cab === 'arco' ? 'liso' : A_.cab, L, R.alto - B.A, A_.corCab || 'frente')
+  return [
+    { ...CAIXA, ...GAV, ...frente(), id: 'eg', tipo: 'gaveteiro', x: x0, y: 0, z: 0, L, A: B.A - B.assento, P, R: 80, G: 1, puxModelo: A_.pux, cor: corPorta() },
+    { ...PAINEL, id: 'ea', orient: 'horizontal', x: x0, y: B.A - B.assento, z: 0, L, A: B.assento, P: P + 10, e: B.assento, cor: A_.estante === 'metalon' ? 'madeira' : 'frente', ...raioQuina },
+    ...encosto.map((e) => ({ ...e, x: e.x + x0, y: e.y + B.A })),
+  ]
+}
+
+const INTENCAO_ESTANTE = {
+  reta: 'Brinquedos ao alcance da criança (cestos e nichos até 900), armário do adulto de 1.500 ao teto',
+  banco: 'Banco de leitura com gavetão de brinquedos, nichos ao alcance da criança e armário do adulto de 1.500 ao teto',
+  torre: 'Torre estreita no canto que sobrou: cesto e nichos para a criança, armário do adulto de 1.500 ao teto',
+  baixa: 'Brinquedos ao alcance da criança (cestos e nichos até 900), parede livre em cima',
+}
+
+/** Estante de brinquedos no formato da planta: parte da criança embaixo e armário do adulto de 1.500 ao teto. */
+function montarEstante(L, e) {
+  const R = REGRAS.estante, P = e.P, yT = yTopo(L), torre = e.formato === 'torre', els = []
+  if (e.banco) {
+    const wB = Math.max(R.formatos.banco.min, Math.round(e.w * R.formatos.banco.parte)), wN = e.w - wB, ini = e.banco === 'ini'
+    els.push(...bancoDeLeitura(ini ? 0 : wN, wB, P), ...nichosBaixos(ini ? wB : 0, wN, P, Math.ceil(wN / R.modulo)))
+  } else els.push(...nichosBaixos(0, e.w, P, torre ? 1 : Math.ceil(e.w / R.modulo)))
+  // torre: os livros ficam nos nichos de 900 a 1.500, que na estante larga é parede livre
+  if (torre) els.push({ ...CAIXA, id: 'em', tipo: 'caixa', x: 0, y: R.A, z: 0, L: e.w, A: R.alto - R.A, P, R: 0, n: 0, N: 1 })
+  const nome = torre ? 'Torre de brinquedos' : e.banco ? 'Estante de brinquedos com banco' : 'Estante de brinquedos'
+  const pronta = (altura) => [{ mv: mv(nome, e.p.letra, e.s0, e.w, altura, P, INTENCAO_ESTANTE[e.formato]), els }]
+  if (e.formato === 'baixa') return pronta(R.A)
   // armário de 1.500 ao teto (portas começam a 1.500; vidro só aqui em cima, no claro)
   const nA = Math.ceil(e.w / REGRAS.coluna.max), wA = e.w / nA
   for (let k = 0; k < nA; k++) {
-    const ar = { ...CAIXA, ...F, id: `ea${k}`, tipo: 'caixa', x: k * wA, y: R.alto, z: 0, L: wA, A: yT - R.alto, P, R: 0, n: portas(wA), N: 1, puxModelo: A_.puxPorta, cor: corPorta() }
+    const ar = { ...CAIXA, ...frente(), id: `ea${k}`, tipo: 'caixa', x: k * wA, y: R.alto, z: 0, L: wA, A: yT - R.alto, P, R: 0, n: portas(wA), N: 1, puxModelo: A_.puxPorta, cor: corPorta() }
     if (A_.vidroAlto) ar.cfgPortas = ar.n === 2 ? [{ lado: 'esquerda', folha: 'vidro' }, { lado: 'direita', folha: 'vidro' }] : [{ lado: 'esquerda', folha: 'vidro' }]
     els.push(ar)
   }
   els.push({ ...APARELHO, id: 'el', ap: 'ledbarra', x: 60, y: R.alto - 6, z: P - 60, L: e.w - 120, A: 6, P: 30 })
-  return [{ mv: mv('Estante de brinquedos', e.p.letra, e.s0, e.w, L.pe, P, 'Brinquedos ao alcance da criança (cestos e nichos até 900), armário do adulto de 1.500 ao teto'), els }]
+  return pronta(L.pe)
 }
 
 /** Nichos abertos entre y0 e y1 (uma prateleira, ou dois nichos arredondados no orgânico), com LED. */
@@ -1164,7 +1197,7 @@ export function falhas(c, L, m) {
       if (e.tipo === 'caixa' && e.n > 2 * cols && e.abertura !== 'correr') out.push(`mais de 2 portas na mesma coluna (${nome})`)
       if ((e.cfgPortas?.some((f) => f.folha === 'vidro') || e.folhasCorrer?.includes('vidro')) && y < S.vidro) out.push(`vidro abaixo de 1.500 (${nome})`)
       if (/^alca/.test(e.puxModelo || '') && y < S.alca && (e.n > 0 || e.tipo === 'gaveteiro' || e.abertura === 'correr')) out.push(`puxador de ponta abaixo de 1.300 (${nome})`)
-      if (e.tipo === 'painel' && e.orient === 'horizontal' && y < S.quina && !e.raio && ['tp', 'et', 'sxn', 'sp'].includes(e.id)) out.push(`quina viva a ${y} (${nome})`)
+      if (e.tipo === 'painel' && e.orient === 'horizontal' && y < S.quina && !e.raio && ['tp', 'et', 'ea', 'sxn', 'sp'].includes(e.id)) out.push(`quina viva a ${y} (${nome})`)
     }
   }
   // testeira: lateral nas pontas expostas e frente inteira em cima de cada alto

@@ -127,7 +127,7 @@ describe('planta fora do retângulo (parede em diagonal, canto recortado)', () =
   it('quarto de solteiro na planta real do Pedro: motor das rodadas, peças no piso e passagem livre', () => {
     const r = gerarComMotor({ planta: CASOS_IRREGULARES.plantas.pedro, tipo: 'quarto_solteiro', estilo: { id: 'industrial', nome: 'Industrial' } })
     const nomes = r.projeto.moveis.map((m) => m.nome)
-    for (const n of ['Cama com bicama', 'Guarda-roupa de correr', 'Mesa de estudo', 'Estante de brinquedos', 'Área de brincar']) expect(nomes).toContain(n)
+    for (const n of ['Cama com bicama', 'Guarda-roupa de correr', 'Mesa de estudo', 'Estante de brinquedos com banco', 'Área de brincar']) expect(nomes).toContain(n)
     expect(r.motivos.join(' ')).toContain('rodadas aprovadas')
     expect(r.avisos.filter((a) => a.startsWith('Conferir'))).toEqual([])
   }, 60_000)
@@ -658,6 +658,41 @@ describe('quarto de solteiro: guarda-roupa pela planta', () => {
       expect(infantil.falhas(c, r.L, m).falhas, nome).toEqual([])
       expect(frentesBloqueadas(p), nome).toEqual([])
       if (c.guarda.formato !== guardaFormato) expect(c.guardaNaoCoube, nome).toContain('não coube nesta planta')
+    }
+  }, 90_000)
+})
+
+// (Pedro, 22/12) móvel nº 8 da lista: a estante de brinquedos escolhe o formato pela planta
+describe('quarto de solteiro: estante de brinquedos pela planta', () => {
+  const comAltura = (pl) => ({ ...pl, pontos: (pl.pontos || []).map((q) => ({ ...q, altura: q.y })) })
+  const QUARTO_PEDRO = { cantos: [[3250, 0], [3250, 3300], [2100, 3300], [0, 4450], [0, 0]], pe_direito: 2700, pilares: [], pontos: [], detalhes: [], aberturas: [{ tipo: 'janela', parede: 0, x: 1440, largura: 1200, altura: 1200, peitoril: 1000 }, { tipo: 'porta', parede: 3, x: 100, largura: 800, altura: 2100, lado: 'esq', abre: 'dentro' }] }
+  const montado = (planta, extra = {}, estilo = 'industrial') => {
+    const pl = comAltura({ ...planta, ...extra }), r = infantil.gerar(pl, { ...SOL_INFANTIL, estilo }, estilo), c = r.melhores[0], m = infantil.montar(c, r.L, estilo)
+    return { r, c, m, p: projetoDoMotor(m, pl), els: m.moveis[m.arranjo.moveis.findIndex((x) => /^(Estante|Torre) de brinquedos/.test(x.nome))] }
+  }
+  it('com largura ganha o banco de leitura, encostado no canto e com gavetão', () => {
+    const { c, els } = montado(CASOS_INFANTIL.plantas.principal), assento = els.find((e) => e.id === 'ea')
+    expect(c.estante).toMatchObject({ formato: 'banco', banco: 'fim' })
+    expect(assento.y + assento.A).toBe(420)
+    expect(Math.round(assento.x + assento.L)).toBe(Math.round(c.estante.w))
+    expect(els.find((e) => e.tipo === 'gaveteiro')).toMatchObject({ G: 1, y: 0 })
+  }, 60_000)
+  it('sem parede de 800 livre, a torre estreita entra no canto que sobrou', () => {
+    const { r, c, m } = montado(QUARTO_PEDRO)
+    expect(c.estante.formato).toBe('torre')
+    expect(c.estante.w).toBeLessThan(800)
+    expect(infantil.falhas(c, r.L, m).limites.join(' ')).not.toContain('sem estante de brinquedos')
+  }, 60_000)
+  it('só a parte baixa, pelo pedido, fica sem nada acima de 900', () => {
+    const { els } = montado(CASOS_INFANTIL.plantas.principal, { estanteFormato: 'baixa' })
+    expect(Math.max(...els.map((e) => e.y + e.A))).toBeLessThanOrEqual(900)
+  }, 60_000)
+  it('cada formato sai sem falha do verificador, sem porta bloqueada, e o que não couber avisa', () => {
+    for (const id of ['principal', 'p1']) for (const estanteFormato of ['reta', 'banco', 'torre', 'baixa']) for (const estilo of ['claro', 'industrial']) {
+      const { r, c, m, p } = montado(CASOS_INFANTIL.plantas[id], { estanteFormato }, estilo), nome = `${id}/${estanteFormato}/${estilo}`
+      expect(infantil.falhas(c, r.L, m).falhas, nome).toEqual([])
+      expect(frentesBloqueadas(p), nome).toEqual([])
+      if (c.estante?.formato !== estanteFormato) expect(c.estanteNaoCoube, nome).toContain('não coube nesta planta')
     }
   }, 90_000)
 })
