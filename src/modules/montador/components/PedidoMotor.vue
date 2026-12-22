@@ -20,7 +20,7 @@ const livre = computed(() => !!ITENS_LIVRES[tipo.value])
 const comLista = computed(() => catalogo.value.length > 0)
 const sem = computed(() => new Set(pedido.value.sem || []))
 // no pedido livre a mesa é um item da lista, não uma pergunta; item tirado não tem pergunta; com beliche, a bicama não se pergunta
-const perguntas = computed(() => (PERGUNTAS_DO_MOTOR[tipo.value] || []).filter((q) => !(livre.value && q.id === 'mesa') && !sem.value.has(q.id) && !((q.id === 'bicama' || q.id === 'beliche') && sem.value.has('cama')) && !(q.id === 'bicama' && pedido.value.beliche)))
+const perguntas = computed(() => (PERGUNTAS_DO_MOTOR[tipo.value] || []).filter((q) => !(livre.value && q.id === 'mesa') && !sem.value.has(q.id) && !((q.id === 'bicama' || q.id === 'beliche') && sem.value.has('cama')) && !(q.id === 'bicama' && pedido.value.beliche) && !(q.id === 'mesaFormato' && sem.value.has('mesa'))))
 const padrao = computed(() => PADRAO_DO_MOTOR[tipo.value] || '')
 
 const texto = ref(pedido.value.texto || '')

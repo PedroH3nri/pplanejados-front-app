@@ -18,7 +18,11 @@ export const REGRAS = {
   // sobre a cama: só prateleira rasa, a partir de 1.400
   sobreCama: { y0: 1450, P: 200, Pmax: 250, min: 1400 },
   guarda: { P: 600, uma: [1800, 1700, 1600, 1500], duas: [2400, 2300, 2200, 2100, 2000], cede: [1400, 1300, 1200], cedeDuas: [1900, 1800, 1700, 1600], frente: 600, max: 2500 },
-  mesa: { topo: 750, tampo: 30, P: [600, 550], uma: [1200, 1100, 1000], duas: [2400, 2200, 2000], cede: [900], cedeDuas: [1800, 1600], pernas: 700, gaveta: { L: 400, A: 180 }, raio: 25, apoio: 1000 },
+  mesa: { topo: 750, tampo: 30, P: [600, 550], uma: [1200, 1100, 1000], duas: [2400, 2200, 2000], cede: [900], cedeDuas: [1800, 1600], pernas: 700, gaveta: { L: 400, A: 180 }, raio: 25, apoio: 1000,
+    // formatos (piloto de 22/12: a planta escolhe o formato, não só a largura)
+    // L: braço de 500 de fundo na parede do canto, para quem estuda e usa o computador; corrida: tampo que ocupa a parede livre;
+    // compacta: 450 de fundo, suspensa em mão francesa, para o quarto pequeno não perder a área de brincar
+    formatos: { L: { P: 500, braco: [900, 700], nota: 4 }, corrida: { uma: [2000, 1800, 1600], duas: [3000, 2800, 2600], nota: -1 }, compacta: { P: 450, L: [1000], nota: -4, maoFrancesa: 250 } } },
   cadeira: 800,
   // sobre a mesa: mural da criança de 900 a 1.400; prateleira e armário a partir de 1.450
   mural: { y0: 900, y1: 1400 },

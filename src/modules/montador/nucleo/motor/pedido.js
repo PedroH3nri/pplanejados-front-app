@@ -36,6 +36,7 @@ export const PERGUNTAS_DO_MOTOR = {
     { id: 'pessoas', rotulo: 'Crianças', opcoes: [[1, '1'], [2, '2']], padrao: 1 },
     { id: 'bicama', rotulo: 'Bicama', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true, dica: 'Só com uma criança; com duas, são duas camas.' },
     { id: 'beliche', rotulo: 'Beliche', opcoes: [[false, 'Não'], [true, 'Sim']], padrao: false, dica: 'Beliche comprado pronto (madeira ou metal, não é marcenaria): as duas crianças dormem no lugar de uma cama e sobra espaço para o resto.' },
+    { id: 'mesaFormato', rotulo: 'Formato da mesa', opcoes: [['auto', 'Pela planta'], ['reta', 'Reta'], ['L', 'Em L no canto'], ['corrida', 'Bancada corrida'], ['compacta', 'Compacta suspensa']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita o quarto. Um formato que não couber volta para a mesa reta.' },
   ],
 }
 PERGUNTAS_DO_MOTOR.quarto_solteiro = PERGUNTAS_DO_MOTOR.quarto_infantil
@@ -103,12 +104,13 @@ export function solicitacaoDoPedido(tipo, base, pedido) {
   return sol
 }
 
-/** Planta do motor com o que o motor lê da planta (pessoas, bicama, beliche, lavabo sem box). */
+/** Planta do motor com o que o motor lê da planta (pessoas, bicama, beliche, formato da mesa, lavabo sem box). */
 export function plantaDoPedido(tipo, planta, pedido) {
   const r = respostasValidas(tipo, pedido), pl = { ...planta }
   if (r.pessoas && tipo !== 'banheiro') pl.pessoas = r.pessoas
   if (r.bicama === false) pl.bicama = false
   if (r.beliche) pl.beliche = true
+  if (r.mesaFormato && r.mesaFormato !== 'auto') pl.mesaFormato = r.mesaFormato
   if (tipo === 'lavabo' && pl.hidraulica?.box) {
     pl.hidraulica = { ...pl.hidraulica }
     delete pl.hidraulica.box
