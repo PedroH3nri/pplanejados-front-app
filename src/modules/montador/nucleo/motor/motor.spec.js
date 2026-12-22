@@ -67,6 +67,8 @@ for (const [nome, casos, motor, sol, so] of COMODOS) {
           // O bloco (grupo das chapas no "Montar no vão") não muda o desenho: fica fora do hash e tem conferência própria.
           expect(p.elementos.filter((o) => o.tipo === 'painel' && !o.bloco).map((o) => o.id), `${id}/${estilo}`).toEqual([])
           expect(hash(semBloco(p)), `${id}/${estilo}`).toBe(esperado.hash)
+          // um móvel nunca bloqueia o outro (Pedro, 22/12); na cozinha o painel em L do canto é medido pela caixa e daria falso aviso
+          if (nome !== 'cozinha') expect(frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`), `${id}/${estilo}`).toEqual([])
         }
       }, 90_000)
     }

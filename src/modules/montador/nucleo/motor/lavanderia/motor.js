@@ -289,7 +289,7 @@ function haste(L, lin, altos) {
   return out.sort((a, b) => a.d - b.d)[0] || null
 }
 
-function varal(L, lin, altos, hs) {
+function varal(L, lin, altos, hs, longeDasColunas = true) {
   const R = REGRAS, V = R.varal
   if (L.escondida || !L.janelas.length) return null
   const j = L.janelas[0], [jx, jz] = j.p.mundo((j.s0 + j.s1) / 2, 300)
@@ -300,6 +300,8 @@ function varal(L, lin, altos, hs) {
     ...(hs ? [hs.r] : []),
     // r3: o varal fica longe da abertura das portas dos aéreos (450 na frente), senão bate nelas
     ...(RODADA >= 3 ? altos.filter((a) => a.tipo === 'aereo' || A_.personalidade === 'vidro').map((a) => ret(a.p, a.s0, a.s1, a.P, a.P + 450, 'portas do aéreo')) : []),
+    // e longe das portas de cima das colunas e da torre (22/12: um móvel nunca bloqueia o outro)
+    ...(longeDasColunas ? lin.mods.filter((m) => m.t === 'coluna' || (m.t === 'maquina' && m.modo === 'torre')).map((m) => ret(lin.p, m.s0, m.s1, lin.P, lin.P + 450, 'portas da coluna')) : []),
   ]
   let melhor = null
   for (const p of L.ps) for (const Lv of V.L) for (let s = V.pontas; s + Lv + V.pontas <= p.comprimento; s += R.passo) for (let d = 100; d + V.P <= 3000; d += R.passo) {
@@ -309,7 +311,8 @@ function varal(L, lin, altos, hs) {
     const nota = Lv / 100 - dist / 150 + (p === j.p ? 2 : 0)
     if (!melhor || nota > melhor.nota) melhor = { p, s0: s, s1: s + Lv, d, L: Lv, faixa: ret(p, s, s + Lv, d, d + V.P, 'varal de teto'), nota, dist }
   }
-  return melhor
+  // sem trecho livre das colunas, vale o varal como antes
+  return melhor || (longeDasColunas ? varal(L, lin, altos, hs, false) : null)
 }
 
 // ---------- 5. circulação: uma pessoa com o cesto (800, 700 na compacta) chega da porta a cada frente ----------
