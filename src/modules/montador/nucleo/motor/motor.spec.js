@@ -28,6 +28,7 @@ import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
 import { SOLICITACAO } from './quarto/solicitacao.js'
+import { frentesBloqueadas } from './comum/frentes.js'
 
 const ESTILOS = ['claro', 'industrial', 'americano', 'japandi', 'organico', 'midcentury', 'rustico']
 const hash = (x) => createHash('sha1').update(JSON.stringify(x)).digest('hex')
@@ -510,4 +511,59 @@ describe('quarto de casal: guarda-roupa pela planta', () => {
     expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'auto' })).toEqual({})
     expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'redondo' })).toEqual({})
   }, 60_000)
+})
+
+describe('quarto de casal: toda porta e gaveta abre', () => {
+  const montado = (r, pl, estilo, pedido) => {
+    const c = { ...r.melhores[0] }
+    for (const k of ['cama', 'tv', 'guarda', 'mesa']) c[k] = { ...c[k] }
+    return projetoDoMotor(quarto.montar(c, { ...r.L, ...pedido }, estilo), pl)
+  }
+  const nomes = (p) => frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`)
+  for (const [id, planta] of Object.entries(CASOS_QUARTO.plantas)) it(`${id}: nenhum armário fica na frente do outro, nos 7 estilos e nos formatos do pedido`, () => {
+    const pl = comAltura(planta), r = quarto.gerar(pl, SOLICITACAO)
+    for (const estilo of ESTILOS) for (const pedido of [{}, { tvFormato: 'parede' }, { tvFormato: 'torre' }, { guardaFormato: 'tv' }, { mesaFormato: 'reta' }]) {
+      expect(nomes(montado(r, pl, estilo, pedido)), `${id}/${estilo}/${JSON.stringify(pedido)}`).toEqual([])
+    }
+  }, 60_000)
+  it('acusa a torre na frente da estante do canto', () => {
+    const caixa = (id, movel, x, z, rot) => ({ id, movel, tipo: 'caixa', x, y: 0, z, L: 500, A: 700, P: 350, e: 18, R: 0, D: 0, N: 0, n: 1, fundo: true, frente: 'lisa', rot })
+    const p = { moveis: [{ id: 'm1', nome: 'Estante' }, { id: 'm2', nome: 'Torre' }], elementos: [caixa('a', 'm1', 0, 0, 0), caixa('b', 'm2', 0, 400, 90)] }
+    expect(nomes(p)).toContain('Estante bate em Torre')
+    expect(nomes({ ...p, elementos: [p.elementos[0], caixa('b', 'm2', 0, 1000, 90)] })).toEqual([])
+  })
+})
+
+describe('quarto de casal: escrivaninha pela planta', () => {
+  const arranjos = new Map()
+  const montado = (id, mesaFormato = null, estilo = 'industrial') => {
+    const pl = comAltura(CASOS_QUARTO.plantas[id])
+    if (!arranjos.has(id)) arranjos.set(id, quarto.gerar(pl, SOLICITACAO))
+    const r = arranjos.get(id), c = { ...r.melhores[0] }
+    for (const k of ['cama', 'tv', 'guarda', 'mesa']) c[k] = { ...c[k] }
+    const m = quarto.montar(c, { ...r.L, mesaFormato }, estilo)
+    return { r, c, m, pl }
+  }
+  it('cada planta ganha um formato: junto do guarda-roupa, compacta na parede curta e reta', () => {
+    expect(montado('p2').c.mesa.formato).toBe('integrada')
+    expect(montado('p1').c.mesa.formato).toBe('compacta')
+    expect(montado('principal').c.mesa.formato).toBe('reta')
+  }, 60_000)
+  it('todo formato sai sem erro do verificador; o que não cabe avisa', () => {
+    for (const id of Object.keys(CASOS_QUARTO.plantas)) for (const f of ['reta', 'integrada', 'corrida', 'compacta', 'penteadeira']) for (const estilo of ['claro', 'industrial', 'organico']) {
+      const { r, c, m, pl } = montado(id, f, estilo), nome = `${id}/${f}/${estilo}`, p = projetoDoMotor(m, pl)
+      const amb = { ...(p.amb || {}), L: r.L.caixa.x1, P: r.L.caixa.z1, A: r.L.pe, planta: pl }
+      expect(conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe), nome).toEqual([])
+      if (c.mesa.formato !== f) expect(c.mesaNaoCoube, nome).toContain('não coube nesta planta')
+    }
+  }, 60_000)
+  it('penteadeira troca o monitor pelo espelho', () => {
+    const { m } = montado('principal', 'penteadeira'), els = m.moveis[m.arranjo.moveis.findIndex((x) => x.nome === 'Penteadeira')]
+    expect(els.some((e) => e.ap === 'espelhobanho')).toBe(true)
+    expect(els.some((e) => e.ap === 'monitor')).toBe(false)
+  }, 60_000)
+  it('o pedido fixa o formato; "Pela planta" não fixa', () => {
+    expect(plantaDoPedido('quarto_casal', {}, { mesaFormato: 'integrada' }).mesaFormato).toBe('integrada')
+    expect(plantaDoPedido('quarto_casal', {}, { mesaFormato: 'auto' }).mesaFormato).toBeUndefined()
+  })
 })

@@ -26,10 +26,10 @@ const trecho = (g, p, a, b) => ({ ...g, p, parede: p.letra, s0: a, s1: b, L: b -
 const cobrePonto = (L, p, a, b) => L.pontos.some((o) => o.letra === p.letra && o.tipo !== 'tomada' && o.x > a - 100 && o.x < b + 100)
 
 /** Até onde [a, b] cresce na parede p respeitando planta e vizinhos: de 10 em 10 mm e, na ponta, de 1 em 1. */
-function crescer(g, L, viz, p, a, b, { limite, esq = true, dir = true }) {
+export function crescer(peca, L, viz, p, a, b, { limite, esq = true, dir = true }) {
   const livre = (x, y) => {
     if (x < 0 || y > p.comprimento || cobrePonto(L, p, x, y)) return false
-    const it = trecho(g, p, x, y)
+    const it = peca(x, y)
     return !falhaNaPlanta(L, it) && viz.every((o) => compativeis(o, it))
   }
   // o teste vai 1 mm além (as comparações toleram 1 mm): para exatamente encostado, sem entrar no vizinho
@@ -41,7 +41,7 @@ function crescer(g, L, viz, p, a, b, { limite, esq = true, dir = true }) {
 }
 
 /** Crescer só vale se encostar ou se continuar sobrando espaço útil: com sobra curta na ponta, fica onde estava (a sobra leva a coluna aberta). */
-function semVaoMorto(g, p, [a, b]) {
+export function semVaoMorto(g, p, [a, b]) {
   const curta = (v) => v > 0 && v < REGRAS.vaoMorto
   return [curta(a) && !curta(g.s0) ? g.s0 : a, curta(p.comprimento - b) && !curta(p.comprimento - g.s1) ? g.s1 : b]
 }
@@ -73,11 +73,11 @@ function portasDoL(A, B, parede, fixo, maior) {
 /** Guarda-roupa em L num dos cantos da parede dele, ou null quando um dos braços não passa do canto com pelo menos uma porta inteira. */
 function versaoEmL(g, L, viz, canto, estilo) {
   const F = REGRAS.guarda.formatos, { q, noInicio } = canto, p = g.p
-  const [a, b] = semVaoMorto(g, p, crescer(g, L, viz, p, g.s0, g.s1, { limite: F.maxInteira }))
+  const [a, b] = semVaoMorto(g, p, crescer((x, y) => trecho(g, p, x, y), L, viz, p, g.s0, g.s1, { limite: F.maxInteira }))
   // a parede dele precisa chegar ao canto
   if (noInicio ? a > 0 : b < p.comprimento) return null
   // na outra parede cresce a partir do canto
-  const [qa, qb] = noInicio ? crescer(g, L, viz, q, q.comprimento, q.comprimento, { limite: F.maxPerna, dir: false }) : crescer(g, L, viz, q, 0, 0, { limite: F.maxPerna, esq: false })
+  const [qa, qb] = noInicio ? crescer((x, y) => trecho(g, q, x, y), L, viz, q, q.comprimento, q.comprimento, { limite: F.maxPerna, dir: false }) : crescer((x, y) => trecho(g, q, x, y), L, viz, q, 0, 0, { limite: F.maxPerna, esq: false })
   const portas = portasDoL(b - a, qb - qa, q.comprimento, fundoDoCorpo(g.prof, estilo.puxGuarda) + E, L.portaCantoMaior)
   if (!portas) return null
   const { C, n, m, b: w } = portas, perna = (ini, fim, par, qtd) => ({ parede: par.letra, p: par, s0: ini, s1: fim, n: qtd, pontas: { ini: ini > 0 && ini !== C, fim: fim < par.comprimento && fim !== par.comprimento - C } })
@@ -95,7 +95,7 @@ function versaoComTv(c, L, viz) {
   const F = REGRAS.guarda.formatos, t = c.tv, g = c.guarda
   if (t.ausente || t.formato) return null
   const eixo = (t.s0 + t.s1) / 2, W = t.tvL + 2 * F.folgaTv, x0 = Math.round(eixo - W / 2), x1 = x0 + W
-  const a = crescer(g, L, viz, t.p, x0, x0, { limite: F.maxTorre, dir: false })[0], b = crescer(g, L, viz, t.p, x1, x1, { limite: F.maxTorre, esq: false })[1]
+  const a = crescer((x, y) => trecho(g, t.p, x, y), L, viz, t.p, x0, x0, { limite: F.maxTorre, dir: false })[0], b = crescer((x, y) => trecho(g, t.p, x, y), L, viz, t.p, x1, x1, { limite: F.maxTorre, esq: false })[1]
   if (x0 - a < F.torreMin || b - x1 < F.torreMin) return null
   const v = trecho(g, t.p, a, b), base = F.baseSobreTv
   const pe = [ret(t.p, a, x0, 0, g.prof, 'guarda-roupa'), ret(t.p, x1, b, 0, g.prof, 'guarda-roupa')]
@@ -107,7 +107,7 @@ function versaoComTv(c, L, viz) {
 /** As versões do guarda-roupa que cabem com o resto do quarto no lugar, por formato. */
 export function versoesDaGuarda(c, L, estilo = {}) {
   const g = c.guarda, F = REGRAS.guarda.formatos, viz = vizinhos(c, L, estilo), versoes = { reta: { ...g, linear: g.L } }
-  const [a, b] = semVaoMorto(g, g.p, crescer(g, L, viz, g.p, g.s0, g.s1, { limite: F.maxInteira }))
+  const [a, b] = semVaoMorto(g, g.p, crescer((x, y) => trecho(g, g.p, x, y), L, viz, g.p, g.s0, g.s1, { limite: F.maxInteira }))
   if (b - a >= g.L + F.ganhoMin) versoes.inteira = { ...trecho(g, g.p, a, b), linear: b - a }
   versoes.abrir = { ...(versoes.inteira || versoes.reta) }
   // o tijolinho cobre a parede da TV inteira: sem armário em volta da TV sobre ele
