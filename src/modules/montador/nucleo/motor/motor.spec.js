@@ -326,7 +326,8 @@ describe('quarto de duas crianças', () => {
     const planta = { cantos: [[3250, 0], [3250, 3300], [2100, 3300], [0, 4450], [0, 0]], pe_direito: 2700, pilares: [], pontos: [], detalhes: [], aberturas: [{ tipo: 'janela', parede: 0, x: 1440, largura: 1200, altura: 1200, peitoril: 1000 }, { tipo: 'porta', parede: 3, x: 100, largura: 800, altura: 2100, lado: 'esq', abre: 'dentro' }] }
     const r = gerarComMotor({ planta, tipo: 'quarto_infantil', estilo: { id: 'industrial', nome: 'Industrial' }, pedido: { pessoas: 2 } })
     const nomes = r.projeto.moveis.map((m) => m.nome)
-    expect(nomes).toEqual(expect.arrayContaining(['Cama com bicama', 'Guarda-roupa de correr']))
+    // vão de 1,50 m: portas de abrir (formato aprovado pelo Pedro em 22/12)
+    expect(nomes).toEqual(expect.arrayContaining(['Cama com bicama', 'Guarda-roupa de abrir']))
     expect(nomes.some((n) => n.startsWith('Mesa de estudo'))).toBe(true)
     expect(r.motivos.join(' ')).not.toMatch(/sem mesa de estudo/)
     // mesa de um lugar: a segunda criança ganha a dela na parede curta, ao lado da janela (Pedro, 21/12)
