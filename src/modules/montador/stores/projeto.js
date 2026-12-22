@@ -1,7 +1,7 @@
 // Estado do projeto em edição no montador: seleção, desfazer/refazer e as ações de edição.
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
-import { cooktopCabe, paraMedidaTotal, partesDoFundo, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
+import { cooktopCabe, paraMedidaTotal, partesDoFundo, pecasNoAmbiente, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'

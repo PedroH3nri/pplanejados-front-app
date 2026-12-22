@@ -35,6 +35,14 @@ describe('projeto do montador', () => {
 describe('ações de edição', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it('elemento novo num projeto com texturas entra com a mais usada', () => {
+    const s = useProjetoStore()
+    s.adicionar('painel')
+    s.aplicarTextura('freijo')
+    s.adicionar('painel')
+    expect(s.pecas.map((p) => p.tex)).toEqual(['freijo', 'freijo'])
+  })
+
   it('adiciona, move com travadinha, copia, cola, desfaz e apaga', () => {
     const s = useProjetoStore()
     s.adicionar('painel')
