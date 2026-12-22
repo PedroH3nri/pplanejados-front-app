@@ -755,25 +755,26 @@ function criadoAtrasDaCabeceira(k, x0, w, N) {
     { ...APARELHO, id: `cnz${k}`, ap: 'ledbarra', x: x0 + 40, y: R.A, z: 10, L: w - 80, A: 6, P: 30 },
   ]
 }
-/** Nichos rasos sobre a cama: duas fileiras de caixas abertas, a de cima mais curta e do lado da cabeceira (metalon no industrial). */
+/** Nichos rasos sobre a cama, do canto até a ponta do painel: duas fileiras, a de cima mais curta e do lado da cabeceira. */
 function nichosDaCama(k, w, noFim) {
-  const S = REGRAS.sobreCama, F = REGRAS.cama.formatos.nichos, L1 = w - 200, m = L1 / F.colunas, alto = m * (F.colunas - 1), xa = noFim ? 100 + L1 - alto : 100
-  const raio = A_.cab === 'arco' ? { raio: 140 } : {}, linha = (id, x, y, n) => Array.from({ length: n }, (_, i) => ({ ...CAIXA, id: `${id}${k}${i}`, tipo: 'caixa', x: x + i * m, y, z: 0, L: m, A: F.A, P: S.P, R: 0, n: 0, ...raio }))
-  if (A_.sobre === 'metalon') return [{ ...METALON, id: `pn${k}`, x: 100, y: S.y0, z: 0, L: L1, A: F.A, P: S.P, N: 0 }, { ...METALON, id: `pm${k}`, x: xa, y: S.y0 + F.A, z: 0, L: alto, A: F.A, P: S.P, N: 0 }]
-  return [...linha('pn', 100, S.y0, F.colunas), ...linha('pm', xa, S.y0 + F.A, F.colunas - 1)]
+  const F = REGRAS.cama.formatos.nichos, P = REGRAS.sobreCama.P, m = w / F.colunas, alto = m * (F.colunas - 1), xa = noFim ? w - alto : 0
+  const raio = A_.cab === 'arco' ? { raio: 140 } : {}, linha = (id, x, y, n) => Array.from({ length: n }, (_, i) => ({ ...CAIXA, id: `${id}${k}${i}`, tipo: 'caixa', x: x + i * m, y, z: 0, L: m, A: F.A, P, R: 0, n: 0, ...raio }))
+  // industrial: os dois quadros são de metalon
+  if (A_.sobre === 'metalon') return [{ ...METALON, id: `pn${k}`, x: 0, y: F.y0, z: 0, L: w, A: F.A, P, N: 0 }, { ...METALON, id: `pm${k}`, x: xa, y: F.y0 + F.A, z: 0, L: alto, A: F.A, P, N: 0 }]
+  return [...linha('pn', 0, F.y0, F.colunas), ...linha('pm', xa, F.y0 + F.A, F.colunas - 1)]
 }
 
 /** Prateleira em L no canto: a continuação da prateleira de livros por cima da cabeceira. */
 function montarCantoDaCama(c, k) {
-  const S = REGRAS.sobreCama, [a, b] = c.lado === 'ini' ? [S.P, c.s1] : [c.s0, c.q.comprimento - S.P], w = b - a
+  const S = REGRAS.sobreCama, y = S.canto, [a, b] = c.lado === 'ini' ? [S.P, c.s1] : [c.s0, c.q.comprimento - S.P], w = b - a
   const els = [
-    { ...PAINEL, id: `pq${k}`, orient: 'horizontal', x: 0, y: S.y0, z: 0, L: w, A: 25, P: S.P, e: 25, cor: 'madeira' },
-    { ...APARELHO, id: `pw${k}`, ap: 'ledbarra', x: 60, y: S.y0 - 6, z: S.P - 50, L: w - 120, A: 6, P: 30 },
+    { ...PAINEL, id: `pq${k}`, orient: 'horizontal', x: 0, y, z: 0, L: w, A: 25, P: S.P, e: 25, cor: 'madeira' },
+    { ...APARELHO, id: `pw${k}`, ap: 'ledbarra', x: 60, y: y - 6, z: S.P - 50, L: w - 120, A: 6, P: 30 },
   ]
-  return { mv: mv('Prateleira de canto sobre a cabeceira', c.q.letra, a, w, S.y0 + 25, S.P, 'Continua a prateleira de livros por cima da cabeceira, em L'), els }
+  return { mv: mv('Prateleira de canto sobre a cabeceira', c.q.letra, a, w, y + 25, S.P, 'Continua a prateleira de livros por cima da cabeceira, em L'), els }
 }
 
-/** Painel ao longo da cama (protege a parede), que pode seguir até o móvel vizinho, e a prateleira rasa ou os nichos a 1.450. */
+/** Painel ao longo da cama (protege a parede), que pode seguir até o móvel vizinho, e a prateleira rasa a 1.450 ou os nichos a 1.500. */
 function montarLadoDaCama(L, c, k) {
   const R = REGRAS.cama, S = REGRAS.sobreCama, w = c.pS1 - c.pS0, cor = A_.corCab || 'frente', noFim = c.lado === 'ini'
   const { a, b } = c.faixa || { a: c.pS0, b: c.pS1 }, dx = c.pS0 - a, desenho = A_.cab === 'arco' ? 'liso' : A_.cab, tom = cor === 'destaque' ? 'frente' : cor
@@ -788,13 +789,13 @@ function montarLadoDaCama(L, c, k) {
   if (c.beliche) return { mv: mv('Painel ao longo do beliche', c.p.letra, a, b - a, R.lateral, E, 'Protege a parede ao lado da cama de baixo'), els }
   if (c.formato === 'nichos') {
     els.push(...nichosDaCama(k, w, noFim))
-    return movel('Painel e nichos ao longo da cama', S.y0 + 2 * R.formatos.nichos.A, 'Protege a parede e guarda livros e brinquedos (rasos, a partir de 1.450)')
+    return movel('Painel e nichos ao longo da cama', R.formatos.nichos.y0 + 2 * R.formatos.nichos.A, 'Protege a parede e guarda livros e brinquedos (rasos, a partir de 1.500)')
   }
   // em L, a prateleira vai até o canto e encontra a da cabeceira
-  const canto = c.formato === 'canto', px = dx + (canto && !noFim ? 0 : 100), pw = w - (canto ? 100 : 200)
-  els.push({ ...PAINEL, id: `ps${k}`, orient: 'horizontal', x: px, y: S.y0, z: 0, L: pw, A: 25, P: S.P, e: 25, cor: 'madeira', ...(canto ? {} : raioQuina) })
-  els.push({ ...APARELHO, id: `pz${k}`, ap: 'ledbarra', x: px + 60, y: S.y0 - 6, z: S.P - 50, L: pw - 120, A: 6, P: 30 })
-  return movel('Painel e prateleira de livros ao longo da cama', S.y0 + 25, 'Protege a parede e guarda os livros da noite (rasa, a 1.450)')
+  const canto = c.formato === 'canto', y = canto ? S.canto : S.y0, px = dx + (canto && !noFim ? 0 : 100), pw = w - (canto ? 100 : 200)
+  els.push({ ...PAINEL, id: `ps${k}`, orient: 'horizontal', x: px, y, z: 0, L: pw, A: 25, P: S.P, e: 25, cor: 'madeira', ...(canto ? {} : raioQuina) })
+  els.push({ ...APARELHO, id: `pz${k}`, ap: 'ledbarra', x: px + 60, y: y - 6, z: S.P - 50, L: pw - 120, A: 6, P: 30 })
+  return movel('Painel e prateleira de livros ao longo da cama', y + 25, 'Protege a parede e guarda os livros da noite (rasa, a 1.450)')
 }
 
 /** Guarda-roupa de correr da criança: cabideiro baixo (1.000) e alto (1.900), gavetas internas embaixo, maleiro. */
