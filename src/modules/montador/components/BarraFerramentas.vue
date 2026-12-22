@@ -39,7 +39,7 @@ const ORDEM = ['selecionar', 'mover', 'girar', 'empurrar', 'trena', 'apagar']
       </BotaoMontador>
     </div>
     <div class="ferramentas__grupo" role="group" aria-label="Exibir">
-      <BotaoMontador icone :aria-pressed="f.cotas" aria-label="Cotas no 3D (K)" title="Cotas no 3D · K" @click="f.cotas = !f.cotas">
+      <BotaoMontador icone :aria-pressed="f.cotas" aria-label="Cotas no 3D (K)" title="Cotas no 3D · K" @click="f.alternarCotas()">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 3h1.5v10H1Zm12.5 0H15v10h-1.5ZM4.3 5.9 2.5 8l1.8 2.1V8.75h7.4v1.35L13.5 8l-1.8-2.1v1.35H4.3Z" /></svg>
       </BotaoMontador>
       <BotaoMontador icone :aria-pressed="f.raioX" aria-label="Raio-X (X)" title="Raio-X · X" @click="f.raioX = !f.raioX">

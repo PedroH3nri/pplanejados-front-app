@@ -33,6 +33,7 @@ import {
   removerComodo,
   removerFoto,
   removerMovel,
+  projetoDaVersao,
   rendersDoOrcamento,
   versaoEnviada,
 } from '../services/orcamentos'
@@ -59,6 +60,7 @@ const formas = ref([])
 const ocupado = ref(false)
 const imprimindo = ref(false)
 const renders = ref([])
+const vistas = ref([])
 const versaoAberta = ref(null)
 const venda = ref(null)
 const fechandoVenda = ref(false)
@@ -296,9 +298,25 @@ async function garantirEnvio() {
   return true
 }
 
+/** Vistas de frente com medidas de cada móvel; o que não abrir fica de fora e a proposta sai do mesmo jeito. */
+async function desenhosDosMoveis() {
+  const { vistasDoProjeto } = await import('@/modules/montador/nucleo/elevacao.js')
+  const porMovel = await Promise.all(moveis.value.map(async (m) => {
+    try {
+      const vistasDele = vistasDoProjeto((await projetoDaVersao(props.id, m.id)).projeto)
+      return vistasDele.map((vista) => ({ chave: `${m.id}-${vista.rot}-${vista.fileira}`, titulo: m.nome, vista }))
+    } catch {
+      return []
+    }
+  }))
+  return porMovel.flat()
+}
+
 async function baixarPdf() {
   if (!(await garantirEnvio())) return
-  renders.value = await rendersDoOrcamento(props.id).catch(() => [])
+  const [imagens, desenhos] = await Promise.all([rendersDoOrcamento(props.id).catch(() => []), desenhosDosMoveis()])
+  renders.value = imagens
+  vistas.value = desenhos
   imprimindo.value = true
 }
 
@@ -508,6 +526,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarSaida))
         :moveis="moveis"
         :formas="formas"
         :renders="renders"
+        :vistas="vistas"
         @fim="imprimindo = false"
       />
     </template>

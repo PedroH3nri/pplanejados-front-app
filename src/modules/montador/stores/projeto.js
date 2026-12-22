@@ -1,15 +1,16 @@
 // Estado do projeto em edição no montador: seleção, desfazer/refazer e as ações de edição.
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
-import { cooktopCabe, paraMedidaTotal, partesDoFundo, pecasNoAmbiente, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
+import { cooktopCabe, paraMedidaTotal, partesDoFundo, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
 import { cubaNoTampo, ehCuba, FURO_DA_CUBA, ligarCubas, migrarCubas } from '../nucleo/cubas.js'
-import { aplicarCadastros, corFixa, ehPintura, materialDaPeca, materialDaTextura, PECAS_DE_METAL, PINTURA_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
+import { aplicarCadastros, ehPintura, materialDaPeca, materialDaTextura, SEM_TEXTURA, TEXTURAS_PADRAO } from '../nucleo/catalogo.js'
 import { ESTOQUE_EXEMPLO } from '../nucleo/corte.js'
 import { calcular, PARAMETROS_PADRAO } from '../nucleo/custo.js'
+import { pecasDoProjeto } from '../nucleo/pecasDoProjeto.js'
 import { producao } from '../nucleo/producao.js'
 import { pecasQueAparecem, sobreposicoes } from '../nucleo/render/camadas.js'
 import { guardarFotoDaObra, guardarRender, removerRender, rendersDoMovel, salvarMovel, salvarPlantaDoComodo } from '@/modules/orcamentos/services/orcamentos'
@@ -57,7 +58,6 @@ function lerRecentes() {
 /** Tampo deitado que recebe item de bancada ou cooktop. */
 const ehTampoDeitado = (el) => el?.tipo === 'painel' && el.orient === 'horizontal'
 
-const corDaTextura = (id) => TEXTURAS_PADRAO.find((t) => t.id === id)?.base
 
 const LIMITE_HISTORICO = 100
 const BORDAS = { y: ['a base', 'o topo'], x: ['o lado esquerdo', 'o lado direito'], z: ['o fundo', 'a frente'] }
@@ -146,12 +146,7 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** A lista de móveis salvos está aberta. */
     bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
     /** Todas as peças do projeto, já posicionadas no ambiente e marcadas com o elemento. */
-    pecas: (s) => s.catalogo >= 0 && s.projeto.elementos.flatMap((el) => pecasNoAmbiente(el).filter((p) => !(p.g === 'cuba' && el.tipo === 'painel')).map((p) => {
-      const tex = s.projeto.ov?.[`${el.id}/${p.id}`]?.tex
-      const metal = PECAS_DE_METAL.has(p.g)
-      const cor = s.projeto.cores?.[p.g] || (p.miolo === 'palhinha' && s.projeto.cores?.['miolo-palhinha']) || corFixa(p, el) || (tex && tex !== 'padrao' ? corDaTextura(tex) : metal ? corDaTextura(PINTURA_PADRAO) : undefined)
-      return { ...p, el: el.id, movel: el.movel || 'm1', tex, cor, ...(p.g === 'led' ? { rot: el.rot || 0 } : {}) }
-    })),
+    pecas: (s) => s.catalogo >= 0 && pecasDoProjeto(s.projeto),
     selecionados: (s) => s.projeto.elementos.filter((el) => s.selecao.includes(el.id)),
     /** Materiais que levam textura nas peças selecionadas ('chapa', 'metalon'). */
     materiaisDaSelecao(s) {
