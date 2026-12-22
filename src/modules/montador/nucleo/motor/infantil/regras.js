@@ -11,7 +11,9 @@ export const REGRAS = {
     // cama com bicama de marcenaria: caixa de 330 (travessa de 80 no lado livre, estrado de 15) e a auxiliar sobre rodízios
     estrutura: { A: 330, travessa: 80, estrado: 15 }, auxiliar: { rodizio: 40, colchao: 120 },
     // com bicama não tem criado: a cabeceira sai 150 da parede e o vão vira um criado estreito com tampo a 900 (Pedro, 21/12)
-    nicho: { P: 150, A: 900, tampo: 25 } },
+    nicho: { P: 150, A: 900, tampo: 25 },
+    // formatos (22/12): painel cresce quando ganha 400; quarto de até 9,5 m² usa o canto; nichos em duas fileiras de 320
+    formatos: { ganhoParede: 400, areaPequena: 9.5, nichos: { A: 320, colunas: 3 }, chapa: 2750 } },
   criado: { L: 400, P: 300, base: 450, A: 200, chao: { gav: 420, topo: 650 } },
   // beliche comprado pronto (madeira ou metal): altura até a grade de cima
   beliche: { A: 1650 },

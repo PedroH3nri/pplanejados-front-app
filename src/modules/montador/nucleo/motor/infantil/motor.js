@@ -8,6 +8,7 @@ import { areaDoComodo, caixaDoComodo, celulaDaPorta, centroDoComodo, noComodo, p
 import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 import { acabamentoInf } from './estilos.js'
+import { FORMATOS_CAMA, formatarCamas } from './formatosCama.js'
 
 const E = 18
 const PAINEL = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
@@ -21,11 +22,11 @@ const barra = (id, orient, x, y, z, L, tubo = 30) => ({ id, tipo: 'barra', orien
 const pesPalito = (id, x, z, L, P, A) => ({ id, tipo: 'pes', x, y: 0, z, L, A, P, diam: 30, rot: 0 })
 
 // ---------- geometria vista de cima ----------
-const ret = (p, s0, s1, d0, d1, nome) => {
+export const ret = (p, s0, s1, d0, d1, nome) => {
   const pts = [p.mundo(s0, d0), p.mundo(s1, d0), p.mundo(s0, d1), p.mundo(s1, d1)]
   return { nome, x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), z0: Math.min(...pts.map((q) => q[1])), z1: Math.max(...pts.map((q) => q[1])) }
 }
-const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
+export const cruza = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
 const dentro = noComodo
 const mv = (nome, parede, inicio, largura, altura, prof, intencao, papel = 'apoio') => ({ nome, parede, inicio_mm: Math.round(inicio), largura_mm: Math.round(largura), altura_mm: Math.round(altura), profundidade_mm: Math.round(prof), altura_do_chao_mm: 0, intencao, porque: 'Motor sem IA (quarto infantil).', atende: [], papel })
 const dirDe = (p) => { const a = p.mundo(0, 0), b = p.mundo(1, 0); return [b[0] - a[0], b[1] - a[1]] }
@@ -35,7 +36,7 @@ const vizinha = (L, p, k) => vizinhaDe(L.ps, p, k)
 let A_ = acabamentoInf('claro'), RODADA = Infinity
 
 /** A folha da porta varre um quarto de círculo: o retângulo entra nele? */
-function noGiro(r, q) {
+export function noGiro(r, q) {
   if (!cruza(r, q.r)) return false
   const c = q.circulo, px = Math.max(r.x0, Math.min(c.x, r.x1)), pz = Math.max(r.z0, Math.min(c.z, r.z1))
   return Math.hypot(px - c.x, pz - c.z) < c.raio - 1
@@ -60,7 +61,7 @@ export function lerQuarto(planta) {
     zonas.push({ tipo: 'cortina', r: ret(j.p, j.s0 - R.cortina.sobra, j.s1 + R.cortina.sobra, 0, R.cortina.P, 'cortina da janela') })
     zonas.push({ tipo: 'degrau', peitoril: j.peitoril, r: ret(j.p, j.s0 - R.degrau.lado, j.s1 + R.degrau.lado, 0, R.degrau.P, 'degrau até a janela'), frente: ret(j.p, j.s0, j.s1, 0, R.degrau.P, 'degrau até a janela') })
   }
-  return { pl, ps, caixa, area, pe: pl.pe_direito, zonas, portas, janelas, pessoas: planta.pessoas || 1, beliche: !!planta.beliche, mesaFormato: FORMATOS_MESA.includes(planta.mesaFormato) ? planta.mesaFormato : null }
+  return { pl, ps, caixa, area, pe: pl.pe_direito, zonas, portas, janelas, pessoas: planta.pessoas || 1, beliche: !!planta.beliche, mesaFormato: FORMATOS_MESA.includes(planta.mesaFormato) ? planta.mesaFormato : null, camaFormato: FORMATOS_CAMA.includes(planta.camaFormato) ? planta.camaFormato : null }
 }
 
 /**
@@ -119,7 +120,7 @@ function trechoAltos(L, p, s0, s1, P, occ) {
  * nem com a cabeceira sob ela. Na frente do lado livre: bicama (900, zona morta de piso) ou o lado de arrumar (600).
  */
 export function camas(L, bicama, occ = []) {
-  const R = REGRAS.cama, W = R.L + R.painel, N = bicama ? R.nicho.P : 0, C = R.C + R.painel + N, out = []
+  const R = REGRAS.cama, pn = painelDaCama(), W = R.L + pn, N = bicama ? R.nicho.P : 0, C = R.C + pn + N, out = []
   for (const q of L.ps) for (const lado of ['ini', 'fim']) {
     const p = vizinha(L, q, lado === 'ini' ? -1 : 1)
     // o lado longo encosta na parede do canto: só em canto de esquadro
@@ -575,7 +576,7 @@ function completar(L, b, cessoes, recusas) {
     occ.push({ tipo: 'pe', p: c.q, s0: c.s0, s1: c.s1, P: R.cama.C + (c.nicho || 0), r: c.F }, { tipo: c.bicama ? 'piso' : 'uso', r: c.Z })
     if (c.criado) occ.push({ tipo: 'pe', p: c.q, s0: c.criado.s0, s1: c.criado.s1, P: R.criado.P, r: c.criado.r, suspenso: !c.criado.chao })
     // o painel ao longo da cama conta como peça da parede do lado (o guarda-roupa encosta nele, nunca vão)
-    if (!c.solta) occ.push({ tipo: 'pe', p: c.p, s0: c.pS0, s1: c.pS1, P: R.cama.painel, r: ret(c.p, c.pS0, c.pS1, 0, R.cama.painel, 'painel da cama') })
+    if (!c.solta) occ.push({ tipo: 'pe', p: c.p, s0: c.pS0, s1: c.pS1, P: painelDaCama(), r: ret(c.p, c.pS0, c.pS1, 0, painelDaCama(), 'painel da cama') })
   }
   const om = m ? pe(m.p, m.s0, m.s1, m.P, 'mesa') : null, og = g ? pe(g.p, g.s0, g.s1, g.P, 'guarda-roupa', { alto: true }) : null, oe = e ? pe(e.p, e.s0, e.s1, e.P, 'estante', { alto: true }) : null
   if (g) g.o = og
@@ -598,6 +599,8 @@ function completar(L, b, cessoes, recusas) {
   const aereos = b.camas.map((c) => aereoDaCama(L, c, occ, [...cols, ...sobres])).filter(Boolean)
   const altos = [...cols, ...sobres, ...(g ? [g] : []), ...(e ? [e] : []), ...aereos]
   const c = { camas: b.camas, mesa: m, segunda, guarda: g, estante: e, cols, sobre: pm.sobre, aereos, altos, brincar: b.brincar, cessoes, recusas }
+  const m2 = segunda?.mesa
+  formatarCamas(L, c, [...occ.filter((o) => o.tipo === 'pe' && o.r.nome !== 'painel da cama').map((o) => o.r), ...(m2 ? [m2.F] : []), ...(segunda?.cols || []).map((o) => ret(o.p, o.s0, o.s1, 0, o.P, 'coluna'))])
   c.testeiras = testeiras(L, altos)
   c.lugares = m ? lugares(m, L) : []
   c.apoios = m ? apoiosDaMesa(m, pm.cols, [...(g ? [g] : []), ...(e ? [e] : [])]) : null
@@ -653,6 +656,9 @@ function testeiraEls(id, L, y, A, P, pontas) {
 
 /** Quanto o painel de parede de cada tipo sai da parede (o ripado leva as ripas sobre a base de 15). */
 const espessuraPainel = (tipo) => ({ liso: 30, arco: 30, batten: 30, tabuas: 25 })[tipo] ?? 15 + PAINEL.ripaP
+
+/** Quanto a cama fica da parede por causa do painel: o ripado sai 40, os outros até 30. */
+const painelDaCama = () => Math.max(REGRAS.cama.painel, espessuraPainel(A_.cab))
 
 /** Painel de parede no desenho do estilo (cabeceira e painel ao longo da cama). */
 function painelParede(pre, tipo, L, A, cor) {
@@ -712,7 +718,7 @@ function camaComBicama(k, c, bx, bw, z0) {
  */
 function montarCama(L, c, k) {
   const R = REGRAS.cama, RC = REGRAS.criado, N = c.nicho || 0, cor = A_.corCab || 'frente'
-  const P0 = Math.max(R.painel, espessuraPainel(A_.cab)) + N
+  const P0 = painelDaCama() + N
   const x0 = Math.min(c.s0, c.criado ? c.criado.s0 : c.s0), x1 = Math.max(c.s1, c.criado ? c.criado.s1 : c.s1), x = (s) => s - x0
   // a cama começa depois do painel da parede do lado
   const bx = c.lado === 'ini' && !c.solta ? x(c.s0) + P0 - N : x(c.s0), bw = R.L
@@ -749,16 +755,46 @@ function criadoAtrasDaCabeceira(k, x0, w, N) {
     { ...APARELHO, id: `cnz${k}`, ap: 'ledbarra', x: x0 + 40, y: R.A, z: 10, L: w - 80, A: 6, P: 30 },
   ]
 }
-/** Painel ao longo da cama (protege a parede) e a prateleira rasa de livros sobre a cama, a 1.450, com LED. */
+/** Nichos rasos sobre a cama: duas fileiras de caixas abertas, a de cima mais curta e do lado da cabeceira (metalon no industrial). */
+function nichosDaCama(k, w, noFim) {
+  const S = REGRAS.sobreCama, F = REGRAS.cama.formatos.nichos, L1 = w - 200, m = L1 / F.colunas, alto = m * (F.colunas - 1), xa = noFim ? 100 + L1 - alto : 100
+  const raio = A_.cab === 'arco' ? { raio: 140 } : {}, linha = (id, x, y, n) => Array.from({ length: n }, (_, i) => ({ ...CAIXA, id: `${id}${k}${i}`, tipo: 'caixa', x: x + i * m, y, z: 0, L: m, A: F.A, P: S.P, R: 0, n: 0, ...raio }))
+  if (A_.sobre === 'metalon') return [{ ...METALON, id: `pn${k}`, x: 100, y: S.y0, z: 0, L: L1, A: F.A, P: S.P, N: 0 }, { ...METALON, id: `pm${k}`, x: xa, y: S.y0 + F.A, z: 0, L: alto, A: F.A, P: S.P, N: 0 }]
+  return [...linha('pn', 100, S.y0, F.colunas), ...linha('pm', xa, S.y0 + F.A, F.colunas - 1)]
+}
+
+/** Prateleira em L no canto: a continuação da prateleira de livros por cima da cabeceira. */
+function montarCantoDaCama(c, k) {
+  const S = REGRAS.sobreCama, [a, b] = c.lado === 'ini' ? [S.P, c.s1] : [c.s0, c.q.comprimento - S.P], w = b - a
+  const els = [
+    { ...PAINEL, id: `pq${k}`, orient: 'horizontal', x: 0, y: S.y0, z: 0, L: w, A: 25, P: S.P, e: 25, cor: 'madeira' },
+    { ...APARELHO, id: `pw${k}`, ap: 'ledbarra', x: 60, y: S.y0 - 6, z: S.P - 50, L: w - 120, A: 6, P: 30 },
+  ]
+  return { mv: mv('Prateleira de canto sobre a cabeceira', c.q.letra, a, w, S.y0 + 25, S.P, 'Continua a prateleira de livros por cima da cabeceira, em L'), els }
+}
+
+/** Painel ao longo da cama (protege a parede), que pode seguir até o móvel vizinho, e a prateleira rasa ou os nichos a 1.450. */
 function montarLadoDaCama(L, c, k) {
-  const R = REGRAS.cama, S = REGRAS.sobreCama, w = c.pS1 - c.pS0, cor = A_.corCab || 'frente'
-  const els = [...painelParede(`pl${k}`, A_.cab === 'arco' ? 'liso' : A_.cab, w, R.lateral, cor === 'destaque' ? 'frente' : cor)]
+  const R = REGRAS.cama, S = REGRAS.sobreCama, w = c.pS1 - c.pS0, cor = A_.corCab || 'frente', noFim = c.lado === 'ini'
+  const { a, b } = c.faixa || { a: c.pS0, b: c.pS1 }, dx = c.pS0 - a, desenho = A_.cab === 'arco' ? 'liso' : A_.cab, tom = cor === 'destaque' ? 'frente' : cor
+  const els = painelParede(`pl${k}`, desenho, w, R.lateral, tom).map((e) => ({ ...e, x: e.x + dx }))
+  // o resto da parede em panos que cabem na chapa
+  if (c.faixa) {
+    const resto = b - a - w, n = Math.ceil(resto / R.formatos.chapa), x0 = noFim ? 0 : w
+    for (let i = 0; i < n; i++) els.push(...painelParede(`pf${k}${i}`, desenho, resto / n, R.lateral, tom).map((e) => ({ ...e, x: e.x + x0 + (i * resto) / n })))
+  }
+  const movel = (nome, altura, porque) => ({ mv: mv(nome, c.p.letra, a, b - a, altura, S.P, porque), els })
   // no beliche a cama de cima fica na altura da prateleira: só o painel
-  if (c.beliche) return { mv: mv('Painel ao longo do beliche', c.p.letra, c.pS0, w, R.lateral, E, 'Protege a parede ao lado da cama de baixo'), els }
-  const px = c.lado === 'ini' ? 0 : 0
-  els.push({ ...PAINEL, id: `ps${k}`, orient: 'horizontal', x: px + 100, y: S.y0, z: 0, L: w - 200, A: 25, P: S.P, e: 25, cor: 'madeira', ...raioQuina })
-  els.push({ ...APARELHO, id: `pz${k}`, ap: 'ledbarra', x: px + 160, y: S.y0 - 6, z: S.P - 50, L: w - 320, A: 6, P: 30 })
-  return { mv: mv('Painel e prateleira de livros ao longo da cama', c.p.letra, c.pS0, w, S.y0 + 25, S.P, 'Protege a parede e guarda os livros da noite (rasa, a 1.450)'), els }
+  if (c.beliche) return { mv: mv('Painel ao longo do beliche', c.p.letra, a, b - a, R.lateral, E, 'Protege a parede ao lado da cama de baixo'), els }
+  if (c.formato === 'nichos') {
+    els.push(...nichosDaCama(k, w, noFim))
+    return movel('Painel e nichos ao longo da cama', S.y0 + 2 * R.formatos.nichos.A, 'Protege a parede e guarda livros e brinquedos (rasos, a partir de 1.450)')
+  }
+  // em L, a prateleira vai até o canto e encontra a da cabeceira
+  const canto = c.formato === 'canto', px = dx + (canto && !noFim ? 0 : 100), pw = w - (canto ? 100 : 200)
+  els.push({ ...PAINEL, id: `ps${k}`, orient: 'horizontal', x: px, y: S.y0, z: 0, L: pw, A: 25, P: S.P, e: 25, cor: 'madeira', ...(canto ? {} : raioQuina) })
+  els.push({ ...APARELHO, id: `pz${k}`, ap: 'ledbarra', x: px + 60, y: S.y0 - 6, z: S.P - 50, L: pw - 120, A: 6, P: 30 })
+  return movel('Painel e prateleira de livros ao longo da cama', S.y0 + 25, 'Protege a parede e guarda os livros da noite (rasa, a 1.450)')
 }
 
 /** Guarda-roupa de correr da criança: cabideiro baixo (1.000) e alto (1.900), gavetas internas embaixo, maleiro. */
@@ -881,7 +917,8 @@ function mesaEls(L, c) {
   }
   for (const k of m.formato === 'compacta' ? [] : livre) {
     if (A_.mesa === 'metalon') els.push(...quadro(k, pX(k, 30)))
-    else if (A_.mesa === 'pes') els.push({ id: `pp${k}`, tipo: 'pes', x: pX(k, 60), y: 0, z: 0, L: 60, A: H, P, diam: 30, rot: 0 })
+    // os pés palito abrem 10 para fora: entram 10 para não raspar no móvel vizinho
+    else if (A_.mesa === 'pes') els.push({ id: `pp${k}`, tipo: 'pes', x: pX(k, 60) + (pX(k, 60) < 1 ? 10 : -10), y: 0, z: 0, L: 60, A: H, P, diam: 30, rot: 0 })
     else els.push({ ...PAINEL, id: `pc${k}`, orient: 'lateral', x: pX(k, 30), y: 0, z: 0, L: 30, A: H, P, e: 30, cor: 'frente' })
   }
   // sarrafo de 40 × 40 na parede sob o fundo do tampo e reforço de aço 30 × 30 sob a borda da frente (lição do home office:
@@ -1022,7 +1059,7 @@ export function montar(c, L, estilo, rodada = Infinity) {
   const fg = c.guarda ? guardaRoupaFicha(L, c.guarda) : null, fm = fg ? montarFicha(fg) : null
   if (fm) for (const e of fm.moveis[0]) if (e.abertura === 'correr' && A_.mol) Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   const guarda = fm ? [{ mv: fm.arranjo.moveis[0], els: fm.moveis[0] }] : []
-  const partes = [...c.camas.flatMap((cm, k) => [montarCama(L, cm, k), ...(cm.solta ? [] : [montarLadoDaCama(L, cm, k)])]), ...guarda, ...(c.estante ? montarEstante(L, c.estante) : []), ...montarParedeMesa(L, c), ...(c.segunda ? montarParedeMesa(L, { ...c, ...c.segunda }) : []), ...montarAereos(L, c), ...montarTesteiras(L, c), ...montarCortina(L), ...montarBrincar(L, c)]
+  const partes = [...c.camas.flatMap((cm, k) => [montarCama(L, cm, k), ...(cm.solta ? [] : [montarLadoDaCama(L, cm, k)]), ...(cm.formato === 'canto' ? [montarCantoDaCama(cm, k)] : [])]), ...guarda, ...(c.estante ? montarEstante(L, c.estante) : []), ...montarParedeMesa(L, c), ...(c.segunda ? montarParedeMesa(L, { ...c, ...c.segunda }) : []), ...montarAereos(L, c), ...montarTesteiras(L, c), ...montarCortina(L), ...montarBrincar(L, c)]
   // moldura do estilo em todas as frentes de caixa e gaveteiro
   if (A_.mol) for (const p of partes) for (const e of p.els) if ((e.tipo === 'caixa' && e.n > 0) || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   c.eletrica = pontos(L, c)
@@ -1061,7 +1098,7 @@ export function falhas(c, L, m) {
   // sobre a cama: só prateleira rasa a partir de 1.400
   for (const [k, els] of m.moveis.entries()) {
     const nome = m.arranjo.moveis[k].nome
-    if (nome.startsWith('Painel e prateleira')) for (const e of els) if (e.orient === 'horizontal' && (e.P > R.sobreCama.Pmax || e.y < R.sobreCama.min)) out.push('peça funda ou baixa sobre a cama')
+    if (/^(Painel e|Prateleira de canto)/.test(nome)) for (const e of els) if ((e.orient === 'horizontal' || ['caixa', 'metalon'].includes(e.tipo)) && (e.P > R.sobreCama.Pmax || e.y < R.sobreCama.min)) out.push('peça funda ou baixa sobre a cama')
   }
   for (const a of c.aereos) for (const cm of c.camas) if (cruza(ret(a.p, a.s0, a.s1, 0, a.P, 'x'), cm.F)) out.push('armário aéreo sobre a cama')
   for (const a of c.aereos) for (const cm of c.camas) if (cm.criado?.chao && cruza(ret(a.p, a.s0, a.s1, 0, a.P, 'x'), cm.criado.r)) out.push('armário aéreo sobre o criado sem bicama (as gavetas vão embaixo do nicho)')

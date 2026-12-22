@@ -42,6 +42,7 @@ export const PERGUNTAS_DO_MOTOR = {
     { id: 'bicama', rotulo: 'Bicama', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true, dica: 'Só com uma criança; com duas, são duas camas.' },
     { id: 'beliche', rotulo: 'Beliche', opcoes: [[false, 'Não'], [true, 'Sim']], padrao: false, dica: 'Beliche comprado pronto (madeira ou metal, não é marcenaria): as duas crianças dormem no lugar de uma cama e sobra espaço para o resto.' },
     { id: 'mesaFormato', rotulo: 'Formato da mesa', opcoes: [['auto', 'Pela planta'], ['reta', 'Reta'], ['L', 'Em L no canto'], ['corrida', 'Bancada corrida'], ['compacta', 'Compacta suspensa']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita o quarto. Um formato que não couber volta para a mesa reta.' },
+    { id: 'camaFormato', rotulo: 'Parede da cama', opcoes: [['auto', 'Pela planta'], ['reta', 'Painel e prateleira'], ['inteira', 'Painel na parede inteira'], ['canto', 'Prateleira em L no canto'], ['nichos', 'Nichos sobre a cama']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o que melhor aproveita a parede ao lado da cama. Um formato que não couber volta para o que a planta escolhe.' },
   ],
 }
 PERGUNTAS_DO_MOTOR.quarto_solteiro = PERGUNTAS_DO_MOTOR.quarto_infantil
