@@ -223,7 +223,7 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
             <template v-if="el.led && el.led !== 'nenhum'">
               <OpcoesBotoes rotulo="Cor da luz" :opcoes="[['quente', 'Quente 3000 K'], ['neutra', 'Neutra 4000 K']]" :model-value="el.ledCor || 'quente'" @update:model-value="store.atualizar(el.id, { ledCor: $event })" />
               <OpcoesBotoes rotulo="Acionamento" :opcoes="[['interruptor', 'Interruptor'], ['sensor', 'Sensor de porta'], ['toque', 'Toque']]" :model-value="el.ledAcion || 'interruptor'" @update:model-value="store.atualizar(el.id, { ledAcion: $event })" />
-              <p class="m-nota">Fita 12 V em perfil com difusor; fonte atrás do fundo.{{ el.ledAcion === 'sensor' ? ' Com sensor, a luz acende quando uma porta abre (2 cliques na porta).' : '' }}</p>
+              <p class="m-nota">Fita 12 V em perfil com difusor; fonte atrás do fundo.{{ el.ledAcion === 'sensor' ? ' Com sensor, a luz acende quando uma porta abre (clique na porta).' : '' }}</p>
             </template>
           </template>
         </GrupoPainel>

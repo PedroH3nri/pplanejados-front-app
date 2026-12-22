@@ -645,15 +645,15 @@ export const useProjetoStore = defineStore('montador-projeto', {
       }
       this.mudar((p) => { p.elementos = p.elementos.map((o) => (o.id === el.id ? novo : o)) })
     },
-    /** Abre ou fecha a porta/gaveta da peça (duplo clique); porta sem dobradiça não abre. */
-    alternarAbertura(peca) {
+    /** Abre ou fecha a porta/gaveta da peça; porta sem dobradiça não abre. Com quieto, só avisa quando não abre. */
+    alternarAbertura(peca, quieto = false) {
       const chave = peca.porta ? `p${peca.porta}` : peca.gaveta ? `g${peca.gaveta}` : null
       if (!chave) return
       if (peca.semDob) return this.avisar('Porta sem dobradiça não abre: coloque as dobradiças no painel')
       const lista = this.abertas[peca.el] || []
       const abre = !lista.includes(chave)
       this.abertas = { ...this.abertas, [peca.el]: abre ? [...lista, chave] : lista.filter((c) => c !== chave) }
-      this.avisar(`${abre ? 'Abriu' : 'Fechou'}: ${peca.porta ? 'porta' : 'gaveta'} ${peca.porta || peca.gaveta}`)
+      if (!quieto) this.avisar(`${abre ? 'Abriu' : 'Fechou'}: ${peca.porta ? 'porta' : 'gaveta'} ${peca.porta || peca.gaveta}`)
     },
     /** A peça está aberta? (porta ou gaveta) */
     estaAberta(peca) {
@@ -1132,9 +1132,18 @@ export const useProjetoStore = defineStore('montador-projeto', {
         return false
       }
     },
-    /** Fecha todas as portas e gavetas abertas com 2 cliques (foto, render, AR). */
+    /** Fecha todas as portas e gavetas abertas (foto, render, AR). */
     fecharFrentes() {
       this.abertas = {}
+    },
+    /** Abre todas as portas (com dobradiça) e gavetas dos elementos informados. */
+    abrirFrentes(pecas) {
+      const abertas = {}
+      for (const p of pecas) {
+        const chave = p.porta && !p.semDob ? `p${p.porta}` : p.gaveta ? `g${p.gaveta}` : null
+        if (chave && !abertas[p.el]?.includes(chave)) abertas[p.el] = [...(abertas[p.el] || []), chave]
+      }
+      this.abertas = abertas
     },
     /** Abre o plano de montagem no primeiro passo, com tudo fechado. */
     abrirMontagem() {

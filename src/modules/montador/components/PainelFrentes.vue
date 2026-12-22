@@ -1,6 +1,7 @@
 <script setup>
 // Portas e gavetas do elemento: quantidade, giro ou correr, lado, dobradiças, folha, pistão e trilho.
 import { computed, ref } from 'vue'
+import { useFerramentasStore } from '../stores/ferramentas.js'
 import { useProjetoStore } from '../stores/projeto.js'
 import { configs, corpoDe, dobRecomendadas, medidasGavetas } from '../nucleo/geometria.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
@@ -13,6 +14,7 @@ import CadastroModal from './CadastroModal.vue'
 import PreviaMoldura from './PreviaMoldura.vue'
 
 const store = useProjetoStore()
+const f = useFerramentasStore()
 const el = computed(() => store.ativo)
 const temPortas = computed(() => el.value?.tipo === 'caixa' || el.value?.tipo === 'porta')
 const temGavetas = computed(() => el.value?.tipo === 'gaveteiro' || el.value?.tipo === 'gavetas')
@@ -137,7 +139,7 @@ const DICA_FUNDO = {
       <OpcoesBotoes rotulo="Quantas portas" :opcoes="[0, 1, 2, 3, 4].map((n) => [n, n ? String(n) : 'Sem porta'])" :model-value="el.n || 0" @update:model-value="mudarPortas" />
       <OpcoesBotoes v-if="el.n" rotulo="Tipo de porta" :opcoes="[['giro', 'De giro'], ['correr', 'De correr']]" :model-value="el.abertura || 'giro'" @update:model-value="mudarAbertura" />
     </template>
-    <p v-if="el.abertura === 'correr' && el.tipo === 'caixa' && el.n" class="frentes__info">2 trilhos de alumínio (frente e trás), folhas sobrepostas 40 mm. Duplo clique numa folha para correr.</p>
+    <p v-if="el.abertura === 'correr' && el.tipo === 'caixa' && el.n" class="frentes__info">2 trilhos de alumínio (frente e trás), folhas sobrepostas 40 mm. {{ f.cliqueAbre ? 'Clique' : 'Duplo clique' }} numa folha para correr.</p>
     <template v-else>
       <div v-for="(c, i) in cfgs" :key="i" class="frentes__porta">
         <strong>Porta {{ i + 1 }}</strong>
@@ -153,7 +155,7 @@ const DICA_FUNDO = {
           Pistão a gás (2 por porta)
         </label>
       </div>
-      <p v-if="cfgs.length" class="frentes__info">Duplo clique na porta abre e fecha. Porta sem dobradiça não abre.</p>
+      <p v-if="cfgs.length" class="frentes__info">{{ f.cliqueAbre ? 'Um clique' : 'Duplo clique' }} na porta abre e fecha. Porta sem dobradiça não abre.</p>
     </template>
   </section>
   <section v-else-if="temGavetas" class="frentes">
