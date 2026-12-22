@@ -11,12 +11,14 @@ export const REGRAS = {
     // cama com bicama de marcenaria: caixa de 330 (travessa de 80 no lado livre, estrado de 15) e a auxiliar sobre rodízios
     estrutura: { A: 330, travessa: 80, estrado: 15 }, auxiliar: { rodizio: 40, colchao: 120 },
     // com bicama não tem criado: a cabeceira sai 150 da parede e o vão vira um criado estreito com tampo a 900 (Pedro, 21/12)
-    nicho: { P: 150, A: 900, tampo: 25 } },
+    nicho: { P: 150, A: 900, tampo: 25 },
+    // formatos (22/12): painel cresce quando ganha 400; quarto de até 9,5 m² usa o canto; nichos em duas fileiras de 320
+    formatos: { ganhoParede: 400, areaPequena: 9.5, nichos: { y0: 1500, A: 320, colunas: 3 }, chapa: 2750 } },
   criado: { L: 400, P: 300, base: 450, A: 200, chao: { gav: 420, topo: 650 } },
   // beliche comprado pronto (madeira ou metal): altura até a grade de cima
   beliche: { A: 1650 },
   // sobre a cama: só prateleira rasa, a partir de 1.400
-  sobreCama: { y0: 1450, P: 200, Pmax: 250, min: 1400 },
+  sobreCama: { y0: 1450, canto: 1520, P: 200, Pmax: 250, min: 1400 },
   guarda: { P: 600, uma: [1800, 1700, 1600, 1500], duas: [2400, 2300, 2200, 2100, 2000], cede: [1400, 1300, 1200], cedeDuas: [1900, 1800, 1700, 1600], frente: 600, max: 2500 },
   mesa: { topo: 750, tampo: 30, P: [600, 550], uma: [1200, 1100, 1000], duas: [2400, 2200, 2000], cede: [900], cedeDuas: [1800, 1600], pernas: 700, gaveta: { L: 400, A: 180 }, raio: 25, apoio: 1000,
     // formatos (piloto de 22/12: a planta escolhe o formato, não só a largura)
