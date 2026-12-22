@@ -326,7 +326,8 @@ describe('quarto de duas crianças', () => {
     const planta = { cantos: [[3250, 0], [3250, 3300], [2100, 3300], [0, 4450], [0, 0]], pe_direito: 2700, pilares: [], pontos: [], detalhes: [], aberturas: [{ tipo: 'janela', parede: 0, x: 1440, largura: 1200, altura: 1200, peitoril: 1000 }, { tipo: 'porta', parede: 3, x: 100, largura: 800, altura: 2100, lado: 'esq', abre: 'dentro' }] }
     const r = gerarComMotor({ planta, tipo: 'quarto_infantil', estilo: { id: 'industrial', nome: 'Industrial' }, pedido: { pessoas: 2 } })
     const nomes = r.projeto.moveis.map((m) => m.nome)
-    expect(nomes).toEqual(expect.arrayContaining(['Cama com bicama', 'Guarda-roupa de correr']))
+    // vão de 1,50 m: portas de abrir (formato aprovado pelo Pedro em 22/12)
+    expect(nomes).toEqual(expect.arrayContaining(['Cama com bicama', 'Guarda-roupa de abrir']))
     expect(nomes.some((n) => n.startsWith('Mesa de estudo'))).toBe(true)
     expect(r.motivos.join(' ')).not.toMatch(/sem mesa de estudo/)
     // mesa de um lugar: a segunda criança ganha a dela na parede curta, ao lado da janela (Pedro, 21/12)
@@ -627,6 +628,36 @@ describe('quarto de solteiro: parede da cama pela planta', () => {
       const { r, c, m, p } = montado(id, { camaFormato }, estilo), nome = `${id}/${camaFormato}/${estilo}`
       expect(infantil.falhas(c, r.L, m).falhas, nome).toEqual([])
       expect(frentesBloqueadas(p), nome).toEqual([])
+    }
+  }, 90_000)
+})
+
+describe('quarto de solteiro: guarda-roupa pela planta', () => {
+  const montado = (id, extra = {}, estilo = 'industrial') => {
+    const pl = comAltura({ ...CASOS_INFANTIL.plantas[id], ...extra }), r = infantil.gerar(pl, { ...SOL_INFANTIL, estilo }, estilo), c = r.melhores[0], m = infantil.montar(c, r.L, estilo)
+    return { r, c, m, p: projetoDoMotor(m, pl) }
+  }
+  it('mesa encostada vira conjunto com o guarda-roupa; parede sobrando, vai até ela', () => {
+    const { c, m } = montado('principal'), k = m.arranjo.moveis.findIndex((x) => x.nome === 'Guarda-roupa: armário sobre a mesa')
+    expect(c.guarda.formato).toBe('mesa')
+    expect(m.arranjo.moveis[k]).toMatchObject({ largura_mm: c.mesa.w, profundidade_mm: 600 })
+    expect(Math.min(...m.moveis[k].map((e) => e.y))).toBe(1900)
+    expect(c.sobre.y1).toBe(1900)
+    const p1 = montado('p1').c.guarda
+    expect(p1.formato).toBe('inteira')
+    expect(p1.w).toBeGreaterThan(1900)
+  }, 60_000)
+  it('no quarto estreito nenhum alto entra na frente da janela da parede vizinha', () => {
+    const { r, c } = montado('p3'), frente = r.L.zonas.find((q) => q.tipo === 'degrau').frente
+    expect(infantil.cruza(c.guarda.F, frente)).toBe(false)
+    expect(c.cols.some((x) => infantil.cruza(infantil.ret(x.p, x.s0, x.s1, 0, x.P, 'coluna'), frente))).toBe(false)
+  }, 60_000)
+  it('cada formato sai sem falha do verificador, sem porta bloqueada, e o que não couber avisa', () => {
+    for (const id of ['principal', 'p1']) for (const guardaFormato of ['reta', 'inteira', 'mesa', 'abrir']) for (const estilo of ['claro', 'industrial']) {
+      const { r, c, m, p } = montado(id, { guardaFormato }, estilo), nome = `${id}/${guardaFormato}/${estilo}`
+      expect(infantil.falhas(c, r.L, m).falhas, nome).toEqual([])
+      expect(frentesBloqueadas(p), nome).toEqual([])
+      if (c.guarda.formato !== guardaFormato) expect(c.guardaNaoCoube, nome).toContain('não coube nesta planta')
     }
   }, 90_000)
 })

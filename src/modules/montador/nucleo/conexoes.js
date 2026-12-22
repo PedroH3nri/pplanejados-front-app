@@ -148,6 +148,8 @@ function vao(a, up, u, baixo) {
     return [conexao('ok', ids, 'Sobre a geladeira', `${a.nomeEl(up)} com ${mm(v)} mm de folga para a ventilação.`)]
   }
   if (baixo.tipo === 'aparelho' && baixo.ap !== 'fogao') return []
+  // prateleira suspensa não é bancada: ninguém trabalha em cima dela, não há vão mínimo
+  if (baixo.tipo === 'painel' && a.caixa[baixo.id].y0 >= SUSPENSO) return []
   // apoiado em cima (testeira sobre o armário, torre empilhada; a geladeira já foi conferida acima): não tem vão para conferir
   if (v <= 2) return []
   if (ap(up, 'pendente', 'barra', 'parede', 'tv')) return []
