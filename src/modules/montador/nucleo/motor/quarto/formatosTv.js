@@ -11,7 +11,7 @@ const MOLES = ['cortina', 'arco']
 const PRINCIPAIS = ['cama', 'guarda', 'mesa']
 
 /** Peça que fecha a sobra de um móvel, com a folga do puxador e o espaço para usar na frente. */
-const daSobra = (L) => ({ mv }) => {
+export const daSobra = (L) => ({ mv }) => {
   const p = L.ps.find((x) => x.letra === mv.parede), s0 = mv.inicio_mm, s1 = s0 + mv.largura_mm, P = mv.profundidade_mm
   return { tipo: 'complemento', usos: [ret(p, s0, s1, P, P + REGRAS.frente.abrir, mv.nome)], pe: [ret(p, s0, s1, 0, P + REGRAS.tv.formatos.puxador, mv.nome)] }
 }
