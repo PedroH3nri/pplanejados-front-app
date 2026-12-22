@@ -299,6 +299,12 @@ function montarVaoAZero(projeto, el, oque, n, celI) {
     for (const r of cels) {
       const d = dentroDe(projeto, v, r)
       const quer = { ...d, ...n }
+      if (n.desl) Object.assign(quer, { gavInt: null, cabide: null, N: 0, espMin: null })
+      else if (n.gavInt || n.cabide != null || n.N || n.espMin) quer.desl = null
+      if (quer.desl) {
+        const erro = naoCabeDeslizante(r, quer.desl, V)
+        if (erro) return { erro }
+      }
       if (n.cabide === undefined && quer.cabide != null) quer.cabide = Math.min(quer.cabide, r.d - 50)
       const topoGav = quer.gavInt ? r.c + alturaGavInternas(quer.gavInt) : r.c
       const z = zonaDasPrateleiras({ ...r, c: topoGav }, quer.cabide)
@@ -307,10 +313,11 @@ function montarVaoAZero(projeto, el, oque, n, celI) {
       const N = quer.espMin ? Math.max(0, Math.floor((z.d - z.c - quer.espMin) / (quer.espMin + e))) : quer.N
       if (N && (z.d - z.c - N * e) / (N + 1) < 60) return { erro: `Não cabem ${N} prateleiras ${quer.cabide != null ? 'acima do cabideiro' : 'nesse módulo'}: o espaço é de ${mm(z.d - z.c)} mm` }
       tira = tira.concat(r.soltas, r.cabides, r.internas)
+      if (quer.desl) novos.push(prateleirasDeslizantes({ id: id(), ...base }, r, quer.desl, V))
       if (quer.gavInt) novos.push(gavetasInternas({ id: id(), ...base }, r, quer.gavInt, V))
       novos = novos.concat(prateleirasEntre(r.a, r.b, z.c, z.d, N, true).map((o) => (quer.espMin ? { ...o, espMin: quer.espMin } : o)))
       if (quer.cabide != null) novos.push({ ...TIPOS.cabideiro.novo, id: id(), tipo: 'cabideiro', ...base, x: Math.round(r.a), L: Math.round(r.b - r.a), y: Math.round(quer.cabide), z: Math.round(V.z0), P: Math.round(V.z1 - V.z0 - 20) })
-      msg ||= n.gavInt !== undefined ? (n.gavInt ? `${n.gavInt} gavetas internas, atrás da porta` : 'Gavetas internas retiradas') : n.cabide === null ? 'Cabideiro retirado' : n.cabide != null ? `Cabideiro a ${mm(quer.cabide)} mm do chão${N ? `, ${N} ${N === 1 ? 'prateleira' : 'prateleiras'} acima` : ''}` : N ? `${N} ${N === 1 ? 'prateleira' : 'prateleiras'} com ${mm((z.d - z.c - N * e) / (N + 1))} mm entre elas` : 'Prateleiras retiradas'
+      msg ||= n.desl !== undefined ? (n.desl ? `${n.desl} ${n.desl === 1 ? 'prateleira deslizante' : 'prateleiras deslizantes'}, com corrediça telescópica e calço para passar da dobradiça` : 'Prateleiras deslizantes retiradas') : n.gavInt !== undefined ? (n.gavInt ? `${n.gavInt} gavetas internas, atrás da porta` : 'Gavetas internas retiradas') : n.cabide === null ? 'Cabideiro retirado' : n.cabide != null ? `Cabideiro a ${mm(quer.cabide)} mm do chão${N ? `, ${N} ${N === 1 ? 'prateleira' : 'prateleiras'} acima` : ''}` : N ? `${N} ${N === 1 ? 'prateleira' : 'prateleiras'} com ${mm((z.d - z.c - N * e) / (N + 1))} mm entre elas` : 'Prateleiras retiradas'
     }
     if (cels.length > 1) msg += ` (em ${cels.length} módulos)`
   } else if (oque === 'larguras') {
@@ -393,6 +400,26 @@ export function gavetasInternas(o, r, G, V) {
   return { ...o, tipo: 'gavetas', interna: true, x: Math.round(r.a), y: Math.round(r.c), z: Math.round(V.z0), L, A, P, G, trilho: 'telescopico', matFrentes: 'mdf', frente: 'lisa', puxModelo: 'toque', fx0: 22, fx1: L - 22, fy0: 0, fy1: A }
 }
 
+/** Altura mínima de cada nível de prateleira deslizante. */
+const NIVEL_DESLIZANTE = 150
+
+/** Quantas prateleiras deslizantes cabem na altura do módulo (até 6). */
+export const maximoDeslizantes = (r) => Math.min(6, Math.floor((r.d - r.c - 10 + 3) / NIVEL_DESLIZANTE))
+
+/** Motivo de as prateleiras deslizantes não caberem no módulo (ou null). */
+function naoCabeDeslizante(r, G, V) {
+  if (r.b - r.a < 200) return `Prateleira deslizante precisa de módulo com 200 mm de largura; este tem ${mm(r.b - r.a)} mm`
+  if (V.z1 - V.z0 - 38 < 260) return `Prateleira deslizante precisa de 298 mm de profundidade; este módulo tem ${mm(V.z1 - V.z0)} mm`
+  if (G > maximoDeslizantes(r)) return `Não cabem ${G} prateleiras deslizantes nesse módulo de ${mm(r.d - r.c)} mm`
+  return null
+}
+
+/** Prateleiras deslizantes divididas na altura do módulo, com a frente baixa 20 mm atrás da porta. */
+function prateleirasDeslizantes(o, r, G, V) {
+  const A = Math.round(r.d - r.c - 10), L = Math.round(r.b - r.a), P = Math.round(V.z1 - V.z0 - 38)
+  return { ...o, tipo: 'gavetas', interna: true, bandeja: true, x: Math.round(r.a), y: Math.round(r.c), z: Math.round(V.z0), L, A, P, G, trilho: 'telescopico', matFrentes: 'mdf', frente: 'lisa', puxModelo: 'toque', fx0: 20, fx1: L - 20, fy0: 0, fy1: A }
+}
+
 /** Trecho do módulo onde vão as prateleiras soltas: com cabideiro, só acima dele. */
 export function zonaDasPrateleiras(r, cabide) {
   return cabide != null ? { c: cabide + 42 + 40, d: r.d } : { c: r.c, d: r.d }
@@ -401,8 +428,8 @@ export function zonaDasPrateleiras(r, cabide) {
 /** O que está dentro do módulo: prateleiras soltas (quantidade e espaço mínimo) e altura do cabideiro. */
 export function dentroDe(projeto, v, r) {
   const els = (ids) => ids.map((id) => projeto.elementos.find((o) => o.id === id)).filter(Boolean)
-  const soltas = els(r.soltas), cab = els(r.cabides)[0], gav = els(r.internas)[0]
+  const soltas = els(r.soltas), cab = els(r.cabides)[0], dentro = els(r.internas)[0], gav = dentro?.bandeja ? null : dentro
   const z = zonaDasPrateleiras({ ...r, c: gav ? r.c + alturaGavInternas(gav.G) : r.c }, cab?.y)
   const N = soltas.length
-  return { N, espMin: soltas[0]?.espMin || null, espaco: N ? Math.round((z.d - z.c - N * v.e) / (N + 1)) : null, cabide: cab ? cab.y : null, gavInt: gav ? gav.G : null, altura: Math.round(r.d - r.c), largura: Math.round(r.b - r.a), c: r.c, d: r.d }
+  return { N, espMin: soltas[0]?.espMin || null, espaco: N ? Math.round((z.d - z.c - N * v.e) / (N + 1)) : null, cabide: cab ? cab.y : null, gavInt: gav ? gav.G : null, desl: dentro?.bandeja ? dentro.G : null, altura: Math.round(r.d - r.c), largura: Math.round(r.b - r.a), c: r.c, d: r.d }
 }

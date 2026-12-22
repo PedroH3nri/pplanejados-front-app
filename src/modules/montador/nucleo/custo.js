@@ -43,7 +43,7 @@ export function precoChapa(g, texturas = TEXTURAS_PADRAO) {
 function qtdFrentes(el) {
   if (el.tipo === 'caixa') return el.n || 0
   if (el.tipo === 'porta') return 1
-  if (el.tipo === 'gaveteiro' || el.tipo === 'gavetas') return el.G
+  if (el.tipo === 'gaveteiro' || el.tipo === 'gavetas') return el.bandeja ? 0 : el.G
   return 0
 }
 
@@ -86,6 +86,7 @@ export function ferragens(projeto, catalogo = PUXADORES_PADRAO) {
       fz('Parafuso 3,5 × 12 (fixar corrediça)', g * 14, 'un', '7 por corrediça')
       fz('Parafuso 3,5 × 35 (caixa da gaveta)', g * 8, 'un')
       fz('Parafuso 3,5 × 25 (frente na caixa)', g * 4, 'un', 'regulagem da frente')
+      if (el.bandeja) fz('Parafuso 3,5 × 30 (calço da corrediça)', g * 4, 'un', '2 por calço')
       if (el.tipo === 'gaveteiro') { fz('Parafuso 4,0 × 50 (estrutura)', 8, 'un'); grampos(el) }
     }
     if (el.tipo === 'cabideiro') internoFerragens(el, fz)

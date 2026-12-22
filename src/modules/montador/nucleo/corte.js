@@ -32,6 +32,7 @@ const NOMES = {
   ripa: 'Ripa', 'miolo-met': 'Miolo da porta', 'fundo-met': 'Fundo', lateral: 'Lateral', divisoria: 'Divisória', prateleira: 'Prateleira', rodape: 'Rodapé', fundo: 'Fundo', porta: 'Porta',
   'quadro-porta': 'Régua da moldura', 'quadro-frente': 'Régua da moldura', 'prat-met': 'Prateleira', frente: 'Frente', 'gav-lateral': 'Lateral', 'gav-traseira': 'Contrafrente ou traseira', 'gav-fundo': 'Fundo', 'gav-frente': 'Frente interna', calco: 'Calço da gaveta interna', batente: 'Batente da sapateira', canto: 'Canto arredondado',
 }
+const NOMES_BANDEJA = { 'gav-frente': 'Frente', 'gav-traseira': 'Traseira', calco: 'Calço da corrediça' }
 const NOMES_CHAPA = { horizontal: 'Chapa deitada', lateral: 'Chapa lateral', vertical: 'Chapa de frente' }
 const CORPO = new Set(['caixa', 'nicho', 'gaveteiro'])
 
@@ -53,7 +54,7 @@ function materialChapa(el, p) {
   if (p.g === 'fundo') return 'hdf'
   // fundo da gaveta pelo peso: HDF 3 ou MDF 6/15 (a gaveta interna do roupeiro é de HDF)
   if (p.g === 'gav-fundo') return el.tipo === 'gaveteiro' || el.tipo === 'gavetas' ? ((el.fundoGav || 'mdf6') === 'hdf3' ? 'hdf' : 'mdf') : 'hdf'
-  if ((p.g === 'frente' || p.g === 'quadro-frente') && (el.tipo === 'gaveteiro' || el.tipo === 'gavetas')) return el.matFrentes || 'mdf'
+  if ((p.g === 'frente' || p.g === 'quadro-frente' || p.g === 'gav-frente') && (el.tipo === 'gaveteiro' || el.tipo === 'gavetas')) return el.matFrentes || 'mdf'
   if ((p.g === 'porta' || p.g === 'quadro-porta') && (el.tipo === 'caixa' || el.tipo === 'porta')) return el.matPortas || 'mdf'
   if (p.g === 'prat-met' && el.tipo === 'metalon') return el.matPrat || 'mdf'
   if (p.g === 'ripa' && el.tipo === 'painel') return el.mat || 'mdf'
@@ -74,6 +75,7 @@ export function nomeDaPeca(el, p, nNiveis = 0) {
   if (p.g === 'prat-met' && nNiveis) return i === 1 ? 'Base' : i === nNiveis ? 'Tampo' : `Prateleira ${i - 1}`
   if (p.g === 'painel' && el.tipo === 'painel') return NOMES_CHAPA[el.orient]
   const nome = NOMES[p.g] || p.g
+  if (el.bandeja) return `${NOMES_BANDEJA[p.g] || nome} da prateleira ${p.gaveta}`
   return p.gaveta ? `${nome} da gaveta ${p.gaveta}` : `${nome} ${i}`
 }
 

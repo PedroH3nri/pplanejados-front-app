@@ -694,8 +694,28 @@ function gavetas({ add, solido }, el, L, A, e, R, pux) {
   }
 }
 
+/** Prateleiras deslizantes: calço que passa da dobradiça, corrediça e bandeja de borda baixa, uma por nível. */
+function pecasBandejas(el) {
+  const { add, lista } = acumulador(), { L, P, G } = el, t = 15, x0 = 18, x1 = L - 18
+  const tl = Math.max(0, ...[250, 300, 350, 400, 450, 500, 550].filter((c) => c <= P - 10)), z0 = P - tl, passo = (el.A + 3) / G
+  const xb0 = x0 + 12.5, xb1 = x1 - 12.5, f = fundoDoElemento(el)
+  for (let k = 0; k < G; k++) {
+    const y0 = k * passo, yb = y0 + 12, ya = y0 + 72, fixo = { gaveta: k + 1, bandeja: true }
+    const sai = { ...fixo, abre: { tipo: 'desliza', d: [0, 0, Math.max(0, tl - 30)] } }
+    for (const [a0, a1] of [[0, x0], [x1, L]]) add('calco', a0, a1, yb, ya, z0, P, fixo)
+    ladoDaGaveta(add, 'gav-frente', [x0 + 2, x1 - 2, yb, yb + 90, P, P + 18], '-z', f, yb, sai)
+    ladoDaGaveta(add, 'gav-lateral', [xb0, xb0 + t, yb, ya, z0, P], '+x', f, yb, sai)
+    ladoDaGaveta(add, 'gav-lateral', [xb1 - t, xb1, yb, ya, z0, P], '-x', f, yb, sai)
+    ladoDaGaveta(add, 'gav-traseira', [xb0 + t, xb1 - t, yb, ya, z0, z0 + t], '+z', f, yb, sai)
+    fundoDaGaveta(add, f, xb0 + t, xb1 - t, z0 + t, P, yb, sai)
+    for (const [a0, a1] of [[x0, xb0], [xb1, x1]]) add('trilho', a0, a1, y0 + 14.5, y0 + 59.5, z0, P, fixo)
+  }
+  return lista
+}
+
 /** Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente lisa sobreposta ao vão. */
 function pecasGavetas(el, pux) {
+  if (el.bandeja) return pecasBandejas(el)
   const ac = acumulador()
   gavetas(ac, el, el.L + 36, el.fy1 - el.fy0 + 4, 18, 0, pux)
   return ac.lista.map((p) => deslocar(p, -18, el.fy0 - 2, 0)).map((p) => (p.g === 'frente' && !p.solidos ? { ...p, x0: el.fx0, x1: el.fx1 } : p))

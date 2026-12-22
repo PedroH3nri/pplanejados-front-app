@@ -109,11 +109,13 @@ function canalDaGaveta(el, p) {
   return `canal da base de ${f.esp} × ${f.canal} mm a ${f.base} mm da borda de baixo`
 }
 
+const DICA_BANDEJAS = 'Parafuse os calços nas laterais, na mesma altura dos dois lados, e fixe as corrediças neles. Encaixe as prateleiras e confira: com a porta aberta a 90 graus elas precisam sair sem raspar na dobradiça.'
 const PECAS_DA_GAVETA = new Set(['gav-lateral', 'gav-traseira', 'gav-fundo'])
 
 /** Usinagem das peças de corpo, fundo, canto e tampo. */
 function usinagemSimples(el, p) {
-  if (PECAS_DA_GAVETA.has(p.g)) return canalDaGaveta(el, p)
+  if (el.bandeja && p.g === 'calco') return '2 furos escareados para fixar na lateral'
+  if (PECAS_DA_GAVETA.has(p.g) || (el.bandeja && p.g === 'gav-frente')) return canalDaGaveta(el, p)
   const raio = CAIXA_BASE.has(el.tipo) || el.tipo === 'painel' ? el.raio || 0 : 0
   if (p.g === 'lateral') return 'furação sistema 32 para prateleiras' + (el.tipo === 'caixa' && (el.n || 0) > 0 && !correr(el) ? ' · calços das dobradiças' : '') + (temFundo(el) ? CANAL_DO_FUNDO : '')
   if (p.g === 'canto') return `MDF flexível: colar no gabarito do raio ${raio} mm`
@@ -296,6 +298,10 @@ function instrucoes(k, el, ps) {
     const g = gav ? el.G : 0
     f(g, 'par de corrediças ' + (gav && el.trilho === 'oculto' ? 'ocultas' : 'telescópicas'))
     f(8 * g, 'parafuso 3,5 × 16')
+    if (el.bandeja) {
+      f(4 * g, 'parafuso 3,5 × 30')
+      return [DICA_BANDEJAS, ferr, ferramentas]
+    }
     return ['Fixe os trilhos na lateral pela linha de 37 mm, monte as caixas e encaixe. Regule a frente pelos parafusos excêntricos.', ferr, ferramentas]
   }
   if (k === 'portas') {

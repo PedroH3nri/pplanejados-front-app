@@ -4,7 +4,7 @@
 // cada item com as suas medidas. Cada clique já aplica; Ctrl+Z desfaz.
 import { computed, ref, watch } from 'vue'
 import { useProjetoStore } from '../stores/projeto.js'
-import { dentroDe, vaoDe } from '../nucleo/vaos.js'
+import { dentroDe, maximoDeslizantes, vaoDe } from '../nucleo/vaos.js'
 import OpcoesBotoes from './OpcoesBotoes.vue'
 import BotaoMontador from './BotaoMontador.vue'
 import CampoMedida from './CampoMedida.vue'
@@ -60,7 +60,7 @@ function rotulo(r) {
   const f = frenteDe(r)
   const frente = { aberto: '', porta: f.lado === 'direita' ? 'Porta →' : 'Porta ←', p2: '2 portas', pc: 'Basc.', gav: `${f.G} gav.` }[f.modo]
   const gi = elementosDe(r.internas)[0]
-  return [frente, gi ? `${gi.G} gav. int.` : '', r.cabides.length ? 'Cabide' : '', r.soltas.length ? `${r.soltas.length} prat.` : ''].filter(Boolean).join(' · ') || 'Aberto'
+  return [frente, gi ? `${gi.G} ${gi.bandeja ? 'desl.' : 'gav. int.'}` : '', r.cabides.length ? 'Cabide' : '', r.soltas.length ? `${r.soltas.length} prat.` : ''].filter(Boolean).join(' · ') || 'Aberto'
 }
 
 /** Marca ou desmarca um módulo. */
@@ -127,6 +127,8 @@ const titulo = computed(() => {
 const frente = computed(() => (um.value ? frenteDe(um.value) : { modo: 'aberto' }))
 const dentro = computed(() => (um.value ? dentroDe(projeto.value, v.value, um.value) : null))
 const mostrarPrat = ref(false)
+/** Quantidades de prateleira deslizante que cabem na altura do módulo. */
+const niveisDeslizantes = computed(() => (um.value ? Array.from({ length: Math.max(0, maximoDeslizantes(um.value)) }, (_, i) => [i + 1, String(i + 1)]) : []))
 watch(() => marcadas.value.join(), () => (mostrarPrat.value = false))
 
 /** Junta os módulos marcados num só (precisam formar um retângulo). */
@@ -215,6 +217,11 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
       <OpcoesBotoes v-if="frente.modo === 'gav'" rotulo="Quantas gavetas" :opcoes="[1, 2, 3, 4, 5].map((n) => [n, `${n} gav.`])" :model-value="frente.G" @update:model-value="mudarFrente('gav', { G: $event })" />
 
       <span class="vao__rotulo">Dentro</span>
+      <div v-if="dentro.desl" class="vao__item">
+        <div class="vao__cabeca"><span>Prateleiras deslizantes</span><BotaoMontador invisivel @click="mudarDentro({ desl: null })">Tirar</BotaoMontador></div>
+        <OpcoesBotoes rotulo="Quantas prateleiras deslizantes" :opcoes="niveisDeslizantes" :model-value="dentro.desl" @update:model-value="mudarDentro({ desl: $event })" />
+        <p class="vao__info">Uma a cada {{ mm(dentro.altura / dentro.desl) }} mm. Um clique abre a porta e puxa as prateleiras.</p>
+      </div>
       <div v-if="dentro.gavInt" class="vao__item">
         <div class="vao__cabeca"><span>Gavetas internas (atrás da porta)</span><BotaoMontador invisivel @click="mudarDentro({ gavInt: null })">Tirar</BotaoMontador></div>
         <OpcoesBotoes rotulo="Quantas gavetas internas" :opcoes="[1, 2, 3, 4].map((n) => [n, String(n)])" :model-value="dentro.gavInt" @update:model-value="mudarDentro({ gavInt: $event })" />
@@ -233,6 +240,7 @@ const cabidePadrao = (r) => Math.round(r.d - r.c > 1900 ? r.c + 1700 : r.d - 80)
       <div class="vao__linha">
         <BotaoMontador v-if="!dentro.N && !mostrarPrat" @click="mostrarPrat = true; mudarDentro({ N: 1, espMin: null })">+ Prateleiras</BotaoMontador>
         <BotaoMontador v-if="dentro.cabide == null" @click="mudarDentro({ cabide: cabidePadrao(um) })">+ Cabideiro</BotaoMontador>
+        <BotaoMontador v-if="!dentro.desl" :disabled="!niveisDeslizantes.length" title="Entram no lugar do que está dentro do módulo" @click="mudarDentro({ desl: Math.min(3, niveisDeslizantes.length) })">+ Prateleiras deslizantes</BotaoMontador>
         <BotaoMontador v-if="!dentro.gavInt" @click="mudarDentro({ gavInt: 2 })">+ Gavetas internas</BotaoMontador>
       </div>
     </div>
