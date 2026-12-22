@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'
-import { avancarAbertura } from './abertura.js'
+import { avancarAbertura, trechoDaAbertura } from './abertura.js'
 import { criarAparencia } from './aparencia.js'
 import { direcao } from './camera.js'
 import { paredesDaPlanta, vePiso } from './paredes3d.js'
@@ -149,7 +149,7 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
       malha.castShadow = !material.transparent
       malha.receiveShadow = true
       malha.userData = { id: p.id, el: p.el, tex: p.tex, cor: p.cor, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, led: ehLed, centro }
-      const comContorno = p.g !== 'dobradica' && !ehLed && !oculto
+      const comContorno = p.g !== 'dobradica' && p.g !== 'ap-cesto' && !ehLed && !oculto
       // o que não se move nem é transparente entra na malha fundida; a peça continua na cena só para o clique
       const parada = !p.abre && !ehLed && !material.transparent
       if (parada) malha.layers.set(SO_CLIQUE)
@@ -173,7 +173,7 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
       if (p.abre) {
         const chave = `${p.el}/${p.id}`, alvo = abertas(p) ? 1 : 0
         const atual = abertura.get(chave) ?? { t: alvo, v: 0, alvo }
-        abertura.set(chave, semMovimento ? { t: alvo, v: 0, alvo } : { ...atual, alvo })
+        abertura.set(chave, semMovimento ? { t: alvo, v: 0, alvo } : { ...atual, alvo, dur: p.abre.dur })
       }
       posicionar(malha)
       pecasGrupo.add(malha)
@@ -369,7 +369,7 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
   function posicionar(malha) {
     const { centro, abre, el, id } = malha.userData
     const c = new THREE.Vector3(...centro)
-    const t = abre ? abertura.get(`${el}/${id}`)?.t ?? 0 : 0
+    const t = abre ? trechoDaAbertura(abertura.get(`${el}/${id}`)?.t ?? 0, abre.de, abre.ate) : 0
     if (!abre || !t) {
       malha.quaternion.identity()
       return malha.position.copy(c)

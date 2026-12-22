@@ -37,6 +37,8 @@ export const ITENS = [
     { id: 'c90', nome: 'Chaminé até o teto', el: { ap: 'coifa', L: 900, A: 900, P: 480, chamine: true } },
   ] },
   { id: 'lavalouca', nome: 'Lava-louças', cat: 'eletro', apoio: 'piso', busca: 'lava louças máquina pratos', acabamentos: true, variantes: [{ id: 'l', nome: '60 cm', el: { ap: 'lavalouca', L: 596, A: 815, P: 540 } }] },
+  // entra como caixa da marcenaria: frente e rodapé de MDF, com a máquina comprada pronta atrás
+  { id: 'lavaloucamdf', nome: 'Lava-louças embutida em MDF', cat: 'eletro', apoio: 'piso', busca: 'lava louças máquina pratos embutir embutida armário painel', variantes: [{ id: 'l', nome: '60 cm', embutida: true, el: { ap: 'lavalouca', L: 596, A: 815, P: 540 } }] },
   { id: 'cuba', nome: 'Cuba de inox', cat: 'cubas', apoio: 'bancada', busca: 'pia cozinha inox torneira gourmet', variantes: [
     { id: 'simples', nome: 'Simples', el: { ap: 'cuba', L: 500, A: 320, P: 470 } },
     { id: 'gourmet', nome: 'Torneira gourmet', el: { ap: 'cuba', L: 500, A: 380, P: 470, gourmet: true } },

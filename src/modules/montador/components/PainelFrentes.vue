@@ -133,7 +133,10 @@ const DICA_FUNDO = {
     </template>
   </section>
   <CadastroModal v-if="criando" tipo="molduras" :existentes="MOLDURAS_PADRAO.map((m) => m.id)" @fechar="criando = false" @salvo="moldurasSalva" />
-  <section v-if="temPortas" class="frentes">
+  <section v-if="el?.embutido" class="frentes">
+    <p class="frentes__info">A frente vai presa na porta da máquina, com o gabarito do fabricante, e desce junto com ela: não leva dobradiça. {{ f.cliqueAbre ? 'Um clique' : 'Duplo clique' }} abre a porta e puxa os cestos.</p>
+  </section>
+  <section v-else-if="temPortas" class="frentes">
     <h3>Portas e dobradiças</h3>
     <template v-if="el.tipo === 'caixa'">
       <OpcoesBotoes rotulo="Quantas portas" :opcoes="[0, 1, 2, 3, 4].map((n) => [n, n ? String(n) : 'Sem porta'])" :model-value="el.n || 0" @update:model-value="mudarPortas" />

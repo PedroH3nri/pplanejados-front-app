@@ -1,4 +1,4 @@
-import { pecasNoAmbiente } from './geometria.js'
+import { PECAS_DA_MAQUINA, pecasNoAmbiente } from './geometria.js'
 import { PUXADORES_PADRAO, TEXTURAS_PADRAO } from './catalogo.js'
 
 // Modelo 3D do móvel para a AR na obra, em escala 1:1. Espelho de
@@ -39,7 +39,7 @@ export function malhas(projeto, catalogo = PUXADORES_PADRAO, texturas = TEXTURAS
     const pedra = el.tipo === 'painel' && el.mat === 'pedra'
     for (const p of pecasNoAmbiente(el, catalogo)) {
       const chave = `${el.id}/${p.id}`
-      if (FORA.has(p.g) || projeto.ocultas?.[chave]) continue
+      if (FORA.has(p.g) || PECAS_DA_MAQUINA.has(p.g) || projeto.ocultas?.[chave]) continue
       const [hexa, op] = cor(p, pedra, projeto.ov?.[chave], base)
       const k = `${hexa}|${op}`
       if (!porCor.has(k)) porCor.set(k, { hexa, op, pecas: [] })

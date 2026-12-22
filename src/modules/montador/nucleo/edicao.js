@@ -25,6 +25,9 @@ export const TIPOS = {
   pes: { nome: 'Pés palito', desc: '4 pés de metal preto embaixo de um móvel; entram no custo como ferragem', novo: { L: 600, A: 150, P: 560, diam: 30 } },
 }
 
+/** Nome do tipo do elemento; a caixa com a lava-louças embutida tem o nome dela. */
+export const nomeDoTipo = (el) => (el.embutido ? 'Lava-louças embutida' : TIPOS[el.tipo]?.nome || el.tipo)
+
 const EIXO = { x: 0, y: 1, z: 2 }
 
 /** Campos que cada cópia de um componente guarda só para si (posição, giro, móvel, nome). */

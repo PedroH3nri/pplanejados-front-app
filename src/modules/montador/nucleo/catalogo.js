@@ -144,6 +144,7 @@ export const CORES_APARELHO_ESCURO = { 'ap-corpo': '#2e3035', 'ap-porta': '#3538
 /** Cor de uma peça que não usa textura: parte de aparelho ou pedra do tampo. */
 export function corFixa(p, el) {
   if (el.escuro && CORES_APARELHO_ESCURO[p.g]) return CORES_APARELHO_ESCURO[p.g]
+  if (p.g === 'ap-cesto' && el.embutido) return CORES_APARELHO['ap-inox']
   if (p.g === 'rev-tijolo') return tomDoTijolo(el).tijolo
   if (p.g === 'rev-junta') return tomDoTijolo(el).junta
   if (CORES_APARELHO[p.g]) return CORES_APARELHO[p.g]

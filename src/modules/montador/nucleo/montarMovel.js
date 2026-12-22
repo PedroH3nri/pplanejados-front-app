@@ -301,6 +301,7 @@ const PECA_DO_PAPEL = { lateral: 'lateral-1', base: 'basetampo-1', tampo: 'baset
 /** A caixa pronta pode virar chapas soltas? (não com curva nos cantos nem portas de correr; o giro não importa) */
 export function podeSepararCaixa(el) {
   if (!el || !['caixa', 'nicho'].includes(el.tipo)) return 'Só caixa em chapa e nicho.'
+  if (el.embutido) return 'O vão é da lava-louças: não tem divisória nem prateleira.'
   if (el.raio > 0) return 'Caixa com cantos curvos continua inteira.'
   if (el.abertura === 'correr') return 'Caixa com portas de correr continua inteira.'
   return ''

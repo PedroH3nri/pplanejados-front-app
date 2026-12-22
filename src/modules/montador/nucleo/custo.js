@@ -95,7 +95,7 @@ export function ferragens(projeto, catalogo = PUXADORES_PADRAO) {
       fz('Parafuso 3,5 × 16 (dobradiça e calço)', dob * 4, 'un', '4 por dobradiça')
       if (correr(el)) fz('Kit de porta de correr (trilhos e roldanas)', 1, 'kit')
     }
-    if (el.tipo === 'caixa' || el.tipo === 'nicho') {
+    if ((el.tipo === 'caixa' || el.tipo === 'nicho') && !el.embutido) {
       const d = el.D || 0, n = el.N || 0
       fz('Parafuso 4,0 × 50 (estrutura)', 8 + 4 * d, 'un')
       const pinos = el.interno?.length ? pecasDoElemento(el).filter((p) => p.g === 'prateleira').length : n * (d + 1)

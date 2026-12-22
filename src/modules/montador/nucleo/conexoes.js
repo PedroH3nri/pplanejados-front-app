@@ -17,7 +17,8 @@ const FRENTE_LIVRE = { quadro: 700 }
 const TITULOS_DE_PONTO = ['Ponto escondido', 'Recorte para tomada']
 const NOME_ABERTURA = { porta: 'da porta', correr: 'da porta de correr', vao: 'do vão livre' }
 const NOME_TIPO = { caixa: 'Caixa em chapa', metalon: 'Estrutura em metalon', gaveteiro: 'Gaveteiro', nicho: 'Nicho', porta: 'Porta', gavetas: 'Gavetas', aparelho: 'Eletrodoméstico', pes: 'Pés palito', painel: 'Chapa', barra: 'Barra de metalon' }
-const SEM_TIPO = new RegExp(` \\((?:${Object.values(NOME_TIPO).map((n) => n.toLowerCase()).join('|')})\\)`, 'g')
+const NOME_LAVALOUCA = 'Lava-louças embutida'
+const SEM_TIPO = new RegExp(` \\((?:${[...Object.values(NOME_TIPO), NOME_LAVALOUCA].map((n) => n.toLowerCase()).join('|')})\\)`, 'g')
 
 /** Milímetros arredondados com ponto no milhar (1.000). */
 export const mm = (v) => Math.round(v).toLocaleString('pt-BR')
@@ -49,7 +50,7 @@ function preparar(projeto, catalogo) {
   const nomeMovel = (mid) => moveis.find((m) => m.id === mid)?.nome || 'Móvel'
   const nomeEl = (el) => {
     const varios = els.filter((o) => movelDe(o) === movelDe(el)).length > 1
-    return nomeMovel(movelDe(el)) + (varios ? ` (${NOME_TIPO[el.tipo].toLowerCase()})` : '')
+    return nomeMovel(movelDe(el)) + (varios ? ` (${(el.embutido ? NOME_LAVALOUCA : NOME_TIPO[el.tipo]).toLowerCase()})` : '')
   }
   const caixaMovel = (mid) => {
     const cs = els.filter((e) => movelDe(e) === mid && caixa[e.id]).map((e) => caixa[e.id])

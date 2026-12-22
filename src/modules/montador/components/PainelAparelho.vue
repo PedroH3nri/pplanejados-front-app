@@ -71,6 +71,10 @@ const centro = (tipo, eixo, v) => mudar({ [`${tipo}${eixo}`]: v })
       <h3>{{ doCatalogo?.item.nome || NOMES_APARELHOS[el.ap] }}</h3>
       <BotaoMontador secundario pequeno title="Abre a biblioteca para escolher o item que entra no lugar deste" @click="store.alternarItens(true, el.id)">Trocar por outro item</BotaoMontador>
     </div>
+    <template v-if="el.ap === 'lavalouca'">
+      <OpcoesBotoes rotulo="Frente da lava-louças" :opcoes="[['inox', 'Inox aparente'], ['mdf', 'MDF dos armários']]" model-value="inox" @update:model-value="store.frenteDaLavaLoucas(el.id, $event)" />
+      <p class="m-nota">Com MDF, a máquina some atrás de uma frente igual à dos armários vizinhos.</p>
+    </template>
     <div v-if="doCatalogo?.item.variantes.length > 1" class="aparelho__campo">
       <span class="aparelho__rotulo">Modelo</span>
       <div class="aparelho__vars" role="radiogroup" aria-label="Modelo">
