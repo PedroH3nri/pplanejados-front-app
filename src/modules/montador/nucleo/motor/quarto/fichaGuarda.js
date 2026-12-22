@@ -1,4 +1,4 @@
-// Guarda-roupa do casal: as colunas por dentro, as fichas de cada formato (reto, de abrir e com a TV no meio) e a montagem das partes em peças do montador.
+// Guarda-roupa do casal: as colunas por dentro, as fichas de cada formato (reto, de abrir, em L e com a TV no meio) e a montagem das partes em peças do montador.
 import { montarFicha } from '../comum/ficha.js'
 import { REGRAS } from './regras.js'
 
@@ -38,6 +38,16 @@ function deCorrer(g, estilo) {
 
 const COLUNAS_DE_ABRIR = { 1: ['longo'], 2: ['longo', 'gavetas'], 3: ['longo', 'expositor', 'gavetas'], 4: ['longo', 'gavetas', 'gavetas', 'longo'] }
 
+/** Perna do L: portas da largura exata do conjunto; cada coluna leva um par e, com número ímpar, a última fica com uma porta só. */
+function portasDaPerna(L, n, estilo, inverte) {
+  const k = Math.ceil(n / 2), porta = L / n, impar = n % 2 === 1, soUma = (i) => impar && i === (inverte ? 0 : n - 1)
+  const tipos = k > 4 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : k === 1 ? [inverte ? 'longo' : 'gavetas'] : COLUNAS_DE_ABRIR[k]
+  const larg = (i) => Math.round((impar && i === (inverte ? 0 : k - 1) ? 1 : 2) * porta - (i === 0 || i === k - 1 ? 1.5 : 1) * E)
+  const lado = (i) => { const j = i - (impar && inverte ? 1 : 0); return soUma(i) ? (inverte ? 'esquerdo' : 'direito') : j % 2 ? 'direito' : 'esquerdo' }
+  const folhas = Array.from({ length: n }, (_, i) => ({ id: `f${i + 1}`, lado: lado(i), dobradica: { quantidade: 5 }, puxador: { modelo: estilo.puxGuarda } }))
+  return { frente: { tipo: 'giro', folhas }, vao: divisorias(tipos.map((t, i) => coluna(t, `v${i + 1}`, i === k - 1 ? 'resto' : larg(i), 'casal'))) }
+}
+
 /** Portas de abrir: um par de folhas de cerca de 500 mm por coluna, no máximo 4 colunas (uma folha só na parte estreita). */
 function deAbrir(L, estilo, { ladoSo = 'esquerdo', tipos: pedidos = null } = {}) {
   const F = REGRAS.guarda.formatos, k = Math.min(F.maxColunas, Math.max(1, Math.ceil(L / (2 * F.folha)))), n = L <= F.umaFolha ? 1 : 2 * k
@@ -53,6 +63,17 @@ const reto = (g, nome, s0, s1, partes, estilo, pontas) => ({
   envelope: { largura: s1 - s0, altura: g.topo, profundidade: g.prof, do_chao: 0 }, estrutura: estrutura(estilo, pontas), ...partes,
 })
 
+/** Ficha em L: o módulo do canto e as pernas nas duas paredes, tudo com portas de abrir. */
+function emL(g, estilo) {
+  const { canto, C, pernas } = g.emL, env = (largura) => ({ largura, altura: g.topo, profundidade: g.prof, do_chao: 0 })
+  return {
+    versao: 2, id: 'gr-casal', tipo: 'guarda_roupa', nome: 'Guarda-roupa em L', forma: 'em_l', estrutura: estrutura(estilo, null),
+    canto: { lugar: { canto }, envelope: env(C), soltas: { x: !pernas.some((p) => p.parede === canto.split('-')[1]), z: !pernas.some((p) => p.parede === canto.split('-')[0]) } },
+    // cada perna fecha a própria ponta livre; a outra encosta no módulo do canto
+    pernas: pernas.map((p, i) => ({ lugar: { parede: p.parede, de: p.s0 }, envelope: env(p.s1 - p.s0), testeira: p.pontas, ...portasDaPerna(p.s1 - p.s0, p.n, estilo, i === 1) })),
+  }
+}
+
 /** Armário suspenso que liga as duas torres por cima da TV, com portas de abrir. */
 function sobreATv(g, estilo) {
   const { x0, x1, base } = g.nicho, L = x1 - x0, A = g.topo - base, n = Math.max(2, Math.round(L / REGRAS.guarda.formatos.folha))
@@ -65,6 +86,7 @@ function sobreATv(g, estilo) {
 /** Fichas do guarda-roupa da combinação, uma por móvel. */
 export function fichasDaGuarda(g, estilo) {
   const pontas = { ini: g.s0 > 0 && !g.tijolo?.ini, fim: g.s1 < g.p.comprimento && !g.tijolo?.fim }, nome = 'Guarda-roupa do casal'
+  if (g.formato === 'L') return [emL(g, estilo)]
   if (g.formato === 'abrir') return [reto(g, nome, g.s0, g.s1, deAbrir(g.L, estilo), estilo, pontas)]
   if (g.formato === 'tv') {
     return [
