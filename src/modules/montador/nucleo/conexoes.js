@@ -91,7 +91,7 @@ function pares(a) {
 }
 
 /** Peças soltas que podem ficar sobre o tapete. */
-const SOBRE_O_TAPETE = ['cadeirahome', 'cadeira', 'poltrona', 'pufe', 'banqueta', 'mesalateral', 'sofa']
+const SOBRE_O_TAPETE = ['cadeirahome', 'cadeiraescritorio', 'cadeira', 'poltrona', 'pufe', 'banqueta', 'mesalateral', 'sofa']
 
 /** Sofá com chaise: a caixa dele tem um canto vazio. */
 const sofaEmL = (el) => el.tipo === 'aparelho' && el.ap === 'sofa' && (el.chaise === 'esquerda' || el.chaise === 'direita')
