@@ -14,7 +14,7 @@ const daSobra = (L) => ({ mv }) => ({ tipo: 'complemento', usos: [], pe: [ret(L.
 /** O que já ocupa o quarto além da TV: móveis do arranjo, extras do pedido, as peças que fecham sobras, o arco da mesa (orgânico) e a cortina. */
 function vizinhosDaTv(c, L, estilo, sobras) {
   const m = c.mesa, itens = [...PRINCIPAIS.map((k) => c[k]).filter((o) => !o.ausente), ...(c.extras || []), ...sobras.map(daSobra(L))]
-  if (estilo.arcoMesa && !m.ausente) itens.push({ tipo: 'arco', pe: [ret(m.p, m.s0 - 100, m.s1 + 100, 0, 30, 'arco da mesa')], usos: [] })
+  if (estilo.arcoMesa && !m.ausente) itens.push({ tipo: 'arco', pe: [ret(m.p, m.s0 - (m.arco || 0), m.s1 + (m.arco || 0), 0, 30, 'arco da mesa')], usos: [] })
   const ct = cortina(L, c.cama.ausente ? null : c.cama)
   if (!ct) return itens
   const p = L.ps.find((x) => x.letra === ct.mv.parede), r = ret(p, ct.mv.inicio_mm, ct.mv.inicio_mm + ct.mv.largura_mm, 0, ct.mv.profundidade_mm, 'cortina')

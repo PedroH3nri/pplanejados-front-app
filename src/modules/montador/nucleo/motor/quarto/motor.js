@@ -7,6 +7,8 @@ import { REGRAS } from './regras.js'
 import { acabamento } from '../comum/estilos.js'
 import { fichasDaGuarda, montarGuarda } from './fichaGuarda.js'
 import { FORMATOS_GUARDA, formatarGuarda } from './formatosGuarda.js'
+import { FORMATOS_MESA, formatarMesa, sobraDoArco } from './formatosMesa.js'
+import { espelhoDaPenteadeira, estruturaDoFormato } from './pecasMesa.js'
 import { FORMATOS_TV, formatarTv } from './formatosTv.js'
 
 const E = 18
@@ -44,7 +46,7 @@ export function lerPlanta(planta, R = REGRAS) {
   }
   // pontos da planta (tomadas, interruptores...) no mundo, com a parede e a posição nela
   const pontos = (pl.pontos || []).map((o) => ({ ...o, letra: ps[o.parede].letra, xz: ps[o.parede].mundo(o.x, 0) }))
-  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, guardaCompacta: planta.guardaCompacta === true, portaCantoMaior: planta.portaCantoMaior === true }
+  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, guardaCompacta: planta.guardaCompacta === true, portaCantoMaior: planta.portaCantoMaior === true, mesaFormato: FORMATOS_MESA.includes(planta.mesaFormato) ? planta.mesaFormato : null }
 }
 
 const dentro = noComodo
@@ -578,22 +580,37 @@ function cadeiraDaMesa(P, [a, b]) {
   return { ...APARELHO, id: 'cad', ap: 'cadeiraescritorio', x: Math.round(a + (b - a - L) / 2), y: 0, z: cabe ? P - 150 : P, L, A: 1100, P: 650, rot: 180 }
 }
 
+const NOME_DA_MESA = { integrada: 'Escrivaninha junto do guarda-roupa', corrida: 'Bancada de trabalho', compacta: 'Escrivaninha compacta', penteadeira: 'Penteadeira' }
+
+/** Apoio do estilo numa ponta só do tampo (a bancada corrida apoia o resto no gaveteiro e no armário). */
+function peDaPonta(m, P, H, ponta, quadro) {
+  const cor = tinta('tampo', A_.tampo), xs = (w) => (ponta === 'ini' ? 0 : m.L - w), pq = REGRAS.estilo.perna
+  if (A_.mesa === 'metalon') return quadro('a', xs(30))
+  if (A_.mesa === 'pes') return [pesPalito('pp', xs(60), 0, 60, P, H)]
+  if (A_.mesa === 'pernas') return [0, P - pq].map((z, i) => ({ ...PAINEL, id: `p${i + 1}`, orient: 'lateral', x: xs(pq), y: 0, z, L: pq, A: H, P: pq, e: pq, cor }))
+  const g = A_.mesa === 'lateral' ? REGRAS.estilo.lateral : 30
+  return [{ ...PAINEL, id: 'pe', orient: 'lateral', x: xs(g), y: 0, z: 0, L: g, A: H, P, e: g, cor }]
+}
+
 function mesaMovel(m, emb = null) {
   const R = REGRAS.mesa, P = m.prof
   // industrial: tampo de freijó sobre dois pés em quadro de metalon; as gavetas ficam suspensas
   // sob o tampo (nada de metalon na frente de gaveta) e o chão fica livre para a cadeira
   const quadro = (k, x) => [barra(`pe${k}1`, 'vertical', x, 0, 0, R.topo - 30), barra(`pe${k}2`, 'vertical', x, 0, P - 30, R.topo - 30), barra(`pe${k}3`, 'profundidade', x, 0, 30, P - 60), barra(`pe${k}4`, 'profundidade', x, R.topo - 60, 30, P - 60)]
   const RG = REGRAS.mesa.gavetaSuspensa, TP = A_.tampoE || 30
-  const estrutura = emb ? { els: mesaEmbutida(m, P, R, emb), livre: livreDaEmbutida(m, emb) } : estruturaMesa(m, P, R, quadro, RG)
+  const acab = { A_, corTampo: tinta('tampo', A_.tampo), corGaveta: tinta('mesaGav', A_.caixa), pe: (x) => peDaPonta(m, P, R.topo - TP, x == null ? 'fim' : 'ini', quadro) }
+  const arco = A_.arcoMesa && m.formato !== 'integrada', zArco = arco ? 30 : 0, doFormato = estruturaDoFormato(m, acab, R.topo - TP, zArco)
+  const estrutura = doFormato || (emb ? { els: mesaEmbutida(m, P, R, emb), livre: livreDaEmbutida(m, emb) } : estruturaMesa(m, P, R, quadro, RG))
+  const [xt, wt] = doFormato?.tampo || [0, m.L], [xp, wp] = doFormato?.posto || [xt, wt], sb = doFormato?.posto ? 0 : m.arco ?? 100, wArco = wp + 2 * sb
   const els = [
-    { ...PAINEL, id: 'tp', orient: 'horizontal', x: 0, y: R.topo - TP, z: 0, L: m.L, A: TP, P, e: TP, cor: tinta('tampo', A_.tampo) },
+    { ...PAINEL, id: 'tp', orient: 'horizontal', x: xt, y: R.topo - TP, z: 0, L: wt, A: TP, P, e: TP, cor: tinta('tampo', A_.tampo) },
     // orgânico: a mesa fica dentro de um arco na parede, da mesma cor das frentes
-    ...(A_.arcoMesa ? painelParede('ar', 'liso', m.L + 200, 2300, 0, 'frente', (m.L + 200) / 2).map((e) => ({ ...e, x: e.x - 100 })) : []),
+    ...(arco ? painelParede('ar', 'liso', wArco, 2300, 0, 'frente', wArco / 2).map((e) => ({ ...e, x: e.x + xp - sb })) : []),
     ...estrutura.els,
-    { ...APARELHO, id: 'mon', ap: 'monitor', x: (m.L - 620) / 2, y: R.topo, z: 80, L: 620, A: 450, P: 200 },
+    m.formato === 'penteadeira' ? espelhoDaPenteadeira(A_, m.L / 2, zArco) : { ...APARELHO, id: 'mon', ap: 'monitor', x: xp + (wp - 620) / 2, y: R.topo, z: 80, L: 620, A: 450, P: 200 },
     cadeiraDaMesa(P, estrutura.livre),
   ]
-  return { mv: { nome: 'Escrivaninha', parede: m.parede, inicio_mm: m.s0, largura_mm: m.L, altura_mm: R.topo, profundidade_mm: P, altura_do_chao_mm: 0, intencao: 'Mesa de trabalho para o dia todo', porque: 'Motor: trabalhar.', atende: [], papel: 'apoio' }, els }
+  return { mv: { nome: NOME_DA_MESA[m.formato] || 'Escrivaninha', parede: m.parede, inicio_mm: m.s0, largura_mm: m.L, altura_mm: m.integrada?.topo || R.topo, profundidade_mm: P, altura_do_chao_mm: 0, intencao: 'Mesa de trabalho para o dia todo', porque: 'Motor: trabalhar.', atende: [], papel: 'apoio' }, els }
 }
 
 /**
@@ -780,6 +797,8 @@ export function montar(c, L, estilo = 'claro') {
   // (Pedro, 21/12) tijolinho só quando o cliente pede (item do pedido), em qualquer estilo; o industrial fica no cimento queimado
   if (c.tijolinho) A_ = { ...A_, paredeTv: 'tijolo' }
   if (L) formatarGuarda(c, L, A_)
+  if (L) formatarMesa(c, L, A_, complementos(c, L))
+  if (L && A_.arcoMesa && !c.mesa.ausente) c.mesa.arco = sobraDoArco(c, L, complementos(c, L))
   if (L) formatarTv(c, L, A_, complementos(c, L))
   if (L && !c.cama.ausente) c.cama.tapeteP = tapeteQueCabe(c, L)
   if (A_.paredeTv === 'tijolo' && !c.tv.ausente && L) abrirCantoDoTijolinho(c, L)
@@ -793,7 +812,7 @@ export function montar(c, L, estilo = 'claro') {
   const ct = L ? cortina(L, c.cama.ausente ? null : c.cama) : null
   // mesa embutida (americano): só quando há estante ao lado da mesa, na mesma parede
   const est = comp.find((x) => x.mv.nome.startsWith('Estante') && x.mv.parede === c.mesa.parede)
-  const emb = A_.mesaEmbutida && est ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: est.mv.altura_mm } : null
+  const emb = A_.mesaEmbutida && est && (c.mesa.formato || 'reta') === 'reta' ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: est.mv.altura_mm } : null
   const partes = [...(c.cama.ausente ? [] : [camaMovel(c.cama, L?.pe)]), ...(c.tv.ausente ? [] : [tvMovel(c.tv, L?.pe)]), ...(c.mesa.ausente ? [] : [mesaMovel(c.mesa, emb)]), ...comp, ...(ct ? [ct] : [])]
   // folhas do guarda-roupa com a moldura (ou o miolo) do estilo
   if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis.flat()) if (['caixa', 'porta'].includes(e.tipo) && e.n > 0) Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })

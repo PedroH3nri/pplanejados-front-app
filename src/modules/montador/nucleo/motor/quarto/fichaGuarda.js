@@ -74,10 +74,10 @@ function emL(g, estilo) {
   }
 }
 
-/** Armário suspenso que liga as duas torres por cima da TV, com portas de abrir. */
-function sobreATv(g, estilo) {
-  const { x0, x1, base } = g.nicho, L = x1 - x0, A = g.topo - base, n = Math.max(2, Math.round(L / REGRAS.guarda.formatos.folha))
-  const f = reto(g, 'Guarda-roupa do casal: sobre a TV', x0, x1, { frente: { tipo: 'giro', folhas: Array.from({ length: n }, (_, i) => ({ id: `f${i + 1}`, lado: i % 2 ? 'direito' : 'esquerdo', dobradica: { quantidade: 2 }, puxador: { modelo: estilo.puxGuarda } })) } }, estilo, null)
+/** Armário suspenso com portas de abrir na linha do guarda-roupa: liga as torres por cima da TV ou continua o armário sobre a mesa. */
+function porCima(g, estilo, onde, { x0, x1, base }, pontas = null) {
+  const L = x1 - x0, A = g.topo - base, n = Math.max(2, Math.round(L / REGRAS.guarda.formatos.folha))
+  const f = reto(g, `Guarda-roupa do casal: ${onde}`, x0, x1, { frente: { tipo: 'giro', folhas: Array.from({ length: n }, (_, i) => ({ id: `f${i + 1}`, lado: i % 2 ? 'direito' : 'esquerdo', dobradica: { quantidade: 2 }, puxador: { modelo: estilo.puxGuarda } })) } }, estilo, pontas)
   f.envelope = { ...f.envelope, altura: A, do_chao: base }
   f.estrutura.base = { tipo: 'suspenso', altura: 0 }
   return f
@@ -85,6 +85,14 @@ function sobreATv(g, estilo) {
 
 /** Fichas do guarda-roupa da combinação, uma por móvel. */
 export function fichasDaGuarda(g, estilo) {
+  if (g.sobreMesa) {
+    const { x0, x1, base, lado } = g.sobreMesa, esq = lado === 'esq', { sobreMesa: _, ...so } = g, [f] = fichasDaGuarda(so, estilo)
+    const pt = f.estrutura.topo.testeira.pontas
+    f.estrutura.topo.testeira.pontas = { ...pt, [esq ? 'fim' : 'ini']: false }
+    // a lateral da ponta da mesa sobe até o alto: o armário de cima encosta nela
+    const cima = porCima(g, estilo, 'sobre a mesa', esq ? { x0, x1: x1 - E, base } : { x0: x0 + E, x1, base }, esq ? { ini: false, fim: x1 < g.p.comprimento } : { ini: x0 > 0, fim: false })
+    return [f, cima]
+  }
   const pontas = { ini: g.s0 > 0 && !g.tijolo?.ini, fim: g.s1 < g.p.comprimento && !g.tijolo?.fim }, nome = 'Guarda-roupa do casal'
   if (g.formato === 'L') return [emL(g, estilo)]
   if (g.formato === 'abrir') return [reto(g, nome, g.s0, g.s1, deAbrir(g.L, estilo), estilo, pontas)]
@@ -92,7 +100,7 @@ export function fichasDaGuarda(g, estilo) {
     return [
       reto(g, `${nome}: torre à esquerda da TV`, g.s0, g.nicho.x0, deAbrir(g.nicho.x0 - g.s0, estilo), estilo, { ini: pontas.ini, fim: false }),
       reto(g, `${nome}: torre à direita da TV`, g.nicho.x1, g.s1, deAbrir(g.s1 - g.nicho.x1, estilo, { ladoSo: 'direito', tipos: g.s1 - g.nicho.x1 <= 2 * REGRAS.guarda.formatos.folha ? ['gavetas'] : null }), estilo, { ini: false, fim: pontas.fim }),
-      sobreATv(g, estilo),
+      porCima(g, estilo, 'sobre a TV', g.nicho),
     ]
   }
   return [reto(g, nome, g.s0, g.s1, deCorrer(g, estilo), estilo, pontas)]
