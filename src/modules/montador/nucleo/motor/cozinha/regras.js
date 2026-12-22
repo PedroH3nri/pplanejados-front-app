@@ -14,7 +14,8 @@ export const REGRAS = {
   cuba: { lavaJunto: 600, apoio: 450 },
   geladeiraApoio: 400,
   triangulo: { lado: [1200, 2700], soma: 7900 },
-  janela: { folgaCooktop: 150 },
+  // torneira sob a janela: 30 abaixo do peitoril e no mínimo 150 acima do tampo (a mais baixa que existe)
+  janela: { folgaCooktop: 150, folgaTorneira: 30, torneiraMin: 150 },
   ilha: { P: 950, base: 600, Lmin: 1800, Lmax: 2700, corredor: [1000, 1100, 1200], atras: 900, lado: 900, banqueta: 600 },
   mesa: { L: 1300, P: 850, cadeira: 600, folga: 700 },
   circulacao: 700,

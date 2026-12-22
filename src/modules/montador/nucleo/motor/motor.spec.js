@@ -14,6 +14,7 @@ import * as banheiro from './banheiro/motor.js'
 import { SOLICITACAO as SOL_BANHEIRO } from './banheiro/solicitacao.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { atendeComMotor, gerarComMotor, plantaRetangular } from './index.js'
+import { conferir } from '../conexoes.js'
 import * as cozinha from './cozinha/motor.js'
 import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
 import * as homeOffice from './home_office/motor.js'
@@ -189,13 +190,14 @@ describe('revestimento de parede nunca cobre a janela', () => {
 
 // (Pedro, 21/12) a escada de cessões acumulava: ele abria mão da torre quente e não devolvia quando não fazia falta
 describe('cozinha: o motor devolve as cessões que não fizeram falta', () => {
-  it('planta do Pedro em diagonal: L com mesa e torre quente, cedendo só a tipologia', () => {
+  // (22/12) a janela de peitoril 1.000 não deixa a torneira passar: a cuba sai de baixo dela, e o L com torre quente
+  // (que só cabia com a cuba sob a janela) dá lugar à paralela
+  it('planta do Pedro em diagonal: cuba nunca sob a janela baixa, e a torre quente só sai como cessão', () => {
     for (const estilo of ['industrial', 'claro']) {
       const r = cozinha.gerar(CASOS_IRREGULARES.plantas.pedro, { ...SOL_COZINHA, estilo }, estilo)
-      const c = r.melhores[0]
-      expect(c.tip, estilo).toBe('L+mesa')
-      expect(c.cols.map((x) => x.t), estilo).toContain('torre')
-      expect(r.cessoes, estilo).toEqual(['outras tipologias além das do estilo (L, linha, paralela)'])
+      const c = r.melhores[0], j = CASOS_IRREGULARES.plantas.pedro.aberturas[0]
+      expect(c.mods.filter((m) => m.t === 'cuba' && m.f.b.w.i === j.parede && m.s1 > j.x && m.s0 < j.x + j.largura), estilo).toEqual([])
+      expect(c.cols.some((x) => x.t === 'torre'), estilo).toBe(!r.cessoes.some((n) => n.startsWith('sem torre')))
     }
   }, 90_000)
 
@@ -206,6 +208,22 @@ describe('cozinha: o motor devolve as cessões que não fizeram falta', () => {
       expect(r.melhores[0].cols.some((x) => x.t === 'torre')).toBe(!r.cessoes.some((n) => n.startsWith('sem torre')))
     }
   }, 90_000)
+})
+
+// (rodada da planta do Pedro em todos os cômodos, 22/12) o verificador apontava erro em sala, banheiro e lavanderia
+describe('planta atual do Pedro: sala, banheiro e lavanderia sem erro do verificador', () => {
+  const P = (tipo, parede, x, extra = {}) => ({ id: `h${tipo}`, tipo, parede, x, y: 600, altura: 600, ...extra })
+  const base = { cantos: [[3250, 0], [3250, 3300], [2100, 3300], [0, 4450], [0, 0]], pe_direito: 2700, pilares: [], detalhes: [], aberturas: [{ id: 'j', tipo: 'janela', parede: 0, x: 1440, largura: 1200, altura: 1200, peitoril: 1000 }, { id: 'p', tipo: 'porta', parede: 3, x: 100, largura: 800, altura: 2100, lado: 'esq', abre: 'dentro' }] }
+  const pontos = { sala: [], banheiro: [P('vaso', 4, 2300), P('cuba', 4, 1300), P('box', 1, 575, { largura: 1100, prof: 900 })], lavanderia: [P('maquina', 4, 800), P('tanque', 4, 1500)] }
+  for (const tipo of Object.keys(pontos)) {
+    it(`${tipo}: tapete, revestimento, haste e aéreos não batem nem passam das paredes`, () => {
+      const planta = { ...base, pontos: pontos[tipo] }
+      const { projeto } = gerarComMotor({ planta, tipo, estilo: { id: 'industrial', nome: 'Industrial' } })
+      expect(projeto).toBeTruthy()
+      const erros = conferir({ ...projeto, amb: { ...(projeto.amb || {}), planta: projeto.amb?.planta || planta } }).conexoes.filter((x) => x.tipo === 'erro')
+      expect(erros.map((x) => `${x.titulo}: ${x.detalhe}`)).toEqual([])
+    }, 120_000)
+  }
 })
 
 // (Pedro, 21/12) TV fora do eixo da cama: o motor aceitava até 300 mm de desvio para ganhar nota

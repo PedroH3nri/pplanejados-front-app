@@ -69,6 +69,17 @@ describe('ambientes do montador', () => {
     expect(p.aviso).toContain('nenhuma bancada cabe')
   })
 
+  it('banheiro em que nada cabe no motor avisa o motivo e não cai no gerador antigo', async () => {
+    const { p, a } = preparar({ nome: 'Banheiro', tipo: 'banheiro' })
+    p.projeto.amb.planta.hidraulica = { cuba: { parede: 2, x: 1300 }, vaso: { parede: 2, x: 2300 }, box: { parede: 3, x: 0, largura: 1100, prof: 900 } }
+    const antes = JSON.stringify(p.projeto.moveis)
+    gerarEmSegundoPlano.mockResolvedValue({ projeto: null, motivos: [], avisos: ['Nada coube neste cômodo, nem cedendo: nenhuma bancada cabe com a frente de 600.'], opcoes: 0 })
+    await a.gerar()
+    expect(p.aviso).toContain('nenhuma bancada cabe')
+    expect(JSON.stringify(p.projeto.moveis)).toBe(antes)
+    expect(a.gerado).toBeNull()
+  })
+
   it('salva a versão 1 e depois salva por cima; copiar guarda para colar', async () => {
     const { p, a } = preparar({ estilo: 'industrial' })
     await a.gerar()

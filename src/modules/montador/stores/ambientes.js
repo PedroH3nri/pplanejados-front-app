@@ -52,7 +52,11 @@ export const useAmbientesStore = defineStore('montador-ambientes', {
       const pl = planta || retangular(amb.L, amb.P, amb.A), falta = faltaNaPlanta(amb.tipo, pl)
       if (falta) return p.avisar(falta)
       this.motor.aviso = null
-      if (atendeComMotor(amb.tipo, pl) && (await this.gerarComMotor(planta, amb))) return
+      if (atendeComMotor(amb.tipo, pl)) {
+        if (await this.gerarComMotor(planta, amb)) return
+        // o motor disse por que nada coube: avisa em vez de cair calado no gerador antigo (rodada da planta do Pedro, 22/12)
+        if (this.motor.aviso) return p.avisar(this.motor.aviso)
+      }
       const r = gerarAmbiente({ planta, amb, tipo: amb.tipo, estilo: this.estilo, variante, precisa })
       if (!r.projeto) {
         this.gerado = { ...r, variante }
