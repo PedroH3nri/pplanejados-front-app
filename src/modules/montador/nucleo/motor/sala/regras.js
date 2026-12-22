@@ -17,7 +17,7 @@ export const REGRAS = {
   mesaCentro: { vao: 400, P: 600, fracao: 0.55, Lmin: 800, Lmax: 1400, A: 400, ateRack: 600 },
   lateral: { L: 450, P: 450, A: 550, vao: 50 },
   poltrona: { L: 800, P: 800, A: 850, vao: 350 },
-  tapete: { sobra: 300, entraSofa: 300 },
+  tapete: { sobra: 300, entraSofa: 300, minimo: 1000, folga: 80 },
   aparador: { P: 350, A: 750 }, // atrás do sofá, encostado no encosto (nunca vão)
   bancada: { P: 420, A: 450, Lmin: 1600 }, // bancada comprida e baixa (banco/apoio) ao lado do sofá
   estante: { P: 350, Lmin: 900, Lmax: 2400, baseA: 700, topoFolga: 150, nicho: 380 },

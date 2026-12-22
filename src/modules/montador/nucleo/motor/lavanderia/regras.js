@@ -15,13 +15,14 @@ export const REGRAS = {
   // r5: bancada de dobrar na parede oposta quando sobra uma pessoa entre as frentes
   oposta: { P: 600, min: 1000, max: 2400, entre: 900, sobreHaste: 300 },
   modulo: { min: 250, max: 800, cesto: 400 },
-  aereo: { P: 350, y0: 1450, porMax: 450 },
+  // aéreo mais estreito que isto é tira de fechamento: junta com o vizinho
+  aereo: { P: 350, y0: 1450, porMax: 450, min: 150 },
   testeira: { max: 150, recuo: 80 },
   // aquecedor a gás: 150 livres de cada lado (manual Komeco), frente de 250, duto até o teto, nunca dentro de armário
   aquecedor: { L: 350, A: 600, P: 200, y0: 1250, lateral: 150, frente: 250 },
   // varal de teto: sob ele nada passa de 1.500 (ele desce até aí); 100 livres nas pontas
   varal: { L: [1400, 1200, 1000], P: 560, A: 300, desce: 1500, pontas: 100 },
-  haste: { L: 600, y: 1800, P: 300 },
+  haste: { L: 600, y: 1800, P: 300, folgaLinha: 80 },
   ergonomia: { gavetaTopo: 1500, portaInicio: 1900 },
   // circulação: 800 para passar com o cesto (700 na compacta, abaixo de 3,5 m²)
   pessoa: 800, pessoaCompacta: 700, compacta: 3.5,

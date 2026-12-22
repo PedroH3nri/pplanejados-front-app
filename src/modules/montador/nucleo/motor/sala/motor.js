@@ -1018,8 +1018,24 @@ function sofaCurvo(c, so, Pel) {
   return out
 }
 
+/** O tapete encolhe para não passar sob as outras peças da sala nem pelas paredes (rodada da planta do Pedro, 22/12). */
+function tapeteLivre(c, L, t) {
+  // folga em volta da peça: a frente das gavetas e portas passa da caixa
+  const F = REGRAS.tapete.folga
+  const rs = c.extras.flatMap((x) => x.pe).map((r) => [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]].map((pt) => c.T.local(pt)))
+  for (const q of rs) {
+    const s0 = Math.min(...q.map((v) => v[0])), s1 = Math.max(...q.map((v) => v[0])), d0 = Math.min(...q.map((v) => v[1])), d1 = Math.max(...q.map((v) => v[1]))
+    if (s0 - F >= t.s1 || s1 + F <= t.s0 || d0 - F >= t.d1 || d1 + F <= t.d0) continue
+    // corta pelo lado que menos perde; o lado do sofá (d1) fica, porque o tapete entra sob ele
+    const opcoes = [{ ...t, s0: s1 + F }, { ...t, s1: s0 - F }, { ...t, d0: d1 + F }]
+    t = opcoes.reduce((a, b) => ((b.s1 - b.s0) * (b.d1 - b.d0) > (a.s1 - a.s0) * (a.d1 - a.d0) ? b : a))
+  }
+  for (let k = 0; k < 40 && !dentro(L.caixa, ret(c.T, t.s0, t.s1, t.d0, t.d1)); k++) t = { s0: t.s0 + 50, s1: t.s1 - 50, d0: t.d0 + 50, d1: t.d1 }
+  return t.s1 - t.s0 >= REGRAS.tapete.minimo && t.d1 - t.d0 >= REGRAS.tapete.minimo && dentro(L.caixa, ret(c.T, t.s0, t.s1, t.d0, t.d1)) ? t : null
+}
+
 /** O grupo de sentar (no sistema da parede da TV): sofá, chaise, mesa de centro, laterais, poltronas, aparador, tapete e luz. */
-function grupoSentar(c) {
+function grupoSentar(c, L) {
   const R = REGRAS, S = R.sofa, so = c.sofa, els = []
   const Pel = c.tip === 'L' ? S.chaise.P : S.P
   const modelo = RODADA >= 11 ? A_.sofaModelo || '' : ''
@@ -1029,7 +1045,8 @@ function grupoSentar(c) {
   // tapete: entra 300 sob o sofá e sobra 300 em volta da mesa (pés da frente em cima)
   const tw = Math.min(c.T.comprimento - 200, c.w + 2 * R.tapete.sobra), d1 = so.dB - S.P + R.tapete.entraSofa
   const d0 = c.mesa.ausente ? d1 - 1600 : c.mesa.d0 - 500
-  els.push({ ...APARELHO, id: 'tap', ap: 'tapete', x: c.s - tw / 2, y: 0, z: d0, L: tw, A: 12, P: d1 - d0 })
+  const tap = tapeteLivre(c, L, { s0: c.s - tw / 2, s1: c.s + tw / 2, d0, d1 })
+  if (tap) els.push({ ...APARELHO, id: 'tap', ap: 'tapete', x: tap.s0, y: 0, z: tap.d0, L: tap.s1 - tap.s0, A: 12, P: tap.d1 - tap.d0 })
   for (const l of c.laterais) {
     // r6: mesa lateral no material do estilo (antes era a peça genérica de metal preto)
     const zl = so.dB - R.lateral.P - 100, RL = R.lateral
@@ -1226,7 +1243,7 @@ function ocupacao(c) {
 /** Combinação → arranjo e elementos no formato do montador. */
 export function montar(c, L, estilo, rodada = Infinity) {
   A_ = { ...acabamentoSala(estilo, rodada), estilo }; RODADA = rodada; SEM_TV = !!c.semTv
-  const partes = [paredeTv(c), grupoSentar(c)]
+  const partes = [paredeTv(c), grupoSentar(c, L)]
   // estante na parede da TV/foco: só os estilos de paredão a desenham junto com o painel; nos outros ela é peça própria
   const noPainel = ['paredao', 'metalon', 'builtins', 'tabuas'].includes(A_.tvParede)
   c.extras.forEach((x, i) => { if (!(x.tipo === 'estante' && x.p === c.T && noPainel)) partes.push(pecaMovel(x, i)) })
