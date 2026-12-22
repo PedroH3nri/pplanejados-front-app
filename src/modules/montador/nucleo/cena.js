@@ -566,7 +566,7 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
         const malha = new THREE.Mesh(geo, nome === 'piso' ? new THREE.MeshStandardMaterial({ color: token('--montador-cena-piso'), roughness: 1 }) : matParede)
         malha.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
         malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
-        malha.userData = { ve, veDe }
+        malha.userData = { ve, veDe, piso: nome === 'piso', semTinta: nome !== 'piso' }
         paredesGrupo.add(malha)
       }
     }
@@ -637,7 +637,8 @@ export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
     for (const m of pecasGrupo.children) if (m.visible && m.material?.visible !== false) grupo.add(semLinhas(m))
     for (const m of modelosGrupo.children) if (m.visible && !m.userData.contorno) grupo.add(semLinhas(m))
     const paredes = new THREE.Group()
-    for (const m of paredesGrupo.children) paredes.add(semLinhas(m))
+    // marcas de planta (giro da porta, pontos de água e luz) são do projeto, não da foto
+    for (const m of paredesGrupo.children) if (!m.userData.marca) paredes.add(semLinhas(m))
     grupo.add(paredes)
     grupo.updateMatrixWorld(true)
     return { grupo, paredes, caixa: new THREE.Box3().setFromObject(grupo), cam: ultimaCam }
