@@ -44,6 +44,7 @@ export const PERGUNTAS_DO_MOTOR = {
     { id: 'mesaFormato', rotulo: 'Formato da mesa', opcoes: [['auto', 'Pela planta'], ['reta', 'Reta'], ['L', 'Em L no canto'], ['corrida', 'Bancada corrida'], ['compacta', 'Compacta suspensa']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita o quarto. Um formato que não couber volta para a mesa reta.' },
     { id: 'guardaFormato', rotulo: 'Formato do guarda-roupa', opcoes: [['auto', 'Pela planta'], ['reta', 'De correr'], ['inteira', 'Até a parede'], ['mesa', 'Com a mesa embutida'], ['abrir', 'Portas de abrir']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o que melhor aproveita a parede. Um formato que não couber volta para o que a planta escolhe.' },
     { id: 'camaFormato', rotulo: 'Parede da cama', opcoes: [['auto', 'Pela planta'], ['reta', 'Painel e prateleira'], ['inteira', 'Painel na parede inteira'], ['canto', 'Prateleira em L no canto'], ['nichos', 'Nichos sobre a cama']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o que melhor aproveita a parede ao lado da cama. Um formato que não couber volta para o que a planta escolhe.' },
+    { id: 'estanteFormato', rotulo: 'Estante de brinquedos', opcoes: [['auto', 'Pela planta'], ['reta', 'Com armário em cima'], ['banco', 'Com banco de leitura'], ['torre', 'Torre estreita'], ['baixa', 'Só a parte baixa']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o que melhor aproveita a parede livre. Um formato que não couber volta para o que a planta escolhe.' },
   ],
 }
 PERGUNTAS_DO_MOTOR.quarto_solteiro = PERGUNTAS_DO_MOTOR.quarto_infantil
@@ -121,6 +122,7 @@ export function plantaDoPedido(tipo, planta, pedido) {
   if (r.tvFormato && r.tvFormato !== 'auto') pl.tvFormato = r.tvFormato
   if (r.guardaFormato && r.guardaFormato !== 'auto') pl.guardaFormato = r.guardaFormato
   if (r.camaFormato && r.camaFormato !== 'auto') pl.camaFormato = r.camaFormato
+  if (r.estanteFormato && r.estanteFormato !== 'auto') pl.estanteFormato = r.estanteFormato
   if (r.guardaFormato === 'L' && r.portaCanto === 'maior') pl.portaCantoMaior = true
   if (tipo === 'quarto_casal' && r.guarda_roupa === 'compacto') pl.guardaCompacta = true
   if (tipo === 'lavabo' && pl.hidraulica?.box) {
