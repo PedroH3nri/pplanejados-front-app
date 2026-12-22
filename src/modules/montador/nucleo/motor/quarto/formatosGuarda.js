@@ -3,8 +3,8 @@
 import { acessivel, compativeis, cortina, falhaNaPlanta, ret } from './motor.js'
 import { REGRAS } from './regras.js'
 
-export const FORMATOS_GUARDA = ['reta', 'inteira', 'abrir', 'tv']
-export const NOME_FORMATO_GUARDA = { reta: 'guarda-roupa reto de correr', inteira: 'guarda-roupa na parede inteira', abrir: 'guarda-roupa com portas de abrir', tv: 'guarda-roupa com a TV no meio' }
+export const FORMATOS_GUARDA = ['reta', 'inteira', 'L', 'abrir', 'tv']
+export const NOME_FORMATO_GUARDA = { reta: 'guarda-roupa reto de correr', inteira: 'guarda-roupa na parede inteira', L: 'guarda-roupa em L no canto', abrir: 'guarda-roupa com portas de abrir', tv: 'guarda-roupa com a TV no meio' }
 
 /** O que já ocupa o quarto além do guarda-roupa; com a TV no meio dele, a TV também sai da lista. */
 function vizinhos(c, L, estilo, semTv = false) {
@@ -43,6 +43,33 @@ function semVaoMorto(g, p, [a, b]) {
   return [curta(a) && !curta(g.s0) ? g.s0 : a, curta(p.comprimento - b) && !curta(p.comprimento - g.s1) ? g.s1 : b]
 }
 
+/** Paredes vizinhas em canto reto, com a posição do canto em cada uma ('ini' = o trecho começa no canto). */
+function cantosRetos(L, p) {
+  const n = L.ps.length, i = L.ps.indexOf(p), reto = (a, b) => { const [u, v] = [a, b].map((q) => { const [o, d] = [q.mundo(0, 0), q.mundo(1, 0)]; return [d[0] - o[0], d[1] - o[1]] }); return Math.abs(u[0] * v[0] + u[1] * v[1]) < 0.01 }
+  const antes = L.ps[(i + n - 1) % n], depois = L.ps[(i + 1) % n]
+  return [...(reto(antes, p) ? [{ q: antes, noInicio: true }] : []), ...(reto(p, depois) ? [{ q: depois, noInicio: false }] : [])]
+}
+
+/** Guarda-roupa em L num dos cantos da parede dele, ou null quando um dos braços não passa do canto com pelo menos uma porta inteira. */
+function versaoEmL(g, L, viz, canto) {
+  const F = REGRAS.guarda.formatos, C = F.canto, { q, noInicio } = canto, p = g.p
+  const [a, b] = semVaoMorto(g, p, crescer(g, L, viz, p, g.s0, g.s1, { limite: F.maxInteira }))
+  // a parede dele precisa chegar ao canto
+  if (noInicio ? a > 0 : b < p.comprimento) return null
+  const perna = (ini, fim, par) => ({ parede: par.letra, p: par, s0: ini, s1: fim, pontas: { ini: ini > 0 && ini !== C, fim: fim < par.comprimento && fim !== par.comprimento - C } })
+  // na outra parede cresce a partir do canto
+  const [qa, qb] = noInicio ? crescer(g, L, viz, q, q.comprimento, q.comprimento, { limite: F.maxPerna, dir: false }) : crescer(g, L, viz, q, 0, 0, { limite: F.maxPerna, esq: false })
+  const w = qb - qa, minimo = C + F.pernaMin
+  if (w < minimo || b - a < minimo) return null
+  const sq = noInicio ? [q.comprimento - w, q.comprimento] : [0, w]
+  const pernaP = noInicio ? perna(C, b, p) : perna(a, p.comprimento - C, p)
+  const pernaQ = noInicio ? perna(sq[0], q.comprimento - C, q) : perna(C, sq[1], q)
+  const v = trecho(g, p, a, b), o = trecho(g, q, ...sq)
+  // a área das portas começa depois da quina: antes dela está a outra perna
+  const usos = [pernaP, pernaQ].map((x) => ret(x.p, x.s0, x.s1, g.prof, g.prof + REGRAS.frente.armario, 'frente do guarda-roupa'))
+  return { ...v, formato: 'L', pe: [...v.pe, ...o.pe], usos, linear: b - a + w - g.prof, emL: { canto: noInicio ? `${q.letra}-${p.letra}` : `${p.letra}-${q.letra}`, C, pernas: [pernaP, pernaQ] } }
+}
+
 /** Guarda-roupa na parede da TV: uma torre de cada lado, a TV no meio e armário por cima. Devolve também a TV no nicho. */
 function versaoComTv(c, L, viz) {
   const F = REGRAS.guarda.formatos, t = c.tv, g = c.guarda
@@ -66,6 +93,11 @@ export function versoesDaGuarda(c, L, estilo = {}) {
   // o tijolinho cobre a parede da TV inteira: sem armário em volta da TV sobre ele
   const comTv = estilo.paredeTv === 'tijolo' ? null : versaoComTv(c, L, vizinhos(c, L, estilo, true))
   if (comTv) versoes.tv = comTv
+  // em L só com dois braços de verdade, e só quando o cliente pede: um braço curto esconde uma porta estreita no canto e aperta a passagem (Pedro, 22/12)
+  if (estilo.paredeTv !== 'tijolo') {
+    const ls = cantosRetos(L, g.p).map((k) => versaoEmL(g, L, viz, k)).filter(Boolean).sort((x, y) => y.linear - x.linear)
+    if (ls.length) versoes.L = ls[0]
+  }
   const chega = (v) => acessivel({ ...c, guarda: v, ...(v.tv ? { tv: v.tv } : {}) }, L).ok
   return Object.fromEntries(Object.entries(versoes).filter(([k, v]) => k === 'reta' || chega(v)))
 }
