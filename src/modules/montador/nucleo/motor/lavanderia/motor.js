@@ -243,7 +243,25 @@ function aereos(L, lin) {
       for (let j = 0; j < n; j++) pecas.push({ tipo: 'aereo', p, s0: a + (j * (b - a)) / n, s1: a + ((j + 1) * (b - a)) / n, y0, y1, P: R.aereo.P })
     }
   }
-  return pecas
+  return semTiras(pecas, lin)
+}
+
+/** Aéreo nunca entra na coluna ou na torre do lado, e tira estreita (o painel de fechamento) junta com a peça vizinha
+ * em vez de virar um armário de 5 cm (rodada da planta do Pedro, 22/12). */
+function semTiras(pecas, lin) {
+  const altos = lin.mods.filter((m) => m.t === 'coluna' || (m.t === 'maquina' && m.modo === 'torre'))
+  for (const q of pecas) for (const m of altos) {
+    if (q.s0 < m.s1 && q.s1 > m.s1) q.s0 = m.s1
+    if (q.s1 > m.s0 && q.s0 < m.s0) q.s1 = m.s0
+  }
+  const out = []
+  for (const q of pecas.filter((x) => x.s1 - x.s0 > 1)) {
+    const ant = out[out.length - 1], junto = ant && Math.abs(ant.s1 - q.s0) < 1
+    if (junto && q.s1 - q.s0 < REGRAS.aereo.min) ant.s1 = q.s1
+    else if (junto && ant.s1 - ant.s0 < REGRAS.aereo.min) { ant.s1 = q.s1; ant.tipo = q.tipo; ant.P = q.P }
+    else out.push(q)
+  }
+  return out
 }
 
 // ---------- 4. haste de cabides e varal ----------
@@ -261,6 +279,8 @@ function haste(L, lin, altos) {
       // corredor: da roupa pendurada até a frente da linha ou de outra peça cabe uma pessoa com o cesto
       const corredor = ret(p, s0, s1, H.P, H.P + pessoa, 'x')
       if (cruza(corredor, ret(lin.p, 0, lin.p.comprimento, 0, lin.P, 'x'))) continue
+      // a haste também não encosta nas portas da linha, que passam da caixa (rodada da planta do Pedro, 22/12)
+      if (cruza(r, ret(lin.p, 0, lin.p.comprimento, 0, lin.P + H.folgaLinha, 'x'))) continue
       if (altos.some((a) => cruza(r, ret(a.p, a.s0, a.s1, 0, a.P, 'x')))) continue
       const [tx, tz] = p.mundo((s0 + s1) / 2, 0), [qx, qz] = lin.p.mundo(L.tanque.s, 0)
       out.push({ p, s0, s1, r, d: Math.hypot(tx - qx, tz - qz) })

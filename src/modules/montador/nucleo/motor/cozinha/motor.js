@@ -306,6 +306,9 @@ function falhaBancada(L, fx, mods, cols) {
   }
   // cooktop nunca embaixo da janela (cortina, vento apaga a chama)
   for (const [a, b] of k.f.b.w.janelas) if (k.s1 > a - R.janela.folgaCooktop && k.s0 < b + R.janela.folgaCooktop) return 'cooktop sob a janela'
+  // (rodada da planta do Pedro, 22/12) cuba sob janela baixa: nem a torneira mais baixa passa sob o peitoril
+  const baixa = REGRAS.base.corpo + REGRAS.base.tampo + R.janela.folgaTorneira + R.janela.torneiraMin
+  for (const [a, b, pt] of c.f.b.w.janelas) if (pt != null && pt < baixa && c.s1 > a && c.s0 < b) return 'cuba sob janela baixa (a torneira passa do peitoril)'
   // geladeira a pelo menos 150 de bancada do cooktop (no mesmo braço)
   const g = cols.find((x) => x.t === 'geladeira')
   if (g && g.b === k.f.b && Math.min(Math.abs(g.s0 - k.s1), Math.abs(k.s0 - g.s1)) < R.calor.geladeiraFogo) return 'geladeira encostada no cooktop'

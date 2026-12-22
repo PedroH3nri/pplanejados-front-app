@@ -180,7 +180,9 @@ function movel(a, m) {
   const tol = doMovel.every((e) => ap(e, 'parede')) ? 20 : 1
   if (a.amb.planta) {
     if (m.solto !== 'teto') out.push(...contraAPlanta(a, m, ids, nome))
-    return [...out, ...foraDaPlanta(a, c, ids, nome, tol)]
+    // revestimento (cimento, tijolinho) é acabamento da própria parede: pode entrar nela, e o resto do móvel é que não passa
+    const corpo = doMovel.filter((e) => !ap(e, 'parede') && a.caixa[e.id]).map((e) => a.caixa[e.id])
+    return [...out, ...foraDaPlanta(a, corpo.length ? corpo.reduce(juntar) : c, ids, nome, tol)]
   }
   if (c.x1 > a.amb.L + tol || c.y1 > a.amb.A + 1 || c.z1 > a.amb.P + tol) out.push(conexao('erro', ids, 'Fora do ambiente', `${nome} passa das paredes medidas. Confira as medidas do ambiente.`))
   return out
