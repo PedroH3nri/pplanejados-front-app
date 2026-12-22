@@ -11,7 +11,8 @@ import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
 import { temModelo } from '../nucleo/biblioteca/visual.js'
-import { aplicarZoom, cameraInicial, deslocar, enquadrar, gestoDaRoda, girarEmTorno, interpolar, meio, precisaEnquadrar, VISTAS, zoomNoCursor } from '../nucleo/camera.js'
+import { cameraInicial, deslocar, enquadrar, gestoDaRoda, meio, precisaEnquadrar, VISTAS } from '../nucleo/camera.js'
+import { criarFluidez } from '../nucleo/fluidez.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
 import CamadaVista from '../components/CamadaVista.vue'
@@ -43,7 +44,6 @@ import '../montador.css'
 const store = useProjetoStore()
 const f = useFerramentasStore()
 const janela = ref(null)
-let animacaoVista = 0
 const planta = usePlantaStore()
 const canvas = ref(null)
 const bib = ref(null)
@@ -55,9 +55,17 @@ const estadoRender = ref({ fase: 'previa', amostras: 0, alvo: 0, ms: 0, mexeu: 0
 const renderizando = computed(() => store.render.aberto && estadoRender.value.fase === 'renderizando')
 provide('estudio', estudio)
 provide('estadoRender', estadoRender)
-const cam = ref(cameraInicial())
+const cam = shallowRef(cameraInicial())
+/** Zoom em % para a barra (só muda quando o número muda, para a tela não se refazer a cada quadro). */
+const zoomTela = computed(() => Math.round(cam.value.zoom * 100))
+const semMovimento = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const fluidez = criarFluidez({
+  ler: () => cam.value,
+  escrever: (c) => { cam.value = c },
+  tamanho: () => [canvas.value?.clientWidth || 1, canvas.value?.clientHeight || 1],
+  macio: () => !semMovimento(),
+})
 const menu = ref(null)
-const rotuloGuia = ref(null)
 const tema = useTemaStore()
 const atalhos = computed(() => store.menuAberto === 'atalhos')
 const maisAberto = computed(() => store.menuAberto === 'mais-faixa')
@@ -93,20 +101,68 @@ function caixaSelecao() {
   return { x0: min('x0'), x1: max('x1'), y0: min('y0'), y1: max('y1'), z0: min('z0'), z1: max('z1') }
 }
 
-/** Posição e texto da etiqueta da guia (x · y · z do canto do elemento). */
-function atualizarRotulo() {
-  const c = caixaSelecao()
-  if (!c || !cena) return (rotuloGuia.value = null)
+/** Posição e texto da etiqueta da guia (x · y · z do canto do elemento), para a camada de desenho. */
+function rotuloDaGuia() {
+  const c = f.ferramenta === 'selecionar' && caixaSelecao()
+  if (!c || !cena) return null
   const pt = cena.projetar([(c.x0 + c.x1) / 2, c.y0, (c.z0 + c.z1) / 2])
-  rotuloGuia.value = { x: pt.x, y: pt.y, texto: `x ${Math.round(c.x0)} · y ${Math.round(c.y0)} · z ${Math.round(c.z0)}` }
+  return { x: pt.x, y: pt.y, texto: `x ${Math.round(c.x0)} · y ${Math.round(c.y0)} · z ${Math.round(c.z0)}` }
 }
 
-/** Redesenha com a câmera atual. */
+let quadro = 0
+let ultimoQuadro = 0
+
+/** Pede um desenho no próximo quadro da tela (vários pedidos no mesmo quadro viram um só). */
 function render() {
+  if (!quadro) quadro = requestAnimationFrame(aoQuadro)
+}
+
+/** Um quadro: anda a câmera, as portas e as luzes, desenha e continua enquanto algo se mexe. */
+function aoQuadro(agora) {
+  quadro = 0
+  if (!cena || estudio.value) return void (ultimoQuadro = 0)
+  // depois de parado, o primeiro quadro conta como um quadro comum, e não como o tempo que ficou parado
+  const dt = ultimoQuadro ? Math.min(0.1, Math.max(0.001, (agora - ultimoQuadro) / 1000)) : 1 / 60
+  fluidez.passo(dt)
+  cena.avancar(dt)
+  desenharJa()
+  const continua = fluidez.ativa() || cena.emMovimento()
+  ultimoQuadro = continua ? agora : 0
+  if (continua) render()
+}
+
+/** Desenha na hora com a câmera atual (foto e quadro). */
+function desenharJa() {
   if (estudio.value) return
   cena?.aplicarCamera(cam.value)
-  atualizarRotulo()
   f.tick++
+}
+
+let lugar = null
+
+/**
+ * Um painel do lado abriu ou fechou: o móvel continua no mesmo ponto da tela, para o segundo clique cair na
+ * mesma porta. Se o selecionado ficou fora da vista, ela desliza só o que falta para ele aparecer.
+ */
+function manterNoLugar() {
+  const { left, width, height } = canvas.value.getBoundingClientRect(), antes = lugar
+  lugar = { meio: left + width / 2, width, janela: window.innerWidth }
+  if (antes?.width && width && antes.janela === lugar.janela && antes.meio !== lugar.meio) {
+    cam.value = deslocar(cam.value, antes.meio - lugar.meio, 0, width, height)
+    desenharJa()
+    const c = caixaSelecao()
+    const x = c && projetarNaTela([(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2]).x
+    const sobra = c ? Math.max(0, x - (width - 90)) - Math.max(0, 90 - x) : 0
+    if (sobra) fluidez.deslocar(-sobra, 0)
+  }
+  render()
+}
+
+/** Para a câmera e mostra tudo enquadrado na hora (ao abrir um projeto). */
+function enquadrarSemAnimar() {
+  fluidez.parar()
+  cam.value = enquadrar(cam.value, pecasVista())
+  render()
 }
 
 /** Projeta um ponto do ambiente na tela (para a camada de desenho). */
@@ -120,18 +176,10 @@ function irParaVista(n) {
   store.avisar(`Vista: ${v.nome}`)
 }
 
-/** Leva a câmera até o alvo com a transição curta (sem animação com movimento reduzido). */
+/** Leva a câmera até o alvo com arranque e parada suaves (sem animação com movimento reduzido). */
 function animarPara(alvo) {
-  const inicio = cam.value, t0 = performance.now(), dur = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 320
-  const id = ++animacaoVista
-  const passo = (agora) => {
-    if (id !== animacaoVista) return
-    const t = dur ? Math.min(1, (agora - t0) / dur) : 1
-    cam.value = t < 1 ? interpolar(inicio, alvo, t) : alvo
-    render()
-    if (t < 1) requestAnimationFrame(passo)
-  }
-  requestAnimationFrame(passo)
+  fluidez.voarPara(alvo)
+  render()
 }
 
 /** Ponto do mouse dentro do canvas, em px. */
@@ -162,17 +210,42 @@ function apertarGuia(ev, nome) {
   gesto = { modo: 'arrastar', x: ev.clientX, y: ev.clientY, ponto, ids: [...store.selecao], guia: nome }
 }
 
-/** Duplo clique na porta ou gaveta: abre ou fecha. */
-/** Duplo clique: num grupo selecionado entra nele; senão abre ou fecha a porta ou gaveta. */
+/**
+ * Duplo clique: no Ambiente entra no móvel, num grupo selecionado entra nele e na cama abre a bicama; com
+ * "1 clique abre" desligado, abre ou fecha a porta ou gaveta.
+ */
 function aoDuploClique(ev) {
   if (estudio.value) return
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (!hit) return
-  if (store.duploCliqueBicama(hit)) return
+  if (store.duploCliqueBicama(hit)) return desfazerClique(hit)
   // no Ambiente, duplo clique num móvel abre o modo Móvel nele (Esc volta)
-  if (store.modoAmbiente) return store.entrarNoMovel(hit.el)
-  if (!store.modoAmbiente && store.grupoSel && store.selecao.includes(hit.el) && store.entrarNoGrupo(hit.el)) return
-  store.alternarAbertura(hit)
+  if (store.modoAmbiente) {
+    desfazerClique(hit)
+    return store.entrarNoMovel(hit.el)
+  }
+  if (store.grupoSel && store.selecao.includes(hit.el) && store.entrarNoGrupo(hit.el)) return desfazerClique(hit)
+  if (!f.cliqueAbre) store.alternarAbertura(hit)
+}
+
+/** Última porta ou gaveta aberta com 1 clique e quando, para o segundo clique do duplo não fechar de novo. */
+let abriuNoClique = null
+let apertouEm = 0
+
+/** Um clique numa porta ou gaveta abre ou fecha (com Shift ou Ctrl só seleciona). */
+function cliqueNaFrente(hit, ev) {
+  if (!f.cliqueAbre || ev.type !== 'pointerup' || !(hit.porta || hit.gaveta)) return
+  if (abriuNoClique && apertouEm - abriuNoClique.quando < 400 && mesmaFrente(hit, abriuNoClique.hit)) return
+  store.alternarAbertura(hit, true)
+  abriuNoClique = { hit, quando: ev.timeStamp }
+}
+
+const mesmaFrente = (a, b) => a.el === b.el && a.porta === b.porta && a.gaveta === b.gaveta
+
+/** O duplo clique era para entrar no móvel ou no grupo: a porta volta como estava antes do primeiro clique. */
+function desfazerClique(hit) {
+  if (abriuNoClique && mesmaFrente(hit, abriuNoClique.hit)) store.alternarAbertura(abriuNoClique.hit, true)
+  abriuNoClique = null
 }
 
 /**
@@ -184,18 +257,19 @@ function aoApertar(ev) {
   if (ev.button === 1) {
     ev.preventDefault()
     ev.currentTarget.setPointerCapture(ev.pointerId)
-    cancelarAnimacao()
+    fluidez.parar()
     // duplo clique no botão do meio: o ponto clicado vira o centro da vista
     if (ev.timeStamp - ultimoMeio < 350 && recentrar(ev)) return void (ultimoMeio = 0)
     ultimoMeio = ev.timeStamp
-    gesto = { modo: ev.shiftKey ? 'deslocar' : 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, pivo: ev.shiftKey ? null : pivoEm(ev) }
+    gesto = { modo: ev.shiftKey ? 'deslocar' : 'girar', x: ev.clientX, y: ev.clientY, pivo: ev.shiftKey ? null : pivoEm(ev) }
     return
   }
   if (ev.button !== 0) return
+  apertouEm = ev.timeStamp
   ev.currentTarget.setPointerCapture(ev.pointerId)
   if (f.ferramenta === 'orbitar' || f.ferramenta === 'deslocar') {
-    cancelarAnimacao()
-    gesto = { modo: f.ferramenta === 'orbitar' ? 'girar' : 'deslocar', x: ev.clientX, y: ev.clientY, cam: cam.value, pivo: f.ferramenta === 'orbitar' ? pivoEm(ev) : null }
+    fluidez.parar()
+    gesto = { modo: f.ferramenta === 'orbitar' ? 'girar' : 'deslocar', x: ev.clientX, y: ev.clientY, pivo: f.ferramenta === 'orbitar' ? pivoEm(ev) : null }
     return
   }
   if (f.ferramenta !== 'selecionar' && !store.montagem.aberta) {
@@ -208,7 +282,7 @@ function aoApertar(ev) {
   const hit = cena.pegar(ev.clientX, ev.clientY)
   if (store.montagem.aberta) {
     if (hit && store.vistaMontagem?.destaque(hit)) store.focarPeca(hit.id)
-    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value }
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY }
     return
   }
   if (!hit) {
@@ -220,12 +294,12 @@ function aoApertar(ev) {
       janela.value = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }
       return
     }
-    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, pivo: pivoEm(ev) }
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, pivo: pivoEm(ev) }
     return
   }
   const jaSelecionada = store.modoAmbiente ? store.movelSel === hit.movel : store.selecao.includes(hit.el)
   if (!jaSelecionada && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
-    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, cam: cam.value, clique: hit, pivo: pivoEm(ev) }
+    gesto = { modo: 'girar', x: ev.clientX, y: ev.clientY, clique: hit, pivo: pivoEm(ev) }
     return
   }
   if (store.modoAmbiente) store.selecionarMovel(hit.movel)
@@ -233,7 +307,7 @@ function aoApertar(ev) {
   else if (!store.selecao.includes(hit.el)) store.selecionar(hit.el)
   // arrastar o que está selecionado move direto no piso, como no SketchUp (para ao encostar; Alt atravessa)
   const ponto = cena.pegarPonto(ev.clientX, ev.clientY)?.ponto || cena.noPlano(ev.clientX, ev.clientY, 'y', 0)
-  gesto = { modo: 'arrastar', x: ev.clientX, y: ev.clientY, ponto, ids: [...store.selecao] }
+  gesto = { modo: 'arrastar', x: ev.clientX, y: ev.clientY, ponto, ids: [...store.selecao], frente: jaSelecionada && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey ? hit : null }
 }
 
 let ultimoMeio = 0
@@ -260,8 +334,8 @@ function aoMover(ev) {
     return
   }
   if (gesto?.modo === 'deslocar') {
-    const p = noCanvas(ev)
-    cam.value = deslocar(gesto.cam, ev.clientX - gesto.x, ev.clientY - gesto.y, p.w, p.h)
+    fluidez.deslocar(ev.clientX - gesto.x, ev.clientY - gesto.y)
+    Object.assign(gesto, { x: ev.clientX, y: ev.clientY })
     render()
     return
   }
@@ -273,7 +347,8 @@ function aoMover(ev) {
   if (!gesto) {
     const sobre = store.selecao.length ? cena?.pegarGuia(ev.clientX, ev.clientY) : null
     cena?.realcarEixo(sobre || store.eixoTeclado)
-    ev.currentTarget.style.cursor = sobre ? 'pointer' : ''
+    const frente = !sobre && f.cliqueAbre && !store.montagem.aberta && cena?.pegar(ev.clientX, ev.clientY)
+    ev.currentTarget.style.cursor = sobre || frente?.porta || frente?.gaveta ? 'pointer' : ''
     if (sobre) render()
     return
   }
@@ -290,14 +365,15 @@ function aoMover(ev) {
     if (gesto.clique && !gesto.moveu && Math.hypot(dx, dy) < 4) return
     gesto.moveu = true
     gesto.pivo ||= pivoDoGiro()
-    cam.value = girarEmTorno(gesto.cam, dx, dy, gesto.pivo)
+    fluidez.girar(dx, dy, gesto.pivo)
+    Object.assign(gesto, { x: ev.clientX, y: ev.clientY })
     render()
     return
   }
 }
 
 /** Termina o gesto; um clique na seta da guia (sem arrastar) faz as setas do teclado andarem naquele eixo. */
-function aoSoltar() {
+function aoSoltar(ev) {
   if (estudio.value) return
   f.soltar()
   if (gesto?.modo === 'arrastar' && f.op?.arrasto) f.terminarMover()
@@ -310,6 +386,8 @@ function aoSoltar() {
     if (store.modoAmbiente) store.selecionarMovel(gesto.clique.movel)
     else store.selecionar(gesto.clique.el)
   }
+  const frente = !gesto?.moveu && (gesto?.clique || gesto?.frente)
+  if (frente) cliqueNaFrente(frente, ev)
   if (gesto?.guia && !gesto.moveu) {
     store.escolherEixo(store.eixoTeclado === gesto.guia ? null : gesto.guia)
   }
@@ -325,22 +403,16 @@ function pivoDoGiro() {
 function aoRolar(ev) {
   if (estudio.value) return
   ev.preventDefault()
-  cancelarAnimacao()
   const p = noCanvas(ev), g = gestoDaRoda(ev, f.trackpad)
-  if (g.tipo === 'zoom') cam.value = zoomNoCursor(cam.value, g.cliques, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)
-  else if (g.tipo === 'deslocar') cam.value = deslocar(cam.value, g.dx, g.dy, p.w, p.h)
-  else cam.value = girarEmTorno(cam.value, g.dx, g.dy, pivoDoGiro())
+  if (g.tipo === 'zoom') fluidez.zoom(g.cliques, p.x - p.w / 2, p.y - p.h / 2)
+  else if (g.tipo === 'deslocar') fluidez.deslocar(g.dx, g.dy)
+  else fluidez.girar(g.dx, g.dy, pivoDoGiro())
   render()
-}
-
-/** Para a transição de vista quando a pessoa mexe na câmera. */
-function cancelarAnimacao() {
-  animacaoVista++
 }
 
 /** Aproxima (1) ou afasta (-1) a vista um passo, pelos botões da faixa. */
 function zoomPasso(cliques) {
-  cam.value = aplicarZoom(cam.value, cliques)
+  fluidez.zoom(cliques)
   render()
 }
 
@@ -348,15 +420,14 @@ function zoomPasso(cliques) {
 function recriarCena() {
   fecharEstudio()
   cena?.destruir()
-  cena = criarCena(canvas.value)
+  cena = criarCena(canvas.value, { aoAnimar: render })
   cena.paredes(store.comParedes ? store.ambiente : null, idsBatidas())
   redesenhar()
 }
 
 /** Volta ao enquadramento das peças. */
 function enquadrarAgora() {
-  cam.value = enquadrar(cam.value, pecasVista())
-  render()
+  animarPara(enquadrar(cam.value, pecasVista()))
 }
 
 /** Botão direito: seleciona a peça (se preciso) e abre o menu compacto de ações. */
@@ -374,7 +445,7 @@ function aoMenu(ev) {
     x: ev.clientX,
     y: ev.clientY,
     acoes: [
-      ...(frente ? [{ rotulo: `${store.estaAberta(frente) ? 'Fechar' : 'Abrir'} ${frente.porta ? 'porta' : 'gaveta'}`, atalho: '2 cliques', fazer: () => store.alternarAbertura(frente) }] : []),
+      ...(frente ? [{ rotulo: `${store.estaAberta(frente) ? 'Fechar' : 'Abrir'} ${frente.porta ? 'porta' : 'gaveta'}`, atalho: f.cliqueAbre ? '1 clique' : '2 cliques', fazer: () => store.alternarAbertura(frente) }] : []),
       ...(store.ativo?.tipo === 'painel' ? [{ rotulo: 'Montar móvel a partir desta chapa', atalho: 'A', separar: !!frente, fazer: store.abrirMontarMovel }] : []),
       { rotulo: 'Girar 90°', separar: !!frente && store.ativo?.tipo !== 'painel', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
       ...(chapa ? [{ rotulo: store.ativo.tipo === 'barra' ? 'Mudar a direção da barra' : store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
@@ -409,7 +480,8 @@ function fotoLimpa() {
   store.fecharFrentes()
   redesenhar()
   cena?.assentar()
-  render()
+  fluidez.parar()
+  desenharJa()
 }
 
 /** Abre a janela Salvar no orçamento com a foto da vista atual. */
@@ -595,7 +667,7 @@ function aoTeclar(ev) {
   if (!seta) return
   ev.preventDefault()
   if (!store.selecao.length) {
-    cam.value = girarEmTorno(cam.value, seta[0] === 'x' ? -seta[1] * 20 : 0, seta[0] === 'y' ? seta[1] * 20 : 0, pivoDoGiro())
+    fluidez.girar(seta[0] === 'x' ? -seta[1] * 20 : 0, seta[0] === 'y' ? seta[1] * 20 : 0, pivoDoGiro())
     render()
     return
   }
@@ -607,12 +679,13 @@ function aoTeclar(ev) {
   store.moverSelecao(eixo, eixo === 'z' ? -seta[1] : seta[1], ev.shiftKey ? PASSO_FINO : PASSO)
 }
 
-watch(() => [store.pecas, store.selecao, store.abertas, store.vistaMontagem], () => {
+watch(() => [store.pecas, store.selecao, store.vistaMontagem], () => {
   redesenhar()
-  if (!gesto && !f.op && (!f.navSketchup || !store.passado.length) && precisaEnquadrar(cam.value, pecasVista())) {
-    cam.value = enquadrar(cam.value, pecasVista())
-    render()
-  }
+  if (!gesto && !f.op && (!f.navSketchup || !store.passado.length) && precisaEnquadrar(cam.value, pecasVista())) enquadrarAgora()
+})
+
+watch(() => store.abertas, () => {
+  if (!estudio.value) cena?.definirAberturas((p) => store.estaAberta(p), acesa)
 })
 
 watch(() => (store.comParedes ? JSON.stringify(store.ambiente) : ''), () => {
@@ -658,8 +731,7 @@ async function carregarDestino() {
   if (store.destino) await store.usarMovel(String(movel), 'Móvel salvo')
   else await abrirSalvo(String(movel))
   redesenhar()
-  cam.value = enquadrar(cam.value, pecasVista())
-  render()
+  enquadrarSemAnimar()
 }
 
 /** Abre um móvel da ordem de produção (vindo de Montagens > Ver em AR) e, com ?ar=1, já abre a AR. */
@@ -671,8 +743,7 @@ async function abrirDaOrdem(ordemId, item) {
     if (!movel) throw new Error('Esta ordem não tem móveis.')
     store.abrir(movel.projeto)
     redesenhar()
-    cam.value = enquadrar(cam.value, pecasVista())
-    render()
+    enquadrarSemAnimar()
     if (route.query.ar) store.abrirAR(null)
   } catch (e) {
     store.avisar(e.status === 404 ? 'Ordem de produção não encontrada.' : e.message)
@@ -692,8 +763,7 @@ async function abrirAmbienteSalvo(id) {
     await ambientes.colar(Number(id))
   }
   redesenhar()
-  cam.value = enquadrar(cam.value, pecasVista())
-  render()
+  enquadrarSemAnimar()
 }
 
 /** Abre o móvel salvo como projeto (sem contar como uso em orçamento). */
@@ -715,8 +785,7 @@ async function abrirDestino() {
     store.abrir(salvo ? salvo.projeto : { ...projetoVazio(), nome: c.nome })
     store.definirDestino({ orcamentoId: orc.id, codigo: orc.codigo, comodoId: c.id, comodoNome: c.nome, pedido: c.pedido || '', planta: c.planta || null, item: salvo?.item ?? null, nome: salvo?.nome ?? null, quantidade: salvo?.quantidade ?? 1 })
     redesenhar()
-    cam.value = enquadrar(cam.value, pecasVista())
-    render()
+    enquadrarSemAnimar()
     if (route.query.planta) abrirPlanta('baixa')
   } catch (e) {
     store.definirDestino(null)
@@ -741,15 +810,14 @@ onMounted(() => {
   carregarDestino()
   store.carregarEstoque()
   store.carregarCadastros(useSessaoStore().pode('ver_custos'))
-  cena = criarCena(canvas.value)
+  cena = criarCena(canvas.value, { aoAnimar: render })
   cena.paredes(store.comParedes ? store.ambiente : null, idsBatidas())
   redesenhar()
-  cam.value = enquadrar(cam.value, pecasVista())
-  render()
+  enquadrarSemAnimar()
   window.addEventListener('resize', render)
   window.addEventListener('keydown', aoTeclar)
   window.addEventListener('pointerdown', fecharMaisAoClicarFora)
-  observador = new ResizeObserver(() => render())
+  observador = new ResizeObserver(manterNoLugar)
   observador.observe(canvas.value)
 })
 
@@ -761,7 +829,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', fecharMaisAoClicarFora)
   observador?.disconnect()
   clearTimeout(apagaAviso)
+  cancelAnimationFrame(quadro)
   cena?.destruir()
+  cena = null
 })
 </script>
 
@@ -826,7 +896,7 @@ onBeforeUnmount(() => {
             <BotaoMontador icone aria-label="Afastar" title="Afastar" @click="zoomPasso(-1)">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 7.75A.75.75 0 0 1 2.75 7h10a.75.75 0 0 1 0 1.5h-10A.75.75 0 0 1 2 7.75Z" /></svg>
             </BotaoMontador>
-            <BotaoMontador class="montador__zoom" icone title="Enquadrar o móvel" @click="enquadrarAgora">{{ Math.round(cam.zoom * 100) }}%</BotaoMontador>
+            <BotaoMontador class="montador__zoom" icone title="Enquadrar o móvel" @click="enquadrarAgora">{{ zoomTela }}%</BotaoMontador>
             <BotaoMontador icone aria-label="Aproximar" title="Aproximar" @click="zoomPasso(1)">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z" /></svg>
             </BotaoMontador>
@@ -852,7 +922,7 @@ onBeforeUnmount(() => {
                 <span>Zoom</span>
                 <div class="montador__grupo" role="group" aria-label="Zoom">
                   <BotaoMontador icone aria-label="Afastar" title="Afastar" @click="zoomPasso(-1)">−</BotaoMontador>
-                  <BotaoMontador class="montador__zoom" icone title="Enquadrar o móvel" @click="enquadrarAgora">{{ Math.round(cam.zoom * 100) }}%</BotaoMontador>
+                  <BotaoMontador class="montador__zoom" icone title="Enquadrar o móvel" @click="enquadrarAgora">{{ zoomTela }}%</BotaoMontador>
                   <BotaoMontador icone aria-label="Aproximar" title="Aproximar" @click="zoomPasso(1)">+</BotaoMontador>
                 </div>
               </div>
@@ -878,6 +948,13 @@ onBeforeUnmount(() => {
                   <small>Dois dedos arrastam a vista, pinça aproxima, Shift + dois dedos orbita. Desligado, a roda do mouse aproxima.</small>
                 </span>
                 <button type="button" role="switch" class="m-chave" aria-labelledby="nav-trackpad" :aria-checked="f.trackpad" @click="f.definirTrackpad(!f.trackpad)" />
+              </div>
+              <div class="montador__nav">
+                <span id="nav-clique">
+                  <strong>1 clique abre portas e gavetas</strong>
+                  <small>O clique seleciona e abre ou fecha. Shift + clique só seleciona. Desligado, são 2 cliques.</small>
+                </span>
+                <button type="button" role="switch" class="m-chave" aria-labelledby="nav-clique" :aria-checked="f.cliqueAbre" @click="f.definirCliqueAbre(!f.cliqueAbre)" />
               </div>
               <p class="m-menu__titulo">Vista</p>
               <dl>
@@ -911,7 +988,8 @@ onBeforeUnmount(() => {
                 <dt><kbd class="m-tecla">C</kbd></dt><dd>texturas do móvel (modal com a prévia, por parte)</dd>
                 <dt><kbd class="m-tecla">G</kbd></dt><dd>criar componente (cópias mudam juntas)</dd>
                 <dt><kbd class="m-tecla">Alt+H</kbd> <kbd class="m-tecla">Alt+I</kbd></dt><dd>ocultar, isolar (Alt+Shift+H mostra tudo)</dd>
-                <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>no Ambiente, abre o móvel; no grupo, entra nele; na porta ou gaveta, abre e fecha</dd>
+                <dt><kbd class="m-tecla">{{ f.cliqueAbre ? '1 clique' : '2 cliques' }}</kbd></dt><dd>na porta ou gaveta, abre e fecha</dd>
+                <dt><kbd class="m-tecla">2 cliques</kbd></dt><dd>no Ambiente, entra no móvel; no grupo, entra nele; na cama, abre a bicama</dd>
                 <dt><kbd class="m-tecla">Botão direito</kbd></dt><dd>ações do elemento</dd>
                 <dt><kbd class="m-tecla">Esc</kbd></dt><dd>cancela a operação; dentro do grupo, volta ao grupo; no móvel aberto pelo Ambiente, volta ao Ambiente; depois, limpa a seleção</dd>
               </dl>
@@ -938,12 +1016,11 @@ onBeforeUnmount(() => {
             @drop="aoSoltarItem"
           />
           <p v-if="soltarAqui" class="montador__soltar" aria-hidden="true">Solte para pôr aqui</p>
-          <CamadaVista v-if="!store.render.aberto" :projetar="projetarNaTela" :janela="janela" />
+          <CamadaVista v-if="!store.render.aberto" :projetar="projetarNaTela" :janela="janela" :rotulo-guia="rotuloDaGuia" />
           <div v-if="store.render.aberto && estadoRender.fase !== 'previa'" class="montador__progresso" role="status">
             <span class="montador__barra"><span :style="{ width: `${Math.min(100, (estadoRender.amostras / Math.max(1, estadoRender.alvo)) * 100)}%` }" /></span>
             <span>{{ estadoRender.fase === 'pronto' ? `Pronto em ${mmss(estadoRender.ms)}` : `${estadoRender.amostras} de ${estadoRender.alvo} amostras · ${mmss(estadoRender.ms)}` }}</span>
           </div>
-          <div v-if="rotuloGuia && f.ferramenta === 'selecionar'" class="montador__rotulo" :style="{ left: `${rotuloGuia.x}px`, top: `${rotuloGuia.y + 34}px` }">{{ rotuloGuia.texto }}</div>
           <p class="montador__aviso" role="status" aria-live="polite">{{ store.aviso }}</p>
           <ul v-if="store.comParedes && store.batidas.length && !store.montagem.aberta && !store.render.aberto" class="montador__batidas" aria-label="Batidas nas portas e janelas">
             <li v-for="(b, i) in store.batidas" :key="i">{{ b.texto }}</li>
@@ -1266,19 +1343,6 @@ onBeforeUnmount(() => {
 .montador__nav small {
   color: var(--texto-suave);
   font-size: 12px;
-}
-.montador__rotulo {
-  position: absolute;
-  transform: translateX(-50%);
-  pointer-events: none;
-  font: 12px var(--fonte-mono);
-  line-height: 20px;
-  color: var(--texto-suave);
-  background: var(--cartao);
-  border: 1px solid var(--linha);
-  border-radius: var(--raio);
-  padding: 0 6px;
-  white-space: nowrap;
 }
 .montador__aviso {
   position: absolute;

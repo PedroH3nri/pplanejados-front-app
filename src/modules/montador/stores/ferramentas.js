@@ -10,13 +10,14 @@ import { folgasNoSentido, obstaculosDoArrasto, pararAoEncostar, uniao } from '..
 
 const CHAVE_NAV = 'montador.navegacaoSketchup'
 const CHAVE_TRACKPAD = 'montador.trackpad'
+const CHAVE_CLIQUE = 'montador.umClique'
 /** Mac costuma ser trackpad: dois dedos arrastam a vista e a pinça aproxima (dá para trocar nos atalhos). */
 const trackpadPadrao = () => (localStorage.getItem(CHAVE_TRACKPAD) ?? (/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? 'sim' : 'nao')) === 'sim'
 const EIXOS = ['x', 'y', 'z']
 
 /** Ferramentas com a letra do SketchUp e a dica da barra de status. */
 export const FERRAMENTAS = {
-  selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona; arrastar o selecionado move no piso e para ao encostar (Alt atravessa, ↑ sobe). Arrastar no fundo gira a vista.' },
+  selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona e abre portas e gavetas (Shift só seleciona); arrastar o selecionado move no piso e para ao encostar (Alt atravessa, ↑ sobe). Arrastar no fundo gira a vista.' },
   mover: { nome: 'Mover', tecla: 'M', dica: 'Clique num ponto do elemento, depois no destino. Digite a distância e Enter. Com Ctrl no 1º clique, move uma cópia.', medida: 'Distância' },
   girar: { nome: 'Girar', tecla: 'Q', dica: 'Clique no canto (ou no meio de uma aresta) que fica parado: o elemento gira 90° em volta dele. Digite 90, 180 ou 270 e Enter.', medida: 'Ângulo' },
   empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Na face de um móvel estica o móvel inteiro; com Alt, só a peça. Digite a medida e Enter.', medida: 'Distância' },
@@ -40,6 +41,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
     ferramenta: 'selecionar',
     navSketchup: localStorage.getItem(CHAVE_NAV) !== 'nao',
     trackpad: trackpadPadrao(),
+    cliqueAbre: localStorage.getItem(CHAVE_CLIQUE) !== 'nao',
     pivoGiro: null,
     cotas: false,
     raioX: false,
@@ -88,6 +90,11 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
     definirTrackpad(ligado) {
       this.trackpad = ligado
       localStorage.setItem(CHAVE_TRACKPAD, ligado ? 'sim' : 'nao')
+    },
+    /** 1 clique abre portas e gavetas (padrão) ou são precisos 2; fica neste navegador. */
+    definirCliqueAbre(ligado) {
+      this.cliqueAbre = ligado
+      localStorage.setItem(CHAVE_CLIQUE, ligado ? 'sim' : 'nao')
     },
     /** Cancela a operação em andamento e volta o projeto como estava (Esc). */
     cancelar() {

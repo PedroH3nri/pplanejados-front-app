@@ -7,7 +7,7 @@ import { useFerramentasStore } from '../stores/ferramentas.js'
 import { caixaDe } from '../nucleo/edicao.js'
 import { arestas, distancia, faceDaCaixa, NOMES_EIXO, TIPOS_ENCAIXE } from '../nucleo/inferencia.js'
 
-const props = defineProps({ projetar: { type: Function, required: true }, janela: { type: Object, default: null } })
+const props = defineProps({ projetar: { type: Function, required: true }, janela: { type: Object, default: null }, rotuloGuia: { type: Function, default: () => null } })
 const projeto = useProjetoStore()
 const f = useFerramentasStore()
 const COR_EIXO = { x: 'var(--montador-eixo-x)', y: 'var(--montador-eixo-y)', z: 'var(--montador-eixo-z)' }
@@ -125,6 +125,12 @@ function cotas(d) {
   cota([c.x1, c.y0, c.z0], [c.x1, c.y0, c.z1], [off, 0, 0], `${Math.round(c.z1 - c.z0)}`)
 }
 
+/** Etiqueta da guia de movimentação, embaixo da seleção (acompanha a câmera pelo tick). */
+const guia = computed(() => {
+  void f.tick
+  return props.rotuloGuia()
+})
+
 const janelaRet = computed(() => {
   const j = props.janela
   if (!j) return null
@@ -163,6 +169,7 @@ const COR_PONTO = { extremidade: 'var(--montador-eixo-z)', meio: 'var(--montador
     :class="{ 'camada__rotulo--medida': r.medida, 'camada__rotulo--dica': r.dica }"
     :style="{ left: `${r.x}px`, top: `${r.y + (r.dy || 0)}px` }"
   >{{ r.texto }}</span>
+  <div v-if="guia" class="camada__guia" :style="{ left: `${guia.x}px`, top: `${guia.y + 34}px` }">{{ guia.texto }}</div>
 </template>
 
 <style scoped>
@@ -215,6 +222,19 @@ line {
   pointer-events: none;
   font: 12px/18px var(--fonte-mono);
   color: var(--texto);
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.camada__guia {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font: 12px var(--fonte-mono);
+  line-height: 20px;
+  color: var(--texto-suave);
   background: var(--cartao);
   border: 1px solid var(--linha);
   border-radius: var(--raio);

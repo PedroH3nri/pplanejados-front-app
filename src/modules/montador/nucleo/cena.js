@@ -1,6 +1,8 @@
 // Cena three.js do montador: desenha as peças e o chão e aplica a câmera do núcleo.
 // Fica fora dos componentes Vue para poder ser trocada ou testada à parte.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { avancarAbertura } from './abertura.js'
 import { direcao } from './camera.js'
 import { paredesDaPlanta, vePiso } from './paredes3d.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -15,8 +17,11 @@ function token(nome) {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim() || '#888888'
 }
 
-/** Cria a cena num canvas e devolve funções para desenhar, mover a câmera e liberar memória. */
-export function criarCena(canvas) {
+/** Camada das peças que só recebem o clique: o desenho delas está nas malhas fundidas. */
+const SO_CLIQUE = 1
+
+/** Cria a cena num canvas e devolve funções para desenhar, mover a câmera e liberar memória; aoAnimar avisa que há porta, gaveta ou luz se movendo. */
+export function criarCena(canvas, { aoAnimar = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   const cena = new THREE.Scene()
@@ -35,6 +40,9 @@ export function criarCena(canvas) {
   cena.add(chao)
   const pecasGrupo = new THREE.Group()
   cena.add(pecasGrupo)
+  // peças paradas juntas por móvel e material (e os contornos por móvel): a placa de vídeo desenha dezenas de malhas, não milhares
+  const fundidasGrupo = new THREE.Group()
+  cena.add(fundidasGrupo)
   // modelos detalhados dos itens da casa: a geometria é do molde (biblioteca/visual.js), nunca liberada aqui
   const modelosGrupo = new THREE.Group()
   cena.add(modelosGrupo)
@@ -57,18 +65,22 @@ export function criarCena(canvas) {
   let refsLuz = []
   let eixoRealcado = null
   const raio = new THREE.Raycaster()
+  raio.layers.enable(SO_CLIQUE)
   let selecionados = new Set()
   let raioX = false
   let ultimaCam = null
 
   const abertura = new Map()
-  let animando = false
+  const moldes = new Map()
+  let fitas = []
   const semMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   /** Troca as peças desenhadas pelas informadas (em mm, no ambiente); abertas diz se a porta/gaveta está aberta e destaque pinta a peça com a cor de seleção. */
   function desenhar(pecas, abertas = () => false, destaque = () => false, acesa = () => true, aparelhos = new Map()) {
-    limparGrupo(pecasGrupo)
+    limparPecas()
     limparModelos()
+    fitas = []
+    const fundir = new Map(), contornos = new Map()
     const comModelo = new Set()
     const matOculto = new THREE.MeshBasicMaterial({ visible: false })
     limparGrupo(luzesGrupo, false)
@@ -82,7 +94,7 @@ export function criarCena(canvas) {
     const matCor = (cor) => porCor.get(cor) || porCor.set(cor, new THREE.MeshStandardMaterial({ color: cor, roughness: 0.75, side: THREE.DoubleSide })).get(cor)
     for (const p of pecas) {
       const centro = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2]
-      const geo = p.solidos ? geometriaSolida(p.solidos, centro) : new THREE.BoxGeometry(Math.max(0.5, p.x1 - p.x0), Math.max(0.5, p.y1 - p.y0), Math.max(0.5, p.z1 - p.z0))
+      const { geo, arestas } = molde(p, centro)
       // espelho é opaco e claro (reflete), não transparente como o vidro
       const espelho = p.folha === 'espelho' && p.g === 'porta'
       const vidro = !espelho && (p.folha === 'vidro' || p.miolo === 'vidro' || p.g === 'ap-cristal')
@@ -95,22 +107,99 @@ export function criarCena(canvas) {
       const material = oculto ? matOculto : raioX ? transparente(base) : base
       const malha = new THREE.Mesh(geo, material)
       malha.userData = { id: p.id, el: p.el, tex: p.tex, cor: p.cor, movel: p.movel, porta: p.porta, gaveta: p.gaveta, semDob: p.semDob, abre: p.abre, centro }
-      if (p.g !== 'dobradica' && !ehLed && !oculto) malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), linha))
-      if (p.metal?.length) malha.add(new THREE.Mesh(geometriaSolida(p.metal, centro), matMetal))
-      if (ehLed) acenderFita(p, material, acesa(p))
+      const comContorno = p.g !== 'dobradica' && !ehLed && !oculto
+      // o que não se move nem é transparente entra na malha fundida; a peça continua na cena só para o clique
+      const parada = !p.abre && !ehLed && !material.transparent
+      if (parada) malha.layers.set(SO_CLIQUE)
+      if (parada && !oculto) juntar(fundir, p.movel, material, geo, centro)
+      if (comContorno && !p.abre) juntar(contornos, p.movel, linha, arestas, centro)
+      else if (comContorno) malha.add(new THREE.LineSegments(arestas, linha))
+      if (p.metal?.length) {
+        // na peça parada o metal fica só para a cópia do render; na tela ele sai da malha fundida
+        const metal = new THREE.Mesh(geometriaSolida(p.metal, centro), matMetal)
+        if (!p.abre) {
+          metal.layers.set(SO_CLIQUE)
+          juntar(fundir, p.movel, matMetal, metal.geometry, centro)
+        }
+        malha.add(metal)
+      }
+      if (ehLed) {
+        fitas.push(p)
+        acenderFita(p, material, acesa(p))
+      }
       if (p.abre) {
         const chave = `${p.el}/${p.id}`, alvo = abertas(p) ? 1 : 0
-        const atual = abertura.get(chave) ?? { t: alvo, alvo }
-        abertura.set(chave, { t: semMovimento ? alvo : atual.t, alvo })
+        const atual = abertura.get(chave) ?? { t: alvo, v: 0, alvo }
+        abertura.set(chave, semMovimento ? { t: alvo, v: 0, alvo } : { ...atual, alvo })
       }
       posicionar(malha)
       pecasGrupo.add(malha)
     }
+    for (const [mapa, Malha] of [[fundir, THREE.Mesh], [contornos, THREE.LineSegments]]) {
+      for (const { movel, mat: m, geos } of mapa.values()) {
+        const malha = new Malha(mergeGeometries(geos), m)
+        geos.forEach((g) => g.dispose())
+        malha.userData = { movel }
+        fundidasGrupo.add(malha)
+      }
+    }
     desenharModelos(pecas, comModelo, aparelhos, destaque)
     for (const [k, a] of luz) if (!refsLuz.some((r) => r.chave === k)) luz.delete(k)
     aplicarLuzes()
-    if (!animando && [...abertura.values(), ...luz.values()].some((a) => a.t !== a.alvo)) animar(performance.now())
+    if (emMovimento()) aoAnimar()
   }
+
+  /** Geometria e contorno da peça, centrados; caixas da mesma medida dividem o mesmo molde entre um desenho e outro. */
+  function molde(p, centro) {
+    if (p.solidos) {
+      const geo = geometriaSolida(p.solidos, centro)
+      return { geo, arestas: new THREE.EdgesGeometry(geo, 25) }
+    }
+    const lados = ['x', 'y', 'z'].map((k) => Math.max(0.5, p[`${k}1`] - p[`${k}0`])), chave = lados.join('|')
+    if (!moldes.has(chave)) {
+      const geo = new THREE.BoxGeometry(...lados)
+      moldes.set(chave, { geo, arestas: new THREE.EdgesGeometry(geo, 25) })
+    }
+    return moldes.get(chave)
+  }
+
+  /** Põe uma cópia da geometria, já no lugar, no lote do móvel e do material. */
+  function juntar(mapa, movel, m, geo, centro) {
+    const chave = `${movel}|${m.uuid}`
+    if (!mapa.has(chave)) mapa.set(chave, { movel, mat: m, geos: [] })
+    const g = geo.index ? geo.toNonIndexed() : geo.clone()
+    for (const nome of Object.keys(g.attributes)) if (nome !== 'position' && nome !== 'normal') g.deleteAttribute(nome)
+    g.clearGroups()
+    mapa.get(chave).geos.push(g.translate(...centro))
+  }
+
+  /** Tira as peças da cena; os moldes ficam guardados, até um limite. */
+  function limparPecas() {
+    limparGrupo(pecasGrupo)
+    limparGrupo(fundidasGrupo)
+    if (moldes.size > 3000) moldes.clear()
+  }
+
+  /** Só abre ou fecha: muda o destino das portas, gavetas e luzes sem refazer a cena. */
+  function definirAberturas(abertas, acesa) {
+    for (const m of pecasGrupo.children) {
+      const { el, id, abre } = m.userData, a = abre && abertura.get(`${el}/${id}`)
+      if (a) a.alvo = abertas(m.userData) ? 1 : 0
+    }
+    for (const p of fitas) {
+      const l = luz.get(`${p.el}/${p.id}`)
+      if (l) l.alvo = acesa(p) ? 1 : 0
+    }
+    if (semMovimento) {
+      for (const a of [...abertura.values(), ...luz.values()]) a.t = a.alvo
+      pecasGrupo.children.forEach(posicionar)
+      aplicarLuzes()
+    }
+    aoAnimar()
+  }
+
+  /** Alguma porta, gaveta ou luz ainda está a caminho? */
+  const emMovimento = () => [...abertura.values(), ...luz.values()].some((a) => a.t !== a.alvo || a.v)
 
   /** Põe o modelo detalhado de cada item da casa e, no selecionado, o contorno azul da caixa dele. */
   function desenharModelos(pecas, ids, aparelhos, destaque) {
@@ -230,30 +319,19 @@ export function criarCena(canvas) {
     malha.position.copy(c.sub(pivo).applyQuaternion(q).add(pivo))
   }
 
-  /** Anima portas e gavetas até o estado pedido (~180 ms). */
-  function animar(antes) {
-    animando = true
-    requestAnimationFrame((agora) => {
-      const passo = (agora - antes) / 180, passoLuz = (agora - antes) / 600
-      let falta = false
-      for (const [mapa, p] of [[abertura, passo], [luz, passoLuz]]) {
-        for (const a of mapa.values()) {
-          if (a.t === a.alvo) continue
-          a.t = a.alvo > a.t ? Math.min(a.alvo, a.t + p) : Math.max(a.alvo, a.t - p)
-          falta ||= a.t !== a.alvo
-        }
-      }
-      pecasGrupo.children.forEach(posicionar)
-      aplicarLuzes()
-      if (ultimaCam) aplicarCamera(ultimaCam)
-      if (falta) animar(agora)
-      else animando = false
-    })
+  /** Avança portas, gavetas e luzes por dt segundos; devolve true se algo se moveu. */
+  function avancar(dt) {
+    if (!emMovimento()) return false
+    for (const a of abertura.values()) avancarAbertura(a, dt)
+    for (const a of luz.values()) a.t = a.alvo > a.t ? Math.min(a.alvo, a.t + dt / 0.6) : Math.max(a.alvo, a.t - dt / 0.6)
+    for (const m of pecasGrupo.children) if (m.userData.abre) posicionar(m)
+    aplicarLuzes()
+    return true
   }
 
   /** Termina na hora as portas e gavetas que estão abrindo ou fechando (antes de uma foto ou do render). */
   function assentar() {
-    for (const a of abertura.values()) a.t = a.alvo
+    for (const a of abertura.values()) Object.assign(a, { t: a.alvo, v: 0 })
     pecasGrupo.children.forEach(posicionar)
   }
 
@@ -425,8 +503,13 @@ export function criarCena(canvas) {
   /** Posiciona a câmera ortográfica pela órbita e pelo zoom e redesenha. */
   function aplicarCamera(cam) {
     ultimaCam = cam
-    const { width, height } = canvas.getBoundingClientRect()
-    renderer.setSize(width, height, false)
+    const width = canvas.clientWidth, height = canvas.clientHeight, razao = Math.min(window.devicePixelRatio, 2)
+    // trocar o tamanho refaz a imagem inteira na placa: só quando a janela mudou de fato
+    const atual = renderer.getSize(new THREE.Vector2())
+    if (width !== atual.x || height !== atual.y || razao !== renderer.getPixelRatio()) {
+      renderer.setPixelRatio(razao)
+      renderer.setSize(width, height, false)
+    }
     const meia = cam.raio / cam.zoom, asp = width / Math.max(1, height)
     Object.assign(camera, { left: -meia * Math.max(1, asp), right: meia * Math.max(1, asp), top: meia / Math.min(1, asp), bottom: -meia / Math.min(1, asp) })
     const d = direcao(cam), dist = cam.raio * 10
@@ -444,7 +527,7 @@ export function criarCena(canvas) {
 
   /** Foto da vista atual em JPEG (fundo do tema, no máximo 1200 px de largura) para o orçamento. */
   function foto({ semParedes = false, movel = null } = {}) {
-    const antes = paredesGrupo.visible, escondidas = movel ? [...pecasGrupo.children, ...modelosGrupo.children].filter((m) => m.visible && m.userData.movel !== movel).concat(luzesGrupo.children.filter((m) => m.visible)) : []
+    const antes = paredesGrupo.visible, escondidas = movel ? [...pecasGrupo.children, ...fundidasGrupo.children, ...modelosGrupo.children].filter((m) => m.visible && m.userData.movel !== movel).concat(luzesGrupo.children.filter((m) => m.visible)) : []
     if (semParedes) paredesGrupo.visible = false
     for (const m of escondidas) m.visible = false
     renderer.render(cena, camera)
@@ -470,6 +553,7 @@ export function criarCena(canvas) {
     const grupo = new THREE.Group()
     const semLinhas = (o) => {
       const c = o.clone(false)
+      c.layers.set(0) // as peças só de clique voltam a aparecer na cópia
       c.userData = o.userData // o clone do three passa userData por JSON e perde a função ve das paredes
       for (const f of o.children) if (f.isMesh || (f.isGroup && !f.userData.contorno)) c.add(semLinhas(f))
       return c
@@ -485,7 +569,8 @@ export function criarCena(canvas) {
 
   /** Libera geometrias, materiais e o contexto WebGL. */
   function destruir() {
-    limparGrupo(pecasGrupo)
+    limparPecas()
+    moldes.clear()
     limparModelos()
     reflexo.dispose()
     limparGrupo(paredesGrupo)
@@ -497,7 +582,7 @@ export function criarCena(canvas) {
     renderer.dispose()
   }
 
-  return { canvasRect: () => canvas.getBoundingClientRect(), renderer, copiaParaRender, desenhar, assentar, definirRaioX, pegarPonto, noPlano, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
+  return { canvasRect: () => canvas.getBoundingClientRect(), renderer, copiaParaRender, desenhar, definirAberturas, avancar, emMovimento, assentar, definirRaioX, pegarPonto, noPlano, aplicarCamera, destruir, foto, selecionar, pegar, eixosTela, guia, paredes, guiaMovimento, pegarGuia, realcarEixo, projetar }
 }
 
 /** Malha de faces (polígonos convexos em leque) centrada no meio da peça. */
