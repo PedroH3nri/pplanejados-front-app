@@ -3,6 +3,8 @@ import { pecasNoAmbiente } from '../../geometria.js'
 
 /** Peças que saem do caminho com a mão ou não atrapalham a abertura. */
 const SOLTOS = ['cadeiraescritorio', 'cadeirahome', 'cadeira', 'poltrona', 'pufe', 'banqueta', 'tapete', 'cortina', 'ledbarra', 'luminaria', 'abajur']
+/** Fechamento que corre para o lado antes de o armário de dentro abrir (lavanderia escondida). */
+const CORRE_ANTES = 'Portas de correr'
 // FOLGA: encosto de até 5 mm não segura a folha. MINIMO_GAVETA: gaveta que sai isso já serve.
 // QUASE_ABERTA: a folha encostada na parede do lado já abre uns 80°, o que basta (painel fino, puxador do vizinho).
 // REGUA: a moldura da porta é peça estreita; quem conta é a folha.
@@ -39,7 +41,7 @@ function varredura(p) {
 export function frentesBloqueadas(projeto, catalogo) {
   const nome = (el) => projeto.moveis.find((m) => m.id === el.movel)?.nome || 'Móvel'
   const pecas = projeto.elementos.map((el) => ({ el, ps: pecasNoAmbiente(el, catalogo) })), achados = new Map()
-  const obstaculos = pecas.filter(({ el }) => !(el.tipo === 'aparelho' && SOLTOS.includes(el.ap)))
+  const obstaculos = pecas.filter(({ el }) => !(el.tipo === 'aparelho' && SOLTOS.includes(el.ap)) && nome(el) !== CORRE_ANTES)
   for (const { el, ps } of pecas) for (const p of ps) {
     const v = p.abre && varredura(p)
     if (!v) continue
