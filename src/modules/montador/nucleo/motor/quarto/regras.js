@@ -6,10 +6,15 @@ export const REGRAS = {
   porta: { batente: 200, fundoBatente: 700, entrada: 1500, passagem: 600, ladoDaPorta: 600, fundoLado: 700 },
   janela: { fundo: 700 },
   frente: { armario: 700, mesa: 900 },
-  cama: { cabeceira: 30, altura: 1100, criados: [500, 450, 400, 350, 300], criadoBom: 400, folgaPeitoril: 50, eixoJanela: 100, profCriado: 450, alturaCriado: 550, criadoDoChao: 250, tapete: { L: 2600, P: 2000 }, lado: 600, pe: 600 },
+  cama: { cabeceira: 30, altura: 1100, criados: [500, 450, 400, 350, 300], criadoBom: 400, folgaPeitoril: 50, eixoJanela: 100, profCriado: 450, alturaCriado: 550, criadoDoChao: 250, tapete: { L: 2600, P: 2000, minimo: 1400, folga: 30 }, lado: 600, pe: 600 },
   guarda: { prof: 600, folgaTeto: 50, maxLargura: 3600, colunaAlvo: 900, casalCom5: 3000, casalCom3: 2400, larguraExpositor: 600, minCedido: 1800 },
   mesa: { gavetaSuspensa: { L: 450, A: 220 }, pernasLivres: 800, topo: 750, maxLargura: 1800, boa: 1600 },
-  tv: { prof: 350, tela: 80, painel: 30, sobraRack: 100, desvios: [0, -100, 100, -200, 200, -300, 300], topo: 2650, painelDe: 400, rackDe: 450, rackAltura: 300, rackMetalon: 550, tvDe: 950, sobraPainel: 200, distMin: 1800, distMax: 3000 },
+  tv: { prof: 350, tela: 80, painel: 30, sobraRack: 100, desvios: [0, -100, 100, -200, 200, -300, 300], topo: 2650, painelDe: 400, rackDe: 450, rackAltura: 300, rackMetalon: 550, tvDe: 950, sobraPainel: 200, distMin: 1800, distMax: 3000,
+    // formatos pela planta: fundo do rack raso, ganho mínimo e largura máxima do painel inteiro, torre [mín, máx] e a largura
+    // boa quando sobra mais, passagem ao pé da cama abaixo da qual o rack fica raso, guarda-roupa que pede mais armário,
+    // parede longa com a TV de lado (a torre equilibra), folga da porta e do
+    // puxador à frente do corpo
+    formatos: { rasa: 230, ganhoMin: 200, maxParede: 4000, torre: [400, 800], torreBoa: 600, passagemBoa: 750, guardaCurto: 2400, paredeLonga: 3000, deLado: 600, chapa: 1830, modulo: 2000, gaveta: 850, porta: 25, puxador: 60 } },
   cortina: { sobra: 150, prof: 100 },
   vaoMorto: 450,
   pendente: { L: 300, baixa: 1250 },

@@ -17,6 +17,7 @@ export const PERGUNTAS_DO_MOTOR = {
     { id: 'guarda_roupa', rotulo: 'Guarda-roupa', opcoes: [['compacto', 'Compacto'], ['medio', 'Médio'], ['grande', 'Grande']], padrao: 'medio', dica: 'Compacto a partir de 1,8 m, médio de 2,4 m, grande de 3,0 m.' },
     { id: 'mesa', rotulo: 'Mesa de trabalho', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true },
     { ...TV, padrao: 55 },
+    { id: 'tvFormato', rotulo: 'Painel da TV', opcoes: [['auto', 'Pela planta'], ['compacta', 'Compacto'], ['parede', 'Parede inteira'], ['torre', 'Com torre'], ['rasa', 'Rack raso']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita a parede da TV. Um formato que não couber volta para o que a planta escolhe.' },
   ],
   sala: [
     { ...TV, padrao: 65 },
@@ -111,6 +112,7 @@ export function plantaDoPedido(tipo, planta, pedido) {
   if (r.bicama === false) pl.bicama = false
   if (r.beliche) pl.beliche = true
   if (r.mesaFormato && r.mesaFormato !== 'auto') pl.mesaFormato = r.mesaFormato
+  if (r.tvFormato && r.tvFormato !== 'auto') pl.tvFormato = r.tvFormato
   if (tipo === 'lavabo' && pl.hidraulica?.box) {
     pl.hidraulica = { ...pl.hidraulica }
     delete pl.hidraulica.box
