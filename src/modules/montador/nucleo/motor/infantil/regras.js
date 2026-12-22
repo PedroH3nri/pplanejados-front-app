@@ -33,7 +33,9 @@ export const REGRAS = {
   sobre: { y0: 1450, P: 300, nicho: 350 },
   coluna: { P: 450, min: 250, max: 900 },
   // estante de brinquedos: baixa (até 900) com nichos e cestos, armário de 1.500 ao teto em cima
-  estante: { P: 350, A: 900, alto: 1500, L: [1200, 1100, 1000, 900, 800], max: 1800, modulo: 600 },
+  estante: { P: 350, A: 900, alto: 1500, L: [1200, 1100, 1000, 900, 800], max: 1800, modulo: 600,
+    // formatos pela planta: largura que já comporta o banco e larguras da torre estreita
+    formatos: { bancoMin: 1150, banco: { A: 420, assento: 25, min: 650, parte: 0.55 }, torre: [750, 700, 650, 600, 550, 500, 450, 400] } },
   aereo: { y0: 1900, P: 350, min: 400 },
   brincar: { L: 1200 },
   testeira: { max: 150, recuo: 80, A: 120 },
