@@ -5,6 +5,8 @@ import { computed } from 'vue'
 import { nomeElemento, useProjetoStore } from '../stores/projeto.js'
 import { useFerramentasStore } from '../stores/ferramentas.js'
 import { caixaDe } from '../nucleo/edicao.js'
+import { cadeiasDoConjunto, cadeiasDoElemento, entraNaCadeia, tracosDaCadeia } from '../nucleo/cotas.js'
+import { medida } from '@/services/medidas'
 import { arestas, distancia, faceDaCaixa, NOMES_EIXO, TIPOS_ENCAIXE } from '../nucleo/inferencia.js'
 
 const props = defineProps({ projetar: { type: Function, required: true }, janela: { type: Object, default: null }, rotuloGuia: { type: Function, default: () => null } })
@@ -22,7 +24,7 @@ const linhasDaCaixa = (c) => arestas(c).map(([a, b]) => [tela(a), tela(b)])
 /** Tudo o que a camada desenha, refeito a cada quadro da câmera (tick). */
 const desenho = computed(() => {
   void f.tick
-  const d = { linhas: [], rotulos: [], faces: [], pontos: [] }
+  const d = { linhas: [], rotulos: [], faces: [], pontos: [], numeros: [] }
   const op = f.op
 
   for (const id of projeto.selecao) {
@@ -106,23 +108,56 @@ function folgasDoArrasto(d, op) {
   if (enc) d.rotulos.push({ ...tela([meio('x'), c.y1, meio('z')]), texto: `Encostado em ${enc.nome}`, dy: -18, dica: true })
 }
 
-/** Cotas de largura, altura e profundidade da seleção (ou de tudo o que está visível). */
-function cotas(d) {
-  const ids = projeto.selecao.length ? projeto.selecao : projeto.projeto.elementos.filter((el) => f.visivel(el.id)).map((el) => el.id)
-  const cs = ids.map(caixaDoId).filter(Boolean)
-  if (!cs.length) return
-  const c = ['x0', 'y0', 'z0'].reduce((m, k) => ({ ...m, [k]: Math.min(...cs.map((b) => b[k])) }), {})
-  for (const k of ['x1', 'y1', 'z1']) c[k] = Math.max(...cs.map((b) => b[k]))
-  const off = 0.08 * Math.max(c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0) + 60
-  const cota = (a, b, ext, texto) => {
-    const a2 = a.map((v, i) => v + ext[i]), b2 = b.map((v, i) => v + ext[i])
-    const [ta, tb, ta2, tb2] = [a, b, a2, b2].map(tela)
-    d.linhas.push({ a: ta, b: ta2, cor: 'var(--montador-medida)', fina: true }, { a: tb, b: tb2, cor: 'var(--montador-medida)', fina: true }, { a: ta2, b: tb2, cor: 'var(--montador-medida)', seta: true })
-    d.rotulos.push({ x: (ta2.x + tb2.x) / 2, y: (ta2.y + tb2.y) / 2, texto, medida: true })
+/** Cadeias de cotas do conjunto e, em azul, as da seleção; só mudam com o projeto, não com a câmera. */
+const cadeias = computed(() => {
+  if (!f.cotas) return []
+  const visiveis = projeto.projeto.elementos.filter((el) => f.visivel(el.id))
+  const itens = visiveis.filter(entraNaCadeia).map((el) => ({ caixa: caixaDe(el), rot: el.rot || 0 }))
+  const marcados = visiveis.filter((el) => projeto.selecao.includes(el.id))
+  const daSelecao = !marcados.length || marcados.length === itens.length ? [] : marcados.length === 1
+    ? cadeiasDoElemento(caixaDe(marcados[0]), projeto.pecas.filter((p) => p.el === marcados[0].id), marcados[0].rot)
+    : cadeiasDoConjunto(marcados.map((el) => ({ caixa: caixaDe(el), rot: el.rot || 0 })))
+  return [
+    ...cadeiasDoConjunto(itens).map((c) => ({ ...tracosDaCadeia(c), cor: 'var(--montador-medida)' })),
+    ...daSelecao.map((c) => ({ ...tracosDaCadeia(c), cor: 'var(--destaque)' })),
+  ]
+})
+
+/** Lugar do número no trecho: o meio, ou o mais perto dele que não cubra um número já posto. */
+function lugarDoNumero(p, q, texto, giro, postos) {
+  const meia = texto.length * 3.6 + 4, folga = Math.max(0, 0.5 - meia / Math.hypot(q.x - p.x, q.y - p.y)), r = (giro * Math.PI) / 180
+  for (const dy of [-5, 14]) {
+    for (const passo of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1]) {
+      const t = 0.5 + passo * folga, x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t
+      const centro = { cx: x + Math.sin(r) * (4 - dy), cy: y - Math.cos(r) * (4 - dy), rx: meia * Math.abs(Math.cos(r)) + 7 * Math.abs(Math.sin(r)), ry: meia * Math.abs(Math.sin(r)) + 7 * Math.abs(Math.cos(r)) }
+      if (!postos.some((n) => Math.abs(n.cx - centro.cx) < n.rx + centro.rx && Math.abs(n.cy - centro.cy) < n.ry + centro.ry)) return { x, y, dy, ...centro }
+    }
   }
-  cota([c.x0, c.y0, c.z1], [c.x1, c.y0, c.z1], [0, 0, off], `${Math.round(c.x1 - c.x0)}`)
-  cota([c.x1, c.y0, c.z1], [c.x1, c.y1, c.z1], [off, 0, 0], `${Math.round(c.y1 - c.y0)}`)
-  cota([c.x1, c.y0, c.z0], [c.x1, c.y0, c.z1], [off, 0, 0], `${Math.round(c.z1 - c.z0)}`)
+  return null
+}
+
+/** Projeta as cadeias na tela: linha, risco a 45° em cada divisa e o número ao longo do trecho. */
+function cotas(d) {
+  for (const c of cadeias.value) {
+    const [a, b] = c.linha.map(tela), comp = Math.hypot(b.x - a.x, b.y - a.y)
+    if (comp < 12) continue // de topo para quem olha
+    d.linhas.push({ a, b, cor: c.cor })
+    for (const [p, q] of c.chamadas) d.linhas.push({ a: tela(p), b: tela(q), cor: c.cor, chamada: true })
+    const u = [(b.x - a.x) / comp, (b.y - a.y) / comp], risco = [(u[0] - u[1]) * 5, (u[1] + u[0]) * 5]
+    for (const m of c.marcas) {
+      const p = tela(m)
+      d.linhas.push({ a: { x: p.x - risco[0], y: p.y - risco[1] }, b: { x: p.x + risco[0], y: p.y + risco[1] }, cor: c.cor })
+    }
+    // o número acompanha a linha e nunca fica de cabeça para baixo
+    let giro = (Math.atan2(u[1], u[0]) * 180) / Math.PI
+    if (giro > 90 || giro <= -90) giro += 180
+    for (const t of c.trechos) {
+      const p = tela(t.a), q = tela(t.b), texto = medida(t.mm)
+      if (Math.hypot(q.x - p.x, q.y - p.y) < texto.length * 7 + 6) continue // não cabe: aparece ao aproximar
+      const lugar = lugarDoNumero(p, q, texto, giro, d.numeros)
+      if (lugar) d.numeros.push({ ...lugar, giro, texto, cor: c.cor })
+    }
+  }
 }
 
 /** Etiqueta da guia de movimentação, embaixo da seleção (acompanha a câmera pelo tick). */
@@ -141,21 +176,22 @@ const COR_PONTO = { extremidade: 'var(--montador-eixo-z)', meio: 'var(--montador
 
 <template>
   <svg class="camada" aria-hidden="true">
-    <defs>
-      <marker id="cota-ponta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0 0 10 5 0 10Z" fill="var(--montador-medida)" />
-      </marker>
-    </defs>
     <polygon v-for="(fc, i) in desenho.faces" :key="`f${i}`" class="camada__face" :points="fc.pontos.map((p) => `${p.x},${p.y}`).join(' ')" :style="{ stroke: fc.cor, fill: fc.cor }" />
     <line
       v-for="(l, i) in desenho.linhas"
       :key="`l${i}`"
       :x1="l.a.x" :y1="l.a.y" :x2="l.b.x" :y2="l.b.y"
-      :class="{ 'camada__tracejada': l.tracejada, 'camada__grossa': l.grossa, 'camada__fina': l.fina }"
+      :class="{ 'camada__tracejada': l.tracejada, 'camada__grossa': l.grossa, 'camada__fina': l.fina, 'camada__chamada': l.chamada }"
       :style="{ stroke: l.cor }"
-      :marker-start="l.seta ? 'url(#cota-ponta)' : null"
-      :marker-end="l.seta ? 'url(#cota-ponta)' : null"
     />
+    <text
+      v-for="(n, i) in desenho.numeros"
+      :key="`n${i}`"
+      class="camada__numero"
+      :transform="`translate(${n.x} ${n.y}) rotate(${n.giro})`"
+      :dy="n.dy"
+      :style="{ fill: n.cor }"
+    >{{ n.texto }}</text>
     <rect v-if="janelaRet" class="camada__janela" :class="{ 'camada__janela--cruzando': janelaRet.cruzando }" :x="janelaRet.x" :y="janelaRet.y" :width="janelaRet.w" :height="janelaRet.h" />
     <template v-for="(p, i) in desenho.pontos" :key="`p${i}`">
       <rect v-if="p.tipo === 'aresta'" class="camada__ponto" :x="p.x - 5" :y="p.y - 5" width="10" height="10" :style="{ fill: COR_PONTO[p.tipo] }" />
@@ -190,6 +226,18 @@ line {
 .camada__fina {
   stroke-width: 1;
   opacity: 0.8;
+}
+.camada__chamada {
+  stroke-width: 1;
+  opacity: 0.4;
+}
+.camada__numero {
+  font: 600 12px var(--fonte-mono);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--montador-cena-fundo);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 .camada__tracejada {
   stroke-dasharray: 6 4;

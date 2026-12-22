@@ -154,6 +154,8 @@ export function criarAparencia(renderer, cena, reflexo) {
     sombraVelha = true
     somar.uniforms.a.value = 1 / (n + 1)
     somar.blendAlpha = 1 - 1 / (n + 1)
+    // a primeira amostra apaga a soma antiga pelo fator: o three pula o blendColor quando o alfa é 0
+    somar.blendDst = n ? THREE.ConstantAlphaFactor : THREE.ZeroFactor
     const limpa = renderer.autoClear
     renderer.autoClear = false
     renderer.setRenderTarget(alvoSoma)

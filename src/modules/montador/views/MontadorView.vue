@@ -620,7 +620,7 @@ function teclaSketchup(ev) {
   if (ev.shiftKey && k === 'z') return enquadrarAgora() || true
   if (VISTAS[ev.key] && !f.op) return irParaVista(ev.key) || true
   if (TECLAS[ev.key === ' ' ? ' ' : k] && !ev.shiftKey) return f.escolher(TECLAS[ev.key === ' ' ? ' ' : k]) || true
-  if (k === 'k') return !!(f.cotas = !f.cotas) || true
+  if (k === 'k') return f.alternarCotas() || true
   if (k === 'x') return !!(f.raioX = !f.raioX) || true
   if (k === 'g') return store.criarComponente() || true
   if (k === 'a' && !store.modoAmbiente) return store.abrirMontarMovel() || true
