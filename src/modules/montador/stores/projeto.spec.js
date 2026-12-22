@@ -116,6 +116,25 @@ describe('ações de edição', () => {
     expect(s.calculo.plano[0].chapas[0].origem).toBe('comprar')
   })
 
+  it('abre todas as portas com dobradiça e gavetas de uma vez e fecha tudo', () => {
+    const s = useProjetoStore()
+    s.abrir(EXEMPLOS.referencia)
+    s.abrirFrentes(s.pecas)
+    expect(s.abertas.e16).toEqual(['p1', 'p2'])
+    expect(s.abertas.e11).toEqual(['g1', 'g2'])
+    expect(s.pecas.filter((p) => p.porta && !p.semDob).every((p) => s.estaAberta(p))).toBe(true)
+    s.abrirFrentes([{ el: 'x', porta: 1, semDob: true }])
+    expect(s.abertas).toEqual({})
+  })
+
+  it('abrir com 1 clique não mostra aviso, só quando a porta não abre', () => {
+    const s = useProjetoStore()
+    s.alternarAbertura({ el: 'x', gaveta: 1 }, true)
+    expect(s.aviso).toBe('')
+    s.alternarAbertura({ el: 'x', porta: 1, semDob: true }, true)
+    expect(s.aviso).not.toBe('')
+  })
+
   it('plano de montagem: mostra até o passo atual, destaca o passo e abre as portas no passo das portas', () => {
     const s = useProjetoStore()
     s.mudar((p) => p.elementos.push({ id: 'e1', tipo: 'caixa', L: 800, A: 700, P: 500, e: 18, N: 1, n: 2, cfgPortas: [{ dob: 2 }, { dob: 2 }], x: 0, y: 0, z: 0 }))

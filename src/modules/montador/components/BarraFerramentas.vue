@@ -2,9 +2,16 @@
 // Ferramentas do SketchUp numa coluna presa à esquerda do 3D: um botão por ferramenta (com a letra),
 // e os botões de exibir (cotas e raio-X). Vistas padrão ficam só no teclado (1 a 7).
 import { FERRAMENTAS, useFerramentasStore } from '../stores/ferramentas.js'
+import { computed } from 'vue'
+import { useProjetoStore } from '../stores/projeto.js'
 import BotaoMontador from './BotaoMontador.vue'
 
 const f = useFerramentasStore()
+const store = useProjetoStore()
+const temAberta = computed(() => Object.values(store.abertas).some((l) => l.length))
+const temFrente = computed(() => store.pecas.some((p) => p.porta || p.gaveta))
+/** Abre tudo o que está à vista; com algo aberto, fecha tudo. */
+const alternarTudo = () => (temAberta.value ? store.fecharFrentes() : store.abrirFrentes(store.pecas.filter((p) => f.visivel(p.el))))
 const ICONES = {
   selecionar: 'M3 1.5 12.5 9 8.4 9.6l2.5 5-1.8.9-2.5-5L3 13.4Z',
   mover: 'M8 .5l2.6 2.6-1 1L8.75 3.3v3.95h3.95l-.85-.85 1-1L15.5 8l-2.65 2.6-1-1 .85-.85H8.75v3.95l.85-.85 1 1L8 15.5l-2.6-2.65 1-1 .85.85V8.75H3.3l.85.85-1 1L.5 8l2.65-2.6 1 1-.85.85h3.95V3.3l-.85.85-1-1Z',
@@ -37,6 +44,9 @@ const ORDEM = ['selecionar', 'mover', 'girar', 'empurrar', 'trena', 'apagar']
       </BotaoMontador>
       <BotaoMontador icone :aria-pressed="f.raioX" aria-label="Raio-X (X)" title="Raio-X · X" @click="f.raioX = !f.raioX">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h8v1.5H3.5v6.5H2Zm4 4h8v8H6Zm1.5 1.5v5h5v-5Z" opacity=".55" /><path d="M2 2h8v8H2Zm1.5 1.5v5h5v-5Z" /></svg>
+      </BotaoMontador>
+      <BotaoMontador icone :disabled="!temFrente" :aria-pressed="temAberta" :aria-label="temAberta ? 'Fechar todas as portas e gavetas' : 'Abrir todas as portas e gavetas'" :title="temAberta ? 'Fechar todas as portas e gavetas' : 'Abrir todas as portas e gavetas'" @click="alternarTudo">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1.5h12v13H9.5V13h3V3H7.6v10.9L2 15.5Zm1.5 1.7v10.3l2.6-.75V3Zm1.1 4.3h1v1.8h-1Z" fill-rule="evenodd" /></svg>
       </BotaoMontador>
     </div>
   </div>
