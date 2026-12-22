@@ -21,13 +21,13 @@ function integrada(m, { A_, corTampo, corGaveta }, H) {
   return { els: [
     { ...PAINEL, id: 'lt', orient: 'lateral', x: xl, y: 0, z: 0, L: E, A: topo, P: m.prof, e: E, cor: 'frente' },
     { ...PAINEL, id: 'fn', orient: 'vertical', x: x0, y: R.topo, z: 0, L: w, A: base - R.topo, P: 6, e: 6, cor: A_.nicho || 'madeira' },
-    ...prateleiraComLed('pi', corTampo, x0, R.formatos.prateleira, w, 250, 6),
+    ...prateleiraComLed('pi', corTampo, x0, R.formatos.prateleiraJunto, w, 250, 6),
     { ...PAINEL, id: 'sr', orient: 'horizontal', x: x0, y: H - 40, z: 0, L: comGaveta ? w - RG.L : w, A: 40, P: 40, e: 40, cor: corTampo, ...(comGaveta && !esq ? { x: E + RG.L } : {}) },
     ...(comGaveta ? [{ ...CAIXA, ...GAVETAS, id: 'gv', x: xg, y: H - RG.A, z: 0, L: RG.L, A: RG.A, P: m.prof - 50, R: 0, G: 2, puxModelo: A_.puxGav || A_.pux, cor: corGaveta }] : []),
   ], tampo: [x0, w], livre: comGaveta ? (esq ? [0, xg] : [E + RG.L, m.L]) : [x0, x0 + w] }
 }
 
-/** Bancada corrida: posto de trabalho perto da janela, gaveteiro que apoia o tampo e armário baixo, com prateleiras em cima deles. */
+/** Bancada corrida (tampo maior que a chapa emenda em cima do gaveteiro): posto de trabalho perto da janela, gaveteiro que apoia o tampo e armário baixo, com prateleiras em cima deles. */
 function corrida(m, { A_, corTampo, corGaveta, pe }, H) {
   const F = REGRAS.mesa.formatos, wg = F.gaveteiro, resto = m.L - wg, posto = resto - F.armario[0] >= F.posto ? Math.max(F.posto, resto - F.armario[1]) : resto
   const wa = resto - posto, ini = m.posto === 'ini', espelha = (x, w) => (ini ? x : m.L - x - w), R = REGRAS.estilo.rodape, P = m.prof - 30
@@ -37,7 +37,7 @@ function corrida(m, { A_, corTampo, corGaveta, pe }, H) {
     { ...CAIXA, ...GAVETAS, id: 'gv', x: espelha(posto, wg), L: wg, G: 3, ...baixo },
     ...(wa ? [{ ...CAIXA, id: 'ab', tipo: 'caixa', x: espelha(posto + wg, wa), L: wa, ...baixo, N: 1, n: wa > REGRAS.complemento.portaMax ? 2 : 1 }] : []),
     ...prateleiraComLed('pa', corTampo, xs, F.prateleira - 200, wg + wa, 250), ...prateleiraComLed('pb', corTampo, xs, F.prateleira + 150, wg + wa, 250),
-  ], tampo: [0, m.L], livre: ini ? [30, posto] : [m.L - posto, m.L - 30], posto: [espelha(0, posto), posto] }
+  ], tampo: [0, m.L], emenda: m.L > F.chapa ? espelha(posto + wg / 2, 0) : null, livre: ini ? [30, posto] : [m.L - posto, m.L - 30], posto: [espelha(0, posto), posto] }
 }
 
 /** Compacta: tampo raso preso na parede por mão francesa, chão livre, gaveta rasa e duas prateleiras. */

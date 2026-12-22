@@ -603,7 +603,7 @@ function mesaMovel(m, emb = null) {
   const estrutura = doFormato || (emb ? { els: mesaEmbutida(m, P, R, emb), livre: livreDaEmbutida(m, emb) } : estruturaMesa(m, P, R, quadro, RG))
   const [xt, wt] = doFormato?.tampo || [0, m.L], [xp, wp] = doFormato?.posto || [xt, wt], sb = doFormato?.posto ? 0 : m.arco ?? 100, wArco = wp + 2 * sb
   const els = [
-    { ...PAINEL, id: 'tp', orient: 'horizontal', x: xt, y: R.topo - TP, z: 0, L: wt, A: TP, P, e: TP, cor: tinta('tampo', A_.tampo) },
+    ...(doFormato?.emenda ? [[xt, doFormato.emenda], [doFormato.emenda, xt + wt]] : [[xt, xt + wt]]).map(([a, b], i) => ({ ...PAINEL, id: i ? 'tp2' : 'tp', orient: 'horizontal', x: a, y: R.topo - TP, z: 0, L: b - a, A: TP, P, e: TP, cor: tinta('tampo', A_.tampo) })),
     // orgânico: a mesa fica dentro de um arco na parede, da mesma cor das frentes
     ...(arco ? painelParede('ar', 'liso', wArco, 2300, 0, 'frente', wArco / 2).map((e) => ({ ...e, x: e.x + xp - sb })) : []),
     ...estrutura.els,
