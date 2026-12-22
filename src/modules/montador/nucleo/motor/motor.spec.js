@@ -373,3 +373,53 @@ describe('pedido: formato da mesa', () => {
     expect(plantaDoPedido('quarto_solteiro', {}, { mesaFormato: 'redonda' }).mesaFormato).toBeUndefined()
   })
 })
+
+describe('quarto de casal: painel da TV pela planta', () => {
+  const ESTREITO = {
+    cantos: [[0, 0], [3000, 0], [3000, 5200], [0, 5200]], pe_direito: 2700, pontos: [],
+    aberturas: [
+      { id: 'porta', tipo: 'porta', parede: 0, x: 2150, largura: 800, altura: 2100, peitoril: 0, lado: 'esq', abre: 'dentro' },
+      { id: 'janela', tipo: 'janela', parede: 2, x: 900, largura: 1200, altura: 1200, peitoril: 1000 },
+    ],
+  }
+  // o arranjo não depende do formato da TV nem do estilo: gera uma vez por planta
+  const arranjos = new Map()
+  const montado = (planta, tvFormato = null, estilo = 'industrial') => {
+    const pl = comAltura(planta)
+    if (!arranjos.has(planta)) arranjos.set(planta, quarto.gerar(pl, SOLICITACAO))
+    const r0 = arranjos.get(planta), r = { ...r0, L: { ...r0.L, tvFormato } }, c = { ...r.melhores[0] }
+    for (const k of ['cama', 'tv', 'guarda', 'mesa']) c[k] = { ...c[k] }
+    const m = quarto.montar(c, r.L, estilo)
+    return { r, c, m, pl, els: m.moveis[m.arranjo.moveis.findIndex((x) => x.nome === 'Painel da TV')] }
+  }
+  it('cada planta ganha um formato: parede inteira, torre com guarda-roupa curto e rack raso no quarto estreito', () => {
+    expect(montado(CASOS_QUARTO.plantas.principal).c.tv.formato).toBe('parede')
+    expect(montado(CASOS_QUARTO.plantas.p2).c.tv.formato).toBe('torre')
+    const e = montado(ESTREITO)
+    expect(e.c.tv.formato).toBe('rasa')
+    expect(e.c.tv.prof).toBeLessThan(300)
+  }, 60_000)
+  it('todo formato sai sem colisão, com a tela no eixo da cama e sem passar do teto', () => {
+    for (const id of ['principal', 'p1', 'p2', 'p3']) for (const f of ['compacta', 'parede', 'torre', 'rasa']) for (const estilo of ['claro', 'industrial', 'americano']) {
+      const { r, c, m, pl, els } = montado(CASOS_QUARTO.plantas[id], f, estilo), nome = `${id}/${f}/${estilo}`
+      const p = projetoDoMotor(m, pl), amb = { ...(p.amb || {}), L: r.L.caixa.x1, P: r.L.caixa.z1, A: r.L.pe, planta: pl }
+      expect(conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe), nome).toEqual([])
+      const tv = els.find((e) => e.id === 'tv'), eixo = c.tv.p.local(c.cama.p.mundo(c.cama.s, 0))[0]
+      if (!c.tv.desvio) expect(Math.abs(c.tv.s0 + tv.x + tv.L / 2 - eixo), nome).toBeLessThan(1)
+      expect(Math.max(...els.map((e) => e.y + (e.A || 0))), nome).toBeLessThanOrEqual(r.L.pe)
+      if (c.tv.formato !== f) expect(c.formatoNaoCoube, nome).toContain('não coube nesta planta')
+    }
+  }, 60_000)
+  it('rack comprido sai em módulos e painel de marcenaria em chapas que cabem no MDF', () => {
+    const { els, c } = montado(CASOS_QUARTO.plantas.p2, 'parede', 'americano')
+    expect(c.tv.rack).toBeGreaterThan(2000)
+    expect(els.filter((e) => e.tipo === 'caixa').every((e) => e.L <= 2000)).toBe(true)
+    expect(els.filter((e) => e.id === 'pn' || /^pn\d+$/.test(e.id)).every((e) => e.L <= 1830)).toBe(true)
+  })
+  it('o pedido fixa o formato; "Pela planta" e valor desconhecido não fixam nada', async () => {
+    const { plantaDoPedido } = await import('./pedido.js')
+    expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'torre' }).tvFormato).toBe('torre')
+    expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'auto' }).tvFormato).toBeUndefined()
+    expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'redonda' }).tvFormato).toBeUndefined()
+  })
+})
