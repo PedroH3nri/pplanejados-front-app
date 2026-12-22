@@ -44,7 +44,7 @@ export function lerPlanta(planta, R = REGRAS) {
   }
   // pontos da planta (tomadas, interruptores...) no mundo, com a parede e a posição nela
   const pontos = (pl.pontos || []).map((o) => ({ ...o, letra: ps[o.parede].letra, xz: ps[o.parede].mundo(o.x, 0) }))
-  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, guardaCompacta: planta.guardaCompacta === true }
+  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, guardaCompacta: planta.guardaCompacta === true, portaCantoMaior: planta.portaCantoMaior === true }
 }
 
 const dentro = noComodo

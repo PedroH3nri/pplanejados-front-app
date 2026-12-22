@@ -481,6 +481,29 @@ describe('quarto de casal: guarda-roupa pela planta', () => {
     expect([c.tv.s0, c.tv.s1]).toEqual([c.guarda.nicho.x0, c.guarda.nicho.x1])
   }, 60_000)
 
+  const portasDoL = (m) => m.moveis.flatMap((els, i) => (/em L/.test(m.arranjo.moveis[i].nome) ? els : [])).filter((e) => ['caixa', 'porta'].includes(e.tipo) && e.n > 0)
+  const larguras = (e) => (e.tipo === 'porta' ? [e.L] : Array.from({ length: e.n }, () => (e.L - 4 - 3 * (e.n - 1)) / e.n))
+
+  it('em L só pelo pedido, com todas as portas da mesma largura; a do canto só cresce se o cliente pedir', () => {
+    expect(montado(SUITE, null, { sol: SEM_MESA }).c.guarda.formato).not.toBe('L')
+    for (const estilo of ['claro', 'industrial', 'americano', 'organico']) {
+      const { c, m, erros } = montado(SUITE, 'L', { estilo, sol: SEM_MESA }), ls = portasDoL(m).flatMap(larguras)
+      expect([c.guarda.formato, erros], estilo).toEqual(['L', []])
+      expect(portasDoL(m).filter((e) => e.tipo === 'porta'), estilo).toHaveLength(2)
+      expect(Math.max(...ls) - Math.min(...ls), estilo).toBeLessThan(1.5)
+      const maior = montado(SUITE, 'L', { estilo, sol: SEM_MESA, portaCantoMaior: true }).m, canto = portasDoL(maior).filter((e) => e.tipo === 'porta')
+      expect(canto.every((e) => e.L > 590), estilo).toBe(true)
+    }
+    expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'L', portaCanto: 'maior' })).toEqual({ guardaFormato: 'L', portaCantoMaior: true })
+    expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'reta', portaCanto: 'maior' })).toEqual({ guardaFormato: 'reta' })
+  }, 60_000)
+
+  it('sem espaço para dois braços de verdade, o L não entra e o motor avisa', () => {
+    const { c } = montado(P.principal, 'L', { sol: SEM_MESA })
+    expect(c.guarda.formato).not.toBe('L')
+    expect(c.guardaNaoCoube).toContain('em L no canto: não coube')
+  }, 60_000)
+
   it('guarda-roupa compacto não cresce sozinho; o pedido fixa o formato', () => {
     expect(montado(SUITE, null, { sol: SEM_MESA, guardaCompacta: true }).c.guarda.formato).toBe('reta')
     expect(plantaDoPedido('quarto_casal', {}, { guardaFormato: 'abrir', guarda_roupa: 'compacto' })).toEqual({ guardaFormato: 'abrir', guardaCompacta: true })

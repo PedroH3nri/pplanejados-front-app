@@ -100,17 +100,19 @@ function corpo(ficha, parte, env) {
   return els
 }
 
-/** Profundidade do corpo das pernas: a do móvel menos as portas e os puxadores que ficam na frente. */
-const fundoDoCorpo = (perna) => perna.envelope.profundidade - frenteDaCaixa({ ...CAIXA, id: 'x', tipo: 'caixa', x: 0, y: 0, z: 0, L: perna.envelope.largura, A: perna.envelope.altura, R: 0, abertura: 'giro', n: perna.frente.folhas.length, puxModelo: perna.frente.folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al' })
+/** Profundidade do corpo com portas de abrir: a do móvel menos as portas e os puxadores que ficam na frente. */
+export const fundoDoCorpo = (profundidade, puxModelo = 'perfil-al') => profundidade - frenteDaCaixa({ ...CAIXA, id: 'x', tipo: 'caixa', x: 0, y: 0, z: 0, L: 1000, A: 2000, R: 0, abertura: 'giro', n: 2, puxModelo })
 
 /**
  * Módulo de canto em L: base, tampo e maleiro numa peça só em L, uma lateral em cada ponta, cabideiro e uma porta
- * por braço na quina de dentro, no plano das portas das pernas e com a dobradiça longe do canto.
+ * por braço na quina de dentro, no plano das portas das pernas e com a dobradiça longe do canto. Na quina, uma régua da
+ * espessura da porta: as duas portas do canto começam depois dela e ficam com a mesma largura.
  */
 function canto(ficha, c) {
   const R = ficha.estrutura?.base?.altura ?? 100, L = c.envelope.largura, A = c.envelope.altura
-  const P = Math.min(...ficha.pernas.map(fundoDoCorpo)), dentro = L - E, aba = L - P
+  const dentro = L - E
   const pux = ficha.pernas[0].frente.folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al'
+  const P = fundoDoCorpo(ficha.pernas[0].envelope.profundidade, pux)
   const emL = (y, recuo = 0) => ({ ...deitado(0, y, 0, dentro, P - recuo), formaL: { lado: 'ini', w: P - recuo, p: dentro } })
   const porta = (x, z, w, rot, lado) => ({ id: id(), tipo: 'porta', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', frente: 'lisa', x, y: R + 2, z, L: w, A: A - R - 4, P: E, e: E, n: 1, R: 0, puxModelo: pux, cfgPortas: [{ lado, dob: 5, tipoDob: 'reta' }], rot })
   const els = [
@@ -119,7 +121,7 @@ function canto(ficha, c) {
     lateral(dentro, 0, 0, A, P), empe(0, 0, dentro, P, A),
     empe(P - 50 - E, 0, P - 50 - E, dentro - P + 50 + E, R), lateral(P - 50 - E, 0, P - 50, R, dentro - P + 50),
     { id: id(), tipo: 'cabideiro', x: E, y: R + E + 1700, z: 0, L: dentro - E, A: 42, P, rot: 0 },
-    porta(P + 2, P, aba - 4, 0, 'direita'), porta(P, P + E + 2, aba - E - 4, 90, 'esquerda'),
+    { ...empe(P, R, P, E, A - R, 'frente') }, porta(P + E + 2, P, L - P - E - 4, 0, 'direita'), porta(P, P + E + 2, L - P - E - 4, 90, 'esquerda'),
   ]
   const t = ficha.estrutura?.topo?.testeira
   if (t) {

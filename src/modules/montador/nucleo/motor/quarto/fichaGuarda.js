@@ -38,6 +38,16 @@ function deCorrer(g, estilo) {
 
 const COLUNAS_DE_ABRIR = { 1: ['longo'], 2: ['longo', 'gavetas'], 3: ['longo', 'expositor', 'gavetas'], 4: ['longo', 'gavetas', 'gavetas', 'longo'] }
 
+/** Perna do L: portas da largura exata do conjunto; cada coluna leva um par e, com número ímpar, a última fica com uma porta só. */
+function portasDaPerna(L, n, estilo, inverte) {
+  const k = Math.ceil(n / 2), porta = L / n, impar = n % 2 === 1, soUma = (i) => impar && i === (inverte ? 0 : n - 1)
+  const tipos = k > 4 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : k === 1 ? [inverte ? 'longo' : 'gavetas'] : COLUNAS_DE_ABRIR[k]
+  const larg = (i) => Math.round((impar && i === (inverte ? 0 : k - 1) ? 1 : 2) * porta - (i === 0 || i === k - 1 ? 1.5 : 1) * E)
+  const lado = (i) => { const j = i - (impar && inverte ? 1 : 0); return soUma(i) ? (inverte ? 'esquerdo' : 'direito') : j % 2 ? 'direito' : 'esquerdo' }
+  const folhas = Array.from({ length: n }, (_, i) => ({ id: `f${i + 1}`, lado: lado(i), dobradica: { quantidade: 5 }, puxador: { modelo: estilo.puxGuarda } }))
+  return { frente: { tipo: 'giro', folhas }, vao: divisorias(tipos.map((t, i) => coluna(t, `v${i + 1}`, i === k - 1 ? 'resto' : larg(i), 'casal'))) }
+}
+
 /** Portas de abrir: um par de folhas de cerca de 500 mm por coluna, no máximo 4 colunas (uma folha só na parte estreita). */
 function deAbrir(L, estilo, { ladoSo = 'esquerdo', tipos: pedidos = null } = {}) {
   const F = REGRAS.guarda.formatos, k = Math.min(F.maxColunas, Math.max(1, Math.ceil(L / (2 * F.folha)))), n = L <= F.umaFolha ? 1 : 2 * k
@@ -60,7 +70,7 @@ function emL(g, estilo) {
     versao: 2, id: 'gr-casal', tipo: 'guarda_roupa', nome: 'Guarda-roupa em L', forma: 'em_l', estrutura: estrutura(estilo, null),
     canto: { lugar: { canto }, envelope: env(C), soltas: { x: !pernas.some((p) => p.parede === canto.split('-')[1]), z: !pernas.some((p) => p.parede === canto.split('-')[0]) } },
     // cada perna fecha a própria ponta livre; a outra encosta no módulo do canto
-    pernas: pernas.map((p, i) => ({ lugar: { parede: p.parede, de: p.s0 }, envelope: env(p.s1 - p.s0), testeira: p.pontas, ...deAbrir(p.s1 - p.s0, estilo, { ladoSo: 'direito', tipos: p.s1 - p.s0 <= 2 * REGRAS.guarda.formatos.folha ? [i ? 'longo' : 'gavetas'] : null }) })),
+    pernas: pernas.map((p, i) => ({ lugar: { parede: p.parede, de: p.s0 }, envelope: env(p.s1 - p.s0), testeira: p.pontas, ...portasDaPerna(p.s1 - p.s0, p.n, estilo, i === 1) })),
   }
 }
 
