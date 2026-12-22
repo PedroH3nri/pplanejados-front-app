@@ -82,8 +82,7 @@ function corpo(ficha, parte, env) {
     ...CAIXA, id: id(), tipo: 'caixa', x: 0, y: 0, z: 0, L: env.largura, A: env.altura, R,
     abertura: correr ? 'correr' : 'giro', n: folhas.length,
     puxModelo: folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al',
-    folhasCorrer: folhas.map((f) => (f.vidro ? 'vidro' : 'mdf')),
-    ...(correr ? {} : { cfgPortas: folhas.map((f) => ({ lado: f.lado === 'esquerdo' ? 'esquerda' : 'direita', dob: f.dobradica?.quantidade || 4, tipoDob: 'reta', angulo: 110, amort: true })) }),
+    ...(correr ? { folhasCorrer: folhas.map((f) => (f.vidro ? 'vidro' : 'mdf')) } : { cfgPortas: folhas.map((f) => ({ lado: f.lado === 'esquerdo' ? 'esquerda' : 'direita', dob: f.dobradica?.quantidade || 4, tipoDob: 'reta', angulo: 110, amort: true })) }),
   }
   // o corpo é a profundidade da ficha menos o que fica na frente dele (trilho, folhas e puxador): o móvel inteiro
   // ocupa exatamente o que o motor reservou na planta
@@ -101,40 +100,30 @@ function corpo(ficha, parte, env) {
   return els
 }
 
-/** Profundidade do corpo das pernas: a do móvel menos as portas e os puxadores que ficam na frente. */
-const fundoDoCorpo = (perna) => perna.envelope.profundidade - frenteDaCaixa({ ...CAIXA, id: 'x', tipo: 'caixa', x: 0, y: 0, z: 0, L: perna.envelope.largura, A: perna.envelope.altura, R: 0, abertura: 'giro', n: perna.frente.folhas.length, puxModelo: perna.frente.folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al' })
-
-/**
- * Módulo de canto em L: base, tampo e maleiro numa peça só em L, uma lateral em cada ponta, cabideiro e uma porta
- * por braço na quina de dentro, no plano das portas das pernas e com a dobradiça longe do canto.
- */
-function canto(ficha, c) {
-  const R = ficha.estrutura?.base?.altura ?? 100, L = c.envelope.largura, A = c.envelope.altura
-  const P = Math.min(...ficha.pernas.map(fundoDoCorpo)), dentro = L - E, aba = L - P
-  const pux = ficha.pernas[0].frente.folhas.find((f) => f.puxador)?.puxador.modelo || 'perfil-al'
-  const emL = (y, recuo = 0) => ({ ...deitado(0, y, 0, dentro, P - recuo), formaL: { lado: 'ini', w: P - recuo, p: dentro } })
-  const porta = (x, z, w, rot, lado) => ({ id: id(), tipo: 'porta', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', frente: 'lisa', x, y: R + 2, z, L: w, A: A - R - 4, P: E, e: E, n: 1, R: 0, puxModelo: pux, cfgPortas: [{ lado, dob: 5, tipoDob: 'reta' }], rot })
+/** Módulo de canto em L: planta em L (as duas pernas têm a mesma profundidade), frentes alinhadas
+ *  às das pernas, base, tampo e maleiro em L, cabideiro e as duas folhas da quina de dentro. */
+function canto(ficha, c, pernas) {
+  const R = ficha.estrutura?.base?.altura ?? 100
+  const L = c.envelope.largura, A = c.envelope.altura, P = pernas
+  const aba = L - P
+  const emL = (y, cor = 'interno') => [deitado(0, y, 0, L, P, cor), deitado(0, y, P, P, aba, cor)]
+  const yMaleiro = A - E - 400 - E
   const els = [
-    emL(R), emL(A - E), emL(A - E - 400 - E, RECUO),
-    empe(6, R, 0, dentro - 6, A - R, 'interno', 6), lateral(0, R, 0, A - R, dentro),
-    lateral(dentro, 0, 0, A, P), empe(0, 0, dentro, P, A),
-    empe(P - 50 - E, 0, P - 50 - E, dentro - P + 50 + E, R), lateral(P - 50 - E, 0, P - 50, R, dentro - P + 50),
-    { id: id(), tipo: 'cabideiro', x: E, y: R + E + 1700, z: 0, L: dentro - E, A: 42, P, rot: 0 },
-    porta(P + 2, P, aba - 4, 0, 'direita'), porta(P, P + E + 2, aba - E - 4, 90, 'esquerda'),
+    ...emL(R), ...emL(A - E), ...emL(yMaleiro),
+    empe(0, R, 0, L, A - R, 'interno', 6), lateral(0, R, 6, A - R, L - 6),
+    empe(P, 0, P - 50 - E, aba, R), lateral(P - 50 - E, 0, P, R, aba),
+    { id: id(), tipo: 'cabideiro', x: E, y: R + E + 1700, z: 0, L: L - 2 * E, A: 42, P, rot: 0 },
+    { ...empe(P, R, P - E, aba, A - R, 'frente'), portaCanto: true },
+    { ...lateral(P - E, R, P, A - R, aba, 'frente'), portaCanto: true },
   ]
   const t = ficha.estrutura?.topo?.testeira
   if (t) {
-    const r = P - (t.recuo || 80)
-    els.push(empe(r, A, r, L - r, t.altura, 'contraste'), lateral(r, A, r + E, t.altura, L - r - E, 'contraste'))
-    // ponta sem perna: a testeira volta até a parede
-    if (c.soltas?.x) els.push(lateral(dentro, A, 0, t.altura, r, 'contraste'))
-    if (c.soltas?.z) els.push(empe(0, A, dentro, r, t.altura, 'contraste'))
+    const r = t.recuo || 80
+    els.push(empe(P - r - E, A, P - r - E, aba + r + E, t.altura, 'contraste'))
+    els.push(lateral(P - r - E, A, P - r, t.altura, aba + r, 'contraste'))
   }
   return els
 }
-
-/** Estrutura da perna com a testeira fechando só a ponta livre dela. */
-const comPontas = (est, pontas) => (est.topo?.testeira ? { ...est, topo: { ...est.topo, testeira: { ...est.topo.testeira, pontas } } } : est)
 
 /** Ficha → arranjo e elementos (um móvel do arranjo por parte: reto, ou canto + pernas). */
 export function montarFicha(ficha) {
@@ -145,10 +134,12 @@ export function montarFicha(ficha) {
     elementos.push(els)
   }
   if (ficha.forma === 'em_l') {
-    const b = ficha.canto.lugar.canto.split('-')[1]
+    const [a, b] = ficha.canto.lugar.canto.split('-')
+    const P = ficha.pernas[0].envelope.profundidade
     // o canto encosta nas duas paredes; no arranjo ele vai na segunda parede do canto, a partir do início
-    pôr('Guarda-roupa em L · canto', b, 0, { ...ficha.canto.envelope, profundidade: ficha.canto.envelope.largura }, canto(ficha, ficha.canto), 290)
-    for (const p of ficha.pernas) pôr(`Guarda-roupa em L · perna ${p.lugar.parede}`, p.lugar.parede, p.lugar.de, p.envelope, corpo(p.testeira ? { ...ficha, estrutura: comPontas(ficha.estrutura, p.testeira) } : ficha, p, p.envelope))
+    pôr('Guarda-roupa em L · canto', b, 0, { ...ficha.canto.envelope, profundidade: ficha.canto.envelope.largura }, canto(ficha, ficha.canto, P), 290)
+    for (const p of ficha.pernas) pôr(`Guarda-roupa em L · perna ${p.lugar.parede}`, p.lugar.parede, p.lugar.de, p.envelope, corpo(ficha, p, p.envelope))
+    void a
   } else {
     pôr(ficha.nome, ficha.lugar.parede, ficha.lugar.de, ficha.envelope, corpo(ficha, ficha, ficha.envelope))
   }

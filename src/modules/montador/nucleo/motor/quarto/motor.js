@@ -406,7 +406,7 @@ function bancoPe(c, zc) {
 /** Comprimento do tapete da cama: encurta até não entrar embaixo do rack nem no giro da porta. */
 function tapeteQueCabe(c, L) {
   const R = REGRAS.cama.tapete, k = c.cama, w = Math.min(R.L, k.bw + 2 * k.c), ini = REGRAS.cama.cabeceira + k.bc / 3
-  const barra = [...(c.tv.ausente ? [] : c.tv.pe), ...(['L', 'tv'].includes(c.guarda.formato) ? c.guarda.pe : []), ...L.zonas.proibido.filter((z) => z.nome === 'giro da porta')]
+  const barra = [...(c.tv.ausente ? [] : c.tv.pe), ...(c.guarda.formato === 'tv' ? c.guarda.pe : []), ...L.zonas.proibido.filter((z) => z.nome === 'giro da porta')]
   let P = R.P
   while (P > R.minimo && algum([ret(k.p, k.s - w / 2, k.s + w / 2, ini, ini + P + R.folga)], barra)) P -= 50
   return P
@@ -796,7 +796,7 @@ export function montar(c, L, estilo = 'claro') {
   const emb = A_.mesaEmbutida && est ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: est.mv.altura_mm } : null
   const partes = [...(c.cama.ausente ? [] : [camaMovel(c.cama, L?.pe)]), ...(c.tv.ausente ? [] : [tvMovel(c.tv, L?.pe)]), ...(c.mesa.ausente ? [] : [mesaMovel(c.mesa, emb)]), ...comp, ...(ct ? [ct] : [])]
   // folhas do guarda-roupa com a moldura (ou o miolo) do estilo
-  if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis.flat()) if (['caixa', 'porta'].includes(e.tipo) && e.n > 0) Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })
+  if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis.flat()) if (e.tipo === 'caixa' && e.n > 0) Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })
   // moldura do estilo em todas as frentes de caixa e gaveteiro (o guarda-roupa vem da ficha)
   if (A_.mol) for (const p of partes) for (const e of p.els) if (e.tipo === 'caixa' || e.tipo === 'gaveteiro') Object.assign(e, { frente: 'shaker', molModelo: A_.mol })
   // tijolinho na parede inteira da TV: o que está nessa parede anda 15 mm para a frente dele

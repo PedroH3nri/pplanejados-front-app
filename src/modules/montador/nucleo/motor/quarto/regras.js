@@ -9,8 +9,8 @@ export const REGRAS = {
   cama: { cabeceira: 30, altura: 1100, criados: [500, 450, 400, 350, 300], criadoBom: 400, folgaPeitoril: 50, eixoJanela: 100, profCriado: 450, alturaCriado: 550, criadoDoChao: 250, tapete: { L: 2600, P: 2000, minimo: 1400, folga: 30 }, lado: 600, pe: 600 },
   guarda: { prof: 600, folgaTeto: 50, maxLargura: 3600, colunaAlvo: 900, casalCom5: 3000, casalCom3: 2400, larguraExpositor: 600, minCedido: 1800,
     // formatos pela planta: folha de abrir de até 500 (uma só até 550), maior guarda-roupa reto, ganho mínimo para ir até a parede e para
-    // mudar de forma, módulo do canto e pernas do L, torres e nicho em volta da TV, e as larguras que pedem outro formato
-    formatos: { folha: 500, umaFolha: 550, maxInteira: 4200, ganhoMin: 100, ganhoForma: 400, canto: 1000, pernaMin: 450, maxPerna: 2400, torreMin: 450, maxTorre: 2000, folgaTv: 100, baseSobreTv: 2050, curto: 2400, folgado: 2800, correrMin: 2000 } },
+    // mudar de forma, torres e nicho em volta da TV, e as larguras que pedem outro formato
+    formatos: { folha: 500, umaFolha: 550, maxColunas: 4, maxInteira: 4200, ganhoMin: 100, ganhoForma: 400, torreMin: 450, maxTorre: 2000, folgaTv: 100, baseSobreTv: 2050, curto: 2400, correrMin: 2000 } },
   mesa: { gavetaSuspensa: { L: 450, A: 220 }, pernasLivres: 800, topo: 750, maxLargura: 1800, boa: 1600 },
   tv: { prof: 350, tela: 80, painel: 30, sobraRack: 100, desvios: [0, -100, 100, -200, 200, -300, 300], topo: 2650, painelDe: 400, rackDe: 450, rackAltura: 300, rackMetalon: 550, tvDe: 950, sobraPainel: 200, distMin: 1800, distMax: 3000,
     // formatos pela planta: fundo do rack raso, ganho mínimo e largura máxima do painel inteiro, torre [mín, máx] e a largura
