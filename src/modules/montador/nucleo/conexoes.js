@@ -90,6 +90,9 @@ function pares(a) {
   return out
 }
 
+/** Peças soltas que podem ficar sobre o tapete. */
+const SOBRE_O_TAPETE = ['cadeirahome', 'cadeira', 'poltrona', 'pufe', 'banqueta', 'mesalateral', 'sofa']
+
 /** Sofá com chaise: a caixa dele tem um canto vazio. */
 const sofaEmL = (el) => el.tipo === 'aparelho' && el.ap === 'sofa' && (el.chaise === 'esquerda' || el.chaise === 'direita')
 
@@ -102,6 +105,8 @@ function par(a, el1, el2) {
   const [ox, oy, oz] = sobrepoe(c1, c2)
   if (Math.min(ox, oy, oz) > 2) {
     if ((sofaEmL(el1) || sofaEmL(el2)) && !pecasBatem(a, el1, el2)) return []
+    // cadeira, poltrona e pufe ficam em cima do tapete (só marcenaria sobre o tapete é colisão)
+    if ((ap(el1, 'tapete') && ap(el2, ...SOBRE_O_TAPETE)) || (ap(el2, 'tapete') && ap(el1, ...SOBRE_O_TAPETE))) return []
     return [conexao('erro', [el1.id, el2.id], 'Colisão', `${a.nomeEl(el1)} e ${a.nomeEl(el2)} ocupam o mesmo espaço (${mm(Math.min(ox, oy, oz))} mm). Afaste um dos dois.`)]
   }
   const out = []
