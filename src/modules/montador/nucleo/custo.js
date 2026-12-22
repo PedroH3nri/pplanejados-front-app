@@ -1,4 +1,4 @@
-import { configs, corpoDe, pecasDoElemento, recortesTampo } from './geometria.js'
+import { configs, corpoDe, metalonNaParede, pecasDoElemento, recortesTampo } from './geometria.js'
 import { trilhoInterno } from './interno.js'
 import { modeloMoldura, modeloPuxador, PEDRAS, PUXADORES_PADRAO, temMiolo, TEXTURAS_PADRAO } from './catalogo.js'
 import { ESTOQUE_EXEMPLO, listaDeCorte, nomeElemento, planoCorte } from './corte.js'
@@ -213,7 +213,7 @@ function porElemento(add, cont, projeto, el, catalogo) {
   const qtd = qtdFrentes(el)
   if (qtd) puxadorEFrentes(add, projeto, el, qtd, catalogo)
   if (['caixa', 'nicho', 'gaveteiro'].includes(el.tipo) && el.raio > 0) add('Usinagem', `Curvatura dos cantos (${nomeElemento(projeto, el)})`, 4, 'canto', 18)
-  if (el.tipo === 'metalon' && !(el.suspenso || el.pendurado)) add('Ferragens', 'Sapata niveladora', 4, 'un', 3.5)
+  if (el.tipo === 'metalon' && !el.suspenso && !metalonNaParede(el)) add('Ferragens', 'Sapata niveladora', 4, 'un', 3.5)
   if (el.tipo === 'pes') add('Ferragens', `Pé palito de metal preto ${el.A} mm, com placa e parafusos`, 4, 'un', 24)
 }
 

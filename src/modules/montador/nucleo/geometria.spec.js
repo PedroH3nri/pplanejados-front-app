@@ -36,3 +36,17 @@ describe('puxador em porta baixa', () => {
     }
   })
 })
+
+// (Pedro, 22/12) estrutura de metalon presa na parede não tem pés
+describe('estrutura de metalon', () => {
+  const metalon = { id: 'e1', tipo: 'metalon', x: 0, y: 0, z: 0, L: 900, A: 640, P: 200, e: 18, N: 1, tubo: 30 }
+  const sobra = (el) => { const ps = pecasNoAmbiente(el), de = (g) => Math.min(...ps.filter((p) => p.g === g).map((p) => p.y0)); return de('travessa-fr') - de('montante') }
+
+  it('no chão fica sobre pés de 100', () => {
+    expect(sobra(metalon)).toBe(100)
+  })
+  it('presa na parede começa na prateleira de baixo', () => {
+    expect(sobra({ ...metalon, y: 1500 })).toBe(0)
+    expect(sobra({ ...metalon, pendurado: true })).toBe(0)
+  })
+})
