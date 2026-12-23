@@ -6,12 +6,13 @@ const E = 18
 const SEPARADOR = { tipo: 'prateleira_fixa', espessura: 18 }
 const LED = { item: 'led', ferragem: 'led-fita-3000k' }
 
-/** Uma coluna: roupa longa, gavetas com cabideiro curto ou expositor (sapateira e prateleiras), sempre com maleiro. */
+/** Uma coluna: roupa longa, gavetas com cabideiro curto, expositor (sapateira e prateleiras) ou a do casal (roupa longa sobre a sapateira), sempre com maleiro. */
 function coluna(tipo, id, largura, uso) {
   const maleiro = { id: `${id}.m`, altura: 400, conteudo: [{ item: 'maleiro' }] }
   const linhas = (...filhos) => ({ id, uso, largura, divide: 'linhas', separador: SEPARADOR, filhos: [...filhos, maleiro] })
   if (tipo === 'longo') return linhas({ id: `${id}.1`, altura: 'resto', conteudo: [{ item: 'cabideiro', altura_do_chao_do_vao: 1700 }, { ...LED, sensor: 'sensor-porta' }] })
   if (tipo === 'gavetas') return linhas({ id: `${id}.1`, altura: 700, conteudo: [{ item: 'gavetas_internas', quantidade: 4, corredica: 'corredica-telesc-amort-450' }] }, { id: `${id}.2`, altura: 'resto', conteudo: [{ item: 'cabideiro', altura_do_chao_do_vao: 1000 }] })
+  if (tipo === 'casal') return linhas({ id: `${id}.1`, altura: 330, conteudo: [{ item: 'sapateira', prateleiras: 1 }] }, { id: `${id}.2`, altura: 'resto', conteudo: [{ item: 'cabideiro', altura_do_chao_do_vao: 1600 }, { ...LED, sensor: 'sensor-porta' }] })
   return linhas({ id: `${id}.1`, altura: 700, conteudo: [{ item: 'sapateira', prateleiras: 4 }] }, { id: `${id}.2`, altura: 'resto', conteudo: [{ item: 'prateleiras', espaco_minimo: 300 }, { ...LED, onde: 'laterais' }] })
 }
 
@@ -21,27 +22,34 @@ const estrutura = (estilo, pontas) => ({ chapa: { textura: 'carvalho-claro', esp
 const divisorias = (filhos) => ({ id: 'v', divide: 'colunas', separador: { tipo: 'divisoria', espessura: 18 }, filhos })
 
 /**
- * Reto de correr: metade para cada um, espelhada (cabideiro longo nas pontas, gavetas + cabideiro curto
- * por dentro) e, no meio, a coluna de exposição compartilhada, que é a que fica atrás da folha de vidro.
+ * Colunas por quantidade, com um par de portas cada. De seis portas em diante (Pedro, 23/12) as duas pontas são de uso
+ * pessoal e têm os mesmos módulos, uma para cada um; as do centro são do casal.
+ */
+const COLUNAS_DE_ABRIR = { 1: ['longo'], 2: ['longo', 'gavetas'], 3: ['gavetas', 'casal', 'gavetas'], 4: ['gavetas', 'longo', 'expositor', 'gavetas'] }
+
+/**
+ * Reto de correr: metade para cada um, espelhada, e no meio a coluna compartilhada, que é a que fica atrás da folha de
+ * vidro. Com cinco colunas, cabideiro longo nas pontas e gavetas por dentro; com três, as pontas são iguais.
  */
 function deCorrer(g, estilo) {
   const R = REGRAS.guarda, inner = g.L - 2 * E, Lv = g.L + (g.recuo || 0)
   // encolhido pelo tijolinho (15 mm) continua com as mesmas colunas
-  const tipos = Lv >= R.casalCom5 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : Lv >= R.casalCom3 ? ['longo', 'expositor', 'gavetas'] : ['longo', 'gavetas']
-  const n = tipos.length, temMeio = tipos.includes('expositor'), wMeio = temMeio ? R.larguraExpositor : 0
+  const tipos = Lv >= R.casalCom5 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : Lv >= R.casalCom3 ? COLUNAS_DE_ABRIR[3] : ['longo', 'gavetas']
+  const n = tipos.length, temMeio = n % 2 === 1, wMeio = temMeio ? R.larguraExpositor : 0
   const w = Math.floor((inner - (n - 1) * E - wMeio) / (n - (temMeio ? 1 : 0)))
-  const filhos = tipos.map((t, i) => coluna(t, `v${i + 1}`, i === n - 1 ? 'resto' : t === 'expositor' ? wMeio : w, !temMeio ? 'casal' : i < n / 2 - 0.5 ? 'lado_1' : i > n / 2 - 0.5 ? 'lado_2' : 'compartilhado'))
+  const filhos = tipos.map((t, i) => coluna(t, `v${i + 1}`, i === n - 1 ? 'resto' : temMeio && i === (n - 1) / 2 ? wMeio : w, !temMeio ? 'casal' : i < n / 2 - 0.5 ? 'lado_1' : i > n / 2 - 0.5 ? 'lado_2' : 'compartilhado'))
   const nf = g.L <= 2400 ? 2 : g.L <= 3600 ? 3 : 4
   const folhas = Array.from({ length: nf }, (_, i) => (estilo.guardaVidro !== false && nf === 3 && i === 1 ? { id: `f${i + 1}`, vidro: 'vidro-canelado-4mm' } : { id: `f${i + 1}`, textura: 'carvalho-claro', puxador: { modelo: estilo.puxGuarda } }))
   return { frente: { tipo: 'correr', folhas }, vao: divisorias(filhos) }
 }
 
-const COLUNAS_DE_ABRIR = { 1: ['longo'], 2: ['longo', 'gavetas'], 3: ['longo', 'expositor', 'gavetas'], 4: ['longo', 'gavetas', 'gavetas', 'longo'] }
+/** Colunas da perna do L, do canto para a ponta livre: a ponta é a pessoal, igual nas duas pernas; as do lado do canto são do casal. */
+const COLUNAS_DA_PERNA = { 1: ['gavetas'], 2: ['longo', 'gavetas'], 3: ['expositor', 'longo', 'gavetas'], 4: ['gavetas', 'expositor', 'longo', 'gavetas'] }
 
 /** Perna do L: portas da largura exata do conjunto; cada coluna leva um par e, com número ímpar, a última fica com uma porta só. */
-function portasDaPerna(L, n, estilo, inverte) {
+function portasDaPerna(L, n, estilo, { inverte, cantoNoFim }) {
   const k = Math.ceil(n / 2), porta = L / n, impar = n % 2 === 1, soUma = (i) => impar && i === (inverte ? 0 : n - 1)
-  const tipos = k > 4 ? ['longo', 'gavetas', 'expositor', 'gavetas', 'longo'] : k === 1 ? [inverte ? 'longo' : 'gavetas'] : COLUNAS_DE_ABRIR[k]
+  const tipos = cantoNoFim ? [...COLUNAS_DA_PERNA[k]].reverse() : COLUNAS_DA_PERNA[k]
   const larg = (i) => Math.round((impar && i === (inverte ? 0 : k - 1) ? 1 : 2) * porta - (i === 0 || i === k - 1 ? 1.5 : 1) * E)
   const lado = (i) => { const j = i - (impar && inverte ? 1 : 0); return soUma(i) ? (inverte ? 'esquerdo' : 'direito') : j % 2 ? 'direito' : 'esquerdo' }
   const folhas = Array.from({ length: n }, (_, i) => ({ id: `f${i + 1}`, lado: lado(i), dobradica: { quantidade: 5 }, puxador: { modelo: estilo.puxGuarda } }))
@@ -70,7 +78,7 @@ function emL(g, estilo) {
     versao: 2, id: 'gr-casal', tipo: 'guarda_roupa', nome: 'Guarda-roupa em L', forma: 'em_l', estrutura: estrutura(estilo, null),
     canto: { lugar: { canto }, envelope: env(C), soltas: { x: !pernas.some((p) => p.parede === canto.split('-')[1]), z: !pernas.some((p) => p.parede === canto.split('-')[0]) } },
     // cada perna fecha a própria ponta livre; a outra encosta no módulo do canto
-    pernas: pernas.map((p, i) => ({ lugar: { parede: p.parede, de: p.s0 }, envelope: env(p.s1 - p.s0), testeira: p.pontas, ...portasDaPerna(p.s1 - p.s0, p.n, estilo, i === 1) })),
+    pernas: pernas.map((p, i) => ({ lugar: { parede: p.parede, de: p.s0 }, envelope: env(p.s1 - p.s0), testeira: p.pontas, ...portasDaPerna(p.s1 - p.s0, p.n, estilo, { inverte: i === 1, cantoNoFim: p.parede === canto.split('-')[0] }) })),
   }
 }
 
@@ -81,6 +89,14 @@ function porCima(g, estilo, onde, { x0, x1, base }, pontas = null) {
   f.envelope = { ...f.envelope, altura: A, do_chao: base }
   f.estrutura.base = { tipo: 'suspenso', altura: 0 }
   return f
+}
+
+/** De correr, com as pontas pessoais encostadas na parede: as gavetas das duas ganham uma régua de cada lado, para passarem do painel ou da cabeceira da parede vizinha. */
+function comRegua(ficha, g) {
+  const cs = ficha.vao.filhos
+  if (cs.length < 3 || (g.s0 > 0 && g.s1 < g.p.comprimento)) return ficha
+  for (const c of [cs[0], cs.at(-1)]) for (const f of c.filhos) for (const x of f.conteudo) if (x.item === 'gavetas_internas') x.regua = REGRAS.guarda.regua
+  return ficha
 }
 
 /** Fichas do guarda-roupa da combinação, uma por móvel. */
@@ -97,13 +113,16 @@ export function fichasDaGuarda(g, estilo) {
   if (g.formato === 'L') return [emL(g, estilo)]
   if (g.formato === 'abrir') return [reto(g, nome, g.s0, g.s1, deAbrir(g.L, estilo), estilo, pontas)]
   if (g.formato === 'tv') {
+    // com seis portas ou mais nas torres, a coluna de fora de cada uma é a pessoal, igual dos dois lados
+    const colunas = (L) => (L <= REGRAS.guarda.formatos.umaFolha ? 1 : Math.ceil(L / (2 * REGRAS.guarda.formatos.folha))), [ke, kd] = [colunas(g.nicho.x0 - g.s0), colunas(g.s1 - g.nicho.x1)]
+    const torres = ke + kd >= 3 && ke <= 2 && kd <= 2 ? [['gavetas', 'longo'].slice(0, ke), ['longo', 'gavetas'].slice(-kd)] : [null, kd === 1 ? ['gavetas'] : null]
     return [
-      reto(g, `${nome}: torre à esquerda da TV`, g.s0, g.nicho.x0, deAbrir(g.nicho.x0 - g.s0, estilo), estilo, { ini: pontas.ini, fim: false }),
-      reto(g, `${nome}: torre à direita da TV`, g.nicho.x1, g.s1, deAbrir(g.s1 - g.nicho.x1, estilo, { ladoSo: 'direito', tipos: g.s1 - g.nicho.x1 <= 2 * REGRAS.guarda.formatos.folha ? ['gavetas'] : null }), estilo, { ini: false, fim: pontas.fim }),
+      reto(g, `${nome}: torre à esquerda da TV`, g.s0, g.nicho.x0, deAbrir(g.nicho.x0 - g.s0, estilo, { tipos: torres[0] }), estilo, { ini: pontas.ini, fim: false }),
+      reto(g, `${nome}: torre à direita da TV`, g.nicho.x1, g.s1, deAbrir(g.s1 - g.nicho.x1, estilo, { ladoSo: 'direito', tipos: torres[1] }), estilo, { ini: false, fim: pontas.fim }),
       porCima(g, estilo, 'sobre a TV', g.nicho),
     ]
   }
-  return [reto(g, nome, g.s0, g.s1, deCorrer(g, estilo), estilo, pontas)]
+  return [comRegua(reto(g, nome, g.s0, g.s1, deCorrer(g, estilo), estilo, pontas), g)]
 }
 
 /** Peças de todas as partes do guarda-roupa, com o móvel do arranjo de cada uma. */

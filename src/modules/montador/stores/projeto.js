@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { cooktopCabe, paraMedidaTotal, partesDoFundo, pecasNoAmbiente, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
+import { acertarDobradicas } from '../nucleo/dobradicas.js'
 import { desmontarMetalon } from '../nucleo/desmontarMetalon.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
@@ -71,8 +72,8 @@ const PAREDES = { y: 'Encostou no chão', x: 'Alinhou com a parede da esquerda (
 /** Copia o projeto sem proxies reativos, em qualquer nível (o projeto é JSON puro). */
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 
-/** Projeto pronto para a tela: medidas totais em caixas antigas, metalon em peças soltas e cubas ligadas aos tampos. */
-const pronto = (p) => ligarCubas(desmontarMetalon({ ...p, elementos: p.elementos.map(paraMedidaTotal) }))
+/** Projeto pronto para a tela: medidas totais em caixas antigas, metalon em peças soltas, cubas ligadas aos tampos e dobradiças onde há lugar. */
+const pronto = (p) => acertarDobradicas(ligarCubas(desmontarMetalon({ ...p, elementos: p.elementos.map(paraMedidaTotal) })))
 
 /** Quanto a bicama sai quando aberta (o colchão auxiliar fica 100 embaixo da cama de cima). */
 const BICAMA_SAI = 800

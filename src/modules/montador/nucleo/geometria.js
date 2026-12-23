@@ -433,7 +433,7 @@ export function configs(cfgs = [], n, el = null) {
   return Array.from({ length: n }, (_, i) => {
     const c = cfgs[i] || {}
     const lado = c.lado || (i < n / 2 ? 'esquerda' : 'direita')
-    return { lado, dob: c.dob ?? dobPadrao(el, n, lado), tipoDob: c.tipoDob || 'reta', angulo: c.angulo || 110, amort: c.amort ?? true, folha: c.folha || 'chapa', pistao: c.pistao ?? true }
+    return { lado, dob: c.dob ?? dobPadrao(el, n, lado), tipoDob: c.tipoDob || 'reta', angulo: c.angulo || 110, amort: c.amort ?? true, folha: c.folha || 'chapa', pistao: c.pistao ?? true, ...(c.alturasDob ? { alturasDob: c.alturasDob } : {}) }
   })
 }
 
@@ -504,7 +504,7 @@ function caixaDobradica(ov) {
   return [Math.min(...xs), Math.max(...xs), -26, 26, -60, 0]
 }
 
-/** Caixa da k-ésima dobradiça, distribuída a 100 mm das pontas (80 no basculante); no canto curvo, depois da curva. */
+/** Caixa da k-ésima dobradiça, distribuída a 100 mm das pontas (80 no basculante) ou nas alturas escolhidas (da base da porta); no canto curvo, depois da curva. */
 function dobradica(c, k, x, wd, py0, py1, P, e, margem) {
   const [hx0, hx1, hy0, hy1, hz0, hz1] = caixaDobradica(e - 2)
   const { dob } = c, alt = py1 - py0
@@ -514,7 +514,7 @@ function dobradica(c, k, x, wd, py0, py1, P, e, margem) {
     return [xx + hy0, xx + hy1, by - hx1, by - hx0, P + hz0, P + hz1]
   }
   const m = Math.min(margem, alt / 2 - 1)
-  const yy = dob === 1 ? py0 + alt / 2 : py0 + m + ((alt - 2 * m) * k) / (dob - 1)
+  const yy = c.alturasDob?.length === dob ? py0 + c.alturasDob[k] : dob === 1 ? py0 + alt / 2 : py0 + m + ((alt - 2 * m) * k) / (dob - 1)
   if (c.lado === 'esquerda') {
     const bx = x + e - 2
     return [bx + hx0, bx + hx1, yy + hy0, yy + hy1, P + hz0, P + hz1]
