@@ -7,6 +7,8 @@ const E = 18
 const PAINEL = { tipo: 'painel', mat: 'mdf', raio: 0, cantos: 'todos', solta: false, ripado: false, ripaL: 40, ripaV: 20, ripaP: 25, borda: 'reta', rodabanca: 0, cooktop: 0, cuba: 'nenhum', rot: 0 }
 const CAIXA = { frente: 'lisa', molLarg: 65, molProf: 4, molPerfil: 'reto', molMiolo: 'chapa', matPortas: 'mdf', matCaixa: 'mdf', e: E, D: 0, N: 0, fundo: true, raio: 0, ledCor: 'quente', ledAcion: 'interruptor', rot: 0 }
 const RECUO = 20
+/** Régua ao lado das gavetas de dentro (portas de abrir): passa do calço da dobradiça, que sai 24 mm da lateral. */
+const REGUA_GAVETA = 45, FUNDO_DOBRADICA = 62
 
 let seq = 0
 const id = () => `m${++seq}`
@@ -58,7 +60,11 @@ function conteudo(item, c, P, els) {
     const y = Math.min(c.y0 + (item.altura_do_chao_do_vao ?? h - 80), c.y1 - 70)
     els.push({ id: id(), tipo: 'cabideiro', x: c.x0, y, z: 0, L: w, A: 42, P, rot: 0 })
   } else if (item.item === 'gavetas_internas') {
-    els.push({ ...CAIXA, id: id(), tipo: 'gaveteiro', x: c.x0, y: c.y0, z: 0, L: w, A: h, P: P - RECUO - 30, R: 0, G: item.quantidade || 3, trilho: 'telescopico', puxModelo: item.puxador?.modelo || 'cava-reta', n: 0 })
+    // a régua de cada lado afasta a gaveta das dobradiças da porta e do que está na parede vizinha (painel da TV, cabeceira);
+    // ela fica atrás das dobradiças, que ocupam os últimos 60 mm da lateral
+    const r = item.regua ?? c.regua
+    if (r) for (const x of [c.x0, c.x1 - r]) els.push(empe(x, c.y0, P - FUNDO_DOBRADICA - E, r, h))
+    els.push({ ...CAIXA, id: id(), tipo: 'gaveteiro', x: c.x0 + r, y: c.y0, z: 0, L: w - 2 * r, A: h, P: P - RECUO - 30, R: 0, G: item.quantidade || 3, trilho: 'telescopico', puxModelo: item.puxador?.modelo || 'cava-reta', n: 0 })
   } else if (item.item === 'sapateira') {
     prateleiras(c, P, item.prateleiras || 3, els)
   } else if (item.item === 'prateleiras') {
@@ -88,7 +94,7 @@ function corpo(ficha, parte, env) {
   // ocupa exatamente o que o motor reservou na planta
   const Pcorpo = env.profundidade - frenteDaCaixa(semP), caixa = { ...semP, P: Pcorpo }
   const els = [caixa]
-  if (parte.vao) vao(parte.vao, { x0: E, x1: env.largura - E, y0: R + E, y1: env.altura - E }, Pcorpo, els)
+  if (parte.vao) vao(parte.vao, { x0: E, x1: env.largura - E, y0: R + E, y1: env.altura - E, regua: correr ? 0 : REGUA_GAVETA }, Pcorpo, els)
   const t = ficha.estrutura?.topo?.testeira
   if (t) {
     // a testeira contorna o móvel: frente recuada e, em cada ponta exposta, a lateral até a parede (sem fresta para pó)
