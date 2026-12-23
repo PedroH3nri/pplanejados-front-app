@@ -13,7 +13,13 @@ export const TIPOS_INTERNO = [
 /** Altura mínima do vão (mm) que cada tipo pede. */
 export const MINIMO_INTERNO = { cabideiro_longo: 1600, cabideiro_curto: 1100, cabideiro_duplo: 1950, cabideiro_gaveteiro: 1800 }
 
-const TUBO = 30, DO_TUBO = 60, CALCO = 22, RECUO = 20, ALTURA_GAVETA = 180, SAPATO = 180, BATENTE = 20
+/**
+ * Calço ao lado da gaveta que fica atrás da porta: passa da dobradiça (25,5 mm da lateral) e termina antes
+ * dela no fundo, porque a dobradiça ocupa os 62 mm da frente (Pedro, 23/12: nada bate na dobradiça).
+ */
+export const CALCO = 30, FUNDO_DOBRADICA = 62
+
+const TUBO = 30, DO_TUBO = 60, RECUO = 20, ALTURA_GAVETA = 180, SAPATO = 180, BATENTE = 20
 const PROF_CABIDE = 520, LARGURA_TUBO = 1000, GAVETA_MAX = 1500
 
 /** Corrediça da gaveta interna: a maior que cabe atrás da frente rebaixada (0 se nenhuma). */
@@ -129,14 +135,14 @@ export function fundoDaGaveta(add, f, x0, x1, z0, z1, yb, sai, lados = [1, 1, 1,
   add('gav-fundo', x0 - e, x1 + d, yb + f.base, yb + f.base + f.esp, z0 - t, z1 + fr, sai)
 }
 
-/** Gavetas internas com frente lisa 20 mm atrás da porta e calço de 22 mm nas laterais (fundo de HDF 3 mm: roupa). */
+/** Gavetas internas com frente lisa 20 mm atrás da porta e calço nas laterais, atrás da dobradiça (fundo de HDF 3 mm: roupa). */
 function gavetasInternas(add, c, G, e, k0) {
   const f = fundoGaveta('hdf3')
   const x0 = c.x0 + CALCO, x1 = c.x1 - CALCO, zf = c.P - RECUO
   const tl = trilhoInterno(c.P, e)
   const topo = c.y0 + G * ALTURA_GAVETA + (G - 1) * 3
-  add('calco', c.x0, x0, c.y0, topo, c.z0 || 0, zf)
-  add('calco', x1, c.x1, c.y0, topo, c.z0 || 0, zf)
+  add('calco', c.x0, x0, c.y0, topo, c.z0 || 0, c.P - FUNDO_DOBRADICA)
+  add('calco', x1, c.x1, c.y0, topo, c.z0 || 0, c.P - FUNDO_DOBRADICA)
   for (let k = 0; k < G; k++) {
     const y0 = c.y0 + k * (ALTURA_GAVETA + 3), y1 = y0 + ALTURA_GAVETA
     const sai = { gaveta: k0 + k + 1, interna: true, abre: { tipo: 'desliza', d: [0, 0, Math.max(0, tl - 30)] } }

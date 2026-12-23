@@ -3,6 +3,7 @@
 // portas, gavetas e fundo alinhados. Funções puras sobre o JSON do projeto.
 import { caixaDe, girarNoGrupo, noGiro, proximoId, TIPOS } from './edicao.js'
 import { dobRecomendadas, FUNDO } from './geometria.js'
+import { CALCO } from './interno.js'
 
 /** Copia profunda de dados JSON do projeto. */
 const clonar = (o) => JSON.parse(JSON.stringify(o))
@@ -397,7 +398,7 @@ export const alturaGavInternas = (G) => G * (ALTURA_GAVETA_INTERNA + 3) + 20
 /** Gavetas internas no pé do módulo: frente lisa dentro do vão, 20 mm atrás da porta, sem puxador aparente. */
 export function gavetasInternas(o, r, G, V) {
   const A = G * (ALTURA_GAVETA_INTERNA + 3) - 3, L = Math.round(r.b - r.a), P = Math.round(V.z1 - V.z0 - 38)
-  return { ...o, tipo: 'gavetas', interna: true, x: Math.round(r.a), y: Math.round(r.c), z: Math.round(V.z0), L, A, P, G, trilho: 'telescopico', matFrentes: 'mdf', frente: 'lisa', puxModelo: 'toque', fx0: 22, fx1: L - 22, fy0: 0, fy1: A }
+  return { ...o, tipo: 'gavetas', interna: true, x: Math.round(r.a), y: Math.round(r.c), z: Math.round(V.z0), L, A, P, G, trilho: 'telescopico', matFrentes: 'mdf', frente: 'lisa', puxModelo: 'toque', fx0: CALCO + 2, fx1: L - CALCO - 2, fy0: 0, fy1: A }
 }
 
 /** Altura mínima de cada nível de prateleira deslizante. */
@@ -417,7 +418,7 @@ function naoCabeDeslizante(r, G, V) {
 /** Prateleiras deslizantes divididas na altura do módulo, com a frente baixa 20 mm atrás da porta. */
 function prateleirasDeslizantes(o, r, G, V) {
   const A = Math.round(r.d - r.c - 10), L = Math.round(r.b - r.a), P = Math.round(V.z1 - V.z0 - 38)
-  return { ...o, tipo: 'gavetas', interna: true, bandeja: true, x: Math.round(r.a), y: Math.round(r.c), z: Math.round(V.z0), L, A, P, G, trilho: 'telescopico', matFrentes: 'mdf', frente: 'lisa', puxModelo: 'toque', fx0: 20, fx1: L - 20, fy0: 0, fy1: A }
+  return { ...o, tipo: 'gavetas', interna: true, bandeja: true, x: Math.round(r.a), y: Math.round(r.c), z: Math.round(V.z0), L, A, P, G, trilho: 'telescopico', matFrentes: 'mdf', frente: 'lisa', puxModelo: 'toque', fx0: CALCO + 2, fx1: L - CALCO - 2, fy0: 0, fy1: A }
 }
 
 /** Trecho do módulo onde vão as prateleiras soltas: com cabideiro, só acima dele. */

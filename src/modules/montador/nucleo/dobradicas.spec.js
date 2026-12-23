@@ -40,4 +40,11 @@ describe('espaço das dobradiças', () => {
     expect(dobradicasSemEspaco({ elementos: [CAIXA, gaveteiro(0)] }).map((d) => d.por)).toContain('gaveta')
     expect(dobradicasSemEspaco(acertarDobradicas({ elementos: [CAIXA, gaveteiro(45)] }))).toEqual([])
   })
+
+  it('gaveta interna e prateleira deslizante postas à mão, e o gaveteiro do roupeiro, passam longe da dobradiça', () => {
+    const vao = { x: 18, y: 98, z: 0, rot: 0, L: 564, P: 462, e: 18, movel: 'm1', id: 'g', tipo: 'gavetas', interna: true, trilho: 'telescopico', matFrentes: 'mdf', frente: 'lisa', puxModelo: 'toque', fy0: 0 }
+    const internas = { ...vao, G: 4, A: 729, fy1: 729, fx0: 22, fx1: 542 }, deslizantes = { ...vao, bandeja: true, G: 3, A: 700, fy1: 700, fx0: 20, fx1: 544 }
+    const roupeiro = { ...CAIXA, A: 2400, P: 600, interno: [{ tipo: 'cabideiro_gaveteiro', gavetas: 4 }] }
+    for (const elementos of [[CAIXA, internas], [CAIXA, deslizantes], [roupeiro]]) expect(dobradicasSemEspaco(acertarDobradicas({ elementos })).map((d) => d.por)).toEqual([])
+  })
 })
