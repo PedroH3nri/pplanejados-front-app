@@ -104,6 +104,8 @@ function folgasDoArrasto(d, op) {
     d.linhas.push({ a: ta, b: tb, cor: COR_EIXO[k], tracejada: true, fina: true })
     d.rotulos.push({ x: (ta.x + tb.x) / 2, y: (ta.y + tb.y) / 2, texto: `${g.mm} mm até ${g.nome}`, dica: true })
   }
+  const aparada = Object.values(op.vao?.medidas || {}).map((m) => m.tam)
+  if (aparada.length) return void d.rotulos.push({ ...tela([meio('x'), c.y1, meio('z')]), texto: `Encaixada no vão: ${aparada.join(' × ')} mm`, dy: -18, dica: true })
   const enc = op.encostos?.[0]
   if (enc) d.rotulos.push({ ...tela([meio('x'), c.y1, meio('z')]), texto: `${enc.alinhado ? 'Alinhado com' : 'Encostado em'} ${enc.nome}`, dy: -18, dica: true })
 }

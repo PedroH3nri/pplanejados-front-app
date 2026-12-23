@@ -17,12 +17,12 @@ export function uniao(cs) {
   return cs.reduce((m, c) => ({ x0: Math.min(m.x0, c.x0), x1: Math.max(m.x1, c.x1), y0: Math.min(m.y0, c.y0), y1: Math.max(m.y1, c.y1), z0: Math.min(m.z0, c.z0), z1: Math.max(m.z1, c.z1) }))
 }
 
-/** Obstáculos do arrasto: os outros elementos (menos tapete e cortina) que não cruzam a caixa no começo. */
+/** Obstáculos do arrasto: os outros elementos (menos tapete e cortina) que não cruzam a caixa no começo (sem caixa, todos). */
 export function obstaculosDoArrasto(elementos, ids, caixa, nomeDe = () => 'o vizinho') {
   return elementos
     .filter((o) => !ids.includes(o.id) && !(o.tipo === 'aparelho' && NAO_BARRA.includes(o.ap)))
     .map((o) => ({ ...caixaDe(o), nome: nomeDe(o) }))
-    .filter((o) => !['x', 'y', 'z'].every((k) => sobrepoe(caixa[`${k}0`], caixa[`${k}1`], o[`${k}0`], o[`${k}1`])))
+    .filter((o) => !caixa || !cruza(caixa, o))
 }
 
 /** Faces que barram o movimento no eixo k da caixa b: obstáculos na faixa dos outros eixos e paredes (eixo x ou z). */
@@ -129,4 +129,72 @@ export function limitarMedidas(el, patch, elementos, faces = [], nomeDe) {
     parou = livre.nome
   }
   return { patch: novo, parou }
+}
+
+/** Encaixar no vão só apara a peça até sobrar esta parte dela; mais que isso, ela para no vizinho. */
+const SOBRA_MINIMA = 0.5
+
+const cruza = (a, b) => ['x', 'y', 'z'].every((k) => sobrepoe(a[`${k}0`], a[`${k}1`], b[`${k}0`], b[`${k}1`]))
+/** A caixa andando d mm no eixo k. */
+const andar = (c, k, d) => ({ ...c, [`${k}0`]: c[`${k}0`] + d, [`${k}1`]: c[`${k}1`] + d })
+
+/** Primeiro vizinho que a caixa atravessa ao andar d mm no eixo k (também o que ela já cruza e continua cruzando). */
+function quemBarra(caixa, k, d, obstaculos) {
+  const s = Math.sign(d), fim = andar(caixa, k, d)
+  const dist = (o) => (s > 0 ? o[`${k}0`] - caixa[`${k}1`] : caixa[`${k}0`] - o[`${k}1`])
+  const passaPor = { ...caixa, [`${k}0`]: Math.min(caixa[`${k}0`], fim[`${k}0`]), [`${k}1`]: Math.max(caixa[`${k}1`], fim[`${k}1`]) }
+  return obstaculos.filter((o) => cruza(passaPor, o) && (!cruza(caixa, o) || cruza(fim, o))).sort((a, b) => dist(a) - dist(b))[0] || null
+}
+
+/** Corte menor numa das pontas da peça (eixos) que tira a caixa do caminho do vizinho o; null se tira demais. */
+function corteDaPonta(c, o, eixos, original) {
+  return eixos.flatMap((a) => [
+    { a, ponta: 0, v: o[`${a}1`], tira: o[`${a}1`] - c[`${a}0`] },
+    { a, ponta: 1, v: o[`${a}0`], tira: c[`${a}1`] - o[`${a}0`] },
+  ]).filter(({ a, tira }) => c[`${a}1`] - c[`${a}0`] - tira >= (original[`${a}1`] - original[`${a}0`]) * SOBRA_MINIMA)
+    .sort((x, y) => x.tira - y.tira)[0] || null
+}
+
+/**
+ * Apara a caixa no que ela bate com as pontas ao andar d mm no eixo k. O que está no meio do caminho não dá
+ * para aparar: a caixa anda só até ele (e só é aparada pelo que vem antes). Devolve { caixa, d, aparadas }.
+ */
+function apararNoCaminho(caixa, k, d, eixos, obstaculos) {
+  const c = { ...caixa }, aparadas = []
+  for (let o = quemBarra(c, k, d, obstaculos); o; o = quemBarra(c, k, d, obstaculos)) {
+    const corte = corteDaPonta(c, o, eixos, caixa)
+    if (!corte) {
+      const livre = d > 0 ? o[`${k}0`] - c[`${k}1`] : c[`${k}0`] - o[`${k}1`]
+      return livre > 0.5 ? apararNoCaminho(caixa, k, Math.sign(d) * livre, eixos, obstaculos) : { caixa, d: 0, aparadas: [] }
+    }
+    c[`${corte.a}${corte.ponta}`] = corte.v
+    aparadas.push(`${corte.a}${corte.ponta}`)
+  }
+  return { caixa: c, d, aparadas }
+}
+
+/**
+ * (Pedro, 23/12) Encaixar no vão: a peça que bate só com as pontas (a barra mais comprida que o vão entre as
+ * colunas) é aparada para caber entre elas e segue o movimento delta; a ponta oposta a até folgaMax mm do
+ * vizinho encosta nele. eixos: por onde a peça pode ser aparada. Devolve a caixa nova, ainda no lugar de
+ * partida, ou null quando não há o que aparar.
+ */
+export function encaixarNoVao(caixa, delta, eixos, obstaculos, folgaMax = IMA_ENCOSTO) {
+  let c = { ...caixa }
+  const aparadas = new Set(), andou = { x: 0, y: 0, z: 0 }
+  for (const [i, k] of [[0, 'x'], [2, 'z'], [1, 'y']]) {
+    if (!delta[i]) continue
+    const passo = apararNoCaminho(c, k, delta[i], eixos.filter((a) => a !== k), obstaculos)
+    passo.aparadas.forEach((l) => aparadas.add(l))
+    c = andar(passo.caixa, k, passo.d)
+    andou[k] = passo.d
+  }
+  if (!aparadas.size) return null
+  for (const lado of aparadas) {
+    const a = lado[0], outra = lado[1] === '0' ? 1 : 0, s = outra ? 1 : -1
+    if (aparadas.has(`${a}${outra}`)) continue
+    const livre = folga(c, a, s, barreiras(c, a, obstaculos, []))
+    if (livre.mm <= folgaMax) c[`${a}${outra}`] += s * livre.mm
+  }
+  return Object.keys(andou).reduce((b, k) => andar(b, k, -andou[k]), c)
 }

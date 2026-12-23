@@ -3,10 +3,10 @@
 import { defineStore } from 'pinia'
 import { caixaDe } from '../nucleo/edicao.js'
 import * as ed from '../nucleo/edicao.js'
-import { distancia, empurrarPuxar, encaixar, lerMedida, NOMES_EIXO, selecaoPorJanela, travarEixo } from '../nucleo/inferencia.js'
+import { campoDoEixo, distancia, empurrarPuxar, encaixar, lerMedida, NOMES_EIXO, selecaoPorJanela, travarEixo } from '../nucleo/inferencia.js'
 import { nomeElemento, useProjetoStore } from './projeto.js'
 import { esticarMovel, pecasDoMovel, pecasQueEsticam } from '../nucleo/esticar.js'
-import { alinharNoEixo, folgasNoSentido, IMA_ENCOSTO, livreParaCrescer, obstaculosDoArrasto, pararAoEncostar, uniao } from '../nucleo/encosto.js'
+import { alinharNoEixo, encaixarNoVao, folgasNoSentido, IMA_ENCOSTO, livreParaCrescer, obstaculosDoArrasto, pararAoEncostar, uniao } from '../nucleo/encosto.js'
 
 const CHAVE_NAV = 'montador.navegacaoSketchup'
 const CHAVE_TRACKPAD = 'montador.trackpad'
@@ -213,7 +213,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
     dadosDoArrasto(ids) {
       const projeto = useProjetoStore(), els = projeto.projeto.elementos
       const movidos = els.filter((el) => ids.includes(el.id))
-      const base = Object.fromEntries(movidos.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
+      const base = Object.fromEntries(movidos.map((el) => [el.id, { x: el.x, y: el.y, z: el.z, L: el.L, A: el.A, P: el.P }]))
       const caixa = movidos.length ? uniao(movidos.map(caixaDe)) : null
       // o que está fora do cômodo entra sem bater na parede nem no móvel encostado nela (Pedro, 22/12)
       const deFora = !!caixa && projeto.foraDoComodo(caixa)
@@ -256,29 +256,55 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       this.encaixe = enc
       delta = delta.map(arred)
       // (Pedro, 18/12) para na face do vizinho ou da parede; Alt atravessa
+      op.vao = op.caixa && !ev.altKey ? this.vaoDoArrasto(cena, op, delta) : null
+      const caixa = op.vao?.caixa || op.caixa
       if (op.caixa && !ev.altKey) {
-        const r2 = pararAoEncostar(op.caixa, delta, op.obst, op.faces)
+        const r2 = pararAoEncostar(caixa, delta, op.obst, op.faces)
         delta = r2.delta
         op.encostos = r2.encostos
         if (!enc) this.alinharArrasto(cena, op, delta)
       } else op.encostos = []
       this.aplicarMover(delta, trava?.eixo || null)
       if (op.caixa) {
-        const c = op.caixa, movida = { ...c, x0: c.x0 + delta[0], x1: c.x1 + delta[0], y0: c.y0 + delta[1], y1: c.y1 + delta[1], z0: c.z0 + delta[2], z1: c.z1 + delta[2] }
+        const c = caixa, movida = { ...c, x0: c.x0 + delta[0], x1: c.x1 + delta[0], y0: c.y0 + delta[1], y1: c.y1 + delta[1], z0: c.z0 + delta[2], z1: c.z1 + delta[2] }
         op.movida = movida
         op.folgas = folgasNoSentido(movida, delta, op.obst, op.faces)
       }
     },
+    /**
+     * Peça solta maior que o vão, empurrada para dentro dele: apara as pontas para caber (ver encaixarNoVao).
+     * Só entra quando o mouse passa do ponto de encostar, para dar para encostar na frente sem aparar; a barra
+     * que já estava atravessada numa coluna é aparada assim que se move.
+     */
+    vaoDoArrasto(cena, op, delta) {
+      if (op.ids.length !== 1 || op.copia) return null
+      const projeto = useProjetoStore(), el = projeto.projeto.elementos.find((o) => o.id === op.ids[0])
+      if (!['barra', 'painel'].includes(el?.tipo) || el.comp || el.formaL) return null
+      const eixos = EIXOS.filter((k) => ['L', 'A', 'P'].includes(campoDoEixo({ ...el, ...op.base[el.id] }, k)))
+      const parado = pararAoEncostar(op.caixa, delta, op.obst, op.faces).delta
+      const passou = EIXOS.some((_, i) => Math.abs(delta[i]) - Math.abs(parado[i]) > imaNoEixo(cena, i) / 2)
+      const obst = el.tipo === 'barra' ? obstaculosDoArrasto(projeto.projeto.elementos, op.ids, null) : op.obst
+      if (!passou && obst.length === op.obst.length) return null
+      const caixa = encaixarNoVao(op.caixa, delta, eixos, obst)
+      if (!caixa) return null
+      const medidas = {}
+      for (const k of eixos) {
+        const tam = Math.round(caixa[`${k}1`] - caixa[`${k}0`]), desvio = Math.round(caixa[`${k}0`] - op.caixa[`${k}0`])
+        if (desvio || tam !== Math.round(op.caixa[`${k}1`] - op.caixa[`${k}0`])) medidas[k] = { campo: campoDoEixo(el, k), tam, desvio }
+      }
+      return { caixa, medidas }
+    },
     /** Ímã do arrasto: nos eixos em que anda sem encostar, alinha as faces com as das peças vizinhas (muda delta). */
     alinharArrasto(cena, op, delta) {
-      const c = Object.fromEntries(EIXOS.flatMap((k, i) => [[`${k}0`, op.caixa[`${k}0`] + delta[i]], [`${k}1`, op.caixa[`${k}1`] + delta[i]]]))
+      const partida = op.vao?.caixa || op.caixa
+      const c = Object.fromEntries(EIXOS.flatMap((k, i) => [[`${k}0`, partida[`${k}0`] + delta[i]], [`${k}1`, partida[`${k}1`] + delta[i]]]))
       for (const [i, k] of EIXOS.entries()) {
         if (!delta[i] || op.encostos.some((e) => e.eixo === k)) continue
         const al = alinharNoEixo(c, k, op.vizinhas, imaNoEixo(cena, i))
         if (!al) continue
         // o ímã não pode empurrar a peça para dentro de outra
         const novo = EIXOS.map((_, j) => (j === i ? delta[i] + al.mm : delta[j]))
-        if (pararAoEncostar(op.caixa, novo, op.obst, op.faces, 0).delta[i] !== arred(novo[i])) continue
+        if (pararAoEncostar(partida, novo, op.obst, op.faces, 0).delta[i] !== arred(novo[i])) continue
         delta[i] = arred(novo[i])
         op.encostos.push({ eixo: k, nome: al.nome, alinhado: !al.encostou })
       }
@@ -290,7 +316,13 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       op.delta = delta
       op.eixo = eixo
       projeto.aplicar((p) => {
-        for (const el of p.elementos) if (op.base[el.id]) EIXOS.forEach((k, i) => { el[k] = op.base[el.id][k] + delta[i] })
+        for (const el of p.elementos) {
+          const base = op.base[el.id]
+          if (!base) continue
+          EIXOS.forEach((k, i) => { el[k] = base[k] + delta[i] + (op.vao?.medidas[k]?.desvio || 0) })
+          for (const c of ['L', 'A', 'P']) if (base[c] !== undefined) el[c] = base[c]
+          for (const m of Object.values(op.vao?.medidas || {})) el[m.campo] = m.tam
+        }
       })
     },
     terminarMover() {
@@ -300,6 +332,8 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       this.eixo = null
       this.encaixe = null
       const enc = op.encostos?.[0]
+      const medidas = Object.values(op.vao?.medidas || {}).map((m) => m.tam)
+      if (medidas.length) return projeto.avisar(`Encaixada no vão: ficou com ${medidas.join(' × ')} mm`)
       projeto.avisar(`${op.copia ? 'Cópia movida' : 'Movido'} ${arred(Math.hypot(...op.delta))} mm${enc ? `, ${enc.alinhado ? 'alinhado com' : 'encostado em'} ${enc.nome}` : ''}`)
     },
 
