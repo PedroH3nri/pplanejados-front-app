@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { ceuComSol, criarLuzes, dentroDoContorno, malhaDeSpots } from './luzes.js'
+import { material } from '../biblioteca/materiais.js'
 import { LUZES } from './opcoes.js'
 import { paredes } from '../planta.js'
 
@@ -46,6 +47,30 @@ describe('luzes do render', () => {
     expect(new THREE.Vector3(0, 0, -1).applyQuaternion(placa.quaternion).x).toBeCloseTo(1)
     const solto = criarLuzes({ copia: new THREE.Group(), contorno: null, peDireito: 2700 })
     expect([solto.temJanela, solto.grupo.children.length]).toEqual([false, 0])
+  })
+
+  it('cortina fechada: a luz da janela entra logo depois do tecido, mais fraca', () => {
+    const planta = { cantos: CANTOS, espessura: 150, aberturas: [{ tipo: 'janela', parede: 3, x: 1000, largura: 2000, altura: 1200, peitoril: 1000 }] }
+    const semCortina = criarLuzes({ copia: new THREE.Group(), contorno: CANTOS, planta, paredes: paredes(CANTOS), peDireito: 2700 })
+    const copia = new THREE.Group(), z = semCortina.grupo.children.find((o) => o.isRectAreaLight).position.z
+    const pano = new THREE.Mesh(new THREE.BoxGeometry(100, 2600, 2400), material('cortina'))
+    pano.position.set(60, 1300, z)
+    copia.add(pano)
+    const l = criarLuzes({ copia, contorno: CANTOS, planta, paredes: paredes(CANTOS), peDireito: 2700 })
+    l.regular(LUZES.tarde)
+    const placa = l.grupo.children.find((o) => o.isRectAreaLight)
+    expect(placa.position.x).toBeCloseTo(115)
+    expect(placa.intensity).toBeLessThan(LUZES.tarde.janela)
+    expect(placa.intensity).toBeGreaterThan(0)
+  })
+
+  it('o teto espalha luz no cômodo todo, na cor da luz escolhida', () => {
+    const l = criarLuzes({ copia: new THREE.Group(), contorno: CANTOS, planta: { cantos: CANTOS, aberturas: [] }, paredes: paredes(CANTOS), peDireito: 2700 })
+    for (const luz of Object.values(LUZES)) {
+      l.regular(luz)
+      const teto = l.grupo.children.find((o) => o.isRectAreaLight)
+      expect([teto.intensity, teto.color.getHex()]).toEqual([luz.difusa, luz.corSala])
+    }
   })
 
   it('fita de LED joga luz para baixo, com mais brilho quanto mais estreita', () => {

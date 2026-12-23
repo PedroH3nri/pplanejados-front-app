@@ -41,7 +41,7 @@ export function vistaDaJanela({ janela, corJanela }) {
     const fi = ((y + 0.5) / altura - 0.5) * 180
     // de baixo para cima: jardim em tom claro, faixa do horizonte quase branca, céu
     const k = Math.min(1, Math.max(0, (fi + 9) / 14)), suave = k * k * (3 - 2 * k), alto = Math.min(1, Math.max(0, fi / 60))
-    const chao = [0.3, 0.34, 0.27], ceu = [1 - alto * 0.35, 1 - alto * 0.2, 1]
+    const chao = [0.33, 0.34, 0.31], ceu = [1 - alto * 0.35, 1 - alto * 0.2, 1]
     for (let x = 0; x < largura; x++) d.set([...chao.map((v, i) => (v + (ceu[i] - v) * suave) * janela * corJanela[i]), 1], (y * largura + x) * 4)
   }
   const t = new THREE.DataTexture(d, largura, altura, THREE.RGBAFormat, THREE.FloatType)
@@ -105,18 +105,48 @@ function spotsNoTeto(grupo, contorno, peDireito) {
   return { spots, lampada, aros }
 }
 
-/** Luz do céu em cada janela: uma placa do tamanho do vão, do lado de fora do vidro, virada para dentro. */
-function luzDasJanelas(grupo, planta, paredes) {
+/**
+ * Luz do céu em cada janela: uma placa do tamanho do vão, do lado de fora do vidro, virada para dentro. Com
+ * cortina na frente, a placa fica logo depois dela, mais fraca: o tecido deixa passar a claridade.
+ */
+function luzDasJanelas(grupo, copia, planta, paredes) {
   const t = planta?.espessura || 150
   return (planta?.aberturas || []).filter((o) => o.tipo === 'janela' || o.tipo === 'correr').flatMap((o) => {
     const w = paredes[o.parede]
     if (!w) return []
     const y0 = o.tipo === 'janela' ? o.peitoril || 0 : 0, x = o.x + o.largura / 2
-    const p = new THREE.Vector3(w.a[0] + w.u[0] * x + w.n[0] * (t + 5), y0 + o.altura / 2, w.a[1] + w.u[1] * x + w.n[1] * (t + 5))
+    const p = new THREE.Vector3(w.a[0] + w.u[0] * x, y0 + o.altura / 2, w.a[1] + w.u[1] * x), cortina = avancoDaCortina(copia, w, p)
+    p.addScaledVector(new THREE.Vector3(w.n[0], 0, w.n[1]), cortina ? -(cortina + 5) : t + 5)
     const l = placa(0xffffff, 0, o.largura, o.altura, p, new THREE.Vector3(-w.n[0], 0, -w.n[1]))
+    l.userData.passa = cortina ? 0.4 : 1
     grupo.add(l)
     return [l]
   })
+}
+
+/** Luz espalhada pelo teto, para o canto e o móvel escuro terem claridade em volta como num cômodo mobiliado. */
+function luzDifusa(grupo, contorno, peDireito) {
+  const xs = contorno.map((c) => c[0]), zs = contorno.map((c) => c[1])
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+  const l = placa(0xfffaf4, 0, (x1 - x0) * 0.7, (z1 - z0) * 0.7, new THREE.Vector3((x0 + x1) / 2, peDireito - 20, (z0 + z1) / 2), PARA_BAIXO)
+  grupo.add(l)
+  return l
+}
+
+/** Quanto a cortina avança da parede na frente da janela (0 = sem cortina). */
+function avancoDaCortina(copia, w, centro) {
+  let avanco = 0
+  const b = new THREE.Box3()
+  copia.traverse((o) => {
+    if (!o.isMesh || o.material !== material('cortina')) return
+    b.setFromObject(o)
+    if (centro.y < b.min.y || centro.y > b.max.y) return
+    const cantos = [[b.min.x, b.min.z], [b.min.x, b.max.z], [b.max.x, b.min.z], [b.max.x, b.max.z]]
+    const ao = cantos.map(([x, z]) => (x - centro.x) * w.u[0] + (z - centro.z) * w.u[1])
+    const dentro = cantos.map(([x, z]) => -((x - w.a[0]) * w.n[0] + (z - w.a[1]) * w.n[1]))
+    if (Math.min(...ao) < 0 && Math.max(...ao) > 0 && Math.min(...dentro) < 400) avanco = Math.max(avanco, ...dentro)
+  })
+  return avanco
 }
 
 /** Lâmpadas do projeto: cada peça de vidro aceso (pendente, coifa, luminária) e cada fita de LED joga luz para baixo. */
@@ -144,7 +174,8 @@ function luzesDoProjeto(grupo, copia) {
 export function criarLuzes({ copia, contorno, planta, paredes = [], peDireito }) {
   const grupo = new THREE.Group()
   const { spots, lampada, aros } = contorno ? spotsNoTeto(grupo, contorno, peDireito) : { spots: [], aros: [] }
-  const janelas = contorno ? luzDasJanelas(grupo, planta, paredes) : []
+  const janelas = contorno ? luzDasJanelas(grupo, copia, planta, paredes) : []
+  const teto = contorno ? luzDifusa(grupo, contorno, peDireito) : null
   const { lampadas, fitas } = luzesDoProjeto(grupo, copia)
   return {
     grupo,
@@ -152,13 +183,20 @@ export function criarLuzes({ copia, contorno, planta, paredes = [], peDireito })
     /** Mostra ou esconde os aros dos spots, junto com o teto. */
     mostrarAros(sim) { for (const o of aros) o.visible = sim },
     /** Força de cada luz: spots e lâmpadas em luz que chega embaixo, janela em brilho do céu. */
-    regular({ spot, janela, corJanela, lampada: forte, fita }) {
+    regular({ spot, difusa, corSala, janela, corJanela, lampada: forte, fita }) {
       // candela para dar 'spot' de luz no piso, com a distância em milímetros
-      for (const s of spots) s.intensity = spot * peDireito * peDireito
+      for (const s of spots) {
+        s.intensity = spot * peDireito * peDireito
+        s.color.set(corSala)
+      }
+      if (teto) {
+        teto.intensity = difusa
+        teto.color.set(corSala)
+      }
       if (lampada) lampada.emissiveIntensity = spot * 8
       for (const l of janelas) {
         l.color.setRGB(...corJanela)
-        l.intensity = janela
+        l.intensity = janela * l.userData.passa
       }
       for (const l of lampadas) l.intensity = (forte * 1e6) / Math.max(400, l.userData.area)
       for (const l of fitas) l.intensity = (fita * 1000) / Math.max(5, Math.min(l.width, l.height))
