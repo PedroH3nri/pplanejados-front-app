@@ -11,12 +11,14 @@ export const QUALIDADES = {
 
 /**
  * Luz do render. ceu/sol: alto, horizonte e chão do céu e o sol (cor, força, posição). Dentro do cômodo:
- * spot (luz de cada spot no piso), janela (brilho do céu no vão), lampada e fita (pendentes e LED). exp: exposição.
+ * spot (luz de cada spot no piso), janela (brilho do céu no vão), lampada e fita (pendentes e LED),
+ * difusa (luz espalhada, para o móvel escuro não sumir),
+ * corSala (cor dos spots e da luz espalhada). exp: mais clara ou mais escura que o normal (1).
  */
 export const LUZES = {
-  dia: { nome: 'Dia', info: 'Sol pela janela e céu claro.', sol: [0xfff1dc, 9, [-5200, 4300, 2600]], ceu: [[0.75, 1.0, 1.5], [1.5, 1.6, 1.7], [0.5, 0.48, 0.44]], spot: 0.35, janela: 7, corJanela: [0.92, 0.97, 1.06], lampada: 0.4, fita: 0.35, exp: 0.85 },
-  tarde: { nome: 'Fim de tarde', info: 'Sol baixo e quente, sombras longas.', sol: [0xffa352, 9, [-6000, 1900, 2600]], ceu: [[0.35, 0.4, 0.62], [1.5, 0.95, 0.6], [0.3, 0.26, 0.22]], spot: 0.7, janela: 2.2, corJanela: [1.25, 0.95, 0.72], lampada: 0.7, fita: 0.35, exp: 0.95 },
-  noite: { nome: 'Noite', info: 'Spots, pendentes e LED acesos, céu escuro.', sol: [0x9fb4ff, 0, [-5200, 4300, 2600]], ceu: [[0.012, 0.018, 0.04], [0.04, 0.05, 0.09], [0.02, 0.02, 0.025]], spot: 0.8, janela: 0.05, corJanela: [0.5, 0.65, 1.2], lampada: 0.7, fita: 0.6, exp: 0.75 },
+  dia: { nome: 'Dia', info: 'Sol pela janela e céu claro.', sol: [0xfff1dc, 9, [-5200, 4300, 2600]], ceu: [[0.75, 1.0, 1.5], [1.5, 1.6, 1.7], [0.5, 0.48, 0.44]], spot: 0.35, janela: 7, corJanela: [0.92, 0.97, 1.06], lampada: 0.4, fita: 0.35, difusa: 0.35, corSala: 0xfffaf4, exp: 1.1 },
+  tarde: { nome: 'Fim de tarde', info: 'Sol baixo e quente, sombras longas.', sol: [0xffc08a, 7, [-6000, 1900, 2600]], ceu: [[0.35, 0.4, 0.62], [1.4, 1.02, 0.74], [0.3, 0.26, 0.22]], spot: 0.7, janela: 2.2, corJanela: [1.12, 0.97, 0.82], lampada: 0.7, fita: 0.35, difusa: 0.6, corSala: 0xffebd2, exp: 1 },
+  noite: { nome: 'Noite', info: 'Spots, pendentes e LED acesos, céu escuro.', sol: [0x9fb4ff, 0, [-5200, 4300, 2600]], ceu: [[0.012, 0.018, 0.04], [0.04, 0.05, 0.09], [0.02, 0.02, 0.025]], spot: 0.8, janela: 0.05, corJanela: [0.5, 0.65, 1.2], lampada: 0.7, fita: 0.6, difusa: 0.45, corSala: 0xfff0de, exp: 0.9 },
 }
 
 /** Piso do cômodo na foto: tamanho real que o mapa cobre (mm). */
