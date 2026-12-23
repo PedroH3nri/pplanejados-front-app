@@ -20,6 +20,7 @@ export const PERGUNTAS_DO_MOTOR = {
     { id: 'portaCanto', rotulo: 'Porta do canto', opcoes: [['igual', 'Igual às outras'], ['maior', 'Maior, 60 cm']], padrao: 'igual', dica: 'No guarda-roupa em L todas as portas têm a mesma largura. A do canto só fica maior quando o cliente pede.' },
     { id: 'mesa', rotulo: 'Mesa de trabalho', opcoes: [[true, 'Sim'], [false, 'Não']], padrao: true },
     { id: 'mesaFormato', rotulo: 'Formato da escrivaninha', opcoes: [['auto', 'Pela planta'], ['reta', 'Reta'], ['integrada', 'Junto do guarda-roupa'], ['corrida', 'Bancada corrida'], ['compacta', 'Compacta suspensa'], ['penteadeira', 'Penteadeira']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita a parede da mesa. Um formato que não couber volta para o que a planta escolhe.' },
+    { id: 'estanteFormato', rotulo: 'Ao lado da escrivaninha', opcoes: [['auto', 'Pela planta'], ['reta', 'Estante de nichos'], ['torre', 'Estante até o teto'], ['prateleiras', 'Prateleiras sobre a mesa'], ['baixa', 'Banco baixo']], padrao: 'auto', dica: 'Fecha a sobra entre a escrivaninha e a parede. Um formato que não couber volta para o que a planta escolhe.' },
     { ...TV, padrao: 55 },
     { id: 'tvFormato', rotulo: 'Painel da TV', opcoes: [['auto', 'Pela planta'], ['compacta', 'Compacto'], ['parede', 'Parede inteira'], ['torre', 'Com torre'], ['rasa', 'Rack raso']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita a parede da TV. Um formato que não couber volta para o que a planta escolhe.' },
   ],

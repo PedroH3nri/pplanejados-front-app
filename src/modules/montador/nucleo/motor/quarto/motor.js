@@ -8,9 +8,10 @@ import { acabamento } from '../comum/estilos.js'
 import { fichasDaGuarda, montarGuarda } from './fichaGuarda.js'
 import { FORMATOS_GUARDA, formatarGuarda } from './formatosGuarda.js'
 import { FORMATOS_MESA, formatarMesa, sobraDoArco } from './formatosMesa.js'
-import { espelhoDaPenteadeira, estruturaDoFormato } from './pecasMesa.js'
+import { espelhoDaPenteadeira, estruturaDoFormato, prateleirasDaMesa } from './pecasMesa.js'
 import { FORMATOS_CAMA, formatarCama } from './formatosCama.js'
 import { apoioDoNicho, comoda, ladosDaCabeceira, ponte } from './pecasCama.js'
+import { FORMATOS_ESTANTE, avancoDasPrateleiras, avisarEstante, comRegua, formatoDaEstante, medidasDaEstante, pecasDaTorre, pecasDoArmarioBaixo } from './formatosEstante.js'
 import { FORMATOS_TV, formatarTv } from './formatosTv.js'
 
 const E = 18
@@ -48,7 +49,7 @@ export function lerPlanta(planta, R = REGRAS) {
   }
   // pontos da planta (tomadas, interruptores...) no mundo, com a parede e a posição nela
   const pontos = (pl.pontos || []).map((o) => ({ ...o, letra: ps[o.parede].letra, xz: ps[o.parede].mundo(o.x, 0) }))
-  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, guardaCompacta: planta.guardaCompacta === true, portaCantoMaior: planta.portaCantoMaior === true, mesaFormato: FORMATOS_MESA.includes(planta.mesaFormato) ? planta.mesaFormato : null, camaFormato: FORMATOS_CAMA.includes(planta.camaFormato) ? planta.camaFormato : null }
+  return { pl, ps, caixa, zonas, pontos, pe: pl.pe_direito, tvFormato: FORMATOS_TV.includes(planta.tvFormato) ? planta.tvFormato : null, guardaFormato: FORMATOS_GUARDA.includes(planta.guardaFormato) ? planta.guardaFormato : null, guardaCompacta: planta.guardaCompacta === true, portaCantoMaior: planta.portaCantoMaior === true, mesaFormato: FORMATOS_MESA.includes(planta.mesaFormato) ? planta.mesaFormato : null, camaFormato: FORMATOS_CAMA.includes(planta.camaFormato) ? planta.camaFormato : null, estanteFormato: FORMATOS_ESTANTE.includes(planta.estanteFormato) ? planta.estanteFormato : null }
 }
 
 const dentro = noComodo
@@ -635,6 +636,7 @@ function mesaMovel(m, emb = null) {
     // orgânico: a mesa fica dentro de um arco na parede, da mesma cor das frentes
     ...(arco ? painelParede('ar', 'liso', wArco, 2300, 0, 'frente', wArco / 2).map((e) => ({ ...e, x: e.x + xp - sb })) : []),
     ...estrutura.els,
+    ...(m.avanco && !doFormato ? prateleirasDaMesa(m, acab.corTampo) : []),
     m.formato === 'penteadeira' ? espelhoDaPenteadeira(A_, m.L / 2, zArco) : { ...APARELHO, id: 'mon', ap: 'monitor', x: xp + (wp - 620) / 2, y: R.topo, z: 80, L: 620, A: 450, P: 200 },
     cadeiraDaMesa(P, estrutura.livre),
   ]
@@ -715,7 +717,7 @@ function estanteAberta(L, A, P, n, fecha = 0) {
 function complementos(c, L) {
   const R = REGRAS.complemento, out = []
   const outros = (k) => [...['cama', 'tv', 'guarda', 'mesa'].filter((x) => x !== k).map((x) => c[x]), ...(c.extras || [])]
-  for (const [k, A, nome] of [...(c.mesa.ausente ? [] : [['mesa', R.alturaMesa, 'Estante de nichos ao lado da mesa']]), ...(c.guarda.ausente ? [] : [['guarda', c.guarda.topo, 'Prateleiras abertas no fim do guarda-roupa']])]) {
+  for (const [k, A, nome] of [...(c.mesa.ausente ? [] : [['mesa', 0, 'Estante de nichos ao lado da mesa']]), ...(c.guarda.ausente ? [] : [['guarda', c.guarda.topo, 'Prateleiras abertas no fim do guarda-roupa']])]) {
     const it = c[k], p = it.p
     const tj = A_.paredeTv === 'tijolo' && !c.tv.ausente && c.tv.p !== p ? c.tv.p : null
     for (let [s0, s1] of [[0, it.s0], [it.s1, p.comprimento]]) {
@@ -725,12 +727,13 @@ function complementos(c, L) {
       const pe = [ret(p, s0, s1, 0, R.prof, nome)]
       // ao lado da cama o complemento é baixo (não pesa sobre o criado); senão acompanha o vizinho
       const juntoCama = c.cama.pe.some((r) => Math.max(r.x0 - pe[0].x1, pe[0].x0 - r.x1, r.z0 - pe[0].z1, pe[0].z0 - r.z1) < R.pertoCama)
-      // japandi: ao lado da mesa, um banco baixo aberto em vez de estante alta (menos peças à vista)
-      const Aq = juntoCama ? R.alturaBaixa : A_.compBaixo && k === 'mesa' ? 450 : A
+      // ao lado da mesa a planta escolhe o formato; junto do criado, um nicho na altura da cabeceira
+      const formato = k === 'mesa' && !juntoCama ? formatoDaEstante(c, L, A_, [s0, s1]) : null
+      const medidas = formato && medidasDaEstante(formato, c, L, A_), Aq = juntoCama ? Math.min(R.alturaBaixa, c.cama.topo) : medidas?.A ?? A
       // industrial: a sobra no fim do guarda-roupa vira parte dele (coluna aberta de freijó, mesma
       // altura e mesmo fundo), não mais um móvel de metalon solto ao lado de um móvel de 3 m
       const doGuarda = k === 'guarda' && !juntoCama
-      const tenta = doGuarda ? [it.prof, R.prof] : [R.prof]
+      const tenta = medidas?.fundos || (doGuarda ? [it.prof, R.prof] : [R.prof])
       let P = null, peOk = null
       for (const pp of tenta) {
         const pq = [ret(p, s0, s1, 0, pp, nome)]
@@ -745,17 +748,26 @@ function complementos(c, L) {
       // com pendente sobre o criado a luz já está resolvida: a sobra fica livre (passagem até a janela)
       if ((A_.pendentes || A_.abajur) && juntoCama) continue
       const luz = A_.luzPiso && juntoCama
-      const nomeQ = luz ? 'Luminária de piso ao lado do criado' : A_.compParede && k === 'mesa' ? 'Prateleiras de parede ao lado da mesa' : A_.compTabuas && k === 'mesa' ? 'Estante de tábuas ao lado da mesa' : Aq <= 450 ? 'Banco baixo ao lado da mesa' : juntoCama ? 'Nicho baixo ao lado do criado' : doGuarda ? 'Coluna aberta do guarda-roupa' : nome
+      const nomeQ = formato === 'baixa' ? 'Banco baixo ao lado da mesa' : luz ? 'Luminária de piso ao lado do criado' : A_.compParede && k === 'mesa' ? 'Prateleiras de parede ao lado da mesa' : A_.compTabuas && k === 'mesa' ? 'Estante de tábuas ao lado da mesa' : Aq <= 450 ? 'Banco baixo ao lado da mesa' : juntoCama ? 'Nicho baixo ao lado do criado' : doGuarda ? 'Coluna aberta do guarda-roupa' : nome
+      const mv = { parede: p.letra, inicio_mm: s0, largura_mm: w, altura_mm: Aq, profundidade_mm: P, altura_do_chao_mm: 0, porque: 'Motor: fecha a sobra.', atende: [], papel: 'apoio' }
+      if (formato === 'torre' || formato === 'prateleiras') {
+        const integrada = c.mesa.integrada || null, nomeF = formato === 'torre' ? 'Estante até o teto ao lado da mesa' : 'Armário baixo ao lado da mesa'
+        const els = formato === 'torre'
+          ? pecasDaTorre(w, { A: Aq, P, pe: L.pe, estilo: A_, integrada, ladoSolto: integrada ? null : s0 < c.mesa.s0 ? 'fim' : 'ini' }, { estanteAberta, estanteMetalon })
+          : pecasDoArmarioBaixo(w, P, A_, tinta('tampo', A_.tampo))
+        out.push({ mv: { ...mv, nome: nomeF, intencao: nomeF }, els: comRegua(els, w, s0 < c.mesa.s0 ? 'ini' : 'fim'), pe: peOk, formato })
+        continue
+      }
       const n = Aq <= 450 ? 0 : Math.max(1, Math.round(Aq / 380) - 1)
       const RL = REGRAS.luminaria
-      const prat = !luz && k === 'mesa' && (A_.compParede || A_.compTabuas)
+      const prat = !luz && formato !== 'baixa' && k === 'mesa' && (A_.compParede || A_.compTabuas)
       // mid-century: só prateleiras de parede sobre o chão livre; rústico: tábuas grossas em dois montantes de ferro
       const elsPrat = !prat ? null : A_.compParede
         ? [1000, 1350, 1700].map((y, i) => ({ ...PAINEL, id: `pp${i}`, orient: 'horizontal', x: 0, y, z: 0, L: w, A: 25, P: 250, e: 25, cor: A_.nicho }))
         : [...[60, w - 90].map((x, i) => barra(`mt${i}`, 'vertical', x, 0, P / 2 - 15, Aq)), ...[350, 800, 1250, 1700].map((y, i) => ({ ...PAINEL, id: `tb${i}`, orient: 'horizontal', x: 0, y, z: 0, L: w, A: 40, P, e: 40, cor: 'madeira' }))]
       const els = elsPrat || luz ? elsPrat || [{ ...APARELHO, id: 'lum', ap: 'luminaria', x: (w - RL.L) / 2, y: 0, z: (P - RL.P) / 2, L: RL.L, A: RL.A, P: RL.P }]
-        : A_.comp === 'metalon' && !doGuarda ? estanteMetalon(w, Aq, P, n, k === 'mesa') : estanteAberta(w, Aq, P, n, k === 'mesa' ? A_.fechaEstante || 0 : 0)
-      out.push({ mv: { nome: nomeQ, parede: p.letra, inicio_mm: s0, largura_mm: w, altura_mm: Aq, profundidade_mm: P, altura_do_chao_mm: 0, intencao: nomeQ, porque: 'Motor: fecha a sobra.', atende: [], papel: 'apoio' }, els, pe: peOk })
+        : A_.comp === 'metalon' && !doGuarda ? estanteMetalon(w, Aq, P, n, k === 'mesa') : estanteAberta(w, Aq, P, n, k === 'mesa' && !juntoCama ? A_.fechaEstante || 0 : 0)
+      out.push({ mv: { ...mv, nome: nomeQ, intencao: nomeQ }, els, pe: peOk, formato })
     }
   }
   return out
@@ -864,11 +876,13 @@ export function montar(c, L, estilo = 'claro') {
   const m = montarGuarda(fgs)
   if (L && c.cama.faixa && fg) afastarGavetasDoPainel(c, m)
   const comp = L ? complementos(c, L) : []
-  c.complementos = comp.map((x) => ({ nome: x.mv.nome, parede: x.mv.parede, largura: x.mv.largura_mm, pe: x.pe }))
+  if (L?.estanteFormato) avisarEstante(c, L, comp)
+  c.mesa.avanco = avancoDasPrateleiras(c, comp)
+  c.complementos = comp.map((x) => ({ formato: x.formato, nome: x.mv.nome, parede: x.mv.parede, largura: x.mv.largura_mm, pe: x.pe }))
   const ct = L ? cortina(L, c.cama.ausente ? null : c.cama) : null
   // mesa embutida (americano): só quando há estante ao lado da mesa, na mesma parede
   const est = comp.find((x) => x.mv.nome.startsWith('Estante') && x.mv.parede === c.mesa.parede)
-  const emb = A_.mesaEmbutida && est && (c.mesa.formato || 'reta') === 'reta' ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: est.mv.altura_mm } : null
+  const emb = A_.mesaEmbutida && est && (c.mesa.formato || 'reta') === 'reta' ? { lado: est.mv.inicio_mm < c.mesa.s0 ? 'esq' : 'dir', A: Math.min(est.mv.altura_mm, REGRAS.complemento.alturaMesa) } : null
   const partes = [...(c.cama.ausente ? [] : [camaMovel(c.cama, L?.pe)]), ...(c.tv.ausente ? [] : [tvMovel(c.tv, L?.pe)]), ...(c.mesa.ausente ? [] : [mesaMovel(c.mesa, emb)]), ...comp, ...(ct ? [ct] : [])]
   // folhas do guarda-roupa com a moldura (ou o miolo) do estilo
   if (fg && (A_.molGuarda || A_.mioloGuarda)) for (const e of m.moveis.flat()) if (['caixa', 'porta'].includes(e.tipo) && e.n > 0) Object.assign(e, { frente: 'shaker', molModelo: A_.molGuarda || 'shaker-65', ...(A_.mioloGuarda ? { molMiolo: 'palhinha' } : {}) })

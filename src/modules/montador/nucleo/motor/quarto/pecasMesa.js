@@ -41,6 +41,12 @@ function corrida(m, { A_, corTampo, corGaveta, pe }, H) {
   ], tampo: [0, m.L], emenda: m.L > F.chapa ? espelha(posto + wg / 2, 0) : null, livre: ini ? [30, posto] : [m.L - posto, m.L - 30], posto: [espelha(0, posto), posto] }
 }
 
+/** Duas prateleiras com luz por cima da mesa, que correm sobre os armários baixos das sobras quando há. */
+export function prateleirasDaMesa(m, cor, z = 0) {
+  const { ini = 0, fim = 0 } = m.avanco || {}, F = REGRAS.complemento.formatos
+  return (m.avanco ? F.sobreArmario : F.alturas).flatMap((y, i) => prateleiraComLed(i ? 'pb' : 'pa', cor, -ini, y, m.L + ini + fim, F.prateleira, z))
+}
+
 /** Compacta: tampo raso preso na parede por mão francesa, chão livre, gaveta rasa e duas prateleiras. */
 function compacta(m, { A_, corTampo, corGaveta }, H, z) {
   const F = REGRAS.mesa.formatos, h = F.maoFrancesa, wg = REGRAS.mesa.gavetaSuspensa.L, comGaveta = m.L - 180 - wg >= 600
@@ -48,7 +54,7 @@ function compacta(m, { A_, corTampo, corGaveta }, H, z) {
   return { els: [
     mao('mfi', 60), mao('mff', m.L - 90),
     ...(comGaveta ? [{ ...CAIXA, ...GAVETAS, id: 'gv', x: m.L - 90 - wg, y: H - 120, z: 0, L: wg, A: 120, P: m.prof - 40, R: 0, G: 1, puxModelo: A_.puxGav || A_.pux, cor: corGaveta }] : []),
-    ...prateleiraComLed('pa', corTampo, 0, F.prateleira - 150, m.L, 200, z), ...prateleiraComLed('pb', corTampo, 0, F.prateleira + 200, m.L, 200, z),
+    ...prateleirasDaMesa(m, corTampo, z),
   ], tampo: [0, m.L], livre: comGaveta ? [90, m.L - 90 - wg] : [90, m.L - 90] }
 }
 
