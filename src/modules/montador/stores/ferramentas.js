@@ -6,6 +6,7 @@ import * as ed from '../nucleo/edicao.js'
 import { distancia, empurrarPuxar, encaixar, lerMedida, NOMES_EIXO, selecaoPorJanela, travarEixo } from '../nucleo/inferencia.js'
 import { nomeElemento, useProjetoStore } from './projeto.js'
 import { esticarMovel, pecasDoMovel } from '../nucleo/esticar.js'
+import { meioDentro } from '../nucleo/lugarLivre.js'
 import { folgasNoSentido, obstaculosDoArrasto, pararAoEncostar, uniao } from '../nucleo/encosto.js'
 
 const CHAVE_NAV = 'montador.navegacaoSketchup'
@@ -207,8 +208,10 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       const movidos = els.filter((el) => ids.includes(el.id))
       const base = Object.fromEntries(movidos.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
       const caixa = movidos.length ? uniao(movidos.map(caixaDe)) : null
-      const obst = caixa ? obstaculosDoArrasto(els, ids, caixa, (o) => nomeElemento(projeto.projeto, o)) : []
-      const faces = projeto.comParedes ? ed.facesDeEncosto(projeto.projeto.amb?.planta, projeto.ambiente) : []
+      // o que está fora do cômodo entra sem bater na parede nem no móvel encostado nela (Pedro, 22/12)
+      const deFora = !!caixa && projeto.comParedes && !meioDentro(projeto.ambiente, caixa)
+      const obst = caixa && !deFora ? obstaculosDoArrasto(els, ids, caixa, (o) => nomeElemento(projeto.projeto, o)) : []
+      const faces = projeto.comParedes && !deFora ? ed.facesDeEncosto(projeto.projeto.amb?.planta, projeto.ambiente) : []
       return { base, caixa, obst, faces, encostos: [], folgas: [] }
     },
     /** Arrastar o selecionado no Selecionar: um Mover que começa no ponto tocado e termina ao soltar. */
@@ -458,6 +461,11 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
     isolar(ids) {
       this.isolados = [...ids]
       this.ocultos = []
+    },
+    /** Elemento que acabou de entrar aparece mesmo com outros isolados. */
+    mostrarNovos(ids) {
+      if (this.isolados) this.isolados = [...new Set([...this.isolados, ...ids])]
+      this.ocultos = this.ocultos.filter((id) => !ids.includes(id))
     },
     mostrarTudo() {
       this.ocultos = []

@@ -19,7 +19,9 @@ const FRAGMENTO_GUIA = /* glsl */ `
   in vec3 vN; in vec2 vUv; in float vZ;
   void main() {
     cor = vec4( comMapa ? texture( mapa, vUv ).rgb * tom : tom, fosco );
-    forma = vec4( normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 ), vZ );
+    // ponta de esfera e de cilindro pode vir sem face: normalizar zero daria conta impossível e um quadrado preto na foto
+    float t = length( vN );
+    forma = vec4( ( t > 1e-6 ? vN / t : vec3( 0.0, 1.0, 0.0 ) ) * ( gl_FrontFacing ? 1.0 : -1.0 ), vZ );
   }`
 const VERTICE = 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }'
 const COMUM = /* glsl */ `
@@ -29,7 +31,10 @@ const COMUM = /* glsl */ `
 
 const SEPARAR = /* glsl */ `${COMUM}
   uniform sampler2D foto, metade, cor; uniform float n, n1;
-  vec3 luzEm( ivec2 p ) { return texelFetch( foto, p, 0 ).rgb / tomDe( texelFetch( cor, p, 0 ) ); }
+  // ponto que deu conta impossível no render, ou claro além do que o alvo guarda, estragaria os vizinhos ao alisar
+  const float TETO = 6.0e4;
+  vec3 valida( vec3 c ) { return any( isnan( c ) ) || any( isinf( c ) ) ? vec3( 0.0 ) : clamp( c, 0.0, TETO ); }
+  vec3 luzEm( ivec2 p ) { return valida( texelFetch( foto, p, 0 ).rgb ) / tomDe( texelFetch( cor, p, 0 ) ); }
   void main() {
     ivec2 p = ivec2( gl_FragCoord.xy ), fim = textureSize( foto, 0 ) - 1;
     vec3 c = luzEm( p );
@@ -38,14 +43,14 @@ const SEPARAR = /* glsl */ `${COMUM}
     for ( int y = -2; y <= 2; y ++ ) for ( int x = -2; x <= 2; x ++ ) {
       ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), fim );
       vec3 t = tomDe( texelFetch( cor, q, 0 ) );
-      vec3 total = texelFetch( foto, q, 0 ).rgb, a = texelFetch( metade, q, 0 ).rgb, b = ( total * n - a * n1 ) / max( n - n1, 1.0 );
+      vec3 total = valida( texelFetch( foto, q, 0 ).rgb ), a = valida( texelFetch( metade, q, 0 ).rgb ), b = ( total * n - a * n1 ) / max( n - n1, 1.0 );
       float d = lum( ( a - b ) / t ), k = exp( -float( x * x + y * y ) / 4.0 );
       varia += k * d * d * n1 * ( n - n1 ) / ( n * n ); pesos += k;
       if ( ( x != 0 || y != 0 ) && abs( x ) < 2 && abs( y ) < 2 ) maior = max( maior, lum( total / t ) );
     }
     float l = lum( c );
     if ( l > maior * 1.2 && l > 0.0 ) c *= maior * 1.2 / l;
-    saida = vec4( c, varia / pesos );
+    saida = vec4( min( c, TETO ), min( varia / pesos, TETO ) );
   }`
 
 const ALISAR = /* glsl */ `${COMUM}
@@ -75,6 +80,7 @@ const ALISAR = /* glsl */ `${COMUM}
       if ( ! fundo ) w *= ( quina ? 1.0 : pow( max( dot( f.xyz, fq.xyz ), 0.0 ), 64.0 ) )
         * exp( -abs( f.w - fq.w ) / ( previsto * 1.5 + f.w * ( quina ? 0.05 : 0.002 ) ) )
         * ( quina || abs( g.a - gq.a ) < 0.1 ? 1.0 : 0.0 );
+      if ( ! ( w > 0.0 ) ) continue;
       soma += cq.rgb * w; varia += cq.a * w * w; pesos += w;
     }
     saida = vec4( soma / pesos, varia / ( pesos * pesos ) );

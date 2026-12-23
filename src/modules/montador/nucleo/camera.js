@@ -152,3 +152,50 @@ export function interpolar(a, b, t) {
   const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
   return { ...b, yaw: a.yaw + dy * e, pitch: a.pitch + (b.pitch - a.pitch) * e, zoom: a.zoom + (b.zoom - a.zoom) * e, centro: a.centro.map((c, i) => c + (b.centro[i] - c) * e), raio: a.raio + (b.raio - a.raio) * e }
 }
+
+/** A linha que sai do ponto na direção d (até a câmera) cruza a caixa? */
+function tapa(c, ponto, d) {
+  let t0 = 1, t1 = Infinity
+  for (const [i, k] of [[0, 'x'], [1, 'y'], [2, 'z']]) {
+    const a = c[`${k}0`] - ponto[i], b = c[`${k}1`] - ponto[i]
+    if (Math.abs(d[i]) < 1e-6) {
+      if (a >= 0 || b <= 0) return false
+      continue
+    }
+    t0 = Math.max(t0, Math.min(a / d[i], b / d[i]))
+    t1 = Math.min(t1, Math.max(a / d[i], b / d[i]))
+  }
+  return t0 < t1
+}
+
+/** Parte da caixa (0 a 1) que se vê da câmera, sem outra peça na frente: o meio e os oito cantos recuados. */
+export function parteAVista(cam, caixa, outras) {
+  const d = direcao(cam), em = (k, t) => caixa[`${k}0`] + (caixa[`${k}1`] - caixa[`${k}0`]) * t
+  const pontos = [[0.5, 0.5, 0.5]]
+  for (const x of [0.1, 0.9]) for (const y of [0.1, 0.9]) for (const z of [0.1, 0.9]) pontos.push([x, y, z])
+  return pontos.filter(([x, y, z]) => !outras.some((o) => tapa(o, [em('x', x), em('y', y), em('z', z)], d))).length / pontos.length
+}
+
+const GIROS = [0, 25, -25, 50, -50, 80, -80, 120, -120, 160, -160]
+const BOA_VISTA = 0.75
+
+/**
+ * Câmera que mostra a caixa de um elemento novo: gira só o necessário para nenhum móvel ficar na frente, afasta se
+ * ele não couber na tela e o põe no meio. Devolve a própria câmera quando ele já aparece bem (naTela e livre).
+ */
+export function mostrarCaixa(cam, caixa, outras, naTela = false) {
+  let melhor = null
+  for (const pitch of [cam.pitch, 35, 60]) {
+    for (const g of GIROS) {
+      const c = { ...cam, yaw: ((cam.yaw + g + 540) % 360) - 180, pitch: Math.max(cam.pitch, pitch) }
+      const parte = parteAVista(c, caixa, outras)
+      if (!melhor || parte > melhor.parte + 1e-9) melhor = { c, parte }
+      if (parte >= BOA_VISTA) break
+    }
+    if (melhor.parte >= BOA_VISTA) break
+  }
+  const girou = melhor.c.yaw !== cam.yaw || melhor.c.pitch !== cam.pitch
+  if (naTela && !girou) return cam
+  const meiaDiagonal = 0.5 * Math.hypot(caixa.x1 - caixa.x0, caixa.y1 - caixa.y0, caixa.z1 - caixa.z0) + 140
+  return { ...melhor.c, zoom: Math.max(ZOOM_MIN, Math.min(cam.zoom, cam.raio / meiaDiagonal)), centro: meio([caixa]) }
+}

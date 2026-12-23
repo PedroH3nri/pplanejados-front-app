@@ -11,7 +11,7 @@ import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
 import { temModelo } from '../nucleo/biblioteca/visual.js'
-import { cameraInicial, deslocar, enquadrar, gestoDaRoda, meio, precisaEnquadrar, VISTAS } from '../nucleo/camera.js'
+import { cameraInicial, deslocar, enquadrar, gestoDaRoda, limites, meio, mostrarCaixa, precisaEnquadrar, VISTAS } from '../nucleo/camera.js'
 import { criarFluidez } from '../nucleo/fluidez.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
@@ -476,6 +476,7 @@ function aoMenu(ev) {
     acoes: [
       ...(frente ? [{ rotulo: `${store.estaAberta(frente) ? 'Fechar' : 'Abrir'} ${frente.porta ? 'porta' : 'gaveta'}`, atalho: f.cliqueAbre ? '1 clique' : '2 cliques', fazer: () => store.alternarAbertura(frente) }] : []),
       ...(store.ativo?.tipo === 'painel' ? [{ rotulo: 'Montar móvel a partir desta chapa', atalho: 'A', separar: !!frente, fazer: store.abrirMontarMovel }] : []),
+      ...(store.estruturaDoAtivo.length > 1 ? [{ rotulo: 'Selecionar a estrutura inteira', separar: !!frente, dica: 'Seleciona todas as barras e prateleiras desta estrutura de metalon, para mover, copiar ou apagar juntas', fazer: store.selecionarEstrutura }] : []),
       { rotulo: 'Girar 90°', separar: !!frente && store.ativo?.tipo !== 'painel', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
       ...(chapa ? [{ rotulo: store.ativo.tipo === 'barra' ? 'Mudar a direção da barra' : store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
       { rotulo: 'Textura com contraste', atalho: 'C', separar: true, desabilitado: !tem, fazer: store.pedirContraste },
@@ -713,6 +714,23 @@ watch(() => [store.pecas, store.selecao, store.vistaMontagem], () => {
   redesenhar()
   if (!gesto && !f.op && (!f.navSketchup || !store.passado.length) && precisaEnquadrar(cam.value, pecasVista())) enquadrarAgora()
 })
+
+/** O que acabou de entrar no projeto aparece na tela: a vista vai até ele se ficou fora dela ou atrás de um móvel. */
+function mostrarNovos(ids) {
+  f.mostrarNovos(ids)
+  const doNovo = (p) => ids.includes(p.el), caixa = limites(store.pecas.filter(doNovo))
+  if (!caixa || !cena || estudio.value) return
+  const { width, height } = canvas.value.getBoundingClientRect(), folga = 60
+  const naTela = [caixa.x0, caixa.x1].every((x) => [caixa.y0, caixa.y1].every((y) => [caixa.z0, caixa.z1].every((z) => {
+    const p = projetarNaTela([x, y, z])
+    return p.x > folga && p.x < width - folga && p.y > folga && p.y < height - folga
+  })))
+  const alvo = mostrarCaixa(cam.value, caixa, store.pecas.filter((p) => !doNovo(p) && f.visivel(p.el)), naTela)
+  if (alvo !== cam.value) animarPara(alvo)
+}
+
+// depois do desenho e do reenquadre, para a vista terminar no elemento novo
+watch(() => store.novos, (novos) => novos && nextTick(() => mostrarNovos(novos.ids)))
 
 watch(() => store.abertas, () => {
   if (!estudio.value) cena?.definirAberturas((p) => store.estaAberta(p), acesa)

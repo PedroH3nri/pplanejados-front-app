@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { cooktopCabe, paraMedidaTotal, partesDoFundo, pecasNoAmbiente, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
+import { desmontarMetalon } from '../nucleo/desmontarMetalon.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
@@ -24,6 +25,8 @@ import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
 import { separarCaixa } from '../nucleo/montarMovel.js'
 import { conferirBatidas } from '../nucleo/batidas.js'
 import { estadoDaMontagem, juntarModulos, motivoNaoJunta, podeSeparar, separarParaOSeletor, vizinhosLadoALado } from '../nucleo/montagem.js'
+import { trazerParaDentro } from '../nucleo/lugarLivre.js'
+import { uniao } from '../nucleo/encosto.js'
 import { criarModelo, inserirModelo } from '../nucleo/modelos.js'
 import { comCanalDaEmpresa } from '../nucleo/interno.js'
 import { useAjustesStore } from '@/stores/ajustes'
@@ -68,8 +71,8 @@ const PAREDES = { y: 'Encostou no chão', x: 'Alinhou com a parede da esquerda (
 /** Copia o projeto sem proxies reativos, em qualquer nível (o projeto é JSON puro). */
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 
-/** Projeto pronto para a tela: medidas totais em caixas antigas e cubas ligadas aos tampos. */
-const pronto = (p) => ligarCubas({ ...p, elementos: p.elementos.map(paraMedidaTotal) })
+/** Projeto pronto para a tela: medidas totais em caixas antigas, metalon em peças soltas e cubas ligadas aos tampos. */
+const pronto = (p) => ligarCubas(desmontarMetalon({ ...p, elementos: p.elementos.map(paraMedidaTotal) }))
 
 /** Quanto a bicama sai quando aberta (o colchão auxiliar fica 100 embaixo da cama de cima). */
 const BICAMA_SAI = 800
@@ -142,7 +145,7 @@ function texturaPadrao(projeto, ids) {
 }
 
 export const useProjetoStore = defineStore('montador-projeto', {
-  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, voltaAmbiente: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, render: { aberto: false, luz: 'dia', piso: 'porcelanato', qualidade: 'boa', naProposta: [] }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false }),
+  state: () => ({ projeto: projetoVazio(), passado: [], futuro: [], selecao: [], dentroGrupo: null, modelos: [], janelaModelo: false, aviso: '', guia: null, trava: null, clip: null, eixoTeclado: null, abertas: {}, modoAmbiente: false, movelSel: null, voltaAmbiente: null, antesDoExemplo: null, producao: { aberta: false, aba: 'corte', usarEstoque: true, parametros: { ...PARAMETROS_PADRAO } }, estoque: ESTOQUE_EXEMPLO, montagem: { aberta: false, passo: 0, foco: null }, impressao: null, salvar: { aberta: false, retrato: null, foto: null, erro: '' }, vinculo: null, destino: null, menuAberto: '', itens: { aberta: false, trocar: null, recentes: lerRecentes() }, render: { aberto: false, luz: 'dia', piso: 'porcelanato', qualidade: 'boa', naProposta: [] }, ar: { aberta: false, foto: null }, catalogo: 0, montarMovel: { aberto: false, chapa: null }, sessaoContraste: null, contraste: lerContraste(), pedidoContraste: 0, previaTextura: false, novos: null }),
   getters: {
     /** A lista de móveis salvos está aberta. */
     bibliotecaAberta: (s) => s.menuAberto === 'biblioteca',
@@ -156,6 +159,12 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     ativo() {
       return this.selecionados.length === 1 ? this.selecionados[0] : null
+    },
+    /** Ids das peças da estrutura de metalon da última peça selecionada (as do mesmo bloco); vazio fora de uma. */
+    estruturaDoAtivo(s) {
+      const els = s.projeto.elementos, a = els.find((o) => o.id === s.selecao[s.selecao.length - 1])
+      const doBloco = a?.bloco ? els.filter((o) => o.bloco === a.bloco) : []
+      return doBloco.some((o) => o.tipo === 'barra') ? doBloco.map((o) => o.id) : []
     },
     /** Grupo inteiro selecionado (nível Grupo), ou null quando se está dentro dele ou fora de grupo. */
     grupoSel(s) {
@@ -281,6 +290,22 @@ export const useProjetoStore = defineStore('montador-projeto', {
       this.passado.push(this.projeto)
       this.projeto = this.futuro.pop()
     },
+    /**
+     * Elementos que acabaram de entrar: os que caíram fora do cômodo vêm para dentro, perto de 'junto' (a caixa da
+     * seleção de antes), e a vista vai até eles. Devolve o texto de onde ficaram ('' quando não precisou mexer).
+     */
+    acomodarNovos(ids, { junto = null, naParede = false } = {}) {
+      const r = trazerParaDentro(this.projeto, ids, { junto, naParede })
+      if (r.entrou) this.projeto = pronto(r.projeto)
+      this.novos = { ids: [...ids] }
+      if (!r.cabe) return 'não cabe entre as paredes do cômodo e ficou do lado de fora'
+      if (!r.entrou) return ''
+      return r.livre ? 'no espaço livre do cômodo' : 'dentro do cômodo, mas em cima de outro móvel, porque não há espaço livre'
+    },
+    /** Caixa que envolve a seleção atual (null sem seleção). */
+    caixaDaSelecao() {
+      return this.selecionados.length ? uniao(this.selecionados.map(ed.caixaDe)) : null
+    },
     /** Mostra um aviso curto no rodapé. */
     avisar(texto) {
       this.aviso = texto
@@ -307,6 +332,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const ids = g && this.dentroGrupo !== g.id ? idsDoGrupo(this.projeto, g.id) : [id]
       if (somar) this.selecao = this.selecao.includes(id) ? this.selecao.filter((x) => !ids.includes(x)) : [...new Set([...this.selecao, ...ids])]
       else this.selecao = ids
+    },
+    /** Seleciona todas as peças da estrutura de metalon da peça ativa. */
+    selecionarEstrutura() {
+      this.selecao = this.estruturaDoAtivo
     },
     /** Duplo clique num elemento de grupo: entra no grupo e seleciona só o elemento (grupo travado não abre). */
     entrarNoGrupo(id) {
@@ -421,12 +450,12 @@ export const useProjetoStore = defineStore('montador-projeto', {
     inserirModelo(id, medidas) {
       const m = this.modelos.find((o) => o.id === id)
       if (!m) return null
-      const r = inserirModelo(this.projeto, m, medidas)
+      const r = inserirModelo(this.projeto, m, medidas), junto = this.caixaDaSelecao()
       this.guardar()
       this.projeto = pronto(r.projeto)
       this.dentroGrupo = null
       this.selecao = r.ids
-      const onde = 'à direita do que existe; arraste para o lugar'
+      const onde = `${this.acomodarNovos(r.ids, { junto }) || 'à direita do que existe'}; arraste para o lugar`
       this.avisar(r.avisos.length ? `Modelo inserido ${onde}, com avisos: ${r.avisos.join('; ')}` : `Modelo "${m.nome}" inserido com ${medidas?.L || m.L} × ${medidas?.A || m.A} mm, ${onde}`)
       return r
     },
@@ -464,14 +493,16 @@ export const useProjetoStore = defineStore('montador-projeto', {
     /** Adiciona um elemento novo e o seleciona; no Ambiente ele vira um móvel novo. */
     adicionar(tipo, extra = {}) {
       const el = this.comCanalDaEmpresa(ed.novoElemento(this.projeto, tipo, extra))
+      const junto = this.caixaDaSelecao(), semLugar = extra.x === undefined
       const naPia = ehCuba(el) ? cubaNoTampo(this.projeto.elementos, el.ap, this.ativo) : null
       if (naPia) Object.assign(el, naPia)
       this.mudar((p) => {
-        if (this.modoAmbiente && !naPia?.movel) {
+        // num cômodo com vários móveis e nada selecionado, a peça solta não pode entrar no primeiro móvel da lista
+        if (!naPia?.movel && (this.modoAmbiente || (p.moveis?.length > 1 && !this.selecao.length))) {
           const n = p.moveis.reduce((m, o) => Math.max(m, Number(/^m(\d+)$/.exec(o.id)?.[1] || 0)), 0) + 1
           el.movel = `m${n}`
           p.moveis.push({ id: el.movel, nome: tipo === 'aparelho' ? NOMES_APARELHOS[el.ap] : ed.TIPOS[tipo].nome })
-          this.movelSel = el.movel
+          if (this.modoAmbiente) this.movelSel = el.movel
         }
         else if (!el.movel && this.ativo?.movel) el.movel = this.ativo.movel
         p.elementos.push(el)
@@ -479,9 +510,11 @@ export const useProjetoStore = defineStore('montador-projeto', {
       })
       this.selecao = [el.id]
       this.eixoTeclado = null
+      const onde = semLugar && !naPia ? this.acomodarNovos([el.id], { junto }) : ''
+      if (!semLugar || naPia) this.novos = { ids: [el.id] }
       const nome = tipo === 'aparelho' ? NOMES_APARELHOS[el.ap] : ed.TIPOS[tipo].nome
       if (ehCuba(el)) this.avisar(naPia ? `${nome} apoiada no tampo: o recorte ${FURO_DA_CUBA[el.ap]} entrou no tampo.` : `${nome} adicionada. Apoie em cima de um tampo deitado para ele ganhar o recorte.`)
-      else this.avisar(`${nome} adicionado. Arraste para posicionar ou use as setas da guia.`)
+      else this.avisar(`${nome} ${onde || 'adicionado'}. Arraste para posicionar ou use as setas da guia.`)
     },
     /** Muda campos de um elemento; num componente, as medidas e a construção mudam em todas as cópias. */
     atualizar(id, patch) {
@@ -509,11 +542,13 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     /** Coloca no projeto o móvel montado pela janela e deixa todas as peças dele selecionadas. */
     aplicarMontagemDoMovel(r) {
+      const junto = this.caixaDaSelecao(), daChapa = !!this.montarMovel.chapa
       this.guardar()
       this.projeto = pronto(texturaPadrao(r.projeto, r.ids))
       this.selecao = r.ids
       this.fecharMontarMovel()
-      this.avisar(`${r.msg}. Ctrl+Z desfaz.`)
+      const onde = daChapa ? '' : this.acomodarNovos(r.ids, { junto })
+      this.avisar(`${r.msg}${onde && `, ${onde}`}. Ctrl+Z desfaz.`)
     },
     /** Separa a caixa pronta em chapas para configurar cada coluna e módulo; seleciona a lateral esquerda. */
     separarCaixa(id) {
@@ -756,17 +791,23 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const r = ed.colar(this.projeto, this.clip)
       this.guardar()
       this.projeto = pronto(r.projeto)
-      this.clip = this.clip.map((c, i) => ({ ...c, el: { ...c.el, x: r.projeto.elementos.find((e) => e.id === r.ids[i]).x } }))
       this.selecao = r.ids
-      this.avisar('Colado ao lado. Arraste para posicionar.')
+      const onde = this.acomodarNovos(r.ids, { junto: uniao(this.clip.map((c) => ed.caixaDe(c.el))) })
+      this.clip = this.clip.map((c, i) => {
+        const { x, z } = this.projeto.elementos.find((e) => e.id === r.ids[i])
+        return { ...c, el: { ...c.el, x, z } }
+      })
+      this.avisar(`${onde ? `Cópia ${onde}` : 'Colado ao lado'}. Arraste para posicionar.`)
     },
     /** Duplica a seleção (Ctrl+D). */
     duplicarSelecao() {
       if (!this.selecao.length) return
-      const r = ed.colar(this.projeto, ed.copiar(this.projeto, this.selecao))
+      const r = ed.colar(this.projeto, ed.copiar(this.projeto, this.selecao)), junto = this.caixaDaSelecao()
       this.guardar()
       this.projeto = pronto(r.projeto)
       this.selecao = r.ids
+      const onde = this.acomodarNovos(r.ids, { junto })
+      if (onde) this.avisar(`Cópia ${onde}. Arraste para posicionar.`)
     },
     /** Entra no Ambiente: paredes, vários móveis e a conferência das conexões. */
     entrarAmbiente() {
@@ -1075,8 +1116,11 @@ export const useProjetoStore = defineStore('montador-projeto', {
         return this.avisar(`${it.nome} ${v.nome.toLowerCase()} no tampo: o recorte entrou na pedra.`)
       }
       const el = elDaVariante(it, varId)
-      const xLivre = ed.novoElemento(this.projeto, 'aparelho', el).x
+      const xLivre = ed.novoElemento(this.projeto, 'aparelho', el).x, junto = this.caixaDaSelecao()
+      const solto = !ponto && !(it.apoio === 'bancada' && tampo)
       this.adicionar('aparelho', { ...el, ...posicaoNoApoio(it, el, { ponto, tampo: it.apoio === 'bancada' ? tampo : null, peDireito: this.ambiente.A, xLivre }) })
+      const onde = solto ? this.acomodarNovos(this.selecao, { junto, naParede: it.apoio === 'parede' }) : ''
+      if (onde) this.avisar(`${NOMES_APARELHOS[el.ap]} ${onde}. Arraste para posicionar.`)
       if (varianteDe(it, varId).embutida) this.frenteDaLavaLoucas(this.selecao[0], 'mdf')
     },
     /** Lava-louças com a frente de MDF dos armários (entra no corte e no custo) ou de inox aparente, no mesmo vão. */
@@ -1129,10 +1173,12 @@ export const useProjetoStore = defineStore('montador-projeto', {
       }
       const tinha = this.projeto.elementos.length
       const r = ed.juntarMovel(this.projeto, salvo)
+      const junto = this.caixaDaSelecao()
       this.mudar((p) => Object.assign(p, r.projeto))
       this.selecao = []
       this.alternarMenu('biblioteca', false)
-      this.avisar(`${nome} entrou${tinha ? ' ao lado' : ''}. O original não muda.`)
+      const onde = this.acomodarNovos(r.ids, { junto })
+      this.avisar(`${nome} entrou${onde ? ` ${onde}` : tinha ? ' ao lado' : ''}. O original não muda.`)
     },
     /** Guarda o móvel atual na biblioteca. */
     async salvarNaBiblioteca(nome, ambiente = 'Outros') {

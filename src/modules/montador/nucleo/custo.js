@@ -162,8 +162,10 @@ export function custo(projeto, pecas, plano, parametros = {}, catalogo = PUXADOR
   add('Usinagem', 'Recorte de cooktop ou cuba no tampo', recortes, 'un', par.recorte ?? 35)
   const nLed = iluminacao(add, projeto, catalogo)
   add('Ferragens', 'Parafusos, cavilhas e cola', pecas.length, 'peça', 0.5)
-  const nEls = projeto.elementos.filter((el) => el.tipo !== 'aparelho').length
-  const horas = r(pecas.length * 0.1 + nEls * 0.5 + cont.portas * 0.25 + cont.gavetas * 0.3 + nLed * 0.5, 1)
+  // barra de metalon é uma peça da estrutura, não um móvel: conta a hora de uma peça (corte e solda)
+  const nBarras = projeto.elementos.filter((el) => el.tipo === 'barra').length
+  const nEls = projeto.elementos.filter((el) => el.tipo !== 'aparelho').length - nBarras
+  const horas = r((pecas.length + nBarras) * 0.1 + nEls * 0.5 + cont.portas * 0.25 + cont.gavetas * 0.3 + nLed * 0.5, 1)
   add('Mão de obra', 'Corte, fita e montagem na marcenaria', horas, 'h', par.valorHora)
   add('Mão de obra', 'Instalação na obra', par.instalacaoH, 'h', par.horaInstalacao ?? par.valorHora)
   add('Adicionais', 'Frete e entrega', par.frete > 0 ? 1 : 0, 'un', par.frete)

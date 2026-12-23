@@ -2,6 +2,7 @@
 // paredes livres, monta os móveis, pinta com o estilo e explica por que ficou assim.
 // "Outra opção" (variante) troca a parede da peça principal pela próxima que serve.
 import { gerarLinha, SEM_TEXTURA as SEM_TEXTURA_COZINHA } from '../cozinha.js'
+import { desmontarMetalon } from '../desmontarMetalon.js'
 import { pecasDoElemento } from '../geometria.js'
 import { dimsEl } from '../edicao.js'
 import { PECAS_DE_METAL, PEDRAS, PUXADORES_PADRAO, SEM_TEXTURA, TEXTURAS_PADRAO } from '../catalogo.js'
@@ -345,7 +346,7 @@ function fechar(moveis, estilo) {
     for (const el of mv.elementos) els.push({ ...el, id: `e${els.length + 1}`, movel: id })
   })
   const ov = pintar(els, estilo)
-  return { moveis: lista, elementos: els.map(({ papel, movelNome, ...el }) => el), ov }
+  return desmontarMetalon({ moveis: lista, elementos: els.map(({ papel, movelNome, ...el }) => el), ov })
 }
 
 /**
