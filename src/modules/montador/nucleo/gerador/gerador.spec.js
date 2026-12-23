@@ -75,8 +75,10 @@ describe('gerador de ambiente', () => {
     const caixa = r.projeto.elementos.find((el) => el.tipo === 'caixa' && el.n)
     expect(r.projeto.ov[`${caixa.id}/porta-1`].tex).toBe('grafite')
     expect(r.projeto.ov[`${caixa.id}/lateral-1`].tex).toBe('freijo')
-    expect(r.projeto.elementos.some((el) => el.tipo === 'metalon')).toBe(true)
-    expect(r.projeto.elementos.every((el) => !('papel' in el) && !('movelNome' in el))).toBe(true)
+    // a estante de metalon sai em peças soltas, nunca como um elemento único
+    expect(r.projeto.elementos.some((el) => el.tipo === 'barra')).toBe(true)
+    expect(r.projeto.elementos.some((el) => el.tipo === 'metalon')).toBe(false)
+    expect(r.projeto.elementos.every((el) => !['frente', 'preto', 'interno'].includes(el.papel) && !('movelNome' in el))).toBe(true)
   })
 
   it('sem tipo, explica; sem espaço, avisa', () => {

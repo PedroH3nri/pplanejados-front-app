@@ -476,6 +476,7 @@ function aoMenu(ev) {
     acoes: [
       ...(frente ? [{ rotulo: `${store.estaAberta(frente) ? 'Fechar' : 'Abrir'} ${frente.porta ? 'porta' : 'gaveta'}`, atalho: f.cliqueAbre ? '1 clique' : '2 cliques', fazer: () => store.alternarAbertura(frente) }] : []),
       ...(store.ativo?.tipo === 'painel' ? [{ rotulo: 'Montar móvel a partir desta chapa', atalho: 'A', separar: !!frente, fazer: store.abrirMontarMovel }] : []),
+      ...(store.estruturaDoAtivo.length > 1 ? [{ rotulo: 'Selecionar a estrutura inteira', separar: !!frente, dica: 'Seleciona todas as barras e prateleiras desta estrutura de metalon, para mover, copiar ou apagar juntas', fazer: store.selecionarEstrutura }] : []),
       { rotulo: 'Girar 90°', separar: !!frente && store.ativo?.tipo !== 'painel', atalho: 'R', desabilitado: !tem, fazer: store.girarSelecao },
       ...(chapa ? [{ rotulo: store.ativo.tipo === 'barra' ? 'Mudar a direção da barra' : store.ativo.orient === 'horizontal' ? 'Levantar a chapa' : 'Deitar a chapa', atalho: 'D', fazer: store.deitarSelecao }] : []),
       { rotulo: 'Textura com contraste', atalho: 'C', separar: true, desabilitado: !tem, fazer: store.pedirContraste },
