@@ -2,6 +2,7 @@
 // vizinho ou da parede, em vez de entrar nele, e encosta sozinho quando chega perto (ímã). Funções puras
 // sobre caixas em mm: { x0, x1, y0, y1, z0, z1, nome }.
 import { caixaDe } from './edicao.js'
+import { campoDoEixo } from './inferencia.js'
 
 /** Perto assim da face, o arrasto encosta sozinho (mm). */
 export const IMA_ENCOSTO = 20
@@ -80,4 +81,52 @@ export function folgasNoSentido(caixa, delta, obstaculos, faces = []) {
     if (Number.isFinite(f.mm)) out.push({ eixo: k, sentido: s, mm: Math.round(f.mm), nome: f.nome })
   }
   return out
+}
+
+/** Vizinho mais longe que isto da peça não chama o alinhamento (mm). */
+const PERTO = 60
+
+/**
+ * Alinha as faces da caixa, no eixo k, com as faces das peças vizinhas a até ima mm: encostadas ou no
+ * mesmo plano. lados diz quais faces se mexem (-1 e +1). Devolve { mm, nome, encostou } ou null.
+ */
+export function alinharNoEixo(caixa, k, vizinhas, ima, lados = [-1, 1]) {
+  let melhor = null
+  for (const o of vizinhas) {
+    if (!OUTROS[k].every((q) => caixa[`${q}0`] < o[`${q}1`] + PERTO && o[`${q}0`] < caixa[`${q}1`] + PERTO)) continue
+    for (const l of lados) {
+      const face = l > 0 ? caixa[`${k}1`] : caixa[`${k}0`]
+      for (const m of [-1, 1]) {
+        const mm = (m > 0 ? o[`${k}1`] : o[`${k}0`]) - face
+        if (Math.abs(mm) <= ima && (!melhor || Math.abs(mm) < Math.abs(melhor.mm))) melhor = { mm, nome: o.nome, encostou: l !== m }
+      }
+    }
+  }
+  return melhor
+}
+
+/** Quanto as caixas podem crescer no eixo k, no sentido s, até o primeiro vizinho ou parede: { mm, nome }. */
+export function livreParaCrescer(caixas, k, s, elementos, ids, faces = [], nomeDe) {
+  return caixas.reduce((melhor, c) => {
+    const f = folga(c, k, s, barreiras(c, k, obstaculosDoArrasto(elementos, ids, c, nomeDe), faces))
+    return f.mm < melhor.mm ? f : melhor
+  }, { mm: Infinity, nome: null })
+}
+
+/**
+ * Medidas novas de um elemento (patch) sem atravessar os vizinhos: a que passaria para na face deles.
+ * Devolve { patch, parou: nome do vizinho ou null }.
+ */
+export function limitarMedidas(el, patch, elementos, faces = [], nomeDe) {
+  const novo = { ...patch }
+  let parou = null
+  for (const k of ['x', 'y', 'z']) {
+    const campo = campoDoEixo(el, k)
+    if (!campo || !(novo[campo] > el[campo])) continue
+    const livre = livreParaCrescer([caixaDe(el)], k, 1, elementos, [el.id], faces, nomeDe)
+    if (novo[campo] - el[campo] <= livre.mm) continue
+    novo[campo] = Math.round(el[campo] + livre.mm)
+    parou = livre.nome
+  }
+  return { patch: novo, parou }
 }

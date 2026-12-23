@@ -105,7 +105,7 @@ function folgasDoArrasto(d, op) {
     d.rotulos.push({ x: (ta.x + tb.x) / 2, y: (ta.y + tb.y) / 2, texto: `${g.mm} mm até ${g.nome}`, dica: true })
   }
   const enc = op.encostos?.[0]
-  if (enc) d.rotulos.push({ ...tela([meio('x'), c.y1, meio('z')]), texto: `Encostado em ${enc.nome}`, dy: -18, dica: true })
+  if (enc) d.rotulos.push({ ...tela([meio('x'), c.y1, meio('z')]), texto: `${enc.alinhado ? 'Alinhado com' : 'Encostado em'} ${enc.nome}`, dy: -18, dica: true })
 }
 
 /** Cadeias de cotas do conjunto e, em azul, as da seleção; só mudam com o projeto, não com a câmera. */

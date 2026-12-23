@@ -97,8 +97,8 @@ const resumoAcabamento = computed(() => {
   return partes.join(' · ') || 'padrão'
 })
 
-/** Muda uma medida aceitando só valor positivo. */
-const medir = (k, v) => v > 0 && store.atualizar(el.value.id, { [k]: v })
+/** Muda uma medida; para no vizinho em vez de atravessar. */
+const medir = (k, v) => store.medir(el.value.id, k, v)
 
 /** Encosta no alvo escolhido. */
 const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
