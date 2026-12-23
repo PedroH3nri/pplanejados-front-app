@@ -23,12 +23,12 @@ export const REGRAS = {
   tapete: { sobra: 300, entraSofa: 300, minimo: 1000, folga: 80 },
   aparador: { P: 350, A: 750 }, // atrás do sofá, encostado no encosto (nunca vão)
   bancada: { P: 420, A: 450, Lmin: 1600 }, // bancada comprida e baixa (banco/apoio) ao lado do sofá
-  estante: { P: 350, Lmin: 900, Lmax: 2400, baseA: 700, topoFolga: 150, nicho: 380 },
+  estante: { P: 350, Lmin: 900, Lmax: 2400, baseA: 700, topoFolga: 150, nicho: 380, vaoLeve: 640 },
   bar: { L: 1000, P: 450, A: 950 },
   leitura: { luminaria: 400, ateJanela: 2200 },
   // zona morta na frente de cada abertura de móvel (portas e gavetas) e passagem
   abertura: { estante: 450, rack: 500, bar: 600, bancada: 450, aparador: 400 },
   circulacao: { principal: 800, secundaria: 600 },
   vaoMorto: 450,
-  pesos: { tvBoa: 10, tvForaBoa: 3, tvReflexo: 40, tvPorta: 8, tvPontoNovo: 3, sofa: 1.5, chaise: 4, lugares: 4, conversa: 6, estante: 2, bancada: 6, leitura: 5, bar: 5, livros: 4, tipologia: 30, cede: 10, semMesa: 15, centro: 1, janelaAtras: 4 },
+  pesos: { tvBoa: 10, tvForaBoa: 3, tvReflexo: 40, tvPorta: 8, tvPontoNovo: 3, sofa: 1.5, chaise: 4, lugares: 4, conversa: 6, estante: 2, bancada: 6, leitura: 5, bar: 5, livros: 4, tipologia: 30, cede: 10, semMesa: 15, centro: 1, ladosDaTv: 15, janelaAtras: 4 },
 }
