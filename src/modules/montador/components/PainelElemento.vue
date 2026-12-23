@@ -44,7 +44,7 @@ const medidas = computed(() => {
   if (el.value?.tipo === 'barra') return [['L', 'Comprimento']]
   if (el.value?.tipo === 'porta') return [['L', 'Largura'], ['A', 'Altura'], ['e', 'Espessura']]
   if (el.value?.tipo !== 'painel') return MEDIDAS
-  if (el.value.orient === 'inclinada') return [['L', 'Comprimento'], ['P', 'Profundidade'], ['e', 'Espessura']]
+  if (el.value.orient === 'inclinada') return [['L', 'Compr.'], ['P', 'Profund.'], ['e', 'Espessura']]
   const sem = { lateral: 'L', horizontal: 'A', vertical: 'P' }[el.value.orient]
   return [...MEDIDAS.filter(([k]) => k !== sem), ['e', 'Espessura']]
 })
