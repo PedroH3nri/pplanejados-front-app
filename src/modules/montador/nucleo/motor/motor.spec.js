@@ -32,6 +32,7 @@ import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
 import { FORMATOS_TV_SALA } from './sala/formatosTv.js'
+import { FORMATOS_BANCADA } from './sala/formatosBancada.js'
 import { SOLICITACAO } from './quarto/solicitacao.js'
 import { frentesBloqueadas } from './comum/frentes.js'
 
@@ -469,6 +470,38 @@ describe('sala: parede da TV pela planta', () => {
     expect(plantaDoPedido('sala', {}, { tvFormato: 'lado' }).tvFormato).toBe('lado')
     expect(plantaDoPedido('sala', {}, { tvFormato: 'torre' }).tvFormato).toBeUndefined()
   }, 90_000)
+})
+
+describe('sala: bancada baixa pela planta', () => {
+  const arranjos = new Map()
+  const montado = (id, estilo, bancadaFormato = null) => {
+    const pl = comAltura(CASOS_SALA.plantas[id]), k = `${id}/${estilo}`
+    if (!arranjos.has(k)) arranjos.set(k, sala.gerar(pl, { ...SOL_SALA, estilo }, estilo))
+    const r = arranjos.get(k), c = { ...r.melhores[0], tv: { ...r.melhores[0].tv } }, L = { ...r.L, bancadaFormato }
+    const p = projetoDoMotor(sala.montar(c, L, estilo), pl), amb = { ...(p.amb || {}), L: L.caixa.x1, P: L.caixa.z1, A: L.pe, planta: pl }
+    return { c, p, erros: conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe) }
+  }
+
+  it('todo formato sai sem colisão, sem bloquear frente e fora da parede da TV', () => {
+    for (const [id, estilo] of [['p3', 'industrial'], ['p2', 'industrial']]) for (const f of [null, ...FORMATOS_BANCADA]) {
+      const { c, p, erros } = montado(id, estilo, f), nome = `${id}/${estilo}/${f}`
+      expect(erros, nome).toEqual([])
+      expect(frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`), nome).toEqual([])
+      expect(c.extras.filter((x) => x.tipo === 'bancada' && x.formato && x.p === c.T), nome).toEqual([])
+      if (f && c.bancadaFormato !== f) expect(c.bancadaNaoCoube, nome).toContain('não coube nesta planta')
+    }
+  }, 90_000)
+  it('a planta escolhe: L no canto atrás do sofá solto e aparador ao lado dele', () => {
+    expect(montado('p3', 'industrial').c.bancadaFormato).toBe('canto')
+    expect(montado('p2', 'industrial').c.bancadaFormato).toBe('aparador')
+  }, 90_000)
+  it('o pedido passa o formato e recusa um que não existe', () => {
+    for (const tipo of ['sala', 'sala_estar']) {
+      expect(plantaDoPedido(tipo, {}, { bancadaFormato: 'janela' }).bancadaFormato).toBe('janela')
+      expect(plantaDoPedido(tipo, {}, { bancadaFormato: 'auto' }).bancadaFormato).toBeUndefined()
+      expect(plantaDoPedido(tipo, {}, { bancadaFormato: 'redonda' }).bancadaFormato).toBeUndefined()
+    }
+  })
 })
 
 describe('quarto de casal: guarda-roupa pela planta', () => {

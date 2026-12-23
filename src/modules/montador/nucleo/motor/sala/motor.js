@@ -5,6 +5,8 @@ import { areaDoComodo, celulaDaPorta, centroDoComodo, mascaraDoComodo, noComodo 
 import { lerPlanta } from '../quarto/motor.js'
 import { REGRAS } from './regras.js'
 import { acabamentoSala } from './estilos.js'
+import { bancadaComAssento, emChapas } from './bancadaMovel.js'
+import { FORMATOS_BANCADA, formatarBancada } from './formatosBancada.js'
 import { liberarFrentes } from './frentesSala.js'
 import { FORMATOS_TV_SALA, formatarTvDaSala } from './formatosTv.js'
 
@@ -41,6 +43,7 @@ export function lerSala(planta) {
   const L = lerPlanta(planta, REGRAS)
   PE = L.pe
   L.tvFormato = FORMATOS_TV_SALA.includes(planta.tvFormato) ? planta.tvFormato : null
+  L.bancadaFormato = FORMATOS_BANCADA.includes(planta.bancadaFormato) ? planta.bancadaFormato : null
   for (const p of L.ps) {
     const oposta = L.ps.find((q) => dot(normal(q), normal(p)) < -0.9)
     p.fundo = oposta ? Math.abs(p.local(oposta.mundo(0, 0))[1]) : 0
@@ -252,7 +255,7 @@ function deixaVao(L, c, p, pe, tipo = 'solto') {
 }
 
 /** Encaixa uma peça de parede (estante, bar, bancada) no melhor trecho livre; null se não couber. */
-function pecaNaParede(L, c, tipo, { Lmin, Lmax, P, topo, frente, paredes, prefere }) {
+export function pecaNaParede(L, c, tipo, { Lmin, Lmax, P, topo, frente, paredes, prefere }) {
   const ocupado = [...c.corpo, ...c.tv.pe, ...c.extras.flatMap((x) => x.pe)]
   const usosOcupados = [...c.tv.usos, ...(c.aparador?.usos || []), ...c.extras.flatMap((x) => x.usos)]
   let melhor = null
@@ -662,7 +665,7 @@ const frenteDo = (p, s0, s1, d0, d1) => ret(p, s0, s1, d0, d1, 'frente')
 // r9: no L a chaise conta dentro da largura total (sofá de 2,8 m com chaise = 4 lugares, como no catálogo)
 // r10: lugar de 650 (assento de catálogo: 2,6 m = 4 lugares)
 const lugarSofa = () => (RODADA >= 10 ? 650 : REGRAS.sofa.lugar)
-const contaLugares = (c) => (RODADA >= 9 && c.tip === 'L' ? Math.floor(c.w / lugarSofa()) : Math.floor((c.sofa.assento[1] - c.sofa.assento[0]) / lugarSofa()) + (c.tip === 'L' ? 1 : 0)) + c.poltronas.length + (c.extras.some((x) => x.tipo === 'leitura' && !x.integrada) ? 1 : 0) + (c.extras.some((x) => x.tipo === 'bancada') ? (RODADA >= 7 && c.extras.some((x) => x.tipo === 'bancada' && !x.alto && x.L >= 1600) ? 2 : 1) : 0)
+export const contaLugares = (c) => (RODADA >= 9 && c.tip === 'L' ? Math.floor(c.w / lugarSofa()) : Math.floor((c.sofa.assento[1] - c.sofa.assento[0]) / lugarSofa()) + (c.tip === 'L' ? 1 : 0)) + c.poltronas.length + (c.extras.some((x) => x.tipo === 'leitura' && !x.integrada) ? 1 : 0) + (c.extras.some((x) => x.tipo === 'bancada') ? (RODADA >= 7 && c.extras.some((x) => x.tipo === 'bancada' && !x.alto && x.L >= 1600) ? 2 : 1) : 0)
   + c.extras.filter((x) => x.tipo === 'pufe').length + (c.aparador?.pufes || 0) + c.extras.filter((x) => x.tipo === 'balcao').reduce((n, x) => n + x.banquetas, 0)
 /** r7: o que sobra atrás do sofá solto além da passagem (e do aparador). */
 const sobraAtras = (c) => {
@@ -1215,6 +1218,7 @@ function bancadaDoEstilo(x) {
 function pecaMovel(x, i) {
   const R = REGRAS, els = []
   if (x.tipo === 'estante' && RODADA >= 11 && ['curva', 'string', 'prateleiras'].includes(A_.estanteTipo)) els.push(...estanteDoEstilo(x))
+  else if (x.tipo === 'bancada' && (x.perna || (['banco', 'janela'].includes(x.formato) && A_.bancadaTipo !== 'banco'))) els.push(...bancadaComAssento(x, A_, { CAIXA, PAINEL, GAV, pesPalito }))
   else if (x.tipo === 'bancada' && RODADA >= 11 && A_.bancadaTipo && !x.alto) els.push(...bancadaDoEstilo(x))
   else if (x.tipo === 'estante') els.push(...(A_.tvParede === 'metalon' ? estanteMetalonMovel(`e${i}`, x.L, x.topo, x.P, { y: 300, A: 380 }, x.bar, 3) : estanteMovel(`e${i}`, x.L, x.topo, x.P, { ...(A_.tvParede === 'builtins' ? { base: 850, coroa: true } : A_.tvParede === 'tabuas' ? { cor: 'madeira' } : {}), bar: x.bar, variacao: 2 })))
   else if (x.tipo === 'bancada') {
@@ -1259,8 +1263,8 @@ function pecaMovel(x, i) {
     if (A_.luz === 'lanterna' || A_.luz === 'cone') els.push({ ...APARELHO, id: 'plp', ap: 'pendente', ...(A_.luz === 'cone' ? { cone: true } : { lanterna: true }), x: a + 250, y: 1500, z: x.d0 + 250, L: 300, A: PE - 1500, P: 300 }, { ...APARELHO, id: 'plm', ap: 'mesalateral', x: l, y: 0, z: 0, L: 400, A: 500, P: 400 })
     else els.push({ ...APARELHO, id: 'plu', ap: 'luminaria', x: l, y: 0, z: 0, L: 400, A: 1600, P: 400 })
   }
-  const nomes = { estante: 'Estante', bancada: x.janela ? 'Banco sob a janela' : x.alto ? 'Aparador' : 'Bancada baixa', pufe: 'Pufe', balcao: 'Balcão com banquetas', bar: 'Bar', leitura: 'Canto de leitura' }
-  return { mv: mv(nomes[x.tipo], x.parede, x.s0, x.L, x.topo, x.P, nomes[x.tipo]), els: els.map((el) => ateAParede(el, x)) }
+  const nomes = { estante: 'Estante', bancada: x.janela ? 'Banco sob a janela' : x.alto ? 'Aparador' : x.perna ? 'Banco em L no canto' : x.formato === 'banco' ? 'Banco com gavetas' : 'Bancada baixa', pufe: 'Pufe', balcao: 'Balcão com banquetas', bar: 'Bar', leitura: 'Canto de leitura' }
+  return { mv: mv(nomes[x.tipo], x.parede, x.s0, x.L, x.topo, x.P, nomes[x.tipo]), els: els.flatMap((el) => { const r = ateAParede(el, x); return x.tipo === 'bancada' ? emChapas(r) : [r] }) }
 }
 
 /** Tampo com beiral não passa da parede: no canto ele termina rente. */
@@ -1323,6 +1327,7 @@ function ocupacao(c) {
 export function montar(c, L, estilo, rodada = Infinity) {
   A_ = { ...acabamentoSala(estilo, rodada), estilo }; RODADA = rodada; SEM_TV = !!c.semTv; PE = L.pe
   formatarTvDaSala(c, L, A_)
+  formatarBancada(c, L, A_)
   const partes = [paredeTv(c, L), grupoSentar(c, L)]
   // estante na parede da TV/foco: só os estilos de paredão a desenham junto com o painel; nos outros ela é peça própria
   const noPainel = ['paredao', 'metalon', 'builtins', 'tabuas'].includes(A_.tvParede)
