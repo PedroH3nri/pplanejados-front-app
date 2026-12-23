@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { cooktopCabe, paraMedidaTotal, partesDoFundo, pecasNoAmbiente, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
+import { desmontarMetalon } from '../nucleo/desmontarMetalon.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
 import { NOMES_APARELHOS } from '../nucleo/aparelhos.js'
@@ -70,8 +71,8 @@ const PAREDES = { y: 'Encostou no chão', x: 'Alinhou com a parede da esquerda (
 /** Copia o projeto sem proxies reativos, em qualquer nível (o projeto é JSON puro). */
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 
-/** Projeto pronto para a tela: medidas totais em caixas antigas e cubas ligadas aos tampos. */
-const pronto = (p) => ligarCubas({ ...p, elementos: p.elementos.map(paraMedidaTotal) })
+/** Projeto pronto para a tela: medidas totais em caixas antigas, metalon em peças soltas e cubas ligadas aos tampos. */
+const pronto = (p) => ligarCubas(desmontarMetalon({ ...p, elementos: p.elementos.map(paraMedidaTotal) }))
 
 /** Quanto a bicama sai quando aberta (o colchão auxiliar fica 100 embaixo da cama de cima). */
 const BICAMA_SAI = 800
@@ -158,6 +159,12 @@ export const useProjetoStore = defineStore('montador-projeto', {
     },
     ativo() {
       return this.selecionados.length === 1 ? this.selecionados[0] : null
+    },
+    /** Ids das peças da estrutura de metalon da última peça selecionada (as do mesmo bloco); vazio fora de uma. */
+    estruturaDoAtivo(s) {
+      const els = s.projeto.elementos, a = els.find((o) => o.id === s.selecao[s.selecao.length - 1])
+      const doBloco = a?.bloco ? els.filter((o) => o.bloco === a.bloco) : []
+      return doBloco.some((o) => o.tipo === 'barra') ? doBloco.map((o) => o.id) : []
     },
     /** Grupo inteiro selecionado (nível Grupo), ou null quando se está dentro dele ou fora de grupo. */
     grupoSel(s) {
@@ -325,6 +332,10 @@ export const useProjetoStore = defineStore('montador-projeto', {
       const ids = g && this.dentroGrupo !== g.id ? idsDoGrupo(this.projeto, g.id) : [id]
       if (somar) this.selecao = this.selecao.includes(id) ? this.selecao.filter((x) => !ids.includes(x)) : [...new Set([...this.selecao, ...ids])]
       else this.selecao = ids
+    },
+    /** Seleciona todas as peças da estrutura de metalon da peça ativa. */
+    selecionarEstrutura() {
+      this.selecao = this.estruturaDoAtivo
     },
     /** Duplo clique num elemento de grupo: entra no grupo e seleciona só o elemento (grupo travado não abre). */
     entrarNoGrupo(id) {

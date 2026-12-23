@@ -330,8 +330,10 @@ describe('planta do cômodo no ambiente', () => {
     const s = useProjetoStore()
     s.mudar((p) => p.elementos.push({ id: 'e1', tipo: 'metalon', x: 0, y: 0, z: 0, L: 900, A: 800, P: 400, e: 18, N: 1, tubo: 30, matPrat: 'mdf' }))
     s.selecao = ['e1']
-    const tubos = () => s.pecas.filter((p) => p.g === 'montante')
-    const prats = () => s.pecas.filter((p) => p.g === 'prat-met')
+    s.selecionarEstrutura()
+    const tubos = () => s.pecas.filter((p) => p.g === 'barra-met')
+    const prats = () => s.pecas.filter((p) => p.g === 'painel')
+    expect([tubos().length, prats().length]).toEqual([16, 3])
     expect(tubos()[0].cor).toBe('#8d8f93')
     s.aplicarTextura('freijo')
     expect(prats().every((p) => p.tex === 'freijo')).toBe(true)
@@ -339,6 +341,18 @@ describe('planta do cômodo no ambiente', () => {
     s.aplicarTextura('aco-preto')
     expect(tubos().every((p) => p.tex === 'aco-preto')).toBe(true)
     expect(prats().every((p) => p.tex === 'freijo')).toBe(true)
+  })
+
+  it('móvel salvo com a estrutura antiga abre em peças soltas: mover, mudar e apagar uma não mexe nas outras', () => {
+    const s = useProjetoStore()
+    s.abrir({ nome: 'Antigo', moveis: [], ov: {}, ocultas: {}, elementos: [{ id: 'e1', tipo: 'metalon', x: 0, y: 0, z: 0, L: 900, A: 1800, P: 400, e: 18, N: 2, tubo: 30, matPrat: 'mdf' }] })
+    const prat = s.projeto.elementos.filter((o) => o.tipo === 'painel')[1], total = s.projeto.elementos.length
+    s.selecionar(prat.id)
+    expect(s.selecao).toEqual([prat.id])
+    s.atualizar(prat.id, { y: prat.y + 100 })
+    expect(s.projeto.elementos.find((o) => o.id === prat.id).y).toBe(prat.y + 100)
+    s.apagarSelecao()
+    expect(s.projeto.elementos).toHaveLength(total - 1)
   })
 
   it('chapa, metalon e cortina só mostram e só recebem as texturas do próprio material', () => {
@@ -351,7 +365,7 @@ describe('planta do cômodo no ambiente', () => {
     s.selecao = ['m']
     expect(s.materiaisDaSelecao.has('metalon')).toBe(true)
     s.aplicarTextura('freijo')
-    expect(s.pecas.filter((p) => p.el === 'm' && p.g === 'montante').every((p) => !p.tex)).toBe(true)
+    expect(s.pecas.filter((p) => p.el === 'm' && p.g === 'barra-met').every((p) => !p.tex)).toBe(true)
     s.selecao = ['c']
     expect(s.materiaisDaSelecao.size).toBe(0)
     s.aplicarTextura('freijo')
