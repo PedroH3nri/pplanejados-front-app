@@ -9,6 +9,7 @@
 //     | 'builtins' estantes clássicas dos dois lados com armário embaixo | 'rackLongo' rack baixo flutuante, sem painel
 //     | 'arco' painel liso com arco | 'credenza' aparador longo de pés palito | 'tabuas' painel de tábuas e rack no chão
 //   bancada: onde fica a bancada comprida e baixa: 'atras' (aparador) | 'janela' (banco sob a janela) | 'parede' (na parede livre)
+//   mesaPar: false deixa uma mesa de centro só (o par é pelo pedido)
 //   extra: ponto de personalidade: 'leitura' | 'bar' | 'livros'
 import { acabamento } from '../comum/estilos.js'
 
@@ -18,12 +19,12 @@ export const BASE_SALA = { sobra: 'bancada', tipologias: ['reto+aparador', 'L', 
 // americano); tvLeve: poucas peças e parede à mostra (Pedro, 23/12: o industrial não pode poluir o cômodo).
 export const ESTILOS_SALA = {
   claro: { tipologias: ['reto+aparador', 'L', 'reto'], tvParede: 'paredao', ladoTv: 1400, bancada: 'atras', extra: 'leitura' },
-  industrial: { tipologias: ['L', 'reto+aparador', 'reto'], tvParede: 'metalon', ladoTv: 900, tvLeve: true, bancada: 'parede', extra: 'bar', sofa: { couro: true }, mesaCentro: 'metalon', luz: 'luminaria' },
+  industrial: { tipologias: ['L', 'reto+aparador', 'reto'], tvParede: 'metalon', ladoTv: 900, tvLeve: true, bancada: 'parede', extra: 'bar', sofa: { couro: true }, mesaCentro: 'metalon', mesaPar: false, luz: 'luminaria' },
   americano: { tipologias: ['U', 'reto'], tvParede: 'builtins', bancada: 'atras', extra: 'livros', luz: 'abajur' },
   japandi: { tipologias: ['reto', 'L'], tvParede: 'rackLongo', bancada: 'janela', extra: 'leitura', luz: 'lanterna' },
   organico: { tipologias: ['L', 'reto+aparador'], tvParede: 'arco', bancada: 'atras', extra: 'leitura', mesaCentro: 'redonda' },
   midcentury: { tipologias: ['U', 'reto'], tvParede: 'credenza', bancada: 'parede', extra: 'bar', mesaCentro: 'pes', luz: 'cone' },
-  rustico: { tipologias: ['reto+aparador', 'U', 'reto'], tvParede: 'tabuas', ladoTv: 1400, bancada: 'atras', extra: 'livros', mesaCentro: 'tabua' },
+  rustico: { tipologias: ['reto+aparador', 'U', 'reto'], tvParede: 'tabuas', ladoTv: 1400, bancada: 'atras', extra: 'livros', mesaCentro: 'tabua', mesaPar: false },
 }
 
 // O que cada rodada de auto ajuste mudou no estilo (rodada 2 em diante, cumulativo).

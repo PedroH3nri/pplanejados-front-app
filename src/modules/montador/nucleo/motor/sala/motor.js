@@ -11,6 +11,7 @@ import { FORMATOS_ESTANTE_SALA, formatarEstanteDaSala } from './formatosEstante.
 import { estanteComFormato } from './estanteMovelSala.js'
 import { FORMATOS_VINHOS_SALA, formatarVinhosDaSala, movelDosVinhos } from './vinhosSala.js'
 import { liberarFrentes } from './frentesSala.js'
+import { FORMATOS_MESA_SALA, formatarMesaDaSala, mesaCentroEls, mesaLateralEls } from './formatosMesa.js'
 import { FORMATOS_TV_SALA, formatarTvDaSala } from './formatosTv.js'
 
 const E = 18
@@ -48,6 +49,7 @@ export function lerSala(planta) {
   L.tvFormato = FORMATOS_TV_SALA.includes(planta.tvFormato) ? planta.tvFormato : null
   L.vinhosFormato = FORMATOS_VINHOS_SALA.includes(planta.vinhosFormato) ? planta.vinhosFormato : null
   L.estanteFormato = FORMATOS_ESTANTE_SALA.includes(planta.estanteFormato) ? planta.estanteFormato : null
+  L.mesaFormato = FORMATOS_MESA_SALA.includes(planta.mesaFormato) ? planta.mesaFormato : null
   L.bancadaFormato = FORMATOS_BANCADA.includes(planta.bancadaFormato) ? planta.bancadaFormato : null
   for (const p of L.ps) {
     const oposta = L.ps.find((q) => dot(normal(q), normal(p)) < -0.9)
@@ -1060,18 +1062,6 @@ function paredeTv(c, L) {
 
 const mv = (nome, parede, inicio, largura, altura, prof, intencao) => ({ nome, parede, inicio_mm: inicio, largura_mm: largura, altura_mm: altura, profundidade_mm: prof, altura_do_chao_mm: 0, intencao, porque: 'Motor sem IA (sala).', atende: [], papel: 'apoio' })
 
-/** Mesa de centro no estilo: madeira sobre base recuada, metalon, redonda, pés palito ou tábua. */
-function mesaCentroEls(m) {
-  const R = REGRAS.mesaCentro, H = R.A, v = A_.mesaCentro
-  if (v === 'metalon') return [{ ...METALON, id: 'mc', x: m.s0, y: 0, z: m.d0, L: m.L, A: H, P: m.P, N: 1, tubo: 30 }]
-  if (v === 'redonda') return [{ ...PAINEL, id: 'mct', orient: 'horizontal', x: m.s0, y: H - 40, z: m.d0, L: m.L, A: 40, P: m.P, e: 40, raio: Math.floor(m.P / 2), cor: 'madeira' }, { ...PAINEL, id: 'mcb', orient: 'horizontal', x: m.s0 + 150, y: 0, z: m.d0 + 100, L: m.L - 300, A: H - 40, P: m.P - 200, e: H - 40, raio: Math.floor((m.P - 200) / 2), cor: 'frente' }]
-  if (v === 'pes') return [{ ...PAINEL, id: 'mct', orient: 'horizontal', x: m.s0, y: H - 30, z: m.d0, L: m.L, A: 30, P: m.P, e: 30, raio: 80, cor: 'madeira' }, pesPalito('mcp', m.s0 + 40, m.d0 + 40, m.L - 80, m.P - 80, H - 30)]
-  if (v === 'tabua') return [{ ...PAINEL, id: 'mct', orient: 'horizontal', x: m.s0, y: H - 70, z: m.d0, L: m.L, A: 70, P: m.P, e: 70, cor: 'madeira' }, ...[m.s0 + 80, m.s0 + m.L - 150].map((x, i) => ({ ...PAINEL, id: `mcl${i}`, orient: 'lateral', x, y: 0, z: m.d0 + 60, L: 70, A: H - 70, P: m.P - 120, e: 70, cor: 'madeira' }))]
-  // r5: tampo fino sobre base bem recuada (antes parecia um caixote); r12: cor da mesa pelo estilo (americano branca)
-  const cm = RODADA >= 12 && A_.mesaCor ? A_.mesaCor : 'madeira'
-  return [{ ...PAINEL, id: 'mct', orient: 'horizontal', x: m.s0, y: H - 40, z: m.d0, L: m.L, A: 40, P: m.P, e: 40, cor: cm }, { ...PAINEL, id: 'mcb', orient: 'horizontal', x: m.s0 + 200, y: 0, z: m.d0 + 150, L: m.L - 400, A: H - 40, P: m.P - 300, e: H - 40, cor: cm }]
-}
-
 /** r11 orgânico: sofá de volumes arredondados (base, encosto e braços em gomos com cantos de raio grande). */
 function sofaCurvo(c, so, Pel) {
   const S = REGRAS.sofa, x = so.s0, W = c.w, zb = so.dB, pm = S.P, z0 = zb - pm, ab = 240, enc = 240, ys = 420, out = []
@@ -1111,19 +1101,15 @@ function grupoSentar(c, L) {
   const mold = modelo === 'moldura' ? 10 : 0
   if (modelo === 'curvo') els.push(...sofaCurvo(c, so, Pel))
   else els.push({ ...APARELHO, id: 'sofa', ap: 'sofa', x: so.s0, y: 0, z: so.dB - Pel + mold, L: c.w, A: S.A, P: Pel - 2 * mold, chaise: c.tip === 'L' ? c.ch : 'nenhuma', chaiseL: S.chaise.L, profAss: S.P, couro: !!A_.sofa?.couro, modelo })
-  if (!c.mesa.ausente) els.push(...mesaCentroEls(c.mesa))
+  els.push(...mesaCentroEls(c, A_, { PAINEL, METALON, E, pesPalito }))
   // tapete: entra 300 sob o sofá e sobra 300 em volta da mesa (pés da frente em cima)
   const tw = Math.min(c.T.comprimento - 200, c.w + 2 * R.tapete.sobra), d1 = so.dB - S.P + R.tapete.entraSofa
   const d0 = c.mesa.ausente ? d1 - 1600 : c.mesa.d0 - 500
   const tap = tapeteLivre(c, L, { s0: c.s - tw / 2, s1: c.s + tw / 2, d0, d1 })
   if (tap) els.push({ ...APARELHO, id: 'tap', ap: 'tapete', x: tap.s0, y: 0, z: tap.d0, L: tap.s1 - tap.s0, A: 12, P: tap.d1 - tap.d0 })
   for (const l of c.laterais) {
-    // r6: mesa lateral no material do estilo (antes era a peça genérica de metal preto)
-    const zl = so.dB - R.lateral.P - 100, RL = R.lateral
-    if (RODADA >= 6 && A_.mesaCentro === 'metalon') els.push({ ...METALON, id: `ml${l.lado}`, x: l.s0, y: 0, z: zl, L: RL.L, A: RL.A, P: RL.P, N: 1, tubo: 25 })
-    else if (RODADA >= 6) els.push({ ...PAINEL, id: `ml${l.lado}t`, orient: 'horizontal', x: l.s0, y: RL.A - 30, z: zl, L: RL.L, A: 30, P: RL.P, e: 30, cor: 'madeira', raio: A_.mesaCentro === 'redonda' ? RL.L / 2 - 1 : 0 }, { ...PAINEL, id: `ml${l.lado}b`, orient: 'horizontal', x: l.s0 + 120, y: 0, z: zl + 120, L: RL.L - 240, A: RL.A - 30, P: RL.P - 240, e: RL.A - 30, cor: A_.mesaCentro === 'redonda' ? 'frente' : 'madeira', raio: A_.mesaCentro === 'redonda' ? (RL.L - 240) / 2 - 1 : 0 })
-    else els.push({ ...APARELHO, id: `ml${l.lado}`, ap: 'mesalateral', x: l.s0, y: 0, z: zl, L: RL.L, A: RL.A, P: RL.P })
-    if (A_.luz === 'abajur') els.push({ ...APARELHO, id: `ab${l.lado}`, ap: 'abajur', x: l.s0 + 75, y: R.lateral.A, z: so.dB - R.lateral.P - 25, L: 300, A: 520, P: 300 })
+    els.push(...mesaLateralEls(l, so.dB - R.lateral.P - 100, A_, { PAINEL, METALON, E, pesPalito }))
+    if (A_.luz === 'abajur') els.push({ ...APARELHO, id: `ab${l.lado}`, ap: 'abajur', x: (l.s0 + l.s1) / 2 - 150, y: R.lateral.A, z: so.dB - R.lateral.P - 25, L: 300, A: 520, P: 300 })
   }
   c.poltronas.forEach((p, i) => els.push({ ...APARELHO, id: `po${p.lado}${i}`, ap: 'poltrona', modelo: RODADA >= 11 ? A_.sofaModelo || '' : '', x: p.s0, y: 0, z: p.d0, L: R.poltrona.L, A: R.poltrona.A, P: R.poltrona.P, rot: p.lado === 'frente' ? 180 : p.lado === 'esq' ? 90 : 270 }))
   if (c.aparador) {
@@ -1325,6 +1311,7 @@ export function montar(c, L, estilo, rodada = Infinity) {
   formatarBancada(c, L, A_)
   formatarVinhosDaSala(c, L, A_)
   formatarEstanteDaSala(c, L, A_)
+  formatarMesaDaSala(c, L, A_)
   const partes = [paredeTv(c, L), grupoSentar(c, L)]
   // estante na parede da TV/foco: só os estilos de paredão a desenham junto com o painel; nos outros ela é peça própria
   // (com a vista da janela como foco não há painel, e a estante dessa parede é peça própria)

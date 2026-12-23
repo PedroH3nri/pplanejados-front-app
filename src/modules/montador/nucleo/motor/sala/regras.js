@@ -17,8 +17,10 @@ export const REGRAS = {
     formatos: { prof: 430, topo: 700, maxLado: 2400, maxRack: 4200, estreita: 750, paredeRack: 4500, basePonte: 1950, prateleiras: [1450, 1850] } },
   // sofá: o olho fica ~550 atrás da frente do assento
   sofa: { P: 950, A: 850, olho: 550, larguras: [3000, 2800, 2600, 2400, 2200, 2000, 1800], lugar: 700, chaise: { P: 1600, L: 950 } },
-  mesaCentro: { vao: 400, P: 600, fracao: 0.55, Lmin: 800, Lmax: 1400, A: 400, ateRack: 600 },
-  lateral: { L: 450, P: 450, A: 550, vao: 50 },
+  mesaCentro: { vao: 400, P: 600, fracao: 0.55, Lmin: 800, Lmax: 1400, A: 400, ateRack: 600,
+    // formatos pela planta: fundos da grande; par a partir de que largura, a maior, a menor, o vão entre elas e a altura da menor
+    formatos: { fundos: [900, 800], parDe: 1200, maior: 800, menor: 500, entre: 40, alturaMenor: 330 } },
+  lateral: { L: 450, P: 450, A: 550, vao: 50, estreitas: [350, 300] },
   poltrona: { L: 800, P: 800, A: 850, vao: 350 },
   tapete: { sobra: 300, entraSofa: 300, minimo: 1000, folga: 80 },
   aparador: { P: 350, A: 750 }, // atrás do sofá, encostado no encosto (nunca vão)
