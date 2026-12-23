@@ -281,14 +281,14 @@
    "elementos": 21
   },
   "principal/americano": {
-   "hash": "07604f72c071fc7408c43f71218d3562cf939a93",
+   "hash": "2ff0564715a9d43d485d9f3ab3842ade3727f68c",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Banco em L no canto",
     "Cortina"
    ],
-   "elementos": 31
+   "elementos": 38
   },
   "principal/japandi": {
    "hash": "1c12771f67b76b57f7e7df5b293ebefcedb8ee90",
@@ -301,26 +301,26 @@
    "elementos": 26
   },
   "principal/organico": {
-   "hash": "b03272dc416370c3f2ba423731aab9c67cfe632f",
+   "hash": "f7845feda926c20c95b463917032cfe30fffe235",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Banco em L no canto",
     "Estante",
     "Cortina"
    ],
-   "elementos": 28
+   "elementos": 34
   },
   "principal/midcentury": {
-   "hash": "5eba57fb36c00e686af19e73b3d5ae8ffd1899ca",
+   "hash": "230423ea8f8a1285ba0d4a9b4ac557ba9f2def3b",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Banco em L no canto",
     "Estante",
     "Cortina"
    ],
-   "elementos": 25
+   "elementos": 30
   },
   "principal/rustico": {
    "hash": "0516ef648985e9a6850d7457552bf22fb24fc743",
@@ -374,14 +374,14 @@
    "elementos": 16
   },
   "p1/organico": {
-   "hash": "15630d69b69941fdeb667e0773dc7306fbde307b",
+   "hash": "7f29c145d5bc73dcaa56a17938cc680ac33f6f22",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Banco com gavetas",
     "Cortina"
    ],
-   "elementos": 16
+   "elementos": 17
   },
   "p1/midcentury": {
    "hash": "63454f1f4717ce3ad94ce010403631cac8a9ed1a",
@@ -404,33 +404,33 @@
    "elementos": 30
   },
   "p2/claro": {
-   "hash": "487e1889a692666e073ea4232d868413f3f05ec3",
+   "hash": "f61ffe763e6d8438f603f2b0c7ad3e8c0452cc7b",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Aparador",
     "Pufe",
     "Cortina"
    ],
    "elementos": 39
   },
   "p2/industrial": {
-   "hash": "1f6091b9aa70015f2d53806a063d42a33e015864",
+   "hash": "59922c18b0e09f348d4d30ca2e03e0b0c4d7a098",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Aparador",
     "Pufe",
     "Cortina"
    ],
    "elementos": 20
   },
   "p2/americano": {
-   "hash": "d5a4fb4681c23c38da7b73bf1c7ed2bf29cf9e53",
+   "hash": "0df00c054e55c8b31330f9f4197066f64a34b570",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Aparador",
     "Pufe",
     "Cortina"
    ],
@@ -471,18 +471,48 @@
    "elementos": 28
   },
   "p2/rustico": {
-   "hash": "4a75987011c8a277290f5f4f5c6603e1154d97b1",
+   "hash": "2e58adb38200ddb73b076e93bb43470796cfc729",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Aparador",
     "Pufe",
     "Cortina"
    ],
    "elementos": 51
   },
   "p3/claro": {
-   "hash": "df51b3919155203ae0bc13ffdd5ba91243103845",
+   "hash": "9667b16d718255bcec6afd8f3aaa58075f3b0818",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Banco em L no canto",
+    "Cortina"
+   ],
+   "elementos": 49
+  },
+  "p3/industrial": {
+   "hash": "7695fd79d0275d6d6449e38cd1c400dfe7d1da51",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Banco em L no canto",
+    "Cortina"
+   ],
+   "elementos": 30
+  },
+  "p3/americano": {
+   "hash": "7063fe1d0876bc86fbc17f6364680407366b1fa3",
+   "moveis": [
+    "Parede da TV",
+    "Conversa e TV",
+    "Banco em L no canto",
+    "Cortina"
+   ],
+   "elementos": 55
+  },
+  "p3/japandi": {
+   "hash": "f05d1afb84a5cb099a51eddc6cacfa6073d56ee9",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -491,38 +521,8 @@
    ],
    "elementos": 40
   },
-  "p3/industrial": {
-   "hash": "37417dc00c41929bbf45aef6e72113fd316e6009",
-   "moveis": [
-    "Parede da TV",
-    "Conversa e TV",
-    "Bancada baixa",
-    "Cortina"
-   ],
-   "elementos": 20
-  },
-  "p3/americano": {
-   "hash": "a37db4772c3e75542fae68c53060b099be3aa16d",
-   "moveis": [
-    "Parede da TV",
-    "Conversa e TV",
-    "Bancada baixa",
-    "Cortina"
-   ],
-   "elementos": 45
-  },
-  "p3/japandi": {
-   "hash": "c0a7144089941691c234b3a5e03c289cdf020f84",
-   "moveis": [
-    "Parede da TV",
-    "Conversa e TV",
-    "Bancada baixa",
-    "Cortina"
-   ],
-   "elementos": 34
-  },
   "p3/organico": {
-   "hash": "e94f49c700abdcccf5d7a0e5d1f8bfcd632faa16",
+   "hash": "5ec110729dec561e12b44d1a3253e2cf82093e07",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
@@ -530,28 +530,28 @@
     "Estante",
     "Cortina"
    ],
-   "elementos": 37
+   "elementos": 38
   },
   "p3/midcentury": {
-   "hash": "e98b461e087deb248ad8d5366c5baaffd621f129",
+   "hash": "a4e6aae9fa0a8d21677396f1141b4c476d3bf3f5",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
     "Estante",
-    "Bancada baixa",
+    "Aparador",
     "Cortina"
    ],
    "elementos": 27
   },
   "p3/rustico": {
-   "hash": "9cee91f3c9a63571a7ca0612fd92c521f8a1fa2f",
+   "hash": "b3c597971fd0b2bcb6d5b31a3b9dbca66452f87e",
    "moveis": [
     "Parede da TV",
     "Conversa e TV",
-    "Bancada baixa",
+    "Banco em L no canto",
     "Cortina"
    ],
-   "elementos": 51
+   "elementos": 59
   }
  }
 }
