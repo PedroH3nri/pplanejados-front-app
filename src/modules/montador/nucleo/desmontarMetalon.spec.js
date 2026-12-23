@@ -69,7 +69,8 @@ describe('estrutura de metalon em peças soltas', () => {
 
 describe('o gerador nunca devolve móvel de metalon como elemento único', () => {
   const estilo = { id: 'industrial', nome: 'Industrial', metalon: true }
-  for (const [tipo, planta] of [['quarto_casal', CASOS_QUARTO.plantas.p1], ['cozinha', CASOS_COZINHA.plantas.principal], ['home_office', CASOS_HOME.plantas.principal], ['quarto_solteiro', CASOS_INFANTIL.plantas.p2], ['sala', CASOS_SALA.plantas.p1]]) {
+  // a sala vai na planta principal: na mínima não cabem estantes iguais dos dois lados e a parede da TV fica só com painel e rack
+  for (const [tipo, planta] of [['quarto_casal', CASOS_QUARTO.plantas.p1], ['cozinha', CASOS_COZINHA.plantas.principal], ['home_office', CASOS_HOME.plantas.principal], ['quarto_solteiro', CASOS_INFANTIL.plantas.p2], ['sala', CASOS_SALA.plantas.principal]]) {
     it(`motor: ${tipo}`, () => {
       const { elementos, ov } = gerarComMotor({ planta, amb: {}, tipo, estilo }).projeto
       expect(conta(elementos, 'metalon')).toBe(0)
