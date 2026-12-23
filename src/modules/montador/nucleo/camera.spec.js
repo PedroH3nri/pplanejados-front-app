@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar } from './camera.js'
+import { aplicarZoom, cameraInicial, enquadrar, girar, precisaEnquadrar, mostrarCaixa, parteAVista } from './camera.js'
 
 describe('câmera do montador', () => {
   it('zoom anda ~15% por clique e fica entre 10% e 4.000%', () => {
@@ -76,5 +76,28 @@ describe('zoom no cursor', () => {
       expect(novo.zoom).not.toBe(cam.zoom)
       naTela(novo).forEach((v, i) => expect(v).toBeCloseTo([ox, oy][i], 4))
     }
+  })
+})
+
+describe('mostrar o elemento novo', () => {
+  const cam = { yaw: 0, pitch: 14, zoom: 1, centro: [1600, 1300, 2700], raio: 3400 }
+  const chapa = { x0: 1500, x1: 1518, y0: 0, y1: 700, z0: 1000, z1: 1350 }
+  const armario = { x0: 0, x1: 3000, y0: 0, y1: 2400, z0: 2000, z1: 2600 }
+
+  it('não mexe na vista quando ele já aparece', () => {
+    expect(mostrarCaixa(cam, chapa, [], true)).toBe(cam)
+  })
+
+  it('fora da tela, põe no meio sem girar', () => {
+    expect(mostrarCaixa(cam, chapa, [])).toMatchObject({ yaw: 0, pitch: 14, zoom: 1, centro: [1509, 350, 1175] })
+  })
+
+  it('atrás de um móvel, gira até ele aparecer', () => {
+    expect(parteAVista(cam, chapa, [armario])).toBe(0)
+    expect(parteAVista(mostrarCaixa(cam, chapa, [armario], true), chapa, [armario])).toBeGreaterThanOrEqual(0.75)
+  })
+
+  it('muito de perto, afasta até caber', () => {
+    expect(mostrarCaixa({ ...cam, zoom: 20 }, chapa, []).zoom).toBeLessThan(8)
   })
 })
