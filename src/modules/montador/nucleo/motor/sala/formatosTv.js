@@ -55,9 +55,22 @@ function formatoDaPlanta(c, versoes, estilo) {
   return versoes.parede ? 'parede' : altos(c).length === 1 ? null : versoes.baixa ? 'baixa' : 'compacta'
 }
 
+/** Sala de estar: as duas estantes do painel de foco também saem iguais; se não empatam, a parede fica só com o painel. */
+function igualarFoco(c, L, estilo) {
+  const par = c.extras.filter((x) => x.tipo === 'estante' && x.p === c.T && x.lado)
+  c.tv = { ...c.tv, formato: 'foco' }
+  if (par.length !== 2) return
+  const n = igualarLados(c, L, estilo.ladoTv)
+  Object.assign(c, n || { extras: c.extras.filter((x) => !par.includes(x)) })
+}
+
 /** Põe o formato na parede da TV (o pedido ou o que a planta escolhe) e diz quando o pedido não coube. */
 export function formatarTvDaSala(c, L, estilo) {
-  if (c.semTv || c.tv.formato) return
+  if (c.tv.formato || c.tv.semFoco) return
+  if (c.semTv) {
+    igualarFoco(c, L, estilo)
+    return
+  }
   const versoes = versoesDaTvSala(c, L, estilo), pedido = L.tvFormato, formato = versoes[pedido] ? pedido : formatoDaPlanta(c, versoes, estilo)
   if (pedido && !versoes[pedido]) c.formatoNaoCoube = `${NOME_FORMATO_TV_SALA[pedido]}: não coube nesta planta ou não combina com o estilo (ficou o que a planta escolheu)`
   if (versoes[formato]) Object.assign(c, versoes[formato])

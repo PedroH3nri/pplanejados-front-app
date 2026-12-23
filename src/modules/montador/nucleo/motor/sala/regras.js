@@ -27,7 +27,10 @@ export const REGRAS = {
     // formatos pela planta: maior corrida e o que ela precisa ganhar; largura e comprimento da perna do L e o menor módulo ao
     // lado dela; menor banco, banco que já leva gavetas nas duas pontas e altura da almofada
     formatos: { maxCorrida: 4200, ganho: 400, perna: 420, pernaMin: 800, pernaMax: 1400, moduloMin: 500, bancoMin: 1100, duasPontas: 1500, almofada: 60 } },
-  estante: { P: 350, Lmin: 900, Lmax: 2400, baseA: 700, topoFolga: 150, nicho: 380, vaoLeve: 640 },
+  estante: { P: 350, Lmin: 900, Lmax: 2400, baseA: 700, topoFolga: 150, curva: 1100, nicho: 380, vaoLeve: 640,
+    // formatos pela planta: maior estante corrida e o que ela precisa ganhar; coluna do canto e perna do L; coluna do bar;
+    // nicho de leitura: menor assento, fundos dele, altura, almofada, coluna ao lado e de onde começa o armário de cima
+    formatos: { maxInteira: 3600, ganho: 400, canto: 800, pernaMin: 700, pernaMax: 1400, bar: [600, 900], nichoMin: 1250, assentoMin: 800, assentoP: [500, 420], assentoA: 450, almofada: 60, coluna: [450, 900], altoDe: 1750 } },
   bar: { L: 1000, P: 450, A: 950 },
   leitura: { luminaria: 400, ateJanela: 2200 },
   // zona morta na frente de cada abertura de móvel (portas e gavetas) e passagem
