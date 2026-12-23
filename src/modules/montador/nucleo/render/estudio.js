@@ -9,6 +9,7 @@ import { WebGLPathTracer } from 'three-gpu-pathtracer'
 import { criarAcabamento } from './acabamento.js'
 import { escolherLuzPelaImportancia } from './amostragem.js'
 import { ceuComSol, vistaDaJanela, criarLuzes } from './luzes.js'
+import { exposicaoDaCena, usarCurvaDaFoto } from './exposicao.js'
 import { criarLimpeza } from './limpeza.js'
 import { criarPbr } from './pbr.js'
 import { material } from '../biblioteca/materiais.js'
@@ -124,7 +125,8 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   mapasProntos.then(() => vivo && fase === 'previa' && previa())
 
   const antes = { tone: renderer.toneMapping, exp: renderer.toneMappingExposure, sombra: renderer.shadowMap.enabled, tipo: renderer.shadowMap.type, ratio: renderer.getPixelRatio(), luz: material('luz').emissiveIntensity }
-  renderer.toneMapping = THREE.NeutralToneMapping // as cores do catálogo saem como são, sem o contraste de filme
+  usarCurvaDaFoto()
+  renderer.toneMapping = THREE.CustomToneMapping // as cores do catálogo saem como são, sem o contraste de filme
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.setPixelRatio(1)
@@ -142,7 +144,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   pt.filterGlossyFactor = 0.5 // sem os pontinhos brilhantes (fireflies) no tecido e no vidro
   const limpeza = criarLimpeza(renderer)
 
-  let luz = 'dia', fase = 'previa', alvo = QUALIDADES.boa.n, inicio = 0, meio = 0, ceuAtual = null, fundoAtual = null, quadro = 0, vivo = true
+  let luz = 'dia', fase = 'previa', alvo = QUALIDADES.boa.n, inicio = 0, meio = 0, medir = 2, exposicao = 1, ceuAtual = null, fundoAtual = null, quadro = 0, vivo = true
 
   /** Só some a parede que fica entre a câmera e o cômodo (câmera do lado de fora dela); com a câmera dentro, todas aparecem. */
   function paredesPelaCamera() {
@@ -228,6 +230,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
 
   /** Prévia: o 3D de sempre, com sombra e reflexo. */
   function previa() {
+    renderer.toneMappingExposure = 1
     paredesPelaCamera()
     cena.environment = sala
     cena.environmentIntensity = luz === 'noite' ? 0.12 : 0.55
@@ -247,7 +250,6 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     material('luz').emissiveIntensity = 1.5 + L.lampada * 5
     luzes.regular(L)
     hemi.intensity = luz === 'noite' ? 0.05 : 0.35
-    renderer.toneMappingExposure = L.exp
     parar()
   }
 
@@ -279,7 +281,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     camera.position.copy(pos)
     orbita.target.copy(alvoAntes)
     camera.lookAt(alvoAntes)
-    if (fase === 'pronto') limpeza.mostrar()
+    if (fase === 'pronto') mostrarFoto()
     else previa()
     return c.toDataURL('image/jpeg', 0.8)
   }
@@ -307,6 +309,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     sol.visible = true
     alvo = QUALIDADES[qualidade]?.n ?? QUALIDADES.boa.n
     meio = 0
+    medir = 2
     fase = 'renderizando'
     teclas.clear()
     orbita.enabled = false
@@ -326,6 +329,23 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
   /** Troca a qualidade no meio do render (vale para o alvo de amostras). */
   const definirQualidade = (q) => { alvo = QUALIDADES[q]?.n ?? alvo }
 
+  /** Mede a claridade da foto numa malha de pontos e acerta a exposição para o cômodo. */
+  function medirLuz() {
+    const { width: w, height: h } = pt.target, linhas = 24, faixa = new Float32Array(w * 4), pontos = []
+    for (let i = 0; i < linhas; i++) {
+      renderer.readRenderTargetPixels(pt.target, 0, Math.floor(((i + 0.5) / linhas) * h), w, 1, faixa)
+      for (let x = 0; x < w; x += 8) pontos.push(...faixa.subarray(x * 4, x * 4 + 4))
+    }
+    exposicao = exposicaoDaCena(pontos, LUZES[luz].exp)
+    renderer.toneMappingExposure = exposicao
+  }
+
+  /** Põe na tela a foto pronta, na exposição dela (a prévia usa outra). */
+  function mostrarFoto() {
+    renderer.toneMappingExposure = exposicao
+    limpeza.mostrar()
+  }
+
   /** Um quadro: avança o render ou a órbita. */
   function passo() {
     if (!vivo) return
@@ -333,13 +353,18 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
     if (fase === 'renderizando') {
       pt.renderSample()
       const n = Math.floor(pt.samples), ms = performance.now() - inicio
+      // com 2, 8, 32... amostras a medida já é boa; no fim ela é refeita com a imagem inteira
+      if (n >= medir || n >= alvo) {
+        medirLuz()
+        medir = n * 4
+      }
       if (n >= alvo) {
         fase = 'pronto'
         orbita.enabled = true
         cena.add(luzes.grupo)
         limpeza.limpar(pt.target, n, cena, camera)
         cena.remove(luzes.grupo)
-        limpeza.mostrar()
+        mostrarFoto()
       } else if (!meio && n >= alvo / 2) {
         meio = n
         limpeza.meio(pt.target, n)
@@ -350,7 +375,7 @@ export function abrirEstudio(renderer, canvas, copia, { peDireito = 2700, ambien
 
   /** Imagem pronta (ou a prévia) como Blob; redesenha no mesmo instante, porque o canvas não guarda o quadro. */
   function imagem(tipo = 'image/jpeg', q = 0.9) {
-    if (fase === 'pronto') limpeza.mostrar()
+    if (fase === 'pronto') mostrarFoto()
     else previa()
     return new Promise((ok) => canvas.toBlob(ok, tipo, q))
   }
