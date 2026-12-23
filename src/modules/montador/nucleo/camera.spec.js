@@ -60,6 +60,34 @@ describe('giro em torno do meio do ambiente', () => {
   })
 })
 
+describe('giro começando no vazio', () => {
+  const movel = { x0: 0, x1: 800, y0: 0, y1: 700, z0: 0, z1: 400 }
+
+  it('o móvel anda na tela tão pouco quanto ao arrastar em cima dele, mesmo com o centro da vista longe em profundidade', async () => {
+    const { girarEmTorno, pivoPerto, eixosCamera, direcao } = await import('./camera.js')
+    const base = { yaw: 24, pitch: 14, zoom: 6, raio: 3000 }, frente = direcao(base), meioDoMovel = [400, 350, 200]
+    const cam = { ...base, centro: meioDoMovel.map((v, i) => v - frente[i] * 4000) }
+    const anda = (pivo) => {
+      const novo = girarEmTorno(cam, 60, 0, pivo)
+      const naTela = (c) => { const { dir, cima } = eixosCamera(c), v = meioDoMovel.map((m, i) => m - c.centro[i]); return [dir, cima].map((e) => e.reduce((t, k, i) => t + k * v[i], 0)) }
+      const [a, b] = [naTela(cam), naTela(novo)]
+      return Math.hypot(a[0] - b[0], a[1] - b[1])
+    }
+    const noVazio = pivoPerto(cam, [movel], 500, -200, 1000, 700)
+    expect(anda(null)).toBeGreaterThan(1500)
+    expect(anda(noVazio)).toBeLessThan(400)
+  })
+
+  it('escolhe o móvel mais perto do cursor e, com um atrás do outro, o da frente; sem móvel não há eixo', async () => {
+    const { pivoPerto } = await import('./camera.js')
+    const cam = { yaw: 0, pitch: 0, zoom: 1, raio: 2000, centro: [400, 350, 200] }
+    const longe = { ...movel, x0: 3000, x1: 3800 }, atras = { ...movel, z0: -3000, z1: -2600 }
+    expect(pivoPerto(cam, [longe, atras, movel], 0, 0, 1000, 1000)[2]).toBeCloseTo(200)
+    expect(pivoPerto(cam, [longe, atras, movel], 600, 0, 1000, 1000)[0]).toBeGreaterThanOrEqual(2799)
+    expect(pivoPerto(cam, [], 0, 0, 1000, 1000)).toBeNull()
+  })
+})
+
 describe('zoom no cursor', () => {
   it('o ponto sob o mouse fica parado na tela, mesmo longe do meio (móvel no canto)', async () => {
     const { zoomNoCursor, eixosCamera, mmPorPixel } = await import('./camera.js')

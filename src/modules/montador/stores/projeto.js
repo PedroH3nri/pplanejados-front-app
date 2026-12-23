@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 import { cooktopCabe, paraMedidaTotal, partesDoFundo, pecasNoAmbiente, tampoMinimoDoCooktop } from '../nucleo/geometria.js'
 import * as ed from '../nucleo/edicao.js'
+import { acertarDobradicas } from '../nucleo/dobradicas.js'
 import { desmontarMetalon } from '../nucleo/desmontarMetalon.js'
 import { montarVao } from '../nucleo/vaos.js'
 import { AMBIENTE_PADRAO, aplicarCorrecao, conferir } from '../nucleo/conexoes.js'
@@ -25,8 +26,8 @@ import { CONTRASTE_PADRAO, distribuir } from '../nucleo/contraste.js'
 import { separarCaixa } from '../nucleo/montarMovel.js'
 import { conferirBatidas } from '../nucleo/batidas.js'
 import { estadoDaMontagem, juntarModulos, motivoNaoJunta, podeSeparar, separarParaOSeletor, vizinhosLadoALado } from '../nucleo/montagem.js'
-import { trazerParaDentro } from '../nucleo/lugarLivre.js'
-import { uniao } from '../nucleo/encosto.js'
+import { meioDentro, trazerParaDentro } from '../nucleo/lugarLivre.js'
+import { limitarMedidas, uniao } from '../nucleo/encosto.js'
 import { criarModelo, inserirModelo } from '../nucleo/modelos.js'
 import { comCanalDaEmpresa } from '../nucleo/interno.js'
 import { useAjustesStore } from '@/stores/ajustes'
@@ -71,8 +72,8 @@ const PAREDES = { y: 'Encostou no chão', x: 'Alinhou com a parede da esquerda (
 /** Copia o projeto sem proxies reativos, em qualquer nível (o projeto é JSON puro). */
 const copia = (p) => JSON.parse(JSON.stringify(toRaw(p)))
 
-/** Projeto pronto para a tela: medidas totais em caixas antigas, metalon em peças soltas e cubas ligadas aos tampos. */
-const pronto = (p) => ligarCubas(desmontarMetalon({ ...p, elementos: p.elementos.map(paraMedidaTotal) }))
+/** Projeto pronto para a tela: medidas totais em caixas antigas, metalon em peças soltas, cubas ligadas aos tampos e dobradiças onde há lugar. */
+const pronto = (p) => acertarDobradicas(ligarCubas(desmontarMetalon({ ...p, elementos: p.elementos.map(paraMedidaTotal) })))
 
 /** Quanto a bicama sai quando aberta (o colchão auxiliar fica 100 embaixo da cama de cima). */
 const BICAMA_SAI = 800
@@ -530,6 +531,22 @@ export const useProjetoStore = defineStore('montador-projeto', {
         const comum = Object.fromEntries(Object.entries(patch).filter(([k]) => !ed.CAMPOS_DA_COPIA.includes(k)))
         if (el.comp && Object.keys(comum).length) for (const o of p.elementos) if (o.comp === el.comp && o.id !== id) Object.assign(o, comum)
       })
+    },
+    /** Muda uma medida pelo painel; o que passaria por dentro de um vizinho ou da parede para na face dele. */
+    medir(id, campo, valor) {
+      const el = this.projeto.elementos.find((o) => o.id === id)
+      if (!el || !(valor > 0)) return
+      const { patch, parou } = limitarMedidas(el, { [campo]: valor }, this.projeto.elementos, this.paredesQueBarram(ed.caixaDe(el)), (o) => nomeElemento(this.projeto, o))
+      if (patch[campo] !== el[campo]) this.atualizar(id, patch)
+      if (parou) this.avisar(`Parou em ${parou}: a peça não entra em outra. Para crescer mais, mova o que está no caminho.`)
+    },
+    /** A caixa está do lado de fora do cômodo (no modo com paredes). */
+    foraDoComodo(caixa) {
+      return this.comParedes && !meioDentro(this.ambiente, caixa)
+    },
+    /** Faces das paredes que barram a caixa; nenhuma sem cômodo ou quando ela está do lado de fora. */
+    paredesQueBarram(caixa) {
+      return this.comParedes && !this.foraDoComodo(caixa) ? ed.facesDeEncosto(this.projeto.amb?.planta, this.ambiente) : []
     },
     /** Abre a janela Montar móvel (tecla A), a partir da chapa selecionada quando houver. */
     abrirMontarMovel() {

@@ -7,7 +7,7 @@ export const REGRAS = {
   janela: { fundo: 700 },
   frente: { armario: 700, mesa: 900, abrir: 450 },
   cama: { cabeceira: 30, altura: 1100, criados: [500, 450, 400, 350, 300], criadoBom: 400, folgaPeitoril: 50, eixoJanela: 100, profCriado: 450, alturaCriado: 550, criadoDoChao: 250, formatos: { painel: 30, ganhoParede: 400, comoda: [900, 1500], moduloComoda: 800, alturaComoda: 750, frenteComoda: 600, minTorre: 400, profPonte: 400, basePonte: 1650, guardaCurto: 2400, nicho: { P: 150, A: 950, lado: 250 } }, tapete: { L: 2600, P: 2000, minimo: 1400, folga: 30, folgaNicho: 80 }, banco: { folga: 60, P: 400, H: 450 }, lado: 600, pe: 600 },
-  guarda: { prof: 600, folgaTeto: 50, maxLargura: 3600, colunaAlvo: 900, casalCom5: 3000, casalCom3: 2400, larguraExpositor: 600, minCedido: 1800,
+  guarda: { prof: 600, folgaTeto: 50, maxLargura: 3600, colunaAlvo: 900, casalCom5: 3000, casalCom3: 2400, larguraExpositor: 600, regua: 45, minCedido: 1800,
     // formatos pela planta: folha de abrir de até 500 (uma só até 550), maior guarda-roupa reto, ganho mínimo para ir até a parede e para
     // mudar de forma, portas do L [mín, boa, máx] (todas iguais), a do canto quando o cliente pede maior e o máximo por braço, torres e nicho em volta da TV, e as larguras que pedem outro formato
     formatos: { folha: 500, umaFolha: 550, maxColunas: 4, portaL: [400, 480, 530], portaMaior: 600, maxPortas: 8, maxPerna: 2400, maxInteira: 4200, ganhoMin: 100, ganhoForma: 400, torreMin: 450, maxTorre: 2000, folgaTv: 100, baseSobreTv: 2050, curto: 2400, correrMin: 2000 } },

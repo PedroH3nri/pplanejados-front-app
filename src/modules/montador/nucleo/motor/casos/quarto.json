@@ -296,8 +296,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 41,
-   "hash": "26c0acf8765587d7ad3c109c14bfe1f6c566f69f"
+   "elementos": 42,
+   "hash": "8e89c3dafc2c011a8fdf3348832fcc954d63ab23"
   },
   "p1/industrial": {
    "moveis": [
@@ -307,8 +307,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 48,
-   "hash": "01c0ae46760f7161b2de63afe840a33175b436d3"
+   "elementos": 49,
+   "hash": "288579c49660a8f8160deca2d8dc8c3a90b497df"
   },
   "p1/americano": {
    "moveis": [
@@ -318,8 +318,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 60,
-   "hash": "23067be9dca6ec0c49d82dc081d5a00338354396"
+   "elementos": 61,
+   "hash": "4220d5d1f1eaf19d45266f1111bb1e2a2a03e7fd"
   },
   "p1/japandi": {
    "moveis": [
@@ -329,8 +329,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 43,
-   "hash": "0b50262e4e721f4a119219805b45c51572aa3c51"
+   "elementos": 44,
+   "hash": "d2ad9ac4a03e7dd6a6223f16e421227bde74967a"
   },
   "p1/organico": {
    "moveis": [
@@ -340,8 +340,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 46,
-   "hash": "e9d471dbe9a4400f55d60680e0636003696ef896"
+   "elementos": 47,
+   "hash": "d087c336b1284d430ad35f2b059226b04f3674a5"
   },
   "p1/midcentury": {
    "moveis": [
@@ -351,8 +351,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 47,
-   "hash": "befe2730a2598ff4b98c66dfbbc6b23819c36f1c"
+   "elementos": 48,
+   "hash": "9986907762e920d9fe98d93b8b22f9c7a3822deb"
   },
   "p1/rustico": {
    "moveis": [
@@ -362,8 +362,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 50,
-   "hash": "a10bac5ddd7c07fd861c3cc415c42870fb0d2c86"
+   "elementos": 51,
+   "hash": "45b7f96487d96d78b993c23fef2d3261fdd66d57"
   },
   "p2/claro": {
    "moveis": [
@@ -376,8 +376,8 @@
     "Guarda-roupa do casal",
     "Guarda-roupa do casal: sobre a mesa"
    ],
-   "elementos": 61,
-   "hash": "64143f5460ca02e02887e380716da1474a6da2c5"
+   "elementos": 63,
+   "hash": "154fcfe614904a94cbe499a98ab1548770c6f926"
   },
   "p2/industrial": {
    "moveis": [
@@ -389,8 +389,8 @@
     "Guarda-roupa do casal",
     "Guarda-roupa do casal: sobre a mesa"
    ],
-   "elementos": 52,
-   "hash": "7590eb33e66c183a7102b766b7d7909d3f1b78ee"
+   "elementos": 54,
+   "hash": "4838d2857f2ee8bd11c755eaca7fb46ee57b2fde"
   },
   "p2/americano": {
    "moveis": [
@@ -402,8 +402,8 @@
     "Guarda-roupa do casal",
     "Guarda-roupa do casal: sobre a mesa"
    ],
-   "elementos": 72,
-   "hash": "e300fe315304e2a2634ecceb0236ec1f65c65535"
+   "elementos": 74,
+   "hash": "67b542497c3cb2181cdd4233008abe3f07337558"
   },
   "p2/japandi": {
    "moveis": [
@@ -415,8 +415,8 @@
     "Guarda-roupa do casal",
     "Guarda-roupa do casal: sobre a mesa"
    ],
-   "elementos": 58,
-   "hash": "d293a41deea0007939a46766da3ac6302cc2f76c"
+   "elementos": 60,
+   "hash": "d01c856f005ab0ee64d0c0b82c29ecf0fa667b84"
   },
   "p2/organico": {
    "moveis": [
@@ -428,8 +428,8 @@
     "Guarda-roupa do casal",
     "Guarda-roupa do casal: sobre a mesa"
    ],
-   "elementos": 56,
-   "hash": "b9476974491f498d5deace8083c5d42c1f1a98c3"
+   "elementos": 58,
+   "hash": "b18e272efb9dd84bec8243d61259c33a25a4c50d"
   },
   "p2/midcentury": {
    "moveis": [
@@ -441,8 +441,8 @@
     "Guarda-roupa do casal",
     "Guarda-roupa do casal: sobre a mesa"
    ],
-   "elementos": 59,
-   "hash": "0b6530d680b5f6bfef5b731c49f39153d6fd8758"
+   "elementos": 61,
+   "hash": "2aa33c2e743fa863fc0c2cf489959710302bb469"
   },
   "p2/rustico": {
    "moveis": [
@@ -454,8 +454,8 @@
     "Guarda-roupa do casal",
     "Guarda-roupa do casal: sobre a mesa"
    ],
-   "elementos": 60,
-   "hash": "79b489b68d685984166a46487ba5f6a507948e85"
+   "elementos": 62,
+   "hash": "317730cf6a331104da54a7cc457aa483b6ac9390"
   },
   "p3/claro": {
    "moveis": [
@@ -467,8 +467,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 41,
-   "hash": "5e60a091717304a09b3104adbc677de73dc390da"
+   "elementos": 43,
+   "hash": "d3c56980cd61bbfbc592f92c344bfc3de6eebb1c"
   },
   "p3/industrial": {
    "moveis": [
@@ -479,8 +479,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 42,
-   "hash": "ddfb148c7f98bb99e3e00d2713171eedf2ae7f01"
+   "elementos": 44,
+   "hash": "e008e520a61efbe933c18f2e1e7876fc2ca48efe"
   },
   "p3/americano": {
    "moveis": [
@@ -491,8 +491,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 64,
-   "hash": "167f0c4358bf799f58cd00185846d452f0b38f50"
+   "elementos": 66,
+   "hash": "8c38426041a4176268176b77107b467e360648e4"
   },
   "p3/japandi": {
    "moveis": [
@@ -503,8 +503,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 37,
-   "hash": "ed659369c849423f221d228296b1482971c07481"
+   "elementos": 39,
+   "hash": "bb87b76c1166ee7415da07ec3d5ee7e0318319e7"
   },
   "p3/organico": {
    "moveis": [
@@ -515,8 +515,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 39,
-   "hash": "73ab329cf49705d29cd34e4b2d3dc0c23e4cebe3"
+   "elementos": 41,
+   "hash": "0e721200f38064c8bd961ff9c515ccd166fccd14"
   },
   "p3/midcentury": {
    "moveis": [
@@ -527,8 +527,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 41,
-   "hash": "6ee5770f0a6977136564843cbc28a571819b97d3"
+   "elementos": 43,
+   "hash": "b83d1036c0e3c61d392bbf8c8107cfa01db4a0bf"
   },
   "p3/rustico": {
    "moveis": [
@@ -539,8 +539,8 @@
     "Cortina",
     "Guarda-roupa do casal"
    ],
-   "elementos": 40,
-   "hash": "043d945572ecb0c4f4e0a28d7288ddc987474236"
+   "elementos": 42,
+   "hash": "75004f9975ca6e552f0d850bc4835d0410eab4c0"
   }
  }
 }

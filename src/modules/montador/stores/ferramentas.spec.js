@@ -126,4 +126,81 @@ describe('Empurrar/Puxar no móvel', () => {
     expect(el('e2')).toMatchObject({ x: 582, e: 318 })
     expect(el('e3').L).toBe(564)
   })
+
+  // (Pedro, 23/12) com uma peça selecionada, esticava o móvel todo
+  it('com peça selecionada estica só ela; clicando fora da seleção, só a clicada', () => {
+    const projeto = useProjetoStore(), f = useFerramentasStore()
+    const el = (id) => projeto.projeto.elementos.find((o) => o.id === id)
+    for (const sel of [['e2'], ['e1']]) {
+      projeto.mudar((p) => { p.elementos = balcao() })
+      projeto.selecao = sel
+      f.face = { id: 'e2', eixo: 'x', lado: 1 }
+      f.apertarEmpurrar(cena, { clientX: 0, clientY: 0 })
+      f.aplicarEmpurrar(300)
+      f.terminarEmpurrar()
+      expect(el('e2')).toMatchObject({ x: 582, e: 318 })
+      expect(el('e3').L).toBe(564)
+    }
+  })
+  it('com várias peças selecionadas, estica só elas', () => {
+    const projeto = useProjetoStore(), f = useFerramentasStore()
+    projeto.mudar((p) => { p.elementos = [...balcao(), { id: 'e4', tipo: 'painel', orient: 'horizontal', x: 18, y: 0, z: 0, e: 18, L: 564, P: 500, movel: 'm1' }] })
+    projeto.selecao = ['e2', 'e3']
+    f.face = { id: 'e2', eixo: 'x', lado: 1 }
+    f.apertarEmpurrar(cena, { clientX: 0, clientY: 0 })
+    f.aplicarEmpurrar(300)
+    const el = (id) => projeto.projeto.elementos.find((o) => o.id === id)
+    expect(el('e2').x).toBe(882)
+    expect(el('e3').L).toBe(864)
+    expect(el('e4').L).toBe(564)
+  })
+})
+
+describe('Peça solta de metalon (Pedro, 23/12)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  /** Prateleira com a barra da frente entre duas colunas, como a estante do gerador. */
+  const estante = (z = 270) => [
+    { id: 'e1', tipo: 'barra', orient: 'vertical', tubo: 30, L: 1150, x: 0, y: 1450, z: 270 },
+    { id: 'e2', tipo: 'barra', orient: 'vertical', tubo: 30, L: 1150, x: 830, y: 1450, z: 270 },
+    { id: 'e3', tipo: 'painel', orient: 'horizontal', L: 800, P: 240, e: 18, x: 30, y: 1810, z: 30 },
+    { id: 'e4', tipo: 'barra', orient: 'horizontal', tubo: 30, L: 800, x: 30, y: 1780, z },
+  ]
+  const montar = (z) => {
+    const projeto = useProjetoStore(), f = useFerramentasStore()
+    projeto.mudar((p) => { p.elementos = estante(z) })
+    projeto.selecao = ['e4']
+    f.encaixeEm = () => null
+    return { projeto, f, barra: () => projeto.projeto.elementos.find((o) => o.id === 'e4') }
+  }
+
+  it('no eixo verde, a barra encosta na frente da prateleira; Alt solta o ímã', () => {
+    const { f, barra } = montar(300)
+    f.iniciarArraste([400, 1780, 300], ['e4'], { eixo: 'z', tela: { x: 400, y: -1780 } })
+    // eixo z na tela: (0,5; 0,5) px por mm; 18 px na diagonal pedem 24 mm para trás
+    f.moverMover(cena, { clientX: 388, clientY: -1792 })
+    expect(barra().z).toBe(270)
+    expect(f.op.encostos[0]).toMatchObject({ eixo: 'z' })
+    f.moverMover(cena, { clientX: 388, clientY: -1792, altKey: true })
+    expect(barra().z).toBe(276)
+  })
+  it('puxar a ponta para na coluna; Alt atravessa', () => {
+    const { projeto, f, barra } = montar()
+    projeto.mudar((p) => { p.elementos.find((o) => o.id === 'e4').L = 500 })
+    f.face = { id: 'e4', eixo: 'x', lado: 1 }
+    f.apertarEmpurrar(cena, { clientX: 0, clientY: 0 })
+    f.moverEmpurrar(cena, { clientX: 2000, clientY: 0 })
+    expect(barra().L).toBe(800)
+    expect(projeto.aviso).toContain('parou em')
+    f.moverEmpurrar(cena, { clientX: 2000, clientY: 0, altKey: true })
+    expect(barra().L).toBe(2500)
+  })
+  it('a medida digitada no painel também para no vizinho', () => {
+    const { projeto, barra } = montar()
+    projeto.mudar((p) => { p.elementos.find((o) => o.id === 'e4').L = 500 })
+    projeto.medir('e4', 'L', 5000)
+    expect(barra().L).toBe(800)
+    projeto.medir('e4', 'L', 300)
+    expect(barra().L).toBe(300)
+  })
 })

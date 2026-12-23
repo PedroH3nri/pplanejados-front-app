@@ -16,6 +16,8 @@ import { SOLICITACAO as SOL_BANHEIRO } from './banheiro/solicitacao.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { atendeComMotor, gerarComMotor, plantaRetangular } from './index.js'
 import { conferir } from '../conexoes.js'
+import { acertarDobradicas, dobradicasSemEspaco } from '../dobradicas.js'
+import { desmontarMetalon } from '../desmontarMetalon.js'
 import { plantaDoPedido, solicitacaoDoPedido } from './pedido.js'
 import * as cozinha from './cozinha/motor.js'
 import { SOLICITACAO as SOL_COZINHA } from './cozinha/solicitacao.js'
@@ -25,6 +27,7 @@ import * as infantil from './infantil/motor.js'
 import * as lavanderia from './lavanderia/motor.js'
 import { SOLICITACAO as SOL_LAVANDERIA } from './lavanderia/solicitacao.js'
 import { SOLICITACAO as SOL_INFANTIL } from './infantil/solicitacao.js'
+import { fichasDaGuarda } from './quarto/fichaGuarda.js'
 import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
@@ -70,6 +73,8 @@ for (const [nome, casos, motor, sol, so] of COMODOS) {
           expect(hash(semBloco(p)), `${id}/${estilo}`).toBe(esperado.hash)
           // um móvel nunca bloqueia o outro (Pedro, 22/12); na cozinha o painel em L do canto é medido pela caixa e daria falso aviso
           if (nome !== 'cozinha') expect(frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`), `${id}/${estilo}`).toEqual([])
+          // toda dobradiça tem lugar na lateral e nenhuma gaveta de dentro bate nela (Pedro, 23/12)
+          expect(dobradicasSemEspaco(acertarDobradicas(desmontarMetalon(p))).map((d) => `${d.por} na porta ${d.porta} do ${d.el.id}`), `${id}/${estilo}`).toEqual([])
         }
       }, 90_000)
     }
@@ -484,6 +489,31 @@ describe('quarto de casal: guarda-roupa pela planta', () => {
     expect(c.tv.formato).toBe('nicho')
     expect(Math.abs(c.tv.eixo - c.tv.p.local(c.cama.p.mundo(c.cama.s, 0))[0])).toBeLessThan(1)
     expect([c.tv.s0, c.tv.s1]).toEqual([c.guarda.nicho.x0, c.guarda.nicho.x1])
+  }, 60_000)
+
+  // o que tem em cada coluna, da esquerda para a direita (gaveteiro, cabideiro e chapas), com a altura de cada peça
+  const colunasPorDentro = (ficha) => ficha.vao.filhos.map((c) => JSON.stringify(c.filhos.map((f) => [f.altura, f.conteudo])))
+
+  it('com seis portas ou mais, as duas pontas são iguais por dentro e o centro é do casal; com quatro, não muda', () => {
+    const ficha = (formato, L) => fichasDaGuarda({ formato, parede: 'A', p: { comprimento: L }, s0: 0, s1: L, L, prof: 600, topo: 2650 }, { puxGuarda: 'alca' })[0]
+    for (const [formato, L, colunas] of [['abrir', 2900, 3], ['abrir', 3900, 4], ['reta', 2600, 3], ['reta', 3400, 5]]) {
+      const cs = colunasPorDentro(ficha(formato, L)), nome = `${formato}/${L}`
+      expect(cs, nome).toHaveLength(colunas)
+      expect(cs[0], nome).toBe(cs.at(-1))
+      expect(cs[1], nome).not.toBe(cs[0])
+    }
+    const quatro = colunasPorDentro(ficha('abrir', 1900))
+    expect(quatro).toHaveLength(2)
+    expect(quatro[0]).not.toBe(quatro[1])
+  })
+
+  it('no L e nas torres da TV, as pontas de fora têm as gavetas pessoais', () => {
+    const { c } = montado(SUITE, 'L', { sol: SEM_MESA }), [f] = fichasDaGuarda(c.guarda, { puxGuarda: 'alca' })
+    const pontas = f.pernas.map((p) => (p.lugar.parede === f.canto.lugar.canto.split('-')[0] ? colunasPorDentro(p)[0] : colunasPorDentro(p).at(-1)))
+    expect(pontas).toHaveLength(2)
+    expect(pontas[0]).toBe(pontas[1])
+    const torres = fichasDaGuarda({ formato: 'tv', parede: 'A', p: { comprimento: 4200 }, s0: 0, s1: 4200, L: 4200, prof: 600, topo: 2650, nicho: { x0: 1300, x1: 3300, base: 2050 } }, { puxGuarda: 'alca' })
+    expect(colunasPorDentro(torres[0])[0]).toBe(colunasPorDentro(torres[1]).at(-1))
   }, 60_000)
 
   const portasDoL = (m) => m.moveis.flatMap((els, i) => (/em L/.test(m.arranjo.moveis[i].nome) ? els : [])).filter((e) => ['caixa', 'porta'].includes(e.tipo) && e.n > 0)

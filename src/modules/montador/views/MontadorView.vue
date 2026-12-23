@@ -11,7 +11,7 @@ import { confirmar } from '@/components/global/feedback/confirmar.js'
 import { useSessaoStore } from '@/modules/usuarios/stores/sessao'
 import { criarCena } from '../nucleo/cena.js'
 import { temModelo } from '../nucleo/biblioteca/visual.js'
-import { cameraInicial, deslocar, enquadrar, gestoDaRoda, limites, meio, mostrarCaixa, precisaEnquadrar, VISTAS } from '../nucleo/camera.js'
+import { cameraInicial, deslocar, enquadrar, gestoDaRoda, limites, meio, mostrarCaixa, pivoPerto, precisaEnquadrar, VISTAS } from '../nucleo/camera.js'
 import { criarFluidez } from '../nucleo/fluidez.js'
 import { TECLAS, useFerramentasStore } from '../stores/ferramentas.js'
 import BarraFerramentas from '../components/BarraFerramentas.vue'
@@ -341,9 +341,10 @@ function aoApertar(ev) {
 
 let ultimoMeio = 0
 
-/** Ponto do giro da vista: o que está sob o cursor; senão o meio da seleção; senão o meio da tela. */
+/** Ponto do giro da vista: o que está sob o cursor; senão o meio da seleção; senão o móvel mais perto do cursor. */
 function pivoEm(ev) {
-  return cena?.pegarPonto(ev.clientX, ev.clientY)?.ponto || pivoDoGiro()
+  const p = noCanvas(ev)
+  return cena?.pegarPonto(ev.clientX, ev.clientY)?.ponto || pivoDoGiro(p.x - p.w / 2, p.y - p.h / 2)
 }
 
 /** Leva o centro da vista para o ponto clicado (false se não há nada sob o cursor). */
@@ -423,9 +424,11 @@ function aoSoltar(ev) {
   gesto = null
 }
 
-/** Eixo do giro: o meio da seleção; sem seleção, o meio da tela (null), para o móvel do canto não fugir. */
-function pivoDoGiro() {
-  return store.selecao.length ? meio(store.pecas.filter((p) => store.selecao.includes(p.el))) : null
+/** Eixo do giro: o meio da seleção; sem seleção, o móvel mais perto do ponto x, y (px a partir do meio da tela). */
+function pivoDoGiro(x = 0, y = 0) {
+  if (store.selecao.length) return meio(store.pecas.filter((p) => store.selecao.includes(p.el)))
+  const { clientWidth: w = 1, clientHeight: h = 1 } = canvas.value || {}
+  return pivoPerto(cam.value, store.pecas.filter((p) => f.visivel(p.el)), x, y, w, h)
 }
 
 /** Zoom pela roda no ponto do cursor (o que está sob o mouse fica parado); proporcional no trackpad. */
@@ -1019,11 +1022,11 @@ onBeforeUnmount(() => {
               <dl>
                 <dt><kbd class="m-tecla">Espaço</kbd></dt><dd>selecionar</dd>
                 <dt><kbd class="m-tecla">Shift/Ctrl + clique</kbd></dt><dd>soma ou tira peças da seleção</dd>
-                <dt><kbd class="m-tecla">Arrastar o selecionado</kbd></dt><dd>move no piso e para ao encostar no vizinho ou na parede; Alt atravessa, ↑ sobe</dd>
+                <dt><kbd class="m-tecla">Arrastar o selecionado</kbd></dt><dd>move no piso e para ao encostar no vizinho ou na parede e alinha com as peças perto; Alt atravessa, ↑ sobe</dd>
                 <dt><kbd class="m-tecla">Ctrl + arrastar</kbd></dt><dd>no fundo, seleciona por janela (para a esquerda, cruzando)</dd>
                 <dt><kbd class="m-tecla">M</kbd></dt><dd>mover; Ctrl no 1º clique copia</dd>
                 <dt><kbd class="m-tecla">Q</kbd></dt><dd>girar 90° em volta do canto clicado (o canto fica parado)</dd>
-                <dt><kbd class="m-tecla">P</kbd></dt><dd>empurrar/puxar uma face</dd>
+                <dt><kbd class="m-tecla">P</kbd></dt><dd>empurrar/puxar uma face: só as peças selecionadas, ou o móvel inteiro sem seleção</dd>
                 <dt><kbd class="m-tecla">T</kbd></dt><dd>trena</dd>
                 <dt><kbd class="m-tecla">E</kbd></dt><dd>apagar</dd>
                 <dt><kbd class="m-tecla">O</kbd> <kbd class="m-tecla">H</kbd></dt><dd>orbitar, mover a vista</dd>

@@ -23,17 +23,27 @@ export function pecasDoMovel(elementos, id) {
   return pecas.some((o) => UNIDADES.has(o.tipo)) ? [ref] : pecas
 }
 
+/** Plano de corte do esticar: até 50 mm para dentro da face puxada do elemento de referência. */
+function planoDeCorte(ref, eixo, lado) {
+  const c = caixaDe(ref), lo = c[`${eixo}0`], hi = c[`${eixo}1`]
+  return lado > 0 ? hi - Math.min(hi - lo, FAIXA) : lo + Math.min(hi - lo, FAIXA)
+}
+
+/** Peças que se mexem (andam ou crescem) ao puxar a face (eixo, lado) do elemento id. */
+export function pecasQueEsticam(pecas, id, eixo, lado) {
+  const corte = planoDeCorte(pecas.find((o) => o.id === id), eixo, lado)
+  return pecas.filter((o) => (lado > 0 ? caixaDe(o)[`${eixo}1`] >= corte - TOL : caixaDe(o)[`${eixo}0`] <= corte + TOL))
+}
+
 /**
- * Patches para esticar o móvel do elemento id: a face (eixo, lado) puxada em delta mm.
+ * Patches para esticar as peças junto com o elemento id: a face (eixo, lado) puxada em delta mm.
  * O plano de corte fica a até 50 mm para dentro da face (a espessura da peça, se for chapa).
  * Devolve { patches: { id: patch } } ou { erro }.
  */
-export function esticarMovel(elementos, id, eixo, lado, delta) {
-  const pecas = pecasDoMovel(elementos, id)
+export function esticarMovel(elementos, id, eixo, lado, delta, pecas = pecasDoMovel(elementos, id)) {
   const ref = pecas.find((o) => o.id === id)
   if (!ref) return { erro: 'Peça não encontrada.' }
-  const c = caixaDe(ref), lo = c[`${eixo}0`], hi = c[`${eixo}1`]
-  const corte = lado > 0 ? hi - Math.min(hi - lo, FAIXA) : lo + Math.min(hi - lo, FAIXA)
+  const corte = planoDeCorte(ref, eixo, lado)
   const patches = {}
   for (const o of pecas) {
     const b = caixaDe(o), a0 = b[`${eixo}0`], a1 = b[`${eixo}1`]
