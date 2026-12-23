@@ -40,12 +40,11 @@ export function versoesDaTvSala(c, L, estilo) {
   return Object.fromEntries(Object.entries(versoes).filter(([, v]) => v.extras === c.extras || (livre(v) && vaos(v.extras) <= antes && circulacao({ ...c, extras: v.extras }, L).ok)))
 }
 
-/** Formato que a planta pede: colunas estreitas se ligam por cima da TV; parede longa fica leve de um lado; rack curto acompanha a parede. */
+/** Formato que a planta pede: colunas estreitas se ligam por cima da TV; rack curto acompanha a parede. Estante de um lado só quebra a simetria: só pelo pedido. */
 function formatoDaPlanta(c, versoes, estilo) {
   const F = REGRAS.tv.formatos, altos = c.extras.filter((x) => x.tipo === 'estante' && x.p === c.T && x.lado), comp = c.T.comprimento
   if (!COM_ESTANTE.includes(estilo.tvParede)) return versoes.baixa && comp >= F.paredeRack ? 'baixa' : 'compacta'
   if (versoes.ponte && altos.every((x) => x.L <= F.estreita)) return 'ponte'
-  if (versoes.lado && comp >= F.paredeLonga) return 'lado'
   return versoes.parede ? 'parede' : altos.length ? null : 'compacta'
 }
 

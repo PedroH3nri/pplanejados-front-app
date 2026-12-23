@@ -13,8 +13,8 @@ export const REGRAS = {
   // TV: centro da tela na altura dos olhos de quem está sentado; distância do olho à tela pelo ângulo de visão
   tv: { tela: 80, painel: 30, centro: 1050, distMin: 2000, distBoa: [2300, 3000], distMax: 3600, sobraPainel: 300, rackP: 400, rackDe: 300, rackA: 380, eixoTomada: 300,
     // formatos pela planta: rack ao lado do painel (fundo e topo), maior rack ao lado da estante e maior rack corrido, largura até
-    // onde a estante é estreita (as duas se ligam por cima da TV), parede longa, parede que pede rack corrido, base da ponte e prateleiras
-    formatos: { prof: 430, topo: 700, maxLado: 2400, maxRack: 4200, estreita: 750, paredeLonga: 5500, paredeRack: 4500, basePonte: 1950, prateleiras: [1450, 1850] } },
+    // onde a estante é estreita (as duas se ligam por cima da TV), parede que pede rack corrido, base da ponte e prateleiras
+    formatos: { prof: 430, topo: 700, maxLado: 2400, maxRack: 4200, estreita: 750, paredeRack: 4500, basePonte: 1950, prateleiras: [1450, 1850] } },
   // sofá: o olho fica ~550 atrás da frente do assento
   sofa: { P: 950, A: 850, olho: 550, larguras: [3000, 2800, 2600, 2400, 2200, 2000, 1800], lugar: 700, chaise: { P: 1600, L: 950 } },
   mesaCentro: { vao: 400, P: 600, fracao: 0.55, Lmin: 800, Lmax: 1400, A: 400, ateRack: 600 },
