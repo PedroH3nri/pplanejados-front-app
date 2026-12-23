@@ -6,15 +6,20 @@ const PORTA_MINIMA = 190, PORTAS_POR_CAIXA = 8, TENTATIVAS = 8
 
 /** Muda a frente de um elemento para ela abrir: mais portas e mais estreitas, depois nicho aberto; gaveta vira porta. A largura é a menor do par. */
 function abrirDeOutroJeito(el, largura) {
-  if (el.tipo === 'gaveteiro') return Object.assign(el, { tipo: 'caixa', n: Math.max(2, Math.ceil(largura / 400)), N: 0, D: 0 }) && delete el.G
+  if (el.tipo === 'gaveteiro') {
+    Object.assign(el, { tipo: 'caixa', n: Math.max(2, Math.ceil(largura / 400)), N: 0, D: 0 })
+    delete el.G
+    delete el.trilho
+    return
+  }
   const n = (el.n || 1) + 1
   if (n <= PORTAS_POR_CAIXA && largura / n >= PORTA_MINIMA) el.n = n
   else el.n = 0
 }
 
-/** O módulo do outro lado da TV (os ids do par só mudam no lado). */
+/** O módulo do outro lado da TV ou do nicho de leitura (os ids do par só mudam no lado). */
 function gemeo(els, el) {
-  const id = String(el.id).replace(/^(es|em|rkl)(esq|dir)/, (_, a, lado) => a + (lado === 'esq' ? 'dir' : 'esq'))
+  const id = String(el.id).replace(/^(es|em|rkl)(esq|dir)/, (_, a, lado) => a + (lado === 'esq' ? 'dir' : 'esq')).replace(/^n([ed])c/, (_, lado) => `n${lado === 'e' ? 'd' : 'e'}c`)
   return id === el.id ? null : els.find((o) => o.id === id && o.tipo === el.tipo)
 }
 

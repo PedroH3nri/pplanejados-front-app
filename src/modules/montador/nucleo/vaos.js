@@ -26,7 +26,7 @@ function faceComFace(a, ca, b, cb) {
 
 /** Chapas ligadas à chapa dada por contato, direto ou em cadeia (só as do mesmo bloco, quando o móvel tem bloco). */
 export function conjuntoDe(elementos, el) {
-  const chapas = elementos.filter((o) => o.tipo === 'painel' && o.bloco === el.bloco)
+  const chapas = elementos.filter((o) => o.tipo === 'painel' && o.orient !== 'inclinada' && o.bloco === el.bloco)
   const grupo = [el], fila = [el]
   while (fila.length) {
     const atual = fila.shift(), ca = caixaDe(atual)

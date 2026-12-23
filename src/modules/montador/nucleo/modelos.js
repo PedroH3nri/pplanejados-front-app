@@ -1,7 +1,7 @@
 // Modelos (templates) de móvel: guardam as regras, não as medidas fixas. Ao inserir com outra largura
 // ou altura, cada elemento se reescala: espessuras, rodapé e pés ficam iguais, prateleiras seguem o
 // passo do modelo e as dobradiças voltam ao recomendado pela altura nova.
-import { blocoNovo, caixaDe, proximoId } from './edicao.js'
+import { blocoNovo, caixaDe, proximoId, chapaNaPegada, pegadaInclinada } from './edicao.js'
 
 const clonar = (o) => JSON.parse(JSON.stringify(o))
 const MINIMO_COLUNA = 250, MAXIMO_COLUNA = 1000
@@ -34,6 +34,10 @@ function fixoEm(el, eixo) {
 function reescalar(el, fx, fy, hb) {
   const y = el.y || 0
   const n = { ...clonar(el), x: esc(el.x, fx), y: y <= hb ? y : Math.round(hb + (y - hb) * fy) }
+  if (el.tipo === 'painel' && el.orient === 'inclinada') {
+    const [w, h] = pegadaInclinada(el), c = chapaNaPegada(w * fx, h * fy, el.e)
+    return { ...n, L: c.L, ang: Math.sign(el.ang ?? 45) * c.ang, A: Math.round(h * fy) }
+  }
   if (!fixoEm(el, 'L')) n.L = esc(el.L, fx)
   else if (el.tipo === 'aparelho') n.x = Math.round(esc(el.x + el.L / 2, fx) - el.L / 2)
   if (!fixoEm(el, 'A')) n.A = esc(el.A, fy)

@@ -2,7 +2,7 @@ import { alturaPuxador, cantoCurvo, puxadorDeitado, envolvente, extZ, mapearSoli
 import { CALCO, FUNDO_DOBRADICA, fundoDaGaveta, fundoDoElemento, itemDaColuna, ladoDaGaveta, pecasDoInterno } from './interno.js'
 import { modeloPuxador, temMiolo } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
-import { dimsBarra } from './edicao.js'
+import { dimsBarra, pegadaInclinada, rumoDaChapa } from './edicao.js'
 
 // Geometria do montador para a prévia no navegador: elemento -> peças (caixas em mm).
 // A fonte oficial é o back (app/modules/montador/services/geometria.py); os dois lados passam
@@ -86,6 +86,7 @@ export function pecasNoAmbiente(el, catalogo) {
 function dimsBase(el) {
   if (el.tipo === 'painel' && el.orient === 'lateral') return [el.e, el.P]
   if (el.tipo === 'painel' && el.orient === 'vertical') return [el.L, el.e]
+  if (el.tipo === 'painel' && el.orient === 'inclinada') return [pegadaInclinada(el)[0], el.P]
   if (el.tipo === 'porta') return [el.L, el.e ?? 18]
   if (el.tipo === 'gavetas') return [el.L, el.P + 18]
   if (el.tipo === 'barra') return [dimsBarra(el)[0], dimsBarra(el)[2]]
@@ -143,7 +144,10 @@ const SEM_PUX = { forma: 'toque' }
 /** Chapa lateral, deitada ou de frente; a de frente pode ser ripada; cantos podem ser curvos. */
 function pecasPainel(el) {
   const { lista, add, solido } = acumulador()
-  if (el.orient === 'lateral') add('painel', 0, el.e, 0, el.A, 0, el.P)
+  if (el.orient === 'inclinada') {
+    const [c, s] = rumoDaChapa(el), x0 = s < 0 ? 0 : el.e * s, y0 = s < 0 ? -el.L * s : 0
+    solido('painel', [extZ([[0, 0], [el.L, 0], [el.L, el.e], [0, el.e]].map(([u, v]) => [x0 + u * c - v * s, y0 + u * s + v * c]), 0, el.P)])
+  } else if (el.orient === 'lateral') add('painel', 0, el.e, 0, el.A, 0, el.P)
   else if (el.orient === 'horizontal' && el.formaL) {
     // chapa em L (recorte de CNC): o retângulo L × P mais uma perna de largura w que vai da frente até a profundidade p.
     // A malha é um leque a partir do 1º ponto: ele precisa ser o canto externo oposto ao canto de dentro do L.

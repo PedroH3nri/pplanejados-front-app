@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { anel, bacia, caixa, cilindro, esfera, grupo, placa, prismaY, retArred, torno, tubo } from './formas.js'
 import { MODELOS2 } from './modelosCasa.js'
-import { gradeDaColmeia } from '../aparelhos.js'
+import { garrafasDaAdega } from '../aparelhos.js'
 
 /** Puxador em tubo com dois apoios, vertical (eixo y) ou horizontal (eixo x), na frente z. */
 function puxadorTubo(mat, vertical, a0, a1, c, z, r = 8, afasta = 30) {
@@ -300,19 +300,16 @@ export function tv({ L, A, P }) {
   return g
 }
 
-/** Garrafas deitadas na colmeia (colunas, linhas, divisória, casas vazias), gargalo para a frente: vidro verde, cápsula e rótulo. */
+/** Garrafas deitadas na colmeia ou nos vãos do X, gargalo para a frente: vidro verde, cápsula e rótulo. */
 export function vinhos(el) {
-  const { L, A, P } = el, cols = el.cols || 5, rows = el.rows || 3, dv = el.div ?? 18
-  const cw = (L - dv * (cols - 1)) / cols, rh = (A - dv * (rows - 1)) / rows
-  const r = Math.min(37, cw / 2 - 4, rh / 2 - 4), vazias = new Set(el.vazias || []), c = P - 10
+  const { P } = el, { r, grade, centros } = garrafasDaAdega(el), c = P - 10
   const perfil = [[0.01, 0], [r * 0.92, 0], [r, 6], [r, c - 120], [r * 0.9, c - 104], [r * 0.5, c - 80], [r * 0.38, c - 60], [r * 0.36, c - 8], [r * 0.42, c - 4], [r * 0.4, c], [0.01, c]]
   const g = grupo()
-  if (el.colmeia !== false) for (const [x0, x1, y0, y1] of gradeDaColmeia(L, A, cols, rows, cw, rh, dv)) g.add(caixa('madeira', x0, x1, y0, y1, 0, P, 1))
-  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
-    if (vazias.has(i * cols + j)) continue
+  for (const [x0, x1, y0, y1] of grade) g.add(caixa('madeira', x0, x1, y0, y1, 0, P, 1))
+  for (const [x, y] of centros) {
     const garrafa = grupo(torno('vidro-garrafa', perfil, 0, 0, 0, 28), torno('lacre', [[r * 0.42, c - 34], [r * 0.42, c + 0.6]], 0, 0, 0, 20), torno('rotulo', [[r + 0.6, (c - 120) * 0.35], [r + 0.6, (c - 120) * 0.8]], 0, 0, 0, 28))
     garrafa.rotation.x = Math.PI / 2
-    garrafa.position.set(j * (cw + dv) + cw / 2, i * (rh + dv) + r, 10)
+    garrafa.position.set(x, y, 10)
     g.add(garrafa)
   }
   return g

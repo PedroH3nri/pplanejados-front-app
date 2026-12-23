@@ -39,8 +39,27 @@ export function dimsEl(el) {
   if (el.tipo === 'porta') d = [el.L, el.A, el.e ?? 18]
   else if (el.tipo === 'gavetas') d = [el.L, el.A, el.P + 18]
   else if (el.tipo === 'barra') d = dimsBarra(el)
-  else if (el.tipo === 'painel') d = el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
+  else if (el.tipo === 'painel') d = el.orient === 'inclinada' ? [...pegadaInclinada(el), el.P] : el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
   return (el.rot || 0) % 180 ? [d[2], d[1], d[0]] : d
+}
+
+/** Cosseno e seno da chapa inclinada (graus, positivo sobe para a direita). */
+export function rumoDaChapa(el) {
+  const a = ((el.ang ?? 45) * Math.PI) / 180
+  return [Math.cos(a), Math.sin(a)]
+}
+
+/** Largura e altura que a chapa inclinada ocupa, com a espessura. */
+export function pegadaInclinada(el) {
+  const [c, s] = rumoDaChapa(el).map(Math.abs)
+  return [el.L * c + el.e * s, el.L * s + el.e * c]
+}
+
+/** Comprimento e inclinação da chapa que preenche a pegada W × H de canto a canto. */
+export function chapaNaPegada(W, H, e) {
+  let a = Math.atan2(H, W)
+  for (let i = 0; i < 30; i++) a = Math.atan2(H - e * Math.cos(a), W - e * Math.sin(a))
+  return { L: (W - e * Math.sin(a)) / Math.cos(a), ang: (a * 180) / Math.PI }
 }
 
 /** Pegada da barra de metalon: o comprimento vai na largura, na altura ou na profundidade. */
@@ -51,7 +70,7 @@ export function dimsBarra(el) {
 
 /** Posições de cada tipo que tem orientação (chapa e barra), na ordem da tecla D. */
 export const ORIENTACOES = {
-  painel: [['lateral', 'Em pé, de lado'], ['horizontal', 'Deitada'], ['vertical', 'Em pé, de frente']],
+  painel: [['lateral', 'Em pé, de lado'], ['horizontal', 'Deitada'], ['vertical', 'Em pé, de frente'], ['inclinada', 'Inclinada']],
   barra: [['horizontal', 'Na largura'], ['vertical', 'Em pé'], ['profundidade', 'Na profundidade']],
 }
 

@@ -15,8 +15,8 @@ function pecaEm(p, s0, s1, P, topo) {
   return { tipo: 'bancada', p, parede: p.letra, s0, s1, L: s1 - s0, P, topo, pe: [ret(p, s0, s1, 0, P, 'bancada')], usos: [ret(p, s0, s1, P, P + REGRAS.abertura.bancada, 'frente: bancada')] }
 }
 
-/** A sala continua boa com a bancada nova no lugar da velha: sem colisão, sem vão morto novo, com passagem e com os lugares. */
-function cabe(c, L, velha, nova, planta = L) {
+/** A sala continua boa com a peça nova no lugar da velha: sem colisão, sem vão morto novo, com passagem e com os lugares. */
+export function cabe(c, L, velha, nova, planta = L) {
   const outros = c.extras.filter((x) => x !== velha), extras = [...outros, nova], antes = { ...c }, depois = { ...c, extras }
   const pecas = [...c.corpo, ...c.tv.pe, ...outros.flatMap((x) => x.pe)], frentes = [...c.tv.usos, ...(c.aparador?.usos || []), ...outros.flatMap((x) => x.usos)]
   if (falhaNaPlanta(planta, nova.pe, nova.topo) || algum(nova.pe, pecas) || algum(nova.usos, pecas) || algum(nova.pe, frentes)) return false
