@@ -1,4 +1,4 @@
-// Desenho da estante solta da sala nos formatos com função: nicho de leitura entre as colunas, coluna de bar e canto em L.
+// Desenho da estante solta da sala nos formatos com função: nicho de leitura entre as colunas e canto em L.
 import { REGRAS } from './regras.js'
 
 const E = 18
@@ -6,12 +6,12 @@ const E = 18
 /** Estante solta no formato escolhido, no acabamento do estilo. moldes traz as peças e as estantes do motor. */
 export function estanteComFormato(x, estilo, moldes) {
   const m = { ...moldes, estilo, ferro: estilo.tvParede === 'metalon', tabua: estilo.estanteTipo === 'prateleiras' }
-  return x.formato === 'nicho' ? comNicho(x, m) : x.formato === 'bar' ? comBar(x, m) : comCanto(x, m)
+  return x.formato === 'nicho' ? comNicho(x, m) : comCanto(x, m)
 }
 
 /** Coluna de estante do estilo em x0: metalon com módulo de madeira ou caixas empilhadas pela receita. */
 function coluna(id, x0, L, x, m, opc = {}) {
-  const els = m.ferro ? m.estanteMetalonMovel(id, L, x.topo, x.P, { y: 300, A: 380 }, false, 0) : m.estanteMovel(id, L, x.topo, x.P, { ...(m.tabua ? { cor: 'madeira' } : {}), variacao: 0, ...opc })
+  const els = m.ferro ? m.estanteMetalonMovel(id, L, x.topo, x.P, { y: 300, A: 380 }, 0) : m.estanteMovel(id, L, x.topo, x.P, { ...(m.tabua ? { cor: 'madeira' } : {}), variacao: 0, ...opc })
   return els.map((e) => ({ ...e, x: e.x + x0 }))
 }
 
@@ -26,22 +26,6 @@ function comNicho(x, m) {
   els.push({ ...m.PAINEL, id: 'nf', orient: 'vertical', x: a, y: base, z: 0, L, A: F.altoDe - base, P: E, e: E, cor: m.ferro || m.tabua ? 'madeira' : 'destaque' })
   if (m.ferro) for (const [i, y] of [F.altoDe, F.altoDe + 380].entries()) els.push({ ...m.PAINEL, id: `np${i}`, orient: 'horizontal', x: a, y, z: 0, L, A: 25, P: 250, e: 25, cor: 'madeira' })
   else for (let i = 0; i < k; i++) els.push({ ...m.CAIXA, id: `nc${i}`, tipo: 'caixa', x: a + i * w, y: F.altoDe, z: 0, L: w, A: x.topo - F.altoDe, P: x.P, R: 0, N: 1, n: w > 600 ? 2 : 1, led: 'embaixo', puxModelo: m.estilo.puxPorta, cor: m.tabua ? 'madeira' : m.estilo.caixa })
-  return els
-}
-
-/** Bar numa ponta: armário embaixo, adega à mão, taças atrás do vidro e o resto em nichos; a estante continua ao lado. */
-function comBar(x, m) {
-  const F = REGRAS.estante.formatos, resto = x.L - F.bar[1], w = resto >= F.coluna[0] ? F.bar[1] : x.L, x0 = x.L - w, els = []
-  // mid-century e rústico mantêm a estante deles, com a adega apoiada no móvel de baixo
-  if (['string', 'prateleiras'].includes(m.estilo.estanteTipo)) return [...m.estanteDoEstilo(x), { ...m.APARELHO, id: 'bv', ap: 'vinhos', x: 40, y: m.tabua ? 820 : 785, z: 20, L: 550, A: 414, P: x.P - 40, cols: 5, rows: 3 }]
-  if (m.ferro) return m.estanteMetalonMovel('eb', x.L, x.topo, x.P, { y: 300, A: 380 }, true, 3)
-  if (x0 > 0) els.push(...coluna('be', 0, x0, x, m, { variacao: 2 }))
-  const n = w > 600 ? 2 : 1, cor = m.tabua ? 'madeira' : m.estilo.caixa, caixa = { ...m.CAIXA, tipo: 'caixa', x: x0, z: 0, L: w, P: x.P, R: 0, N: 0, n: 0, puxModelo: m.estilo.puxPorta, cor }
-  const cols = Math.min(6, Math.floor((w - 60) / 110)), aberto = x.topo - 1980
-  els.push({ ...caixa, id: 'bb', y: 0, A: 900, R: 80, N: 1, n }, { ...caixa, id: 'bn', y: 900, A: 500, led: 'prateleiras', cor: m.estilo.nicho }, { ...caixa, id: 'bg', y: 1400, A: 580, N: 1, n, cfgPortas: [{ folha: 'vidro' }, { folha: 'vidro' }], led: 'prateleiras', cor: m.estilo.nicho })
-  els.push({ ...m.PAINEL, id: 'bf', orient: 'vertical', x: x0 + E, y: 900 + E, z: E, L: w - 2 * E, A: 500 - 2 * E, P: 6, e: 6, cor: 'destaque' })
-  els.push({ ...m.APARELHO, id: 'bv', ap: 'vinhos', x: x0 + (w - cols * 110) / 2, y: 900 + E, z: 30, L: cols * 110, A: 414, P: x.P - 40, cols, rows: 3 })
-  if (aberto >= 200) els.push({ ...caixa, id: 'ba', y: 1980, A: aberto, cor: m.estilo.nicho })
   return els
 }
 

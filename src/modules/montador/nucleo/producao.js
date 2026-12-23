@@ -122,6 +122,7 @@ function usinagemSimples(el, p) {
   if (p.g === 'frente') return 'furação do puxador · trilho a 37 mm da base'
   if (p.g === 'fundo') return raio > 0 ? 'recorte com o raio dos cantos · entra no canal' : 'entra no canal'
   if (p.g === 'painel' && el.tipo === 'painel' && el.orient === 'horizontal' && !raio) return recortesTampo(el).map((r) => `${r.nome}: recorte ${r.w} × ${r.d} mm`).join(' · ')
+  if (p.g === 'painel' && el.orient === 'inclinada' && el.papel === 'xis') return `encaixe a meia madeira no meio: rasgo de ${fmt(el.e)} × ${fmt(el.P / 2)} mm`
   if (p.g === 'basetampo') return (raio > 0 ? 'cantos arredondados na CNC' : 'cavilhas e minifix') + (temFundo(el) ? CANAL_DO_FUNDO : '')
   return ''
 }

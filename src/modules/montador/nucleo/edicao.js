@@ -39,8 +39,20 @@ export function dimsEl(el) {
   if (el.tipo === 'porta') d = [el.L, el.A, el.e ?? 18]
   else if (el.tipo === 'gavetas') d = [el.L, el.A, el.P + 18]
   else if (el.tipo === 'barra') d = dimsBarra(el)
-  else if (el.tipo === 'painel') d = el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
+  else if (el.tipo === 'painel') d = el.orient === 'inclinada' ? [...pegadaInclinada(el), el.P] : el.orient === 'horizontal' ? [el.L, el.e, el.P] : el.orient === 'lateral' ? [el.e, el.A, el.P] : [el.L, el.A, el.e]
   return (el.rot || 0) % 180 ? [d[2], d[1], d[0]] : d
+}
+
+/** Cosseno e seno da chapa inclinada (graus, positivo sobe para a direita). */
+export function rumoDaChapa(el) {
+  const a = ((el.ang ?? 45) * Math.PI) / 180
+  return [Math.cos(a), Math.sin(a)]
+}
+
+/** Largura e altura que a chapa inclinada ocupa, com a espessura. */
+export function pegadaInclinada(el) {
+  const [c, s] = rumoDaChapa(el).map(Math.abs)
+  return [el.L * c + el.e * s, el.L * s + el.e * c]
 }
 
 /** Pegada da barra de metalon: o comprimento vai na largura, na altura ou na profundidade. */

@@ -1,11 +1,11 @@
 // Formato da estante solta da sala pela planta: depois do arranjo escolhido, decide se ela corre até o fim da parede, ganha
-// um nicho de leitura (só na sala de estar), um bar numa coluna ou dobra o canto em L.
+// um nicho de leitura (só na sala de estar) ou dobra o canto em L.
 import { cabe } from './formatosBancada.js'
 import { pecaNaParede, ret } from './motor.js'
 import { REGRAS } from './regras.js'
 
-export const FORMATOS_ESTANTE_SALA = ['reta', 'inteira', 'nicho', 'bar', 'canto']
-export const NOME_FORMATO_ESTANTE_SALA = { reta: 'estante reta', inteira: 'estante na parede inteira', nicho: 'estante com nicho de leitura', bar: 'estante com bar', canto: 'estante em L no canto' }
+export const FORMATOS_ESTANTE_SALA = ['reta', 'inteira', 'nicho', 'canto']
+export const NOME_FORMATO_ESTANTE_SALA = { reta: 'estante reta', inteira: 'estante na parede inteira', nicho: 'estante com nicho de leitura', canto: 'estante em L no canto' }
 
 /** A estante que muda de formato: a mais larga fora do painel da TV (com a janela como foco não há painel). */
 const principal = (c) => c.extras.filter((x) => x.tipo === 'estante' && (c.tv.semFoco || !(x.p === c.T && x.lado))).sort((a, b) => b.L - a.L)[0]
@@ -21,7 +21,7 @@ function inteira(c, L, x) {
   const F = REGRAS.estante.formatos
   for (let max = F.maxInteira; max >= x.L + F.ganho; max -= 200) {
     const n = naParede(c, L, x, x.L + F.ganho, max, [x.p])
-    if (n && cabe(c, L, x, n)) return { ...n, bar: x.bar }
+    if (n && cabe(c, L, x, n)) return n
   }
   return null
 }
@@ -61,23 +61,23 @@ function noCanto(c, L, x) {
 }
 
 /** As versões da estante que cabem com o resto da sala no lugar, por formato. */
-export function versoesDaEstante(c, L, estilo) {
+export function versoesDaEstante(c, L) {
   const F = REGRAS.estante.formatos, x = principal(c)
   if (!x) return {}
-  const v = { reta: x, inteira: inteira(c, L, x), nicho: comNicho(c, L, x), bar: x.L >= F.bar[0] && estilo.estanteTipo !== 'curva' ? { ...x, bar: true } : null, canto: noCanto(c, L, x) }
+  const v = { reta: x, inteira: inteira(c, L, x), nicho: comNicho(c, L, x), canto: noCanto(c, L, x) }
   return Object.fromEntries(Object.entries(v).filter(([, n]) => n))
 }
 
-/** Formato que a planta pede: bar nos estilos que têm um, leitura na sala de estar, senão a parede inteira. */
+/** Formato que a planta pede: no industrial a de sempre, leitura na sala de estar, senão a parede inteira. */
 function formatoDaPlanta(c, versoes, estilo) {
-  const ordem = estilo.extra === 'bar' ? ['bar'] : c.semTv ? ['nicho', 'inteira'] : estilo.tvLeve ? [] : ['inteira']
+  const ordem = estilo.tvLeve ? [] : c.semTv ? ['nicho', 'inteira'] : ['inteira']
   return ordem.find((f) => versoes[f]) || 'reta'
 }
 
 /** Sala sem estante e o cliente pediu uma: procura um trecho de parede para ela. */
 function estanteNova(c, L, pedido, estilo) {
-  const F = REGRAS.estante.formatos, [min, max] = pedido === 'bar' ? F.bar : [pedido === 'nicho' ? F.nichoMin : REGRAS.estante.Lmin, REGRAS.estante.Lmax]
-  for (let m = max; m >= min; m -= 200) {
+  const F = REGRAS.estante.formatos, min = pedido === 'nicho' ? F.nichoMin : REGRAS.estante.Lmin
+  for (let m = REGRAS.estante.Lmax; m >= min; m -= 200) {
     const n = naParede(c, L, estilo.estanteTipo === 'curva' ? { topo: REGRAS.estante.curva } : null, min, m)
     if (n && cabe(c, L, null, n)) return n
   }
@@ -89,7 +89,7 @@ export function formatarEstanteDaSala(c, L, estilo) {
   if (c.estanteFormato) return
   const pedido = L.estanteFormato
   if (pedido && !principal(c)) { const n = estanteNova(c, L, pedido, estilo); if (n) c.extras = [...c.extras, n] }
-  const versoes = versoesDaEstante(c, L, estilo)
+  const versoes = versoesDaEstante(c, L)
   if (pedido && !versoes[pedido]) c.estanteNaoCoube = `${NOME_FORMATO_ESTANTE_SALA[pedido]}: não coube nesta planta ou não combina com o estilo (ficou o que a planta escolheu)`
   if (!versoes.reta) return
   const formato = versoes[pedido] ? pedido : formatoDaPlanta(c, versoes, estilo)
