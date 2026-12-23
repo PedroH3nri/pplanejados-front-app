@@ -4,6 +4,7 @@ import { area, normalizar, retangular } from '../planta.js'
 import { cantosRetangulares } from './comum/comodo.js'
 import { familiaDoEstilo } from './comum/estilos.js'
 import { hidraulicaDaPlanta } from './comum/hidraulica.js'
+import { acertarDobradicas } from '../dobradicas.js'
 import { desmontarMetalon } from '../desmontarMetalon.js'
 import { projetoDoMotor } from './comum/projeto.js'
 import * as banheiro from './banheiro/motor.js'
@@ -175,7 +176,7 @@ export function gerarComMotor({ planta, amb, tipo, estilo, pedido: pedidoDaTela 
   const tijolinho = pediuTijolinho(pedido) && TIJOLINHO_EM[tipo]
   if (tijolinho) c.tijolinho = true
   const m0 = motor.montar(c, r.L, familia), m = MOTORES[tipo].extras ? MOTORES[tipo].extras.juntarExtras(m0, c, familia) : m0
-  const projeto = desmontarMetalon(projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm))
+  const projeto = acertarDobradicas(desmontarMetalon(projetoDoMotor({ ...m, cores: coresDoCadastro(m.cores, estilo) }, plm)))
   const motivos = [...(voltou ? [motivoDoPadrao(tipo, pedido)] : []), ...motivosDo(r, familia, estilo), ...(esc.guardaMenor ? [`Guarda-roupa de até ${(esc.guardaMenor / 1000).toFixed(1).replace('.', ',')} m para caber o que o cliente pediu.`] : []), ...motivosDosExtras(c), ...(c.guardaNaoCoube ? [`${c.guardaNaoCoube[0].toUpperCase()}${c.guardaNaoCoube.slice(1)}.`] : []), ...(c.camaNaoCoube ? [`${c.camaNaoCoube[0].toUpperCase()}${c.camaNaoCoube.slice(1)}.`] : []), ...(c.estanteNaoCoube ? [`${c.estanteNaoCoube[0].toUpperCase()}${c.estanteNaoCoube.slice(1)}.`] : []), ...(c.altosNaoCouberam ? [`${c.altosNaoCouberam[0].toUpperCase()}${c.altosNaoCouberam.slice(1)}.`] : []), ...(c.mesaNaoCoube ? [`${c.mesaNaoCoube[0].toUpperCase()}${c.mesaNaoCoube.slice(1)}.`] : []), ...(c.formatoNaoCoube ? [`${c.formatoNaoCoube[0].toUpperCase()}${c.formatoNaoCoube.slice(1)}.`] : []), ...(tijolinho && !c.tv?.ausente ? [`Tijolinho ${TIJOLINHO_EM[tipo]}, como o cliente pediu.`] : [])]
   const semTijolinho = tijolinho && c.tv?.ausente ? ['O tijolinho vai na parede da TV; sem TV no quarto, ficou de fora.'] : []
   return { projeto, motivos, avisos: [...avisosDosExtras(faltou), ...semTijolinho, ...avisosDo(motor, c, r, m0, familia)].slice(0, 8), opcoes: 1, motor: { familia }, ...(VAO_DO_COMODO[tipo] ? { vaoMin: VAO_DO_COMODO[tipo] } : {}) }
