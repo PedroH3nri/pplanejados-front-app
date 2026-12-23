@@ -5,9 +5,8 @@ import { caixaDe } from '../nucleo/edicao.js'
 import * as ed from '../nucleo/edicao.js'
 import { distancia, empurrarPuxar, encaixar, lerMedida, NOMES_EIXO, selecaoPorJanela, travarEixo } from '../nucleo/inferencia.js'
 import { nomeElemento, useProjetoStore } from './projeto.js'
-import { esticarMovel, pecasDoMovel } from '../nucleo/esticar.js'
-import { meioDentro } from '../nucleo/lugarLivre.js'
-import { folgasNoSentido, obstaculosDoArrasto, pararAoEncostar, uniao } from '../nucleo/encosto.js'
+import { esticarMovel, pecasDoMovel, pecasQueEsticam } from '../nucleo/esticar.js'
+import { alinharNoEixo, folgasNoSentido, IMA_ENCOSTO, livreParaCrescer, obstaculosDoArrasto, pararAoEncostar, uniao } from '../nucleo/encosto.js'
 
 const CHAVE_NAV = 'montador.navegacaoSketchup'
 const CHAVE_TRACKPAD = 'montador.trackpad'
@@ -22,7 +21,7 @@ export const FERRAMENTAS = {
   selecionar: { nome: 'Selecionar', tecla: 'Espaço', dica: 'Clique seleciona e abre portas e gavetas (Shift só seleciona); arrastar o selecionado move no piso e para ao encostar (Alt atravessa, ↑ sobe). Arrastar no fundo gira a vista.' },
   mover: { nome: 'Mover', tecla: 'M', dica: 'Clique num ponto do elemento, depois no destino. Digite a distância e Enter. Com Ctrl no 1º clique, move uma cópia.', medida: 'Distância' },
   girar: { nome: 'Girar', tecla: 'Q', dica: 'Clique no canto (ou no meio de uma aresta) que fica parado: o elemento gira 90° em volta dele. Digite 90, 180 ou 270 e Enter.', medida: 'Ângulo' },
-  empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Na face de um móvel estica o móvel inteiro; com Alt, só a peça. Digite a medida e Enter.', medida: 'Distância' },
+  empurrar: { nome: 'Empurrar/Puxar', tecla: 'P', dica: 'Clique numa face e afaste o mouse para puxar (ou aproxime para empurrar). Com peças selecionadas, estica só elas; sem seleção, o móvel inteiro. Para no vizinho (Alt atravessa). Digite a medida e Enter.', medida: 'Distância' },
   trena: { nome: 'Trena', tecla: 'T', dica: 'Clique no 1º ponto e no 2º para medir. Esc limpa as medidas.', medida: 'Comprimento' },
   apagar: { nome: 'Apagar', tecla: 'E', dica: 'Clique num elemento para apagar, ou arraste por cima de vários.' },
   orbitar: { nome: 'Orbitar', tecla: 'O', dica: 'Arraste para girar a vista. Botão do meio também orbita, de qualquer ferramenta.' },
@@ -37,6 +36,14 @@ function eixoDaNormal(n) {
 }
 
 const arred = (v) => Math.round(v)
+
+/** Fim do aviso quando a peça parou num vizinho. */
+const textoParou = (nome) => (nome ? ` · parou em ${nome} (Alt atravessa)` : '')
+
+/** Alcance do ímã de alinhamento na tela (px): de perto dá para posicionar com precisão, de longe pega até IMA_ENCOSTO. */
+const IMA_PX = 8
+/** Ímã de alinhamento em mm no eixo i, conforme o zoom. */
+const imaNoEixo = (cena, i) => Math.min(IMA_ENCOSTO, IMA_PX / (Math.hypot(...cena.eixosTela()[i]) || 1))
 
 export const useFerramentasStore = defineStore('montador-ferramentas', {
   state: () => ({
@@ -209,10 +216,11 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       const base = Object.fromEntries(movidos.map((el) => [el.id, { x: el.x, y: el.y, z: el.z }]))
       const caixa = movidos.length ? uniao(movidos.map(caixaDe)) : null
       // o que está fora do cômodo entra sem bater na parede nem no móvel encostado nela (Pedro, 22/12)
-      const deFora = !!caixa && projeto.comParedes && !meioDentro(projeto.ambiente, caixa)
+      const deFora = !!caixa && projeto.foraDoComodo(caixa)
       const obst = caixa && !deFora ? obstaculosDoArrasto(els, ids, caixa, (o) => nomeElemento(projeto.projeto, o)) : []
-      const faces = projeto.comParedes && !deFora ? ed.facesDeEncosto(projeto.projeto.amb?.planta, projeto.ambiente) : []
-      return { base, caixa, obst, faces, encostos: [], folgas: [] }
+      const faces = caixa ? projeto.paredesQueBarram(caixa) : []
+      const vizinhas = els.filter((o) => !ids.includes(o.id) && this.visivel(o.id)).map((o) => ({ ...caixaDe(o), nome: nomeElemento(projeto.projeto, o) }))
+      return { base, caixa, obst, faces, vizinhas, encostos: [], folgas: [] }
     },
     /** Arrastar o selecionado no Selecionar: um Mover que começa no ponto tocado e termina ao soltar. */
     iniciarArraste(ponto, ids, { eixo = null, tela = null } = {}) {
@@ -229,7 +237,8 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       }
       if (this.digitado) return
       const r = cena.canvasRect(), o = op.tela || cena.projetar(op.origem)
-      const enc = this.encaixeEm(cena, ev, op.ids)
+      // no arrasto o ponto pego é qualquer um da peça: prendê-lo num canto sob o cursor dava posições quebradas; vale o alinhamento
+      const enc = op.arrasto ? null : this.encaixeEm(cena, ev, op.ids)
       let delta
       // no arrasto a trava automática é só no piso (vermelho e verde); para subir, seta para cima
       const telas = op.arrasto ? cena.eixosTela().map((v, i) => (i === 1 ? [0, 0] : v)) : cena.eixosTela()
@@ -239,7 +248,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
         const i = EIXOS.indexOf(trava.eixo), [ax, ay] = cena.eixosTela()[i]
         const mm = enc ? enc.p[i] - op.origem[i] : ((ev.clientX - r.left - o.x) * ax + (ev.clientY - r.top - o.y) * ay) / (ax * ax + ay * ay || 1)
         delta = EIXOS.map((_, k) => (k === i ? mm : 0))
-      } else if (enc) delta = enc.p.map((v, i) => (op.arrasto && i === 1 ? 0 : v - op.origem[i]))
+      } else if (enc) delta = enc.p.map((v, i) => v - op.origem[i])
       else {
         const p = cena.noPlano(ev.clientX, ev.clientY, 'y', op.origem[1])
         delta = p ? [p[0] - op.origem[0], 0, p[2] - op.origem[2]] : op.delta
@@ -251,12 +260,27 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
         const r2 = pararAoEncostar(op.caixa, delta, op.obst, op.faces)
         delta = r2.delta
         op.encostos = r2.encostos
+        if (!enc) this.alinharArrasto(cena, op, delta)
       } else op.encostos = []
       this.aplicarMover(delta, trava?.eixo || null)
       if (op.caixa) {
         const c = op.caixa, movida = { ...c, x0: c.x0 + delta[0], x1: c.x1 + delta[0], y0: c.y0 + delta[1], y1: c.y1 + delta[1], z0: c.z0 + delta[2], z1: c.z1 + delta[2] }
         op.movida = movida
         op.folgas = folgasNoSentido(movida, delta, op.obst, op.faces)
+      }
+    },
+    /** Ímã do arrasto: nos eixos em que anda sem encostar, alinha as faces com as das peças vizinhas (muda delta). */
+    alinharArrasto(cena, op, delta) {
+      const c = Object.fromEntries(EIXOS.flatMap((k, i) => [[`${k}0`, op.caixa[`${k}0`] + delta[i]], [`${k}1`, op.caixa[`${k}1`] + delta[i]]]))
+      for (const [i, k] of EIXOS.entries()) {
+        if (!delta[i] || op.encostos.some((e) => e.eixo === k)) continue
+        const al = alinharNoEixo(c, k, op.vizinhas, imaNoEixo(cena, i))
+        if (!al) continue
+        // o ímã não pode empurrar a peça para dentro de outra
+        const novo = EIXOS.map((_, j) => (j === i ? delta[i] + al.mm : delta[j]))
+        if (pararAoEncostar(op.caixa, novo, op.obst, op.faces, 0).delta[i] !== arred(novo[i])) continue
+        delta[i] = arred(novo[i])
+        op.encostos.push({ eixo: k, nome: al.nome, alinhado: !al.encostou })
       }
     },
     aplicarMover(delta, eixo) {
@@ -276,7 +300,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       this.eixo = null
       this.encaixe = null
       const enc = op.encostos?.[0]
-      projeto.avisar(`${op.copia ? 'Cópia movida' : 'Movido'} ${arred(Math.hypot(...op.delta))} mm${enc ? `, encostado em ${enc.nome}` : ''}`)
+      projeto.avisar(`${op.copia ? 'Cópia movida' : 'Movido'} ${arred(Math.hypot(...op.delta))} mm${enc ? `, ${enc.alinhado ? 'alinhado com' : 'encostado em'} ${enc.nome}` : ''}`)
     },
 
     // ---------- Empurrar/Puxar (P) ----------
@@ -290,14 +314,32 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       const el = projeto.projeto.elementos.find((o) => o.id === this.face.id)
       projeto.guardar()
       const copias = projeto.copiasDe(el.id)
-      // Alt (ou peça solta) estica só a peça; senão o móvel inteiro estica pela face clicada.
-      const movel = ev.altKey ? [] : pecasDoMovel(projeto.projeto.elementos, el.id)
+      const movel = this.pecasParaEsticar(el.id, ev.altKey)
       this.op = {
         tipo: 'empurrar', ...this.face, inicio: JSON.parse(JSON.stringify(el)), guardou: true, delta: 0,
         x0: ev.clientX, y0: ev.clientY, copias: Object.fromEntries(copias.map((c) => [c.id, JSON.parse(JSON.stringify(c))])),
         movel: movel.length > 1 ? JSON.parse(JSON.stringify(movel)) : null,
+        livre: this.livreParaEsticar(movel.length > 1 ? movel : [el], this.face),
+        vizinhas: this.dadosDoArrasto(movel.length > 1 ? movel.map((o) => o.id) : [el.id]).vizinhas,
       }
       return true
+    },
+    /**
+     * Peças que o Empurrar/Puxar estica pela face clicada. (Pedro, 23/12) a seleção manda: com peças
+     * selecionadas mexe só nelas (ou só na clicada, se ela está fora da seleção); sem seleção, no móvel inteiro.
+     */
+    pecasParaEsticar(id, soPeca) {
+      const projeto = useProjetoStore(), els = projeto.projeto.elementos
+      if (soPeca) return []
+      if (!projeto.selecao.length) return pecasDoMovel(els, id)
+      return projeto.selecao.includes(id) ? els.filter((o) => projeto.selecao.includes(o.id)) : []
+    },
+    /** Até onde a face pode ser puxada: o primeiro vizinho ou parede no caminho das peças que se mexem. */
+    livreParaEsticar(pecas, { id, eixo, lado }) {
+      const projeto = useProjetoStore(), els = projeto.projeto.elementos
+      const caixas = pecasQueEsticam(pecas, id, eixo, lado).map(caixaDe)
+      const ids = [...pecas.map((o) => o.id), ...projeto.copiasDe(id).map((o) => o.id)]
+      return livreParaCrescer(caixas, eixo, lado, els, ids, projeto.paredesQueBarram(uniao(caixas)), (o) => nomeElemento(projeto.projeto, o))
     },
     moverEmpurrar(cena, ev) {
       const op = this.op
@@ -315,12 +357,23 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
         mm = (enc.p[i] - face) * op.lado
       }
       this.encaixe = enc
+      op.atravessa = ev.altKey
+      if (!enc && !op.atravessa && mm) {
+        const c = caixaDe(op.inicio), k = op.eixo, anda = mm * op.lado
+        const al = alinharNoEixo({ ...c, [`${k}0`]: c[`${k}0`] + anda, [`${k}1`]: c[`${k}1`] + anda }, k, op.vizinhas, imaNoEixo(cena, i), [op.lado])
+        if (al) mm += al.mm * op.lado
+      }
       this.aplicarEmpurrar(arred(mm))
     },
-    aplicarEmpurrar(mm) {
+    aplicarEmpurrar(pedido) {
       const projeto = useProjetoStore(), op = this.op
+      // (Pedro, 23/12) a peça não cresce para dentro de outra: para na face dela; Alt atravessa
+      const parou = !op.atravessa && pedido > op.livre.mm ? op.livre.nome : null
+      const mm = parou ? arred(op.livre.mm) : pedido
+      op.parou = parou
       if (op.movel) return this.aplicarEsticar(mm)
       const r = empurrarPuxar(op.inicio, op.eixo, op.lado, mm)
+      op.erro = r.erro
       if (r.erro) return projeto.avisar(r.erro)
       op.delta = mm
       projeto.aplicar((p) => {
@@ -332,12 +385,12 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
         }
       })
       const n = Object.keys(op.copias).length
-      projeto.avisar(`${mm >= 0 ? 'Puxou' : 'Empurrou'} ${Math.abs(mm)} mm${n > 1 ? ` · muda nas ${n} cópias do componente` : ''}`)
+      projeto.avisar(`${mm >= 0 ? 'Puxou' : 'Empurrou'} ${Math.abs(mm)} mm${n > 1 ? ` · muda nas ${n} cópias do componente` : ''}${textoParou(parou)}`)
     },
     /** Empurrar/Puxar na face de um móvel: estica o móvel inteiro a partir das peças do início. */
     aplicarEsticar(mm) {
       const projeto = useProjetoStore(), op = this.op
-      const r = esticarMovel(op.movel, op.id, op.eixo, op.lado, mm)
+      const r = esticarMovel(op.movel, op.id, op.eixo, op.lado, mm, op.movel)
       if (r.erro) return projeto.avisar(r.erro)
       op.delta = mm
       const base = Object.fromEntries(op.movel.map((o) => [o.id, o]))
@@ -348,7 +401,7 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
           for (const k of Object.keys(novo)) el[k] = typeof novo[k] === 'object' && novo[k] ? JSON.parse(JSON.stringify(novo[k])) : novo[k]
         }
       })
-      projeto.avisar(`Móvel ${mm >= 0 ? 'esticado' : 'encolhido'} ${Math.abs(mm)} mm (Alt estica só a peça)`)
+      projeto.avisar(`Móvel ${mm >= 0 ? 'esticado' : 'encolhido'} ${Math.abs(mm)} mm${textoParou(op.parou) || ' (selecione uma peça para esticar só ela)'}`)
     },
     terminarEmpurrar() {
       const projeto = useProjetoStore(), op = this.op
@@ -358,10 +411,11 @@ export const useFerramentasStore = defineStore('montador-ferramentas', {
       if (op.movel) {
         const ids = new Set(op.movel.map((o) => o.id)), cs = projeto.projeto.elementos.filter((o) => ids.has(o.id)).map(caixaDe)
         const t = (k) => Math.round(Math.max(...cs.map((c) => c[`${k}1`])) - Math.min(...cs.map((c) => c[`${k}0`])))
-        return projeto.avisar(`Móvel: ${t('x')} × ${t('y')} × ${t('z')} mm`)
+        return projeto.avisar(`Móvel: ${t('x')} × ${t('y')} × ${t('z')} mm${textoParou(op.parou)}`)
       }
       const el = projeto.projeto.elementos.find((o) => o.id === op.id)
-      if (el) projeto.avisar(`${nomeElemento(projeto.projeto, el)}: ${el.L} × ${el.A} × ${el.P ?? el.e} mm`)
+      if (op.erro) return projeto.avisar(op.erro)
+      if (el) projeto.avisar(`${nomeElemento(projeto.projeto, el)}: ${el.tipo === 'barra' ? el.L : `${el.L} × ${el.A} × ${el.P ?? el.e}`} mm${textoParou(op.parou)}`)
     },
 
     // ---------- Trena (T) ----------

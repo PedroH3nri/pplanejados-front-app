@@ -1019,11 +1019,11 @@ onBeforeUnmount(() => {
               <dl>
                 <dt><kbd class="m-tecla">Espaço</kbd></dt><dd>selecionar</dd>
                 <dt><kbd class="m-tecla">Shift/Ctrl + clique</kbd></dt><dd>soma ou tira peças da seleção</dd>
-                <dt><kbd class="m-tecla">Arrastar o selecionado</kbd></dt><dd>move no piso e para ao encostar no vizinho ou na parede; Alt atravessa, ↑ sobe</dd>
+                <dt><kbd class="m-tecla">Arrastar o selecionado</kbd></dt><dd>move no piso e para ao encostar no vizinho ou na parede e alinha com as peças perto; Alt atravessa, ↑ sobe</dd>
                 <dt><kbd class="m-tecla">Ctrl + arrastar</kbd></dt><dd>no fundo, seleciona por janela (para a esquerda, cruzando)</dd>
                 <dt><kbd class="m-tecla">M</kbd></dt><dd>mover; Ctrl no 1º clique copia</dd>
                 <dt><kbd class="m-tecla">Q</kbd></dt><dd>girar 90° em volta do canto clicado (o canto fica parado)</dd>
-                <dt><kbd class="m-tecla">P</kbd></dt><dd>empurrar/puxar uma face</dd>
+                <dt><kbd class="m-tecla">P</kbd></dt><dd>empurrar/puxar uma face: só as peças selecionadas, ou o móvel inteiro sem seleção</dd>
                 <dt><kbd class="m-tecla">T</kbd></dt><dd>trena</dd>
                 <dt><kbd class="m-tecla">E</kbd></dt><dd>apagar</dd>
                 <dt><kbd class="m-tecla">O</kbd> <kbd class="m-tecla">H</kbd></dt><dd>orbitar, mover a vista</dd>
