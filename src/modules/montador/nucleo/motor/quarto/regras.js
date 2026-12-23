@@ -27,7 +27,10 @@ export const REGRAS = {
   estilo: { pes: 200, rodape: 80, criadoChao: 600, rackChao: 620, rackPes: 450, portaRack: 500, perna: 60, lateral: 40, tabua: 200, sobraCab: 150 },
   luminaria: { L: 400, A: 1600, P: 350 },
   tomadaPerto: 300,
-  complemento: { portaMax: 600, min: 450, max: 800, prof: 350, alturaMesa: 2000, alturaBaixa: 1100, pertoCama: 800 },
+  complemento: { portaMax: 600, min: 450, max: 800, prof: 350, alturaMesa: 2000, alturaBaixa: 1100, pertoCama: 800,
+    // formatos pela planta: banco baixo, régua no canto da parede e as prateleiras que correm por cima da mesa (fundo, alturas e, sobre o
+    // armário baixo, 600 livres do tampo até a luz)
+    formatos: { banco: 450, regua: 40, prateleira: 200, alturas: [1300, 1650], sobreArmario: [1360, 1700] } },
   circulacao: 600,
   pesos: { guarda: 2, mesa: 1, criados: 1, tvBoa: 2, tvRuim: 4, tvPerto: 2, eixoJanela: 3, morto: 8, cobreTomada: 6, recorte: 1, tomadaUtil: 2, centro: 1, cabeceiraBaixa: 1, desvio: 1, cede: 3, semMesa: 30 },
 }

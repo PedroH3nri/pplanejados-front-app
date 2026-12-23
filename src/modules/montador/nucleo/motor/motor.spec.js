@@ -572,6 +572,48 @@ describe('quarto de casal: escrivaninha pela planta', () => {
   })
 })
 
+describe('quarto de casal: estante ao lado da escrivaninha pela planta', () => {
+  const arranjos = new Map()
+  const montado = (id, estanteFormato = null, estilo = 'industrial') => {
+    const pl = comAltura(CASOS_QUARTO.plantas[id])
+    if (!arranjos.has(id)) arranjos.set(id, quarto.gerar(pl, SOLICITACAO))
+    const r = arranjos.get(id), c = { ...r.melhores[0] }
+    for (const k of ['cama', 'tv', 'guarda', 'mesa']) c[k] = { ...c[k] }
+    return { r, c, m: quarto.montar(c, { ...r.L, estanteFormato }, estilo), pl }
+  }
+  const daMesa = (c) => c.complementos.find((x) => x.formato)
+  const pecas = (m, re) => m.moveis[m.arranjo.moveis.findIndex((x) => re.test(x.nome))]
+  it('cada planta ganha um formato: até o teto, junto do guarda-roupa ou prateleiras sobre a mesa', () => {
+    expect(daMesa(montado('principal').c).formato).toBe('torre')
+    expect(daMesa(montado('p2').c).formato).toBe('torre')
+    expect(daMesa(montado('p3').c).formato).toBe('prateleiras')
+    expect(daMesa(montado('p1').c)).toBeUndefined()
+  }, 60_000)
+  it('junto do guarda-roupa, a estante tem o fundo dele e o armário de cima na mesma altura', () => {
+    const { c, m } = montado('p2'), mv = m.arranjo.moveis.find((x) => x.nome === 'Estante até o teto ao lado da mesa')
+    expect(mv.profundidade_mm).toBe(c.guarda.prof)
+    expect(mv.altura_mm).toBe(c.guarda.topo)
+    expect(pecas(m, /^Estante até o teto/).find((e) => e.id === 'ea').y).toBe(c.mesa.integrada.base)
+  }, 60_000)
+  it('as prateleiras da mesa correm por cima do armário baixo', () => {
+    const { c, m } = montado('p3'), pa = pecas(m, /^Escrivaninha/).find((e) => e.id === 'pa')
+    expect(pa.L).toBe(c.mesa.L + daMesa(c).largura)
+  }, 60_000)
+  it('todo formato abre as portas e sai sem erro do verificador; o que não cabe avisa', () => {
+    for (const id of Object.keys(CASOS_QUARTO.plantas)) for (const f of ['reta', 'torre', 'prateleiras', 'baixa']) for (const estilo of ['claro', 'industrial', 'organico', 'americano']) {
+      const { r, c, m, pl } = montado(id, f, estilo), nome = `${id}/${f}/${estilo}`, p = projetoDoMotor(m, pl)
+      const amb = { ...(p.amb || {}), L: r.L.caixa.x1, P: r.L.caixa.z1, A: r.L.pe, planta: pl }
+      expect(conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe), nome).toEqual([])
+      expect(frentesBloqueadas(p).map((b) => `${b.de} > ${b.em}`), nome).toEqual([])
+      if (daMesa(c)?.formato !== f) expect(c.estanteNaoCoube, nome).toContain('não coube nesta planta')
+    }
+  }, 60_000)
+  it('o pedido fixa o formato; "Pela planta" não fixa', () => {
+    expect(plantaDoPedido('quarto_casal', {}, { estanteFormato: 'prateleiras' }).estanteFormato).toBe('prateleiras')
+    expect(plantaDoPedido('quarto_casal', {}, { estanteFormato: 'auto' }).estanteFormato).toBeUndefined()
+  })
+})
+
 describe('quarto de casal: cabeceira e criados pela planta', () => {
   const arranjos = new Map()
   const montado = (id, camaFormato = null, estilo = 'industrial') => {
