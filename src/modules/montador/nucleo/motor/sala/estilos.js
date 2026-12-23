@@ -14,14 +14,16 @@ import { acabamento } from '../comum/estilos.js'
 
 export const BASE_SALA = { sobra: 'bancada', tipologias: ['reto+aparador', 'L', 'reto'], tvParede: 'paredao', bancada: 'atras', extra: 'leitura', sofa: { couro: false }, mesaCentro: 'madeira', luz: 'luminaria', tapete: true, cortina: true }
 
+// ladoTv: até quanto de estante o estilo leva de cada lado da TV (sem ele, vai até o fim da parede, como nos embutidos do
+// americano); tvLeve: poucas peças e parede à mostra (Pedro, 23/12: o industrial não pode poluir o cômodo).
 export const ESTILOS_SALA = {
-  claro: { tipologias: ['reto+aparador', 'L', 'reto'], tvParede: 'paredao', bancada: 'atras', extra: 'leitura' },
-  industrial: { tipologias: ['L', 'reto+aparador', 'reto'], tvParede: 'metalon', bancada: 'parede', extra: 'bar', sofa: { couro: true }, mesaCentro: 'metalon', luz: 'luminaria' },
+  claro: { tipologias: ['reto+aparador', 'L', 'reto'], tvParede: 'paredao', ladoTv: 1400, bancada: 'atras', extra: 'leitura' },
+  industrial: { tipologias: ['L', 'reto+aparador', 'reto'], tvParede: 'metalon', ladoTv: 900, tvLeve: true, bancada: 'parede', extra: 'bar', sofa: { couro: true }, mesaCentro: 'metalon', luz: 'luminaria' },
   americano: { tipologias: ['U', 'reto'], tvParede: 'builtins', bancada: 'atras', extra: 'livros', luz: 'abajur' },
   japandi: { tipologias: ['reto', 'L'], tvParede: 'rackLongo', bancada: 'janela', extra: 'leitura', luz: 'lanterna' },
   organico: { tipologias: ['L', 'reto+aparador'], tvParede: 'arco', bancada: 'atras', extra: 'leitura', mesaCentro: 'redonda' },
   midcentury: { tipologias: ['U', 'reto'], tvParede: 'credenza', bancada: 'parede', extra: 'bar', mesaCentro: 'pes', luz: 'cone' },
-  rustico: { tipologias: ['reto+aparador', 'U', 'reto'], tvParede: 'tabuas', bancada: 'atras', extra: 'livros', mesaCentro: 'tabua' },
+  rustico: { tipologias: ['reto+aparador', 'U', 'reto'], tvParede: 'tabuas', ladoTv: 1400, bancada: 'atras', extra: 'livros', mesaCentro: 'tabua' },
 }
 
 // O que cada rodada de auto ajuste mudou no estilo (rodada 2 em diante, cumulativo).
