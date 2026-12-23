@@ -93,7 +93,7 @@ function locaisDoMovel(resultado, i, estilo) {
 }
 
 // móveis do motor que não encostam numa parede: a conferência mede a ilha pelo corredor e não cobra parede dos soltos
-const SOLTOS = { Ilha: 'ilha', 'Mesa de refeição': 'chao', Conversa: 'chao', 'Conversa e TV': 'chao', 'Área de brincar': 'chao', 'Varal de teto': 'teto' }
+const SOLTOS = { Ilha: 'ilha', 'Mesa de refeição': 'chao', Conversa: 'chao', Pufe: 'chao', 'Conversa e TV': 'chao', 'Área de brincar': 'chao', 'Varal de teto': 'teto' }
 
 /**
  * Bloco da chapa gerada: as de um armário feito peça por peça já vêm com o bloco dele; as outras ficam
