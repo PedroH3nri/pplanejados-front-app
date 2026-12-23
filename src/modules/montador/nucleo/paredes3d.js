@@ -115,19 +115,23 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
     const propria = corDaParede(planta, w.i)
     const malha = new THREE.Mesh(geo, propria ? new THREE.MeshStandardMaterial({ color: propria, roughness: 0.95, side: THREE.DoubleSide }) : matParede)
     malha.add(new THREE.LineSegments(arestas, linha))
-    malha.userData = marcas(w)
+    malha.userData = { ...marcas(w), semTinta: !propria }
     grupo.push(malha)
   }
   grupo.push(...aberturas3d(planta, ps, cor, linha, batidas))
   for (const p of planta.pilares) {
     const w = ps[p.parede], topo = Math.min(alturaCanto(planta, p.parede), alturaCanto(planta, p.parede + 1))
-    grupo.push(caixaNaParede(w, p.x, p.largura, 0, topo, p.prof, matParede, linha))
+    const pilar = caixaNaParede(w, p.x, p.largura, 0, topo, p.prof, matParede, linha)
+    pilar.userData.semTinta = true
+    grupo.push(pilar)
   }
   for (const d of planta.detalhes) {
     if (!FUNDO_DETALHE[d.tipo]) continue
     const w = ps[d.parede], teto = Math.min(alturaCanto(planta, d.parede), alturaCanto(planta, d.parede + 1))
     const [y0, y1] = d.tipo === 'cano' ? [0, d.altura] : [teto - d.altura, teto]
-    grupo.push(caixaNaParede(w, d.x, d.largura, y0, y1, FUNDO_DETALHE[d.tipo], matDetalhe, linha))
+    const detalhe = caixaNaParede(w, d.x, d.largura, y0, y1, FUNDO_DETALHE[d.tipo], matDetalhe, linha)
+    detalhe.userData.semTinta = true
+    grupo.push(detalhe)
   }
   const alturaInterna = Math.min(...planta.cantos.map((_, i) => alturaCanto(planta, i)))
   for (const w of planta.internas || []) {
@@ -140,7 +144,7 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
       malha.position.set((a[0] + b[0]) / 2, alturaInterna / 2, (a[1] + b[1]) / 2)
       malha.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0])
       malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linha))
-      malha.userData = { ve: () => true }
+      malha.userData = { ve: () => true, semTinta: true }
       grupo.push(malha)
     }
   }
@@ -150,7 +154,7 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
     const malha = new THREE.Mesh(geo, matParede)
     malha.position.set(c.x, alturaInterna / 2, c.z)
     malha.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), linha))
-    malha.userData = { ve: () => true }
+    malha.userData = { ve: () => true, semTinta: true }
     grupo.push(malha)
   }
   const porTipo = new Map()
@@ -159,7 +163,9 @@ export function paredesDaPlanta(planta, cor, batidas = new Set()) {
     const nome = COR_PONTO[q.tipo] || '--texto'
     if (!porTipo.has(nome)) porTipo.set(nome, new THREE.MeshStandardMaterial({ color: cor(nome), roughness: 0.6 }))
     const l = q.ocupa?.largura || 80, a = q.ocupa?.altura || 80, sai = Math.max(12, Math.min(q.sai || 12, 300))
-    grupo.push(caixaNaParede(ps[q.parede], q.x - l / 2, l, q.y - a / 2, q.y + a / 2, sai, porTipo.get(nome), null))
+    const marca = caixaNaParede(ps[q.parede], q.x - l / 2, l, q.y - a / 2, q.y + a / 2, sai, porTipo.get(nome), null)
+    marca.userData.marca = true
+    grupo.push(marca)
   }
   return grupo
 }
@@ -198,7 +204,7 @@ function aberturas3d(planta, ps, cor, linha, batidas) {
         const piso = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: corArco, side: THREE.DoubleSide, transparent: true, opacity: opacidade, depthWrite: false }))
         piso.rotation.x = Math.PI / 2
         piso.position.set(g.h[0], 3, g.h[1])
-        piso.userData = { ve: () => true }
+        piso.userData = { ve: () => true, marca: true }
         r.push(piso)
       }
     } else if (o.tipo === 'correr') {
