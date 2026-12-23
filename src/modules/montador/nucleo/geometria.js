@@ -1,5 +1,5 @@
 import { alturaPuxador, cantoCurvo, puxadorDeitado, envolvente, extZ, mapearSolidos, molduraSolidos, puxadorPecas, quadroMiolo, retArred } from './solidos.js'
-import { fundoDaGaveta, fundoDoElemento, itemDaColuna, ladoDaGaveta, pecasDoInterno } from './interno.js'
+import { CALCO, FUNDO_DOBRADICA, fundoDaGaveta, fundoDoElemento, itemDaColuna, ladoDaGaveta, pecasDoInterno } from './interno.js'
 import { modeloPuxador, temMiolo } from './catalogo.js'
 import { caixasAparelho, caixasPes } from './aparelhos.js'
 import { dimsBarra } from './edicao.js'
@@ -694,15 +694,18 @@ function gavetas({ add, solido }, el, L, A, e, R, pux) {
   }
 }
 
+/** Fundo em que termina o calço das gavetas de dentro: elas ficam 38 mm atrás da porta e o calço para antes da dobradiça. */
+const fimDoCalco = (P) => P + 38 - FUNDO_DOBRADICA
+
 /** Prateleiras deslizantes: calço que passa da dobradiça, corrediça e bandeja de borda baixa, uma por nível. */
 function pecasBandejas(el) {
-  const { add, lista } = acumulador(), { L, P, G } = el, t = 15, x0 = 18, x1 = L - 18
+  const { add, lista } = acumulador(), { L, P, G } = el, t = 15, x0 = CALCO, x1 = L - CALCO
   const tl = Math.max(0, ...[250, 300, 350, 400, 450, 500, 550].filter((c) => c <= P - 10)), z0 = P - tl, passo = (el.A + 3) / G
   const xb0 = x0 + 12.5, xb1 = x1 - 12.5, f = fundoDoElemento(el)
   for (let k = 0; k < G; k++) {
     const y0 = k * passo, yb = y0 + 12, ya = y0 + 72, fixo = { gaveta: k + 1, bandeja: true }
     const sai = { ...fixo, abre: { tipo: 'desliza', d: [0, 0, Math.max(0, tl - 30)] } }
-    for (const [a0, a1] of [[0, x0], [x1, L]]) add('calco', a0, a1, yb, ya, z0, P, fixo)
+    for (const [a0, a1] of [[0, x0], [x1, L]]) add('calco', a0, a1, yb, ya, z0, fimDoCalco(P), fixo)
     ladoDaGaveta(add, 'gav-frente', [x0 + 2, x1 - 2, yb, yb + 90, P, P + 18], '-z', f, yb, sai)
     ladoDaGaveta(add, 'gav-lateral', [xb0, xb0 + t, yb, ya, z0, P], '+x', f, yb, sai)
     ladoDaGaveta(add, 'gav-lateral', [xb1 - t, xb1, yb, ya, z0, P], '-x', f, yb, sai)
@@ -713,9 +716,21 @@ function pecasBandejas(el) {
   return lista
 }
 
+/** Gavetas atrás da porta: um calço de cada lado, para a gaveta sair sem bater na dobradiça. */
+function pecasGavetasInternas(el, pux) {
+  const ac = acumulador(), { L, P } = el, A = el.fy1 - el.fy0, c = CALCO
+  gavetas(ac, el, L - 2 * c + 36, A + 4, 18, 0, pux)
+  const x0 = Math.max(el.fx0, c + 2), x1 = Math.min(el.fx1, L - c - 2), z0 = Math.min(...ac.lista.map((p) => p.z0))
+  const lista = ac.lista.map((p) => deslocar(p, c - 18, el.fy0 - 2, 0)).map((p) => (p.g === 'frente' && !p.solidos ? { ...p, x0, x1 } : p))
+  const calcos = acumulador()
+  for (const [a0, a1] of [[0, c], [L - c, L]]) calcos.add('calco', a0, a1, el.fy0, el.fy1, Math.min(z0, fimDoCalco(P) - 100), fimDoCalco(P))
+  return [...calcos.lista, ...lista]
+}
+
 /** Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente lisa sobreposta ao vão. */
 function pecasGavetas(el, pux) {
   if (el.bandeja) return pecasBandejas(el)
+  if (el.interna) return pecasGavetasInternas(el, pux)
   const ac = acumulador()
   gavetas(ac, el, el.L + 36, el.fy1 - el.fy0 + 4, 18, 0, pux)
   return ac.lista.map((p) => deslocar(p, -18, el.fy0 - 2, 0)).map((p) => (p.g === 'frente' && !p.solidos ? { ...p, x0: el.fx0, x1: el.fx1 } : p))
