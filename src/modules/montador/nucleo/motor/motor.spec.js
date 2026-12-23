@@ -31,6 +31,7 @@ import { fichasDaGuarda } from './quarto/fichaGuarda.js'
 import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
 import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
+import { FORMATOS_TV_SALA } from './sala/formatosTv.js'
 import { SOLICITACAO } from './quarto/solicitacao.js'
 import { frentesBloqueadas } from './comum/frentes.js'
 
@@ -70,6 +71,7 @@ for (const [nome, casos, motor, sol, so] of COMODOS) {
           expect(p.elementos.length, `${id}/${estilo}`).toBe(esperado.elementos)
           // O bloco (grupo das chapas no "Montar no vão") não muda o desenho: fica fora do hash e tem conferência própria.
           expect(p.elementos.filter((o) => o.tipo === 'painel' && !o.bloco).map((o) => o.id), `${id}/${estilo}`).toEqual([])
+          expect(p.elementos.filter((o) => o.bloco && !/^[a-z][a-z0-9-]{0,39}$/.test(o.bloco)).map((o) => o.bloco), `${id}/${estilo}: bloco que a API recusa`).toEqual([])
           expect(hash(semBloco(p)), `${id}/${estilo}`).toBe(esperado.hash)
           // um móvel nunca bloqueia o outro (Pedro, 22/12); na cozinha o painel em L do canto é medido pela caixa e daria falso aviso
           if (nome !== 'cozinha') expect(frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`), `${id}/${estilo}`).toEqual([])
@@ -431,6 +433,42 @@ describe('quarto de casal: painel da TV pela planta', () => {
     expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'auto' }).tvFormato).toBeUndefined()
     expect(plantaDoPedido('quarto_casal', {}, { tvFormato: 'redonda' }).tvFormato).toBeUndefined()
   })
+})
+
+describe('sala: parede da TV pela planta', () => {
+  const arranjos = new Map()
+  const montado = (id, estilo, tvFormato = null) => {
+    const pl = comAltura(CASOS_SALA.plantas[id]), k = `${id}/${estilo}`
+    if (!arranjos.has(k)) arranjos.set(k, sala.gerar(pl, { ...SOL_SALA, estilo }, estilo))
+    const r = arranjos.get(k), c = { ...r.melhores[0], tv: { ...r.melhores[0].tv } }, L = { ...r.L, tvFormato }, m = sala.montar(c, L, estilo)
+    const p = projetoDoMotor(m, pl), amb = { ...(p.amb || {}), L: L.caixa.x1, P: L.caixa.z1, A: L.pe, planta: pl }
+    return { c, p, tv: m.moveis[0], erros: conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe) }
+  }
+  /** Módulos de um lado da TV, sem a posição: o que os dois lados têm de ter igual. */
+  const lado = (tv, qual) => tv.filter((e) => ['es', 'em', 'rkl'].some((p) => String(e.id).startsWith(p + qual)))
+    .map((e) => [e.id.replace(qual, ''), e.tipo, Math.round(e.L), e.y, e.A, e.n || 0, e.N || 0, e.G || 0, !!e.cfgPortas].join()).sort()
+
+  it('todo formato sai sem colisão, sem bloquear frente e com os dois lados da TV iguais em módulos e largura', () => {
+    for (const [id, estilo] of [['p3', 'industrial'], ['principal', 'claro']]) for (const f of [null, ...FORMATOS_TV_SALA]) {
+      const { c, p, tv, erros } = montado(id, estilo, f), nome = `${id}/${estilo}/${f}`
+      expect(erros, nome).toEqual([])
+      expect(frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`), nome).toEqual([])
+      if (c.tv.formato !== 'lado') expect(lado(tv, 'esq'), nome).toEqual(lado(tv, 'dir'))
+      if (c.tv.formato === 'parede') expect(lado(tv, 'esq').length, nome).toBeGreaterThan(0)
+      if (f && c.tv.formato !== f) expect(c.formatoNaoCoube, nome).toContain('não coube nesta planta')
+    }
+  }, 90_000)
+  it('a estante vai só até onde o estilo pede: o industrial não enche a parede', () => {
+    const larguras = (id, estilo) => { const { c } = montado(id, estilo, 'parede'); return c.extras.filter((x) => x.tipo === 'estante' && x.p === c.T && x.lado).map((x) => x.L) }
+    expect(larguras('p3', 'industrial')).toHaveLength(2)
+    expect(Math.max(...larguras('p3', 'industrial'))).toBeLessThanOrEqual(900)
+    expect(Math.max(...larguras('principal', 'claro'))).toBeLessThanOrEqual(1400)
+  }, 90_000)
+  it('estante de um lado só entra apenas pelo pedido', () => {
+    expect(montado('principal', 'claro').c.tv.formato).toBe('parede')
+    expect(plantaDoPedido('sala', {}, { tvFormato: 'lado' }).tvFormato).toBe('lado')
+    expect(plantaDoPedido('sala', {}, { tvFormato: 'torre' }).tvFormato).toBeUndefined()
+  }, 90_000)
 })
 
 describe('quarto de casal: guarda-roupa pela planta', () => {

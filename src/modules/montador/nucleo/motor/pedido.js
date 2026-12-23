@@ -26,6 +26,7 @@ export const PERGUNTAS_DO_MOTOR = {
   ],
   sala: [
     { ...TV, padrao: 65 },
+    { id: 'tvFormato', rotulo: 'Parede da TV', opcoes: [['auto', 'Pela planta'], ['parede', 'Estantes dos dois lados'], ['ponte', 'Armário em ponte sobre a TV'], ['lado', 'Estante de um lado só'], ['baixa', 'Rack corrido'], ['compacta', 'Só painel e rack']], padrao: 'auto', dica: 'Pela planta, o motor escolhe o formato que melhor aproveita a parede da TV. Um formato que não couber, ou que não combine com o estilo, volta para o que a planta escolhe.' },
     { id: 'lugares', rotulo: 'Lugares', opcoes: [[4, '4'], [6, '6'], [8, '8']], padrao: 6 },
   ],
   sala_estar: [

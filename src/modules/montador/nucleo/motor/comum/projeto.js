@@ -93,15 +93,16 @@ function locaisDoMovel(resultado, i, estilo) {
 }
 
 // móveis do motor que não encostam numa parede: a conferência mede a ilha pelo corredor e não cobra parede dos soltos
-const SOLTOS = { Ilha: 'ilha', 'Mesa de refeição': 'chao', Conversa: 'chao', 'Conversa e TV': 'chao', 'Área de brincar': 'chao', 'Varal de teto': 'teto' }
+const SOLTOS = { Ilha: 'ilha', 'Mesa de refeição': 'chao', Conversa: 'chao', Pufe: 'chao', 'Conversa e TV': 'chao', 'Área de brincar': 'chao', 'Varal de teto': 'teto' }
 
 /**
  * Bloco da chapa gerada: as de um armário feito peça por peça já vêm com o bloco dele; as outras ficam
- * no bloco do móvel, para o "Montar no vão" não juntar chapas de móveis vizinhos.
+ * no bloco do móvel, para o "Montar no vão" não juntar chapas de móveis vizinhos. A API só aceita
+ * bloco em minúsculas: a maiúscula do nome da peça vira hífen e minúscula, e o bloco segue único.
  */
 function blocoDoMotor(el, movel) {
   if (el.tipo !== 'painel') return {}
-  return { bloco: el.bloco ? `b${el.bloco}` : `b${movel}` }
+  return { bloco: el.bloco ? `b${el.bloco.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}` : `b${movel}` }
 }
 
 /**
