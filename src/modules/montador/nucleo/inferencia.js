@@ -90,7 +90,7 @@ export function campoDoEixo(el, eixo) {
   let campos = ['L', 'A', 'P']
   if (el.tipo === 'porta') campos = ['L', 'A', 'e']
   else if (el.tipo === 'barra') campos = { horizontal: ['L', null, null], vertical: [null, 'L', null], profundidade: [null, null, 'L'] }[el.orient || 'horizontal']
-  else if (el.tipo === 'painel') campos = { horizontal: ['L', 'e', 'P'], lateral: ['e', 'A', 'P'], vertical: ['L', 'A', 'e'] }[el.orient]
+  else if (el.tipo === 'painel') campos = { horizontal: ['L', 'e', 'P'], lateral: ['e', 'A', 'P'], vertical: ['L', 'A', 'e'], inclinada: [null, null, 'P'] }[el.orient]
   if ((el.rot || 0) % 180) campos = [campos[2], campos[1], campos[0]]
   return campos[{ x: 0, y: 1, z: 2 }[eixo]]
 }
@@ -104,7 +104,7 @@ const MINIMO = { e: 3, L: 20, A: 20, P: 20 }
  */
 export function empurrarPuxar(el, eixo, lado, delta) {
   const campo = campoDoEixo(el, eixo)
-  if (!campo) return { erro: 'Esta medida da barra é a bitola do tubo: mude no painel da esquerda.' }
+  if (!campo) return { erro: el.tipo === 'painel' ? 'Na chapa inclinada, mude o comprimento e a inclinação no painel da esquerda.' : 'Esta medida da barra é a bitola do tubo: mude no painel da esquerda.' }
   const novo = Math.round(el[campo] + delta)
   if (novo < MINIMO[campo]) return { erro: `Ficaria com ${novo} mm: o mínimo é ${MINIMO[campo]} mm.` }
   const patch = { [campo]: novo }

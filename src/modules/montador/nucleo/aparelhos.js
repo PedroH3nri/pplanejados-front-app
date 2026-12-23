@@ -310,22 +310,42 @@ function coifa({ L, A, P, chamine }, b) {
   teclasCoifa(b, L, P, 25, hb - 25)
 }
 
-/** Garrafas deitadas na colmeia, gargalo para a frente; casas vazias ficam sem garrafa. */
+/** Garrafas deitadas na colmeia ou nos vãos do X, gargalo para a frente; casas vazias ficam sem garrafa. */
 function vinhos(el, b) {
-  const { L, A, P } = el, cols = el.cols || 5, rows = el.rows || 3, dv = el.div ?? 18
-  const cw = (L - dv * (cols - 1)) / cols, rh = (A - dv * (rows - 1)) / rows
-  const r = Math.min(37, cw / 2 - 4, rh / 2 - 4), vazias = new Set(el.vazias || [])
-  // (Pedro, 18/12) nada voando: sem colmeia do móvel (colmeia: false), a adega traz as próprias divisórias
-  if (el.colmeia !== false) for (const [x0, x1, y0, y1] of gradeDaColmeia(L, A, cols, rows, cw, rh, dv)) b('ap-madeira', x0, x1, y0, y1, 0, P)
-  for (let i = 0; i < rows; i++) {
-    for (let j = 0; j < cols; j++) {
-      if (vazias.has(i * cols + j)) continue
-      const cx = j * (cw + dv) + cw / 2, cy = i * (rh + dv) + r
-      for (const [g, f, z0, z1] of [['ap-garrafa', 1, 10, P - 120], ['ap-garrafa', 0.65, P - 120, P - 85], ['ap-garrafa', 0.38, P - 85, P - 30], ['ap-lacre', 0.42, P - 30, P]]) {
-        b(g, cx - r * f, cx + r * f, cy - r * f, cy + r * f, z0, z1)
-      }
+  const { P } = el, { r, grade, centros } = garrafasDaAdega(el)
+  for (const [x0, x1, y0, y1] of grade) b('ap-madeira', x0, x1, y0, y1, 0, P)
+  for (const [cx, cy] of centros) {
+    for (const [g, f, z0, z1] of [['ap-garrafa', 1, 10, P - 120], ['ap-garrafa', 0.65, P - 120, P - 85], ['ap-garrafa', 0.38, P - 85, P - 30], ['ap-lacre', 0.42, P - 30, P]]) {
+      b(g, cx - r * f, cx + r * f, cy - r * f, cy + r * f, z0, z1)
     }
   }
+}
+
+/** Raio da garrafa, divisórias que a adega traz e o centro de cada garrafa, na colmeia ou no X do móvel (xis). */
+export function garrafasDaAdega(el) {
+  const { L, A } = el, dv = el.div ?? 18, vazias = new Set(el.vazias || [])
+  if (el.xis) return { r: RAIO_GARRAFA, grade: [], centros: garrafasNoXis(L, A, RAIO_GARRAFA, dv, el.cols || 3).flatMap((g, i) => (vazias.has(i) ? [] : g)) }
+  const cols = el.cols || 5, rows = el.rows || 3, cw = (L - dv * (cols - 1)) / cols, rh = (A - dv * (rows - 1)) / rows
+  const r = Math.min(RAIO_GARRAFA, cw / 2 - 4, rh / 2 - 4), centros = []
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) if (!vazias.has(i * cols + j)) centros.push([j * (cw + dv) + cw / 2, i * (rh + dv) + r])
+  // (Pedro, 18/12) nada voando: sem colmeia do móvel (colmeia: false), a adega traz as próprias divisórias
+  return { r, grade: el.colmeia === false ? [] : gradeDaColmeia(L, A, cols, rows, cw, rh, dv), centros }
+}
+
+const RAIO_GARRAFA = 37
+
+/** Garrafas apoiadas em cada vão do X (baixo, direita, cima, esquerda), até max por vão: [[[x, y], ...], ...]. */
+function garrafasNoXis(L, A, r, e, max) {
+  const l = Math.hypot(L, A), c = L / l, s = A / l, d = r + e / 2, m = A / L, passo = 2 * r
+  // no chão do vão, lado a lado, e a segunda fileira nos encontros da primeira
+  const folga = (y) => (y + d / c) / m, n = Math.max(0, Math.min(max, 1 + Math.floor((L - 2 * folga(r)) / passo))), y2 = r + r * Math.sqrt(3)
+  const baixo = Array.from({ length: n }, (_, i) => [L / 2 + (i - (n - 1) / 2) * passo, r])
+  if (n > 1 && n < max && folga(y2) <= L / 2) baixo.push([L / 2, y2])
+  // no V de cima, a primeira no fundo e as outras subindo pelas duas chapas
+  const y0 = A / 2 + d / c, cima = [[L / 2, y0], [L / 2 - passo * c, y0 + passo * s], [L / 2 + passo * c, y0 + passo * s]].filter(([, y]) => y <= A - r).slice(0, max)
+  // nos lados, da parede para o meio, deitadas na chapa que sobe
+  const lado = Array.from({ length: max }, (_, k) => [r + k * passo * c, m * r + d / c + k * passo * s]).filter(([x, y]) => (A - m * x - y) * c >= d - 0.01)
+  return [baixo, lado.map(([x, y]) => [L - x, y]), cima, lado]
 }
 
 /** Prateleiras entre as linhas e divisórias entre as colunas da colmeia: [x0, x1, y0, y1]. */

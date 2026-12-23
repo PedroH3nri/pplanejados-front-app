@@ -36,6 +36,7 @@ const LADOS = [
 const MEDIDAS = [['L', 'Largura'], ['A', 'Altura'], ['P', 'Profund.']]
 const POSICAO = [['x', 'Da esquerda', 'x'], ['y', 'Do chão', 'y'], ['z', 'Da parede', 'z']]
 const EIXOS = [['x', 'Largura'], ['y', 'Altura'], ['z', 'Profund.']]
+const INCLINACOES = [[-60, '60° desce'], [-45, '45° desce'], [-30, '30° desce'], [30, '30° sobe'], [45, '45° sobe'], [60, '60° sobe']]
 const BITOLAS = [[20, '20 mm'], [25, '25 mm'], [30, '30 mm'], [40, '40 mm']]
 
 /** Campos de medida que valem para o elemento (chapa usa espessura no lugar de um deles; barra tem comprimento). */
@@ -43,6 +44,7 @@ const medidas = computed(() => {
   if (el.value?.tipo === 'barra') return [['L', 'Comprimento']]
   if (el.value?.tipo === 'porta') return [['L', 'Largura'], ['A', 'Altura'], ['e', 'Espessura']]
   if (el.value?.tipo !== 'painel') return MEDIDAS
+  if (el.value.orient === 'inclinada') return [['L', 'Compr.'], ['P', 'Profund.'], ['e', 'Espessura']]
   const sem = { lateral: 'L', horizontal: 'A', vertical: 'P' }[el.value.orient]
   return [...MEDIDAS.filter(([k]) => k !== sem), ['e', 'Espessura']]
 })
@@ -54,10 +56,11 @@ const titulo = computed(() => {
 })
 const orientacoes = computed(() => ORIENTACOES[el.value?.tipo] || null)
 const embutido = computed(() => !!el.value?.embutido)
-const temRaio = computed(() => !embutido.value && ['caixa', 'nicho'].includes(el.value?.tipo) || (el.value?.tipo === 'painel' && el.value.orient !== 'lateral'))
+const temRaio = computed(() => !embutido.value && ['caixa', 'nicho'].includes(el.value?.tipo) || (el.value?.tipo === 'painel' && !['lateral', 'inclinada'].includes(el.value.orient)))
 const temLed = computed(() => !embutido.value && ['caixa', 'nicho', 'gaveteiro'].includes(el.value?.tipo))
 const temFrentes = computed(() => ['caixa', 'porta', 'gaveteiro', 'gavetas'].includes(el.value?.tipo))
-const temVao = computed(() => el.value?.tipo === 'painel' && !!vaoDe(store.projeto.elementos, el.value))
+const inclinada = computed(() => el.value?.tipo === 'painel' && el.value.orient === 'inclinada')
+const temVao = computed(() => el.value?.tipo === 'painel' && !inclinada.value && !!vaoDe(store.projeto.elementos, el.value))
 const armarioEmL = computed(() => !temVao.value && ehArmarioEmL(store.projeto.elementos, el.value))
 const pecaFechada = computed(() => !temVao.value && !armarioEmL.value && ehPecaFechada(store.projeto.elementos, el.value))
 const resumoInterno = computed(() => (el.value?.interno?.length ? Array.from({ length: (el.value.D || 0) + 1 }, (_, v) => nomeDoItem(itemDaColuna(el.value, v))).join(', ') : 'só prateleiras'))
@@ -139,6 +142,11 @@ const encostar = (lado) => alvo.value && store.encostarAtivo(alvo.value, lado)
           <div v-if="orientacoes">
             <p class="m-rotulo painel__rotulo">{{ el.tipo === 'barra' ? 'Direção da barra' : 'Posição da chapa' }} <kbd class="m-tecla">D</kbd></p>
             <OpcoesBotoes :rotulo="el.tipo === 'barra' ? 'Direção da barra' : 'Posição da chapa'" :opcoes="orientacoes" :model-value="el.orient" @update:model-value="store.atualizar(el.id, { orient: $event })" />
+          </div>
+          <div v-if="inclinada">
+            <p class="m-rotulo painel__rotulo">Inclinação</p>
+            <OpcoesBotoes rotulo="Inclinação da chapa" :opcoes="INCLINACOES" :model-value="Math.round(el.ang ?? 45)" @update:model-value="store.atualizar(el.id, { ang: $event })" />
+            <p v-if="el.xis" class="m-nota">Chapa do nicho em X: encaixa na outra a meia madeira, com um rasgo no meio de cada uma.</p>
           </div>
           <div class="painel__campos">
             <CampoMedida v-for="[k, t, eixo] in POSICAO" :key="k" :rotulo="t" :model-value="el[k]" :minimo="k === 'y' ? 0 : -50000" @update:model-value="store.atualizar(el.id, { [k]: $event })" @passo="(d, p) => store.moverSelecao(eixo, d, p)" />
