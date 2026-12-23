@@ -95,6 +95,29 @@ export function mmPorPixel(cam, larg, alt) {
   return (2 * meia) / Math.min(1, asp) / Math.max(1, alt)
 }
 
+/**
+ * Eixo do giro quando não há móvel sob o cursor: o ponto do móvel mais perto do cursor na tela (x, y em px a
+ * partir do meio). (Pedro, 23/12) girar em torno do meio da vista, que pode estar longe do móvel em
+ * profundidade, fazia o móvel correr pela tela muito mais do que ao arrastar em cima dele.
+ */
+export function pivoPerto(cam, pecas, x, y, larg, alt) {
+  const s = mmPorPixel(cam, larg, alt), { dir, cima } = eixosCamera(cam), f = direcao(cam)
+  const alvo = [x * s, -y * s]
+  let melhor = null
+  for (const p of pecas) {
+    const c = [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2].map((v, i) => v - cam.centro[i])
+    const m = [(p.x1 - p.x0) / 2, (p.y1 - p.y0) / 2, (p.z1 - p.z0) / 2]
+    const [a, b] = [dir, cima].map((e, i) => {
+      const meia = e.reduce((t, v, k) => t + Math.abs(v) * m[k], 0), q = escalar(c, e)
+      return limitar(alvo[i], q - meia, q + meia)
+    })
+    const longe = Math.hypot(a - alvo[0], b - alvo[1]), frente = escalar(c, f)
+    // empate (peças uma atrás da outra): a que está na frente
+    if (!melhor || longe < melhor.longe - 1 || (longe < melhor.longe + 1 && frente > melhor.frente)) melhor = { a, b, longe, frente }
+  }
+  return melhor && cam.centro.map((v, i) => v + dir[i] * melhor.a + cima[i] * melhor.b + f[i] * melhor.frente)
+}
+
 /** Arrasta a vista (pan): o ambiente acompanha o mouse, dx e dy em pixels. */
 export function deslocar(cam, dx, dy, larg, alt) {
   const s = mmPorPixel(cam, larg, alt), { dir, cima } = eixosCamera(cam)
