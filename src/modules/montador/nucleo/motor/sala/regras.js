@@ -22,7 +22,11 @@ export const REGRAS = {
   poltrona: { L: 800, P: 800, A: 850, vao: 350 },
   tapete: { sobra: 300, entraSofa: 300, minimo: 1000, folga: 80 },
   aparador: { P: 350, A: 750 }, // atrás do sofá, encostado no encosto (nunca vão)
-  bancada: { P: 420, A: 450, Lmin: 1600 }, // bancada comprida e baixa (banco/apoio) ao lado do sofá
+  // bancada comprida e baixa (banco/apoio) ao lado do sofá; lugares: quantos a sala não pode perder ao trocar o formato
+  bancada: { P: 420, A: 450, Lmin: 1600, lugares: 6,
+    // formatos pela planta: maior corrida e o que ela precisa ganhar; largura e comprimento da perna do L e o menor módulo ao
+    // lado dela; menor banco, banco que já leva gavetas nas duas pontas e altura da almofada
+    formatos: { maxCorrida: 4200, ganho: 400, perna: 420, pernaMin: 800, pernaMax: 1400, moduloMin: 500, bancoMin: 1100, duasPontas: 1500, almofada: 60 } },
   estante: { P: 350, Lmin: 900, Lmax: 2400, baseA: 700, topoFolga: 150, nicho: 380, vaoLeve: 640 },
   bar: { L: 1000, P: 450, A: 950 },
   leitura: { luminaria: 400, ateJanela: 2200 },
