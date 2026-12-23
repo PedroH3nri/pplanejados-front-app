@@ -30,7 +30,9 @@ export const REGRAS = {
   cadeira: 800,
   // sobre a mesa: mural da criança de 900 a 1.400; prateleira e armário a partir de 1.450
   mural: { y0: 900, y1: 1400 },
-  sobre: { y0: 1450, P: 300, nicho: 350 },
+  sobre: { y0: 1450, P: 300, nicho: 350,
+    // mesa em L: prateleiras de livro sobre o braço, abaixo de onde começam as portas (1.800)
+    canto: { P: 250, A: 30, alturas: [1450, 1740] } },
   coluna: { P: 450, min: 250, max: 900 },
   // estante de brinquedos: baixa (até 900) com nichos e cestos, armário de 1.500 ao teto em cima
   estante: { P: 350, A: 900, alto: 1500, L: [1200, 1100, 1000, 900, 800], max: 1800, modulo: 600,

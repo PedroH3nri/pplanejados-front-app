@@ -704,3 +704,40 @@ describe('quarto de solteiro: estante de brinquedos pela planta', () => {
     }
   }, 90_000)
 })
+
+// (Pedro, 22/12) móvel nº 9 da lista: os armários altos do quarto de solteiro se ligam pela planta
+describe('quarto de solteiro: armários altos pela planta', () => {
+  const comAltura = (pl) => ({ ...pl, pontos: (pl.pontos || []).map((q) => ({ ...q, altura: q.y })) })
+  const QUARTO_PEDRO = { cantos: [[3250, 0], [3250, 3300], [2100, 3300], [0, 4450], [0, 0]], pe_direito: 2700, pilares: [], pontos: [], detalhes: [], aberturas: [{ tipo: 'janela', parede: 0, x: 1440, largura: 1200, altura: 1200, peitoril: 1000 }, { tipo: 'porta', parede: 3, x: 100, largura: 800, altura: 2100, lado: 'esq', abre: 'dentro' }] }
+  const PLANTAS = { p3: CASOS_INFANTIL.plantas.p3, atual: QUARTO_PEDRO, antiga: CASOS_IRREGULARES.plantas.pedro, p1: CASOS_INFANTIL.plantas.p1 }
+  const montado = (id, extra = {}, estilo = 'industrial') => {
+    const pl = comAltura({ ...PLANTAS[id], ...extra }), r = infantil.gerar(pl, { ...SOL_INFANTIL, estilo }, estilo), c = r.melhores[0], m = infantil.montar(c, r.L, estilo)
+    return { r, c, m, p: projetoDoMotor(m, pl), nomes: m.arranjo.moveis.map((x) => x.nome) }
+  }
+  it('sobre a bicama, ao lado do guarda-roupa, o armário fica no mesmo fundo dele', () => {
+    const { c, nomes } = montado('atual')
+    expect(nomes).toContain('Armário em ponte sobre a bicama')
+    expect(c.aereos.find((a) => a.ponte === 'guarda').P).toBe(c.guarda.P)
+  }, 60_000)
+  it('com a mesa ao lado da bicama, o armário passa por cima dela e a peça do estilo para embaixo', () => {
+    const { c, nomes } = montado('antiga'), a = c.aereos.find((x) => x.ponte === 'mesa')
+    expect(nomes).toContain('Armário em ponte sobre a bicama e a mesa')
+    expect(a.s0).toBeLessThanOrEqual(c.mesa.s0)
+    expect(a.s1).toBeGreaterThanOrEqual(c.mesa.s1)
+    expect(c.sobre.y1).toBe(a.y0)
+  }, 60_000)
+  it('com a mesa em L, as prateleiras dobram o canto; o pedido por separados tira', () => {
+    expect(montado('p3').nomes).toContain('Prateleiras no canto da mesa')
+    const { c, nomes } = montado('p3', { altosFormato: 'reta' })
+    expect(nomes).not.toContain('Prateleiras no canto da mesa')
+    expect(c.altosNaoCouberam).toBeUndefined()
+  }, 60_000)
+  it('cada pedido sai sem falha do verificador, sem porta bloqueada, e o que não couber avisa', () => {
+    for (const id of Object.keys(PLANTAS)) for (const altosFormato of ['reta', 'ponte', 'canto']) {
+      const { r, c, m, p } = montado(id, { altosFormato }), nome = `${id}/${altosFormato}`
+      expect(infantil.falhas(c, r.L, m).falhas, nome).toEqual([])
+      expect(frentesBloqueadas(p), nome).toEqual([])
+      if (altosFormato !== 'reta' && !c.altosFormatos.includes(altosFormato)) expect(c.altosNaoCouberam, nome).toContain('não coube nesta planta')
+    }
+  }, 90_000)
+})
