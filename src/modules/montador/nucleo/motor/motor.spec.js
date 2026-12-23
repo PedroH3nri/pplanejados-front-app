@@ -445,7 +445,7 @@ describe('sala: parede da TV pela planta', () => {
     return { c, p, tv: m.moveis[0], erros: conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe) }
   }
   /** Módulos de um lado da TV, sem a posição: o que os dois lados têm de ter igual. */
-  const lado = (tv, qual) => tv.filter((e) => new RegExp(`^(es|em|rkl)${qual}`).test(e.id))
+  const lado = (tv, qual) => tv.filter((e) => ['es', 'em', 'rkl'].some((p) => String(e.id).startsWith(p + qual)))
     .map((e) => [e.id.replace(qual, ''), e.tipo, Math.round(e.L), e.y, e.A, e.n || 0, e.N || 0, e.G || 0, !!e.cfgPortas].join()).sort()
 
   it('todo formato sai sem colisão, sem bloquear frente e com os dois lados da TV iguais em módulos e largura', () => {
