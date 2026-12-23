@@ -30,7 +30,10 @@ import { SOLICITACAO as SOL_INFANTIL } from './infantil/solicitacao.js'
 import { fichasDaGuarda } from './quarto/fichaGuarda.js'
 import * as quarto from './quarto/motor.js'
 import * as sala from './sala/motor.js'
-import { SOLICITACAO as SOL_SALA } from './sala/solicitacao.js'
+import { SOLICITACAO as SOL_SALA, SOLICITACAO_ESTAR as SOL_SALA_ESTAR } from './sala/solicitacao.js'
+import { FORMATOS_ESTANTE_SALA } from './sala/formatosEstante.js'
+import { FORMATOS_VINHOS_SALA } from './sala/vinhosSala.js'
+import { pegadaInclinada } from '../edicao.js'
 import { FORMATOS_TV_SALA } from './sala/formatosTv.js'
 import { FORMATOS_BANCADA } from './sala/formatosBancada.js'
 import { SOLICITACAO } from './quarto/solicitacao.js'
@@ -470,6 +473,46 @@ describe('sala: parede da TV pela planta', () => {
     expect(plantaDoPedido('sala', {}, { tvFormato: 'lado' }).tvFormato).toBe('lado')
     expect(plantaDoPedido('sala', {}, { tvFormato: 'torre' }).tvFormato).toBeUndefined()
   }, 90_000)
+})
+
+describe('sala: estante solta e vinhos pela planta', () => {
+  const arranjos = new Map()
+  const montado = (id, estilo, pedido = {}, sol = SOL_SALA_ESTAR) => {
+    const pl = comAltura(CASOS_SALA.plantas[id]), k = `${id}/${estilo}/${sol === SOL_SALA}`
+    if (!arranjos.has(k)) arranjos.set(k, sala.gerar(pl, { ...sol, estilo }, estilo))
+    const r = arranjos.get(k), c = { ...r.melhores[0], tv: { ...r.melhores[0].tv } }, L = { ...r.L, estanteFormato: null, vinhosFormato: null, ...pedido }
+    const p = projetoDoMotor(sala.montar(c, L, estilo), pl), amb = { ...(p.amb || {}), L: L.caixa.x1, P: L.caixa.z1, A: L.pe, planta: pl }
+    return { c, p, erros: conferir({ ...p, amb }).conexoes.filter((x) => x.tipo === 'erro').map((x) => x.detalhe) }
+  }
+
+  it('todo formato sai sem colisão e sem bloquear frente', () => {
+    const pedidos = [{}, ...FORMATOS_ESTANTE_SALA.map((f) => ({ estanteFormato: f })), ...FORMATOS_VINHOS_SALA.map((f) => ({ vinhosFormato: f }))]
+    for (const estilo of ['industrial', 'midcentury']) for (const pedido of pedidos) {
+      const { c, p, erros } = montado('p2', estilo, pedido), nome = `${estilo}/${JSON.stringify(pedido)}`
+      expect(erros, nome).toEqual([])
+      expect(frentesBloqueadas(p).map((b) => `${b.de} bate em ${b.em}`), nome).toEqual([])
+      if (pedido.estanteFormato && c.estanteFormato !== pedido.estanteFormato) expect(c.estanteNaoCoube, nome).toContain('não coube nesta planta')
+      if (pedido.vinhosFormato && !c.vinhosFormato) expect(c.vinhosNaoCoube, nome).toContain('não coube')
+    }
+  }, 120_000)
+  it('vinho só sai em móvel próprio: X no industrial, armário no mid-century, e nenhum sozinho na sala de TV', () => {
+    const vinhos = (p) => p.elementos.filter((e) => e.ap === 'vinhos')
+    expect(montado('p2', 'industrial').c.vinhosFormato).toBe('xis')
+    expect(montado('p2', 'midcentury').c.vinhosFormato).toBe('armario')
+    for (const estilo of ['industrial', 'midcentury']) for (const v of vinhos(montado('p2', estilo).p)) expect(v.xis || v.colmeia === false, estilo).toBe(true)
+    expect(montado('p2', 'midcentury', {}, SOL_SALA).c.vinhosFormato).toBeUndefined()
+  }, 120_000)
+  it('cada vão do X leva duas chapas soltas, cruzadas e com a pegada do vão', () => {
+    const { p } = montado('p2', 'industrial', { vinhosFormato: 'xis' }), xs = p.elementos.filter((e) => e.tipo === 'painel' && e.xis), vaos = p.elementos.filter((e) => e.ap === 'vinhos' && e.xis)
+    expect(vaos.length).toBeGreaterThan(0)
+    expect(xs).toHaveLength(2 * vaos.length)
+    for (const e of xs) { const [w, h] = pegadaInclinada(e); expect(Math.max(Math.abs(w - vaos[0].L), Math.abs(h - vaos[0].A))).toBeLessThan(2) }
+  }, 60_000)
+  it('o pedido passa os formatos e recusa o que não vale no cômodo', () => {
+    expect(plantaDoPedido('sala_estar', {}, { estanteFormato: 'nicho', vinhosFormato: 'xis' })).toMatchObject({ estanteFormato: 'nicho', vinhosFormato: 'xis' })
+    expect(plantaDoPedido('sala', {}, { estanteFormato: 'nicho' }).estanteFormato).toBeUndefined()
+    expect(plantaDoPedido('sala', {}, { vinhosFormato: 'auto' }).vinhosFormato).toBeUndefined()
+  })
 })
 
 describe('sala: bancada baixa pela planta', () => {

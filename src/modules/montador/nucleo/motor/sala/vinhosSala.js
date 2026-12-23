@@ -86,7 +86,7 @@ function estanteEmXis(x, estilo, { CAIXA, PAINEL, APARELHO }) {
   if (base < resto) els.push({ ...caixa, id: 'vxt', y: base + A, A: resto - base, n: 0, led: 'prateleiras' })
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
     const k = `${i}x${j}`, xv = E + j * passo, yv = base + E + i * passo
-    for (const [s, ang] of [['a', 45], ['b', -45]]) els.push({ ...PAINEL, id: `vx${s}${k}`, papel: 'xis', orient: 'inclinada', ang, x: xv + (vao - lado) / 2, y: yv + (vao - lado) / 2, z: 15, L: chapa, A: lado, P: P - 35, e: E, cor: 'madeira' })
+    for (const [s, ang] of [['a', 45], ['b', -45]]) els.push({ ...PAINEL, id: `vx${s}${k}`, xis: true, orient: 'inclinada', ang, x: xv + (vao - lado) / 2, y: yv + (vao - lado) / 2, z: 15, L: chapa, A: lado, P: P - 35, e: E, cor: 'madeira' })
     // nem todo vão cheio: um lado vazio por casa, alternado, deixa o X aparecer
     els.push({ ...APARELHO, id: `vxg${k}`, ap: 'vinhos', xis: true, x: xv, y: yv, z: 15, L: vao, A: vao, P: P - 40, cols: 3, rows: 1, div: E, vazias: i === rows - 1 ? [1, 2, 3] : [(i + j) % 2 ? 1 : 3, ...((i * 2 + j) % 3 ? [] : [2])] })
   }

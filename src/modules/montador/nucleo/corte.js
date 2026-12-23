@@ -91,7 +91,7 @@ function fitaDe(p, c, l) {
 /** Comprimento, largura e espessura da peça (o canto curvo é a chapa flexível aberta). */
 function medidas(el, p, mat) {
   if (p.g === 'canto') return [Math.round(corpoDe(el)), Math.round(Math.PI / 2 * el.raio), 10]
-  if (el.orient === 'inclinada') return [Math.round(Math.max(el.L, el.P)), Math.round(Math.min(el.L, el.P)), el.e]
+  if (el.orient === 'inclinada') return [Math.round(Math.max(el.L, el.P)), Math.round(Math.min(el.L, el.P)), mat === 'hdf' ? 3 : Math.round(el.e)]
   const d = [p.x1 - p.x0, p.y1 - p.y0, p.z1 - p.z0].sort((a, b) => b - a)
   return [Math.round(d[0]), Math.round(d[1]), mat === 'hdf' ? 3 : Math.round(d[2])]
 }

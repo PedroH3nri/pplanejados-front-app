@@ -55,6 +55,13 @@ export function pegadaInclinada(el) {
   return [el.L * c + el.e * s, el.L * s + el.e * c]
 }
 
+/** Comprimento e inclinação da chapa que preenche a pegada W × H de canto a canto. */
+export function chapaNaPegada(W, H, e) {
+  let a = Math.atan2(H, W)
+  for (let i = 0; i < 30; i++) a = Math.atan2(H - e * Math.cos(a), W - e * Math.sin(a))
+  return { L: (W - e * Math.sin(a)) / Math.cos(a), ang: (a * 180) / Math.PI }
+}
+
 /** Pegada da barra de metalon: o comprimento vai na largura, na altura ou na profundidade. */
 export function dimsBarra(el) {
   const t = el.tubo || 30
@@ -63,7 +70,7 @@ export function dimsBarra(el) {
 
 /** Posições de cada tipo que tem orientação (chapa e barra), na ordem da tecla D. */
 export const ORIENTACOES = {
-  painel: [['lateral', 'Em pé, de lado'], ['horizontal', 'Deitada'], ['vertical', 'Em pé, de frente']],
+  painel: [['lateral', 'Em pé, de lado'], ['horizontal', 'Deitada'], ['vertical', 'Em pé, de frente'], ['inclinada', 'Inclinada']],
   barra: [['horizontal', 'Na largura'], ['vertical', 'Em pé'], ['profundidade', 'Na profundidade']],
 }
 

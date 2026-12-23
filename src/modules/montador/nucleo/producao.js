@@ -112,6 +112,9 @@ function canalDaGaveta(el, p) {
 const DICA_BANDEJAS = 'Parafuse os calços nas laterais, na mesma altura dos dois lados, e fixe as corrediças neles. Encaixe as prateleiras e confira: com a porta aberta a 90 graus elas precisam sair sem raspar na dobradiça.'
 const PECAS_DA_GAVETA = new Set(['gav-lateral', 'gav-traseira', 'gav-fundo'])
 
+/** Uma das duas chapas cruzadas do nicho em X. */
+const chapaDoX = (el) => el.tipo === 'painel' && el.orient === 'inclinada' && el.xis
+
 /** Usinagem das peças de corpo, fundo, canto e tampo. */
 function usinagemSimples(el, p) {
   if (el.bandeja && p.g === 'calco') return '2 furos escareados para fixar na lateral'
@@ -122,7 +125,7 @@ function usinagemSimples(el, p) {
   if (p.g === 'frente') return 'furação do puxador · trilho a 37 mm da base'
   if (p.g === 'fundo') return raio > 0 ? 'recorte com o raio dos cantos · entra no canal' : 'entra no canal'
   if (p.g === 'painel' && el.tipo === 'painel' && el.orient === 'horizontal' && !raio) return recortesTampo(el).map((r) => `${r.nome}: recorte ${r.w} × ${r.d} mm`).join(' · ')
-  if (p.g === 'painel' && el.orient === 'inclinada' && el.papel === 'xis') return `encaixe a meia madeira no meio: rasgo de ${fmt(el.e)} × ${fmt(el.P / 2)} mm`
+  if (chapaDoX(el)) return `encaixe a meia madeira no meio: rasgo de ${el.e} × ${Math.ceil(el.P / 2)} mm`
   if (p.g === 'basetampo') return (raio > 0 ? 'cantos arredondados na CNC' : 'cavilhas e minifix') + (temFundo(el) ? CANAL_DO_FUNDO : '')
   return ''
 }
@@ -272,6 +275,7 @@ function instrucoes(k, el, ps) {
       f(4 * ps.length, 'parafuso 4 × 25')
       return ['Vire o móvel de lado, marque os pés a 50 mm das bordas e parafuse. Confira o nível antes de apoiar o tampo.', ferr, ferramentas]
     }
+    if (chapaDoX(el)) return ['Encaixe as duas chapas do X a meia madeira e corra o X pronto para dentro do vão.', ferr, 'Esquadro e martelo de borracha']
     if (el.tipo === 'painel') {
       f(4, 'cantoneira oculta')
       f(8, 'parafuso 4 × 40')
